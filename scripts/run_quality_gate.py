@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""统一门禁入口：静态检查、发版前置检查、可选编译与单测。
+
+设计取向是 **fail-closed**：任何一项检查没跑起来（脚本缺失、依赖缺失、解析失败）
+都按失败处理，不允许「跳过即通过」。唯一允许的例外是**显式不适用**——
+脚本自己打印 `[PASS] ... 不适用` 并在注释里说明为什么，那种情况视为通过。
+
+用法：
+    python3 scripts/run_quality_gate.py                 # 静态检查（默认）
+    python3 scripts/run_quality_gate.py --compile       # 追加冒烟编译
+    python3 scripts/run_quality_gate.py --tests         # 追加单元测试
+    python3 scripts/run_quality_gate.py --artifact      # 要求已归档与本 tree 匹配的 APK
+    python3 scripts/run_quality_gate.py --tree <sha>    # 校验指定快照而非工作区
+    python3 scripts/run_quality_gate.py --ci            # CI 模式（不要求本地钩子）
+
+退出码：0 全通过；1 有失败项。
+
+## 与 AiMax 同名脚本的差异
+
+本项目的门禁集合是按 AiCode 的实际结构裁剪过的，不是照抄：
+
+- **保留**（与品牌无关、前提都成立）：secrets / changelog 日期 / changelog 格式 /
+  changelog 声明与来源 / 重复机制 / 迁移 / workflow YAML / 文档交叉引用 / README 双语一致。
+- **重写**：`check_changelog_ready` 的版本标题正则原来不认 `-rc1` 这类预发布后缀，已扩宽。
+- **适配**：`check_release_metadata` 与 `check_pushed_apk` 的 APK 名与包名改成本项目的
+  `AiGo-*` 与 `com.aigo`。
+- **去掉了 AiMax 特有的三项**，原因是前提在本项目不存在，硬搬会变成永久红灯：
+  - `check_ui_tokens`：整套规则围绕 `PanelTokens` / `PanelIcons`，那是 AiMax 用量面板的
+    产物，本项目没有这两个文件。
+  - `check_lessons_learned`：逐条断言 AiMax 自己的历史事故（如「文档里不许写 AiMax 没有 X」）。
+  - `check_doc_mirror`：比对宿主 `~/workspace/docs` 下的异地备份副本，本仓库没有这套副本目录。
+- **新增**：`check_plugin_contracts.py`，对账插件宿主的进程侧方法表、页面桥与清单——
+  这是 AiCode 独有的强耦合面（比 AiMax 多出的 `PluginHostApiDispatcher` 体系），
+  漏改会在运行期抛 `METHOD_UNKNOWN`，比 UI 令牌更值得门禁。
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DEPS = ROOT / ".venv-gate" / "lib"
+
+REQUIRED = [
+    "scripts/check_secrets.py",
+    "scripts/check_changelog_date.py",
+    "scripts/check_changelog_ready.py",
+    "scripts/check_changelog_claims.py",
+    "scripts/check_release_metadata.py",
+    "scripts/check_duplicate_mechanism.py",
+    "scripts/check_migrations.py",
+    "scripts/check_doc_xref.py",
+    "scripts/check_readme_parity.py",
+    "scripts/check_workflows.py",
+    "scripts/check_plugin_contracts.py",
+    "scripts/parse-changelog.py",
+    "scripts/snapshot_tree.py",
+]
+
+
+def _env() -> dict[str, str]:
+    """让 checker 能找到装到 .venv-gate/lib 的第三方依赖（目前只有 PyYAML）。"""
+    env = dict(os.environ)
+    if DEPS.is_dir():
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = f"{DEPS}{os.pathsep}{existing}" if existing else str(DEPS)
+    return env
+
+
+def _run(command: list[str]) -> tuple[bool, str]:
+    proc = subprocess.run(command, cwd=ROOT, text=True, capture_output=True, env=_env())
+    output = (proc.stdout + proc.stderr).strip()
+    return proc.returncode == 0, output
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tree", help="要校验的 git 快照；缺省时先对工作区做快照")
+    parser.add_argument("--ci", action="store_true", help="CI 模式：不要求本地钩子存在")
+    parser.add_argument("--compile", action="store_true", help="追加冒烟编译")
+    parser.add_argument("--tests", action="store_true", help="追加单元测试")
+    parser.add_argument("--artifact", action="store_true", help="要求归档中有匹配本 tree 的 APK")
+    parser.add_argument("--archive", help="APK 归档目录，默认 ~/workspace/build-output")
+    args = parser.parse_args()
+
+    missing = [p for p in REQUIRED if not (ROOT / p).is_file()]
+    if missing:
+        print("[FAIL] 必需的门禁脚本缺失，拒绝以「没检查」冒充「通过」：")
+        for path in missing:
+            print(f"  - {path}")
+        return 1
+
+    if not DEPS.is_dir():
+        print("[FAIL] 门禁依赖未安装。先跑：sh scripts/install-gate-deps.sh")
+        return 1
+
+    tree = args.tree
+    if tree is None:
+        ok, out = _run([sys.executable, "scripts/snapshot_tree.py"])
+        if not ok:
+            print("[FAIL] 无法对工作区做快照：")
+            print(out)
+            return 1
+        tree = out.splitlines()[-1].strip()
+
+    checks: list[tuple[str, list[str]]] = [
+        ("tracked secret scan", [sys.executable, "scripts/check_secrets.py", "--tree", tree]),
+        ("release dates", [sys.executable, "scripts/check_changelog_date.py", "--tree", tree]),
+        ("changelog format", [sys.executable, "scripts/check_changelog_ready.py"]),
+        ("changelog claims and provenance", [sys.executable, "scripts/check_changelog_claims.py", "--tree", tree]),
+        ("release metadata", [sys.executable, "scripts/check_release_metadata.py", "--tree", tree]),
+        ("duplicate mechanisms", [sys.executable, "scripts/check_duplicate_mechanism.py", "--tree", tree]),
+        ("database migrations", [sys.executable, "scripts/check_migrations.py"]),
+        ("plugin contracts", [sys.executable, "scripts/check_plugin_contracts.py"]),
+        ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
+        ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),
+        ("workflow YAML", [sys.executable, "scripts/check_workflows.py"]),
+        ("changelog parse", [sys.executable, "scripts/parse-changelog.py", "--tree", tree]),
+    ]
+    if args.artifact:
+        checks.append((
+            "candidate APK identity",
+            [
+                sys.executable,
+                "scripts/check_pushed_apk.py",
+                "--tree", tree,
+                "--archive", args.archive or str(Path.home() / "workspace" / "build-output"),
+            ],
+        ))
+
+    failures = []
+    for label, command in checks:
+        print(f"\n== {label} ==", flush=True)
+        ok, output = _run(command)
+        if output:
+            print(output)
+        if not ok:
+            failures.append(label)
+
+    if args.compile:
+        print("\n== smoke compile ==", flush=True)
+        ok, output = _run(["./gradlew", ":app:compileUniversalDebugKotlin"])
+        if not ok:
+            print(output[-4000:])
+            failures.append("smoke compile")
+
+    if args.tests:
+        print("\n== unit tests ==", flush=True)
+        ok, output = _run(["./gradlew", ":app:testUniversalDebugUnitTest"])
+        if not ok:
+            print(output[-4000:])
+            failures.append("unit tests")
+
+    print()
+    if failures:
+        print("[FAIL] 以下检查未通过：")
+        for label in failures:
+            print(f"  - {label}")
+        return 1
+    print(f"[PASS] 全部门禁通过（tree={tree}）")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,9 @@
+# 门禁脚本的 Python 依赖。
+#
+# 只有 check_workflows.py 需要 PyYAML（解析 workflow YAML 与校验 step id）。
+# 其余 checker 全部只用标准库，不在这里列。
+#
+# 安装到项目本地目录（不污染系统 Python，也避开 Alpine 缺 venv 的问题）：
+#   sh scripts/install-gate-deps.sh
+# 脚本会把依赖装到 .venv-gate/lib，并提示怎么让门禁找到它。
+PyYAML==6.0.4

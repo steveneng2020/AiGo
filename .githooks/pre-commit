@@ -1,0 +1,63 @@
+#!/bin/sh
+# pre-commit：提交前跑**快速**静态门禁（不编译、不跑单测，那些留给 pre-push）。
+#
+# 设计原则：pre-commit 必须在 2 秒内跑完。慢了人会习惯性 --no-verify，
+# 门禁就名存实亡。所以这里只做「改了什么就查什么」的定向检查。
+#
+# 跳过方式：git commit --no-verify（但 CI 会再查一遍，跳不过去）。
+set -u
+
+red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+green() { printf '\033[32m%s\033[0m\n' "$*"; }
+
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd "$ROOT" || exit 1
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+fail=0
+
+# 1) 敏感文件绝不入库（含 *.jks / keystore.properties / .env / 私钥）
+sensitive=$(printf '%s\n' "$staged" | grep -Ei '(^|/)(local\.properties|keystore\.properties|\.env|id_rsa|id_ed25519|.*\.jks|.*\.keystore)$' || true)
+if [ -n "$sensitive" ]; then
+  red "拒绝提交敏感文件："
+  printf '%s\n' "$sensitive" | sed 's/^/  /' >&2
+  fail=1
+fi
+
+# 2) 迁移文件动了就必须重新对账（编号连续、SCHEMA_VERSION 一致、已发布迁移未篡改）
+if printf '%s\n' "$staged" | grep -q '^app/src/main/assets/migrations/'; then
+  if ! out=$(python3 scripts/check_migrations.py 2>&1); then
+    red "迁移对账失败："
+    printf '%s\n' "$out" >&2
+    fail=1
+  else
+    green "迁移对账通过"
+  fi
+fi
+
+# 3) 改了 CHANGELOG 就查格式与日期（避免发版时才发现解析不出来）
+if printf '%s\n' "$staged" | grep -q '^CHANGELOG.md$'; then
+  for checker in check_changelog_date check_changelog_ready; do
+    if ! out=$(PYTHONPATH=.venv-gate/lib python3 "scripts/$checker.py" 2>&1); then
+      red "$checker 未通过："
+      printf '%s\n' "$out" >&2
+      fail=1
+    fi
+  done
+  [ "$fail" -eq 0 ] && green "CHANGELOG 格式与日期通过"
+fi
+
+# 4) 改了插件宿主或 SDK 就对账契约（这是本项目最容易漏改的地方）
+if printf '%s\n' "$staged" | grep -Eq '^(plugins/(sdk|schema|samples)|app/src/main/assets/plugin-ui/|app/src/main/java/com/aicode/feature/plugin/(runtime/PluginHostApiDispatcher|presentation/PluginWebBridge|overlay/PluginOverlayBridge)\.kt)'; then
+  if ! out=$(python3 scripts/check_plugin_contracts.py 2>&1); then
+    red "插件契约不一致："
+    printf '%s\n' "$out" >&2
+    fail=1
+  else
+    green "插件契约通过"
+  fi
+fi
+
+exit "$fail"

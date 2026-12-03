@@ -1,0 +1,66 @@
+#!/bin/sh
+# pre-push：推送前跑**完整**门禁（静态 + 编译 + 单测）。
+#
+# 与 pre-commit 的分工：pre-commit 只查「这次改的那几块」，快；
+# pre-push 查整个候选树，慢（编译约 12 分钟、单测更久），但只在真正推送时跑。
+#
+# 环境变量：
+#   AIGO_GATE_FAST=1   跳过编译与单测，只跑静态门禁（网络差或赶时间时用，
+#                      CI 会补上漏掉的部分，不要长期依赖）
+#   AIGO_BUILD_OUTPUT  归档目录，默认 ~/workspace/build-output
+#
+# 跳过方式：git push --no-verify（CI 会再查一遍，跳不过去）。
+set -u
+
+red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+green() { printf '\033[32m%s\033[0m\n' "$*"; }
+
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd "$ROOT" || exit 1
+
+# 工作区必须干净：否则「测的树」与「推的树」不是同一份，
+# 门禁通过也说明不了推上去的 commit 是好的。
+if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
+  red "工作区有未提交改动，先提交或丢弃再推送——否则测的树不是推的树"
+  git status --short >&2
+  exit 1
+fi
+
+# 释放 tag 的删除是破坏性操作，必须走单独审阅的流程，不能在普通 push 里顺手做。
+zero=$(printf '%040d' 0)
+input=$(cat)
+while IFS=' ' read -r _local_ref local_sha _remote_ref _remote_sha; do
+  case "$local_sha" in
+    "$zero")
+      case "$_remote_ref" in
+        refs/tags/v*)
+          red "pre-push 拒绝删除发布 tag：$_remote_sha → $_remote_ref"
+          red "删 tag 请按 CHANGELOG/发版流程单独审阅后执行"
+          exit 1
+          ;;
+      esac
+      ;;
+  esac
+done <<EOF_PUSH
+$input
+EOF_PUSH
+
+if [ ! -d .venv-gate/lib ]; then
+  red "门禁依赖未安装：sh scripts/install-gate-deps.sh"
+  exit 1
+fi
+
+args=""
+if [ "${AIGO_GATE_FAST:-0}" = "1" ]; then
+  args=""
+  echo "AIGO_GATE_FAST=1：只跑静态门禁，跳过编译与单测"
+else
+  args="--compile --tests"
+fi
+
+if ! PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py $args; then
+  red "质量门禁未通过，推送已阻止"
+  exit 1
+fi
+
+green "推送前门禁全部通过"

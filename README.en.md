@@ -102,6 +102,16 @@ There is nothing to set up beforehand: install the app, configure a model under 
 - **Network proxy** — Configure a global proxy and per-provider proxies separately
 - **Backup & Restore** — Encrypted export/import of provider configs, credentials, chat history and workspace files
 
+## Recent Changes
+
+This is a deliberately brief English overview; the authoritative, complete release notes live in **[CHANGELOG.md](CHANGELOG.md)** (Chinese, one entry per version with what changed and why).
+
+What differs from upstream AiCode:
+
+- **Six switchable app icons** — tap the icon on the About page; home screen, status bar and notification icons all follow
+- **Permission health check** — one screen showing which of the 5 permissions (background, overlay, storage, notifications, install) is missing and what breaks without it
+- **Six built-in subagents** — explore / implement / debug / review / verify / UI, each constraining the usual failure modes of that kind of task
+
 ## Getting Started
 
 | Item | Description |
