@@ -404,6 +404,10 @@ class OpenAIAdapterTest {
         assertEquals("c1", msgs[assistantIdx + 1].tool_call_id)
     }
 
+    // 注意：Fast 模式发的 service_tier 是 "auto"，不是 "fast"。
+    // 上游枚举只认 auto/default/flex/scale/priority，发 "fast" 会被 400
+    // （unknown variant 'fast'）。Fast 的实际效果由 reasoning_effort 等字段落实。
+    // 下面 4 个 fastMode 用例都按 "auto" 断言，改 OpenAIAdapter 的常量时同步改这里。
     @Test
     fun complete_fastModeAddsServiceTier() = runTest {
         val api = api()
@@ -412,7 +416,7 @@ class OpenAIAdapterTest {
 
         adapter(api).complete("", emptyList(), fastMode = true)
 
-        assertEquals("fast", reqSlot.captured.service_tier)
+        assertEquals("auto", reqSlot.captured.service_tier)
     }
 
     // ── Responses API ─────────────────────────────────────────────────
@@ -459,7 +463,7 @@ class OpenAIAdapterTest {
 
         val req = reqSlot.captured
         assertEquals("gpt-4-turbo", req["model"])
-        assertEquals("fast", req["service_tier"])
+        assertEquals("auto", req["service_tier"])
         assertTrue((req["input"] as List<*>).isNotEmpty())
         assertEquals(listOf("reasoning.encrypted_content"), req["include"])
         val reasoning = req["reasoning"] as Map<*, *>
@@ -488,7 +492,7 @@ class OpenAIAdapterTest {
         adapter(api).apply { useResponseApi = true }
             .completeStream("", emptyList(), fastMode = true).toList()
 
-        assertEquals("fast", (reqSlot.captured as Map<*, *>)["service_tier"])
+        assertEquals("auto", (reqSlot.captured as Map<*, *>)["service_tier"])
     }
 
     @Test
@@ -534,7 +538,7 @@ class OpenAIAdapterTest {
 
         adapter(api).completeStream("", emptyList(), fastMode = true).toList()
 
-        assertEquals("fast", reqSlot.captured.service_tier)
+        assertEquals("auto", reqSlot.captured.service_tier)
     }
 
     @Test
