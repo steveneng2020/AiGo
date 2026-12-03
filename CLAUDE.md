@@ -108,6 +108,35 @@ Conventional Commits（`.githooks/commit-msg` 本地校验），格式 `<type>(<
 - **subject** 一行简述，中英文均可，句末不加句号。例：`fix(settings): 修复 provider 保存时校验失败`
 - 仅紧急情况可用 `git commit --no-verify` 跳过校验。
 
+## 与上游同步
+
+本项目是 [jieapi/AiCode](https://github.com/jieapi/AiCode) 的 fork，会持续合并上游改动。**这部分只对维护者有意义，不要写进 README 给用户看**——用户关心的是这个 App 能干什么，不是它怎么跟上游打交道。
+
+```bash
+git remote add upstream https://github.com/jieapi/AiCode.git   # 首次
+git fetch upstream
+git merge upstream/main --no-ff
+```
+
+**三条硬约束**：
+
+1. **绝不 rebase / squash / force push**：`versionCode` 由 `git rev-list --count HEAD` 推导，改写历史会让它回退，升级判定失效，已装的用户永远收不到更新。
+2. **绝不 merge 其它 fork 的提交**（AiMax、Nox 等）：它们与 AiCode 没有共同祖先，merge 会把两套不相关的历史缝在一起。要移植只能「抄内容」再提交，Commit message 里注明来源。
+3. **合并后必须重跑门禁**：`check_upstream_links.py` 会拦截指向上游的用户可见链接。上游改动常带回 `jieapi/aicode` 的下载页、Issue 入口、插件商店地址，合并时这些会被一并带进来，把用户导向别人的仓库。
+
+**上游痕迹的正确处理**：
+
+| 位置 | 处理 |
+| --- | --- |
+| `LICENSE` / `NOTICE` | **保留**上游署名与仓库地址，GPL-3.0 第 5 条要求标注修改来源 |
+| `docs-site/docs/{privacy,terms}.md` | **保留**协议正文里的来源说明 |
+| `CHANGELOG.md` | **保留**「上游同步」节，记录改动来源（事实陈述，不是广告） |
+| README 的下载 / Issue / PR / 赞助 / 交流群 | **必须改成自己的**，否则用户被静默导走 |
+| 代码里 `RepoDataFetcher.DEFAULT_OWNER` | **必须是自己的**，指向上游意味着新模型要等上游更新才可用 |
+| 插件商店索引、官方仓库白名单 | 视是否自建商店而定，见 `PluginIndexSourceRepository` / `PluginOfficialRepositories` |
+
+例外白名单写在 `scripts/check_upstream_links.py` 的 `ALLOWLIST` 里，新增前先想清楚是否真的属于「来源声明」。
+
 ## 分支工作流
 
 Tag 驱动发版，平时 `main` 上的提交不影响发布包。

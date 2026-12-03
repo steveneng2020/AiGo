@@ -34,12 +34,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jieapi/AiCode.git",
+    "url": "git+https://github.com/steveneng2020/AiGo.git",
     "directory": "plugins/sdk"
   },
-  "homepage": "https://github.com/jieapi/AiCode/tree/main/plugins/sdk",
+  "homepage": "https://github.com/steveneng2020/AiGo/tree/main/plugins/sdk",
   "bugs": {
-    "url": "https://github.com/jieapi/AiCode/issues"
+    "url": "https://github.com/steveneng2020/AiGo/issues"
   },
   "publishConfig": {
     "access": "public"

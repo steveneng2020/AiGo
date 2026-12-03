@@ -227,4 +227,4 @@ definePlugin({
 
 ## 参考源码
 
-浮层插件可参考 [`jieapi/aicode-plugin-desktop-pet`](https://github.com/jieapi/aicode-plugin-desktop-pet)。
+浮层插件的完整示例见仓库内 `plugins/samples/background-approval/`（悬浮球）与 `plugins/samples/community.demo-kit/`。

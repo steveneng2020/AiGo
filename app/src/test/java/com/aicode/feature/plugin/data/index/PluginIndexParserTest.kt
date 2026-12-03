@@ -133,8 +133,8 @@ class PluginIndexParserTest {
 
     @Test
     fun officialPluginIsDeterminedByRepositoryOwner() {
-        assertTrue(PluginOfficialRepositories.isOfficial("https://github.com/jieapi/aicode"))
-        assertTrue(PluginOfficialRepositories.isOfficial("https://github.com/jieapi/aicode-plugin"))
+        assertTrue(PluginOfficialRepositories.isOfficial("https://github.com/steveneng2020/AiGo"))
+        assertTrue(PluginOfficialRepositories.isOfficial("https://github.com/steveneng2020/AiGo-Plugin"))
         assertFalse(PluginOfficialRepositories.isOfficial("https://github.com/other/aicode-plugin"))
     }
 }

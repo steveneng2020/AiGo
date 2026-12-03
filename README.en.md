@@ -13,10 +13,10 @@
 >
 > - **This project**: [github.com/steveneng2020/AiGo](https://github.com/steveneng2020/AiGo)
 > - **Upstream**: [jieapi/AiCode](https://github.com/jieapi/AiCode) (this repo is a fork and keeps merging from it)
-> - **License**: [GPL-3.0](LICENSE) (same as upstream; modifications are released under it too)
-> - **Package**: `com.aigo` (differs from upstream's `com.aicode`, so both can coexist on one device)
+> - **License**: [GPL-3.0](LICENSE); modifications are released under it too
+> - **Package**: `com.aigo` (differs from AiCode's `com.aicode`, so both can coexist on one device)
 >
-> Main differences from upstream: six built-in subagents, six switchable launcher icons, a permission-health self-check page, and a fix for the invalid Fast-mode `service_tier` value. The Java/Kotlin source package names remain `com.aicode` so upstream merges stay tractable (same approach as upstream AiMax).
+> Highlights: six built-in subagents, six switchable launcher icons, a permission-health self-check page, and a fix for the invalid Fast-mode `service_tier` value.
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" /></a>
@@ -94,7 +94,7 @@ There is nothing to set up beforehand: install the app, configure a model under 
 
 This is a deliberately brief English overview; the authoritative, complete release notes live in **[CHANGELOG.md](CHANGELOG.md)** (Chinese, one entry per version with what changed and why).
 
-What differs from upstream AiCode:
+Project highlights:
 
 - **Six switchable app icons** — tap the icon on the About page; home screen, status bar and notification icons all follow
 - **Permission health check** — one screen showing which of the 5 permissions (background, overlay, storage, notifications, install) is missing and what breaks without it
@@ -110,40 +110,14 @@ What differs from upstream AiCode:
 | Changelog | [Releases](https://github.com/steveneng2020/AiGo/releases) (all versions & notes) |
 | User guide | [Online docs](https://steveneng2020.github.io/AiGo): quick start, user manual and advanced guides (same content as the in-app docs); you can also browse the [docs source](https://github.com/steveneng2020/AiGo/tree/main/docs-site/docs) |
 
-## Keeping Up With Upstream
-
-This project is a fork of [jieapi/AiCode](https://github.com/jieapi/AiCode) and keeps merging upstream changes:
-
-```bash
-git remote add upstream https://github.com/jieapi/AiCode.git   # once
-git fetch upstream
-git merge upstream/main --no-ff
-```
-
-Never rebase or rewrite history: `versionCode` is derived from `git rev-list --count HEAD`, so rewriting it makes the value go backwards and breaks upgrade detection. When porting features from other forks (e.g. AiMax), copy the content only — their histories share no common ancestor with AiCode and must never be merged.
-
-## Supporting Upstream
-
-If this project is helpful, please star the upstream first: [jieapi/AiCode](https://github.com/jieapi/AiCode). You can also sponsor the upstream author on **[Afdian](https://ifdian.net/a/jieapi)**.
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=jieapi%2Faicode&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jieapi/aicode&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jieapi/aicode&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jieapi/aicode&type=date&legend=top-left" />
- </picture>
-</a>
-
 ## Feedback & Contribution
 
-- **QQ group**: join the upstream [AiCode QQ group](https://qm.qq.com/q/ByvqODJdIs) (group number: 1107110698) to share tips and feedback
-- **Bug reports**: open an [Issue](https://github.com/steveneng2020/AiGo/issues) with reproduction steps, device model and OS version; upstream bugs belong in the [upstream tracker](https://github.com/jieapi/aicode/issues)
-- **Contributing**: fork-specific changes are preferably sent back as a [Pull Request](https://github.com/jieapi/aicode/pulls) to upstream
+- **Feedback**: email [steveneng@163.com](mailto:steveneng@163.com), or open an [Issue](https://github.com/steveneng2020/AiGo/issues) with reproduction steps, device model and OS version
+- **Contributing**: [Pull Requests](https://github.com/steveneng2020/AiGo/pulls) are welcome
 
 ## Acknowledgements
 
+- [AiCode](https://github.com/jieapi/AiCode) — the upstream project this is built on, providing the full Android AI agent framework and container solution
 - [OpenCode](https://github.com/anomalyco/opencode) — Terminal-based AI coding tool, the core inspiration for this project
 - [Termux](https://github.com/termux/termux-app) — Android terminal emulator, provided terminal components and PRoot solution
 - [Kelivo](https://github.com/Chevey339/kelivo) — Cross-platform LLM chat client, AI conversation UI design reference

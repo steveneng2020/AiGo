@@ -30,7 +30,7 @@
           </div>
           <div class="quick-start__actions">
             <a
-              href="https://github.com/jieapi/aicode/releases/latest"
+              href="https://github.com/steveneng2020/AiGo/releases/latest"
               target="_blank"
               rel="noopener noreferrer"
               class="btn btn--lg quick-start__download-primary"

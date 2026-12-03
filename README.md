@@ -9,14 +9,14 @@
 </p>
 
 > [!IMPORTANT]
-> **AiGo 是 AiCode 的二次开发版（非官方），遵循 GPL-3.0 开源。**
+> **AiGo 是基于 AiCode 的二次开发版（非官方），遵循 GPL-3.0 开源。**
 >
 > - **本项目**：[github.com/steveneng2020/AiGo](https://github.com/steveneng2020/AiGo)
-> - **上游**：[jieapi/AiCode](https://github.com/jieapi/AiCode)（本项目为它的 fork，持续同步上游）
-> - **许可证**：[GPL-3.0](LICENSE)（与上游一致，改动同样开源）
-> - **包名**：`com.aigo`（与上游 `com.aicode` 不同，可同机共存）
+> - **源自**：[jieapi/AiCode](https://github.com/jieapi/AiCode)，遵循同一协议
+> - **许可证**：[GPL-3.0](LICENSE)，改动同样开源
+> - **包名**：`com.aigo`（与 AiCode 的 `com.aicode` 不同，可同机共存）
 >
-> 与上游相比的主要差异：内置六类子代理、六套可切换图标、权限健康自检、修正 Fast 模式的 `service_tier` 取值。源码包名仍为 `com.aicode`，以保证上游合并可持续（同上游 AiMax 的做法）。
+> 主要特色：内置六类子代理、六套可切换图标、权限健康自检、修正 Fast 模式的 `service_tier` 取值。
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" /></a>
@@ -102,7 +102,7 @@ AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 - **[CHANGELOG.md](CHANGELOG.md)** —— 每个版本、改了什么、为什么
 - **GitHub**：[Releases](https://github.com/steveneng2020/AiGo/releases)
 
-与上游 AiCode 相比，本项目的差异点：
+本项目的特色功能：
 
 - **可切换的六套应用图标** —— 在「关于」页点图标即可换，桌面、状态栏与通知图标同步
 - **权限健康自检** —— 一屏看完后台、悬浮窗、存储、通知、安装这 5 项缺什么、缺了会怎样
@@ -122,40 +122,14 @@ AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 | 更新记录 | [Releases](https://github.com/steveneng2020/AiGo/releases)（历史版本与更新说明） |
 | 使用指南 | [在线文档](https://steveneng2020.github.io/AiGo)：快速上手、使用手册与进阶教程（与 App 内置文档同源）；也可直接浏览[文档目录](https://github.com/steveneng2020/AiGo/tree/main/docs-site/docs) |
 
-## 与上游同步
-
-本项目是 [jieapi/AiCode](https://github.com/jieapi/AiCode) 的 fork，会持续合并上游改动。自建与发版时：
-
-```bash
-git remote add upstream https://github.com/jieapi/AiCode.git   # 首次
-git fetch upstream
-git merge upstream/main --no-ff
-```
-
-不要 rebase、不要改写历史：`versionCode` 由 `git rev-list --count HEAD` 推导，重写历史会让它回退，升级判定失效。从其它 fork（如 AiMax）移植功能时只能「抄内容」，不能 merge 其提交——那些仓库的历史与 AiCode 没有共同祖先。
-
-## 支持上游
-
-如果这个项目对你有帮助，请优先给上游点 Star：[jieapi/AiCode](https://github.com/jieapi/AiCode)；也可以通过 **[爱发电](https://ifdian.net/a/jieapi)** 赞助上游作者。
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=jieapi%2Faicode&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jieapi/aicode&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jieapi/aicode&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jieapi/aicode&type=date&legend=top-left" />
- </picture>
-</a>
-
 ## 反馈与贡献
 
-- **交流群**：加入上游 [AiCode QQ 交流群](https://qm.qq.com/q/ByvqODJdIs)（群号：1107110698），交流使用心得、反馈问题
-- **Bug 反馈**：到 [Issues](https://github.com/steveneng2020/AiGo/issues) 提交，附上复现步骤、设备型号与系统版本，便于定位；上游本身的 bug 请提交到 [上游 Issues](https://github.com/jieapi/aicode/issues)
-- **贡献代码**：本 fork 的改动优先以 [Pull Request](https://github.com/jieapi/aicode/pulls) 形式回流上游；上游接受的改动由上游维护
+- **反馈问题**：邮件至 [steveneng@163.com](mailto:steveneng@163.com)，或到 [Issues](https://github.com/steveneng2020/AiGo/issues) 提交，附上复现步骤、设备型号与系统版本，便于定位
+- **贡献代码**：欢迎 [Pull Request](https://github.com/steveneng2020/AiGo/pulls)
 
 ## 致谢
 
+- [AiCode](https://github.com/jieapi/AiCode) — 本项目的上游，提供了完整的 Android AI Agent 框架与容器方案
 - [OpenCode](https://github.com/anomalyco/opencode) — 终端 AI 编码工具，本项目的核心灵感来源
 - [Termux](https://github.com/termux/termux-app) — Android 终端模拟器，提供了终端组件与 PRoot 方案
 - [Kelivo](https://github.com/Chevey339/kelivo) — 跨平台 LLM 聊天客户端，AI 对话界面设计参考

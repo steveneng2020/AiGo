@@ -60,7 +60,7 @@
           <i :class="theme === 'dark' ? 'ri-sun-line' : 'ri-moon-line'" aria-hidden="true"></i>
         </button>
         <a
-          href="https://github.com/jieapi/aicode"
+          href="https://github.com/steveneng2020/AiGo"
           target="_blank"
           rel="noopener noreferrer"
           class="nav-icon-btn"
@@ -103,7 +103,7 @@ const links = computed(() => [
   { label: copy.value.site.nav.links.download, href: "#download" },
   { label: copy.value.site.nav.links.sponsors, href: "#sponsors" },
   { label: copy.value.site.nav.links.docs, href: "https://aicode.murk.top", external: true },
-  { label: copy.value.site.nav.links.changelog, href: "https://github.com/jieapi/aicode/releases", external: true }
+  { label: copy.value.site.nav.links.changelog, href: "https://github.com/steveneng2020/AiGo/releases", external: true }
 ]);
 
 function navigateLocale(event) {

@@ -2,9 +2,9 @@ package com.aicode.feature.plugin.data.index
 
 import java.net.URI
 
-/** 官方插件判定只看插件源码仓库是否归属 AiCode 官方 GitHub 账号/组织。 */
+/** 官方插件判定只看插件源码仓库是否归属本项目 GitHub 账号/组织。 */
 object PluginOfficialRepositories {
-    val GITHUB_OWNERS = setOf("jieapi")
+    val GITHUB_OWNERS = setOf("steveneng2020")
 
     fun ownerOf(repository: String): String? {
         val uri = runCatching { URI(repository) }.getOrNull() ?: return null

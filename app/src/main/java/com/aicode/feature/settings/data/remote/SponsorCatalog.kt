@@ -85,17 +85,29 @@ class SponsorCatalog @Inject constructor(
     companion object {
         private const val TAG = "SponsorCatalog"
         const val REMOTE_PATH = "data/sponsors.json"
-        const val DEFAULT_AFDIAN_URL = "https://ifdian.net/a/jieapi"
+        /**
+         * 兜底赞助地址。留空表示本项目暂未开通赞助：
+         * 原先这里指向上游作者的收款页，属于把用户引向别人的账户。
+         * 需要开通时改仓库 `data/sponsors.json` 即可，不必改代码。
+         */
+        const val DEFAULT_AFDIAN_URL = ""
         private val parserJson = Json { ignoreUnknownKeys = true }
 
-        internal val DEFAULT_METHODS = listOf(
-            SponsorMethod(
-                id = "afdian",
-                name = mapOf("zh" to "爱发电", "en" to "Afdian"),
-                url = DEFAULT_AFDIAN_URL,
-                icon = "heart"
-            )
-        )
+        /**
+         * 兜底赞助方式。默认空：没有收款地址时不该凭空造一个入口出来，
+         * 否则用户点进去是一片空白页。配置了 DEFAULT_AFDIAN_URL 才补这一项。
+         */
+        internal val DEFAULT_METHODS: List<SponsorMethod> =
+            DEFAULT_AFDIAN_URL.takeIf { it.isNotBlank() }?.let { url ->
+                listOf(
+                    SponsorMethod(
+                        id = "afdian",
+                        name = mapOf("zh" to "爱发电", "en" to "Afdian"),
+                        url = url,
+                        icon = "heart"
+                    )
+                )
+            } ?: emptyList()
 
         internal fun parseSponsorCatalog(raw: String?): SponsorCatalogData? {
             if (raw.isNullOrBlank()) return null

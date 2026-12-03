@@ -184,8 +184,10 @@ class RepoDataFetcher(
         private const val TAG = "RepoDataFetcher"
         private const val CACHE_DIR_NAME = "repo_data_cache"
 
-        const val DEFAULT_OWNER = "jieapi"
-        const val DEFAULT_REPO = "aicode"
+        // 指向本项目仓库：App 启动后从这里拉 data/providers.json（供应商清单）等
+        // 可热更新的数据。指向上游会导致新模型要等上游更新才可用。
+        const val DEFAULT_OWNER = "steveneng2020"
+        const val DEFAULT_REPO = "AiGo"
         const val DEFAULT_BRANCH = "main"
 
         /** 默认缓存 12 小时 */
