@@ -123,6 +123,7 @@ import com.aicode.feature.plugin.presentation.currentLanguageTag
 import com.aicode.feature.plugin.presentation.displayName
 import kotlinx.coroutines.delay
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Activity
 import compose.icons.feathericons.ArrowLeft
 import compose.icons.feathericons.BarChart2
 import compose.icons.feathericons.Book
@@ -208,6 +209,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     Log(R.string.settings_log),
     Permissions(R.string.settings_permissions),
     AppPermissions(R.string.settings_app_permissions),
+    PermissionHealth(R.string.settings_permission_health),
     BackgroundRun(R.string.settings_category_background),
     RemoteServers(R.string.settings_remote_servers),
     SessionManagement(R.string.settings_session_management),
@@ -1631,6 +1633,7 @@ fun SettingsScreen(
                         onRefreshShizuku = { shizukuViewModel.refresh() }
                     )
                 }
+                SettingsSection.PermissionHealth -> PermissionHealthScreen()
                 SettingsSection.BackgroundRun -> BackgroundRunSection(
                     keepaliveEnabled = keepaliveEnabled,
                     onToggleKeepalive = { viewModel.setKeepaliveEnabled(it) },
@@ -2474,6 +2477,12 @@ internal fun SettingsMenu(
                 icon = FeatherIcons.Shield,
                 title = stringResource(SettingsSection.AppPermissions.titleRes),
                 onClick = { onOpen(SettingsSection.AppPermissions) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Activity,
+                title = stringResource(SettingsSection.PermissionHealth.titleRes),
+                onClick = { onOpen(SettingsSection.PermissionHealth) }
             )
             SettingsDivider()
             SettingsRow(

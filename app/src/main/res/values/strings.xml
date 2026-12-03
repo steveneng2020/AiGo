@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chat_perm_plugin_source">插件请求：%1$s（%2$s）</string>
-    <string name="app_name">AiCode</string>
+    <string name="app_name">AiGo</string>
     <string name="common_tool_missing_argument">缺少参数：%1$s。</string>
     <string name="plan_mode_invalid_action">无效的 action：%1$s。支持 enter 或 exit。</string>
     <string name="plan_mode_already_active">当前已处于 PLAN（计划）模式。</string>
@@ -396,6 +396,14 @@
     <string name="notification_approval_action_reject">拒绝</string>
     <string name="notification_approval_action_approve_plan">批准</string>
     <string name="settings_app_permissions">软件权限</string>
+    <string name="settings_permission_health">权限健康</string>
+    <string name="settings_permission_health_summary">%1$d / %2$d 项就绪</string>
+    <string name="settings_permission_health_group">权限与状态</string>
+    <string name="settings_permission_storage_granted_hint">存储访问已授予。如需撤销：设置 → 应用 → AiGo → 权限</string>
+    <string name="settings_permission_health_hint">这里只显示状态，点任意一项可跳到系统里设置。带「需注意」的项看着是开着的，但实际功能不可用。</string>
+    <string name="settings_perm_state_ready">已就绪</string>
+    <string name="settings_perm_state_attention">需注意</string>
+    <string name="settings_perm_state_missing">未授予</string>
     <string name="settings_permission_apk_install">安装未知应用</string>
     <string name="settings_permission_apk_install_desc">允许安装 APK 安装包</string>
     <string name="settings_permission_storage">访问存储空间</string>
@@ -473,7 +481,7 @@
     <string name="credential_auto_inject_title">自动注入凭证</string>
     <string name="credential_auto_inject_hint">把应用中保存的 git 凭据同步到远程服务器，仅对当前工作区根目录下的仓库生效，不影响服务器其它目录下的仓库</string>
     <string name="credential_auto_inject_prompt_title">自动注入 git 凭证？</string>
-    <string name="credential_auto_inject_prompt_body">是否让 AiCode 把应用中保存的 git 凭据同步到该远程服务器？仅对当前工作区根目录下的仓库生效，不会改动服务器的全局 git 配置。</string>
+    <string name="credential_auto_inject_prompt_body">是否让 AiGo 把应用中保存的 git 凭据同步到该远程服务器？仅对当前工作区根目录下的仓库生效，不会改动服务器的全局 git 配置。</string>
     <string name="credential_auto_inject_enable">开启</string>
     <string name="common_rename">重命名</string>
     <string name="common_hide">隐藏</string>
@@ -615,8 +623,19 @@
     <string name="agent_model_not_selected">未选择</string>
     <!-- About -->
     <string name="about_version">版本</string>
+    <!-- 应用图标切换（关于页点图标可换） -->
+    <string name="app_icon_sheet_title">应用图标</string>
+    <string name="app_icon_sheet_hint">切换后自动回到桌面；部分启动器需要几秒刷新图标</string>
+    <string name="app_icon_change_hint">点击更换应用图标</string>
+    <string name="app_icon_kun_gold">鲲 · 金黄</string>
+    <string name="app_icon_kun_moyu">鲲 · 墨羽</string>
+    <string name="app_icon_kun_tianqing">鲲 · 天青</string>
+    <string name="app_icon_kun_zheshi">鲲 · 赭石</string>
+    <string name="app_icon_kun_biyu">鲲 · 碧羽</string>
+    <string name="app_icon_kun_zishou">鲲 · 紫绶</string>
+    <string name="app_icon_default">默认图标</string>
     <string name="about_github_repo">GitHub 仓库</string>
-    <string name="about_star_prompt">支持 AiCode</string>
+    <string name="about_star_prompt">支持 AiGo</string>
     <string name="about_star_prompt_desc">在 GitHub 为项目点亮 Star</string>
     <string name="about_license">开源许可证</string>
     <string name="about_description">Android 上的通用 AI Coding Agent · Linux 开发环境 · 支持本地与远程 SSH</string>
@@ -662,8 +681,8 @@
     <string name="sponsor_open_link">打开链接</string>
 
     <!-- Star Prompt -->
-    <string name="star_prompt_title">喜欢 AiCode 吗？</string>
-    <string name="star_prompt_message">AiCode 完全开源免费。如果它帮到了你的日常开发，欢迎去 GitHub 点个 Star 支持，让更多开发者看到这个项目。</string>
+    <string name="star_prompt_title">喜欢 AiGo 吗？</string>
+    <string name="star_prompt_message">AiGo 完全开源免费。如果它帮到了你的日常开发，欢迎去 GitHub 点个 Star 支持，让更多开发者看到这个项目。</string>
     <string name="star_prompt_action_star">前往 GitHub 点 Star</string>
     <string name="star_prompt_action_later">下次一定</string>
     <string name="star_prompt_action_dismiss">不再提示</string>
@@ -683,7 +702,7 @@
     <string name="about_update_verify_not_newer">安装包版本不高于当前版本</string>
     <string name="about_update_install_failed">没有可用的安装程序</string>
 
-    <string name="agreement_title">欢迎使用 AiCode</string>
+    <string name="agreement_title">欢迎使用 AiGo</string>
     <string name="agreement_terms">用户协议</string>
     <string name="agreement_privacy">隐私政策</string>
     <string name="agreement_notice_prefix">使用前，请阅读并同意</string>
@@ -1178,7 +1197,7 @@
     <string name="credential_device_waiting_desc">完成授权后将自动绑定并保存凭据</string>
     <string name="credential_device_success_title">授权成功</string>
     <string name="credential_device_success">已成功关联账号 %1$s 并保存凭据</string>
-    <string name="credential_device_install_required">已登录为 %1$s。还需把 AiCode 安装到你的仓库，之后才能推送/拉取代码。</string>
+    <string name="credential_device_install_required">已登录为 %1$s。还需把 AiGo 安装到你的仓库，之后才能推送/拉取代码。</string>
     <string name="credential_device_install_now">去安装</string>
     <string name="credential_device_install_later">稍后</string>
     <string name="credential_device_failed_title">授权未能完成</string>
@@ -2009,7 +2028,7 @@
     <string name="crash_restart">重启应用</string>
     <string name="crash_exit">退出应用</string>
     <string name="crash_log_hint">完整日志文件位置：%1$s</string>
-    <string name="crash_report_title">AiCode 崩溃报告</string>
+    <string name="crash_report_title">AiGo 崩溃报告</string>
     <string name="crash_report_time">时间：%1$s</string>
     <string name="crash_report_version">版本：%1$s</string>
     <string name="crash_report_device">设备：%1$s</string>
@@ -2265,7 +2284,7 @@
     <string name="plugins_store_update">更新</string>
     <string name="plugins_store_installed">已安装</string>
     <string name="plugins_store_incompatible">不兼容</string>
-    <string name="plugins_store_requires_min_version">要求 AiCode >= %1$s</string>
+    <string name="plugins_store_requires_min_version">要求 AiGo >= %1$s</string>
     <string name="plugins_store_retry">重试</string>
     <string name="plugins_store_download_preparing">正在查找并准备插件包…</string>
     <string name="plugins_store_download_progress">正在下载：%1$d%%</string>
@@ -2320,7 +2339,7 @@
     <string name="plugins_unofficial_install_title">安装 %1$s</string>
     <string name="plugins_unofficial_install_step">第 %1$d 步，共 3 步</string>
     <string name="plugins_unofficial_risk_notice">如果你不阅读以下内容，可能会发生意料之外的危险后果。</string>
-    <string name="plugins_unofficial_risk_execution">此插件将在你的设备环境中运行第三方代码。AiCode 无法对其行为进行隔离或安全审计，请仅在完全信任作者与来源时继续。</string>
+    <string name="plugins_unofficial_risk_execution">此插件将在你的设备环境中运行第三方代码。AiGo 无法对其行为进行隔离或安全审计，请仅在完全信任作者与来源时继续。</string>
     <string name="plugins_unofficial_risk_source">该插件并非官方团队发布或审核。官方不对其稳定性、安全性、合规性及后续版本行为承担担保责任。</string>
     <string name="plugins_unofficial_risk_files">插件声明的运行时、工具和页面可能访问它获准使用的宿主能力，并处理文件、网络请求或会话数据。</string>
     <string name="plugins_unofficial_risk_footer">该插件并非官方团队发布。请仅在你完全信任其作者与来源时继续。</string>
@@ -2403,7 +2422,7 @@
     <string name="plugins_enable">启用插件</string>
     <string name="plugins_enable_hint">关闭后，它提供的技能、子代理、工具和页面都不再生效。</string>
     <string name="plugins_hint_damaged">插件文件已损坏或丢失，无法启用。请卸载后重新导入。</string>
-    <string name="plugins_hint_incompatible">这个插件与当前版本的 AiCode 不兼容，无法启用。</string>
+    <string name="plugins_hint_incompatible">这个插件与当前版本的 AiGo 不兼容，无法启用。</string>
     <string name="plugins_section_summary">简介</string>
     <string name="plugins_section_info">信息</string>
     <string name="plugins_section_dependencies">依赖环境</string>
@@ -2476,7 +2495,7 @@
     <string name="plugins_error_manifest_version">不支持的清单版本：%1$s</string>
     <string name="plugins_error_unsupported_field">此版本不支持的字段：%1$s</string>
     <string name="plugins_error_unsupported_contribution">此版本暂不支持的内容类型：%1$s</string>
-    <string name="plugins_error_api_incompatible">插件要求的插件接口版本（%1$s）与当前 AiCode 不兼容。</string>
+    <string name="plugins_error_api_incompatible">插件要求的插件接口版本（%1$s）与当前 AiGo 不兼容。</string>
     <string name="plugins_error_duplicate_id">重复的 ID：%1$s</string>
     <string name="plugins_error_file_missing">清单引用的文件不存在：%1$s</string>
     <string name="plugins_error_content_invalid">内容无效：%1$s</string>
