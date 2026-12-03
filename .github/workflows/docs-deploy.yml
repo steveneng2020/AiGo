@@ -1,24 +1,42 @@
 name: Deploy Docs
 
-# 文档站只在打 tag 时部署，避免 main 上尚未随版本发布的文档被公开。
-# Vercel 的 Git 自动部署已在 docs-site/vercel.json 用 git.deploymentEnabled=false 关闭，
-# 生产部署统一由本工作流用 Vercel CLI 完成。
-# 前置配置（GitHub 仓库 Secret）：VERCEL_TOKEN、VERCEL_ORG_ID、VERCEL_PROJECT_ID
-# Vercel 项目需设置 Root Directory = docs-site。CLI 必须从仓库根运行（官方 monorepo 指南）：
-# 在子目录里跑 vercel 会读不到 docs-site/vercel.json，退回 VitePress preset 默认命令而报 vitepress not found。
+# 文档站部署到 GitHub Pages（由 Actions 构建并发布），不依赖 Vercel 账号、不需要任何密钥。
+#
+# 站点地址：https://steveneng2020.github.io/AiGo/
+#
+# ## 为什么只在 main 上部署、不跟 tag 走
+#
+# GitHub Pages 的 github-pages 环境不接受来自 tag 的部署，tag 触发会在
+# Deploy to GitHub Pages 步骤失败，并把分支检查标红。发版与站点发布解耦。
+#
+# ## 前置（一次性）
+#
+# 仓库 Settings → Pages → Build and deployment → Source 选 **GitHub Actions**。
+# 选错了（比如留在 "Deploy from a branch"）本工作流的 deploy 会报
+# "Get Pages site failed"。首次运行 configure-pages 会尝试自动启用，但
+# 受仓库策略限制时仍需手动选一次。
+
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同一时刻只允许一个 Pages 部署；新推送取消排队中的旧构建，
+# 避免两次 push 的产物互相覆盖导致站点内容回退。
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
-  deploy:
-    name: Deploy Docs to Vercel
+  build:
+    name: Build Docs
     runs-on: ubuntu-latest
-    env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,14 +48,35 @@ jobs:
           cache: npm
           cache-dependency-path: docs-site/package-lock.json
 
-      - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+      - name: Install dependencies
+        working-directory: docs-site
+        run: npm ci
 
-      - name: Pull Vercel environment
-        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Build site
+        working-directory: docs-site
+        env:
+          # 项目站点发布在 /<repo>/ 子路径下，VitePress 需要这个前缀，
+          # 否则产物里的 /assets/... 会解析到域名根而全量 404。
+          # 取自 repository.name 而非写死 AiGo：仓库改名后不用改这里。
+          DOCS_BASE: /${{ github.event.repository.name }}/
+        run: npm run build
 
-      - name: Build
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
 
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs-site/.vitepress/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        id: deployment
+        uses: actions/deploy-pages@v4

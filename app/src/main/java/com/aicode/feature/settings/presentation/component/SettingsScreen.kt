@@ -167,11 +167,15 @@ import com.aicode.feature.terminal.presentation.component.TerminalSettingsSheet
 /**
  * 使用手册地址。
  *
- * 指向本仓库的文档源目录（GitHub 可直接浏览 Markdown），而不是上游的 VitePress 站点：
- * 上游站点是 jieapi 部署的，本项目不应依赖它——它随时可能改版或下线，
- * 而且其中的下载链接、包名与版本号都是上游的，会把人引到别的项目。
+ * 指向本项目的 GitHub Pages 站点，由 .github/workflows/docs-deploy.yml 在 main 上构建发布。
+ * 不用上游的站点：那是 jieapi 部署的，随时可能改版或下线，
+ * 且其中的下载链接、包名与版本号都是上游的，会把人引到别的项目。
+ *
+ * 站点没构建成功时（例如 Pages 未启用），用户会看到 404。
+ * 这种情况下的兜底是 README 里的「文档目录」链接，不在这里做运行时探测——
+ * 为一个几乎没有命中率的场景增加网络请求不值得。
  */
-private const val USER_GUIDE_DOCS_URL = "https://github.com/steveneng2020/AiGo/tree/main/docs-site/docs"
+private const val USER_GUIDE_DOCS_URL = "https://steveneng2020.github.io/AiGo"
 
 /** 大屏设置页左侧常驻菜单宽度。 */
 private val SettingsMenuWidth = 320.dp

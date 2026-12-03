@@ -95,7 +95,7 @@ workflow 会把 base64 还原到 `app/aigo.jks` 并生成 `app/keystore.properti
 | `ci.yml` | 保留 | push 到 main 时编译 + 门禁 |
 | `beta.yml` | 保留 | 每次 push 产出可测包 |
 | `android-release.yml` | 保留 | 发版主路径 |
-| `docs-deploy.yml` | 禁用 | 部署上游 VitePress 文档站到 Pages |
+| `docs-deploy.yml` | **保留并改写** | 已从 Vercel 改为 GitHub Pages，部署本项目自己的文档站（见上一节） |
 | `sync-gitcode.yml` | 禁用 | 同步到 GitCode 镜像 |
 | `sync-container-images.yml` | 禁用 | 每日抓容器镜像清单写 data 分支 |
 | `sync-models.yml` | 禁用 | 每日同步模型清单 |
@@ -105,6 +105,35 @@ workflow 会把 base64 还原到 `app/aigo.jks` 并生成 `app/keystore.properti
 ```bash
 python3 scripts/sync-container-images.py --out app/src/main/assets/container-images.json
 ```
+
+## 二·五、文档站（GitHub Pages）
+
+站点地址：`https://steveneng2020.github.io/AiGo/`
+
+push `main` 时由 `.github/workflows/docs-deploy.yml` 自动构建并发布，不跟 tag 走。
+
+**一次性前置**：仓库 `Settings → Pages → Build and deployment → Source` 选 **GitHub Actions**。
+选错了会让 deploy 步骤报 `Get Pages site failed`。
+
+**关键约束**：Pages 项目站点发布在 `/<repo>/` 子路径下，VitePress 必须知道这个前缀，
+否则产物里的 `/assets/...` 会解析到域名根而全量 404。CI 通过 `DOCS_BASE=/<repo>/` 注入，
+`docs-site/.vitepress/config.ts` 的 `base: docsBase` 消费它。**不要删这一行。**
+
+本地验证（无法完整构建时至少确认配置）：
+
+```bash
+cd docs-site && npm ci
+DOCS_BASE=/AiGo/ npm run build   # 产物在 .vitepress/dist
+npm run preview                  # 本地预览
+```
+
+已移除上游的两项 Vercel 专用内容：
+
+| 文件 | 处理 | 原因 |
+| --- | --- | --- |
+| `docs-site/vercel.json` | 删除 | Vercel 平台配置，Pages 不读 |
+| `docs-site/api/download.js` | 删除 | Vercel Serverless 函数，Pages 无此能力；首页「下载 APK」已直接指向 Releases |
+| `@vercel/analytics` | 移除依赖与 `inject()` 调用 | 只在 Vercel 生效；且隐私政策写明「不内置统计、埋点、广告」，网页端应一致 |
 
 ## 三、日常发版
 
