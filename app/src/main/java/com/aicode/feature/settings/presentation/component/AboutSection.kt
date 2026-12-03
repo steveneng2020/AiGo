@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,6 +50,7 @@ import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AppTextField
 import com.aicode.core.ui.dialogTextFieldColors
 import com.aicode.feature.settings.data.repository.ALT_DOWNLOAD_MIRROR
+import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.DEFAULT_DOWNLOAD_MIRROR
 import com.aicode.feature.settings.data.repository.UpdateChannel
 import com.aicode.feature.settings.data.repository.isValidDownloadMirror
@@ -103,7 +105,11 @@ internal fun AboutSection(
 
     // 应用图标：用 PackageManager.loadIcon 加载自适应图标，避免 mipmap-anydpi 的 XML
     // 在 Compose painterResource 中不被支持的问题（Only VectorDrawables and rasterized types）。
-    val appIcon = remember { loadAppIconBitmap(context) }
+    // iconRevision 在切完图标后自增：loadIcon 读的是「当前生效」的组件图标，
+    // 不重新读会一直显示切之前那张。
+    var iconRevision by remember { mutableStateOf(0) }
+    val appIcon = remember(iconRevision) { loadAppIconBitmap(context) }
+    var showIconSheet by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -113,7 +119,11 @@ internal fun AboutSection(
             .padding(bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        AboutHeaderCard(appName = stringResource(R.string.app_name), appIcon = appIcon)
+        AboutHeaderCard(
+            appName = stringResource(R.string.app_name),
+            appIcon = appIcon,
+            onIconClick = { showIconSheet = true }
+        )
 
         SettingsGroup {
             // 版本：点击手动检查更新
@@ -239,11 +249,30 @@ internal fun AboutSection(
             onDismiss = { showMirrorDialog = false }
         )
     }
+
+    if (showIconSheet) {
+        AppIconSheet(
+            current = AppIconManager.current(context),
+            onDismiss = { showIconSheet = false },
+            onSelect = { option ->
+                AppIconManager.apply(context, option)
+                showIconSheet = false
+                // 重建顶部图标：loadIcon 读的是当前生效的组件图标，不重读会显示旧图。
+                iconRevision++
+                // 退到后台让启动器重读入口。不直接跳桌面（会「屏幕闪一下」）。
+                AppIconManager.goHome(context)
+            }
+        )
+    }
 }
 
-/** 顶部信息卡：左 app 图标，右上 app 名，右下一句简介。 */
+/** 顶部信息卡：左 app 图标（可点击换图标），右上 app 名，右下一句简介。 */
 @Composable
-private fun AboutHeaderCard(appName: String, appIcon: androidx.compose.ui.graphics.ImageBitmap?) {
+private fun AboutHeaderCard(
+    appName: String,
+    appIcon: androidx.compose.ui.graphics.ImageBitmap?,
+    onIconClick: (() -> Unit)? = null
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -257,8 +286,20 @@ private fun AboutHeaderCard(appName: String, appIcon: androidx.compose.ui.graphi
             if (appIcon != null) {
                 Image(
                     bitmap = appIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp)
+                    contentDescription = if (onIconClick != null) {
+                        stringResource(R.string.app_icon_change_hint)
+                    } else {
+                        null
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .then(
+                            if (onIconClick != null) {
+                                Modifier.clickable(onClick = onIconClick)
+                            } else {
+                                Modifier
+                            }
+                        )
                 )
             } else {
                 // 极端情况下图标加载失败的占位，保持布局占位
@@ -489,6 +530,6 @@ private fun loadAppIconBitmap(context: Context): ImageBitmap? {
     }.getOrNull()
 }
 
-private const val GITHUB_REPO_URL = "https://github.com/jieapi/aicode"
-private const val LICENSE_URL = "https://github.com/jieapi/aicode/blob/main/LICENSE"
+private const val GITHUB_REPO_URL = "https://github.com/steveneng2020/AiGo"
+private const val LICENSE_URL = "https://github.com/steveneng2020/AiGo/blob/main/LICENSE"
 private const val ICON_PX_DP = 48

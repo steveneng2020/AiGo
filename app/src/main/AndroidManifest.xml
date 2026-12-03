@@ -18,7 +18,8 @@
     <application
         android:name=".AIEditorApp"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_kun_gold"
+        android:roundIcon="@mipmap/ic_launcher_round_kun_gold"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.AICode"
@@ -28,19 +29,122 @@
 
         <!-- configChanges 自行接管旋转、窗口尺寸与系统深浅色切换：Compose 会跟着新 Configuration 重组，
              不重建 Activity 才能保住终端 TerminalView、编辑器未保存内容与聊天列表位置。
-             故意不含 locale —— 语言切换仍走 MainActivity 里的 recreate 路径。 -->
+             故意不含 locale —— 语言切换仍走 MainActivity 里的 recreate 路径。
+
+             LAUNCHER 入口全部挂在下面的 activity-alias 上，这里不声明 intent-filter：
+             否则桌面会出现两个入口（MainActivity 一个 + 当前启用 alias 一个）。
+             通知、快捷方式等都用显式 Intent 启动 MainActivity，不受影响。 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:theme="@style/Theme.AICode.Splash"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 启动图标切换：七个 activity-alias 共用 MainActivity，同一时刻只启用一个。
+             切换由 AppIconManager 用 setComponentEnabledSetting 完成，启用目标、禁用其余。
+             鲲（《山海经》神兽）六套配色 + 默认图标；默认启用金黄色鲲（金色 = KUN_GOLD）。
+
+             改这里的 enabled 时必须同步改 AppIconOption 的声明顺序与 AppIconManager：
+             首次安装落地时读不到记录，byId(null) 回退到 KUN_GOLD，两边要指向同一个 alias。 -->
+        <activity-alias
+            android:name=".MainActivityKunGold"
+            android:targetActivity=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_kun_gold"
+            android:roundIcon="@mipmap/ic_launcher_round_kun_gold"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityKunMoyu"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_kun_moyu"
+            android:roundIcon="@mipmap/ic_launcher_round_kun_moyu"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityKunTianqing"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_kun_tianqing"
+            android:roundIcon="@mipmap/ic_launcher_round_kun_tianqing"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityKunZheshi"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_kun_zheshi"
+            android:roundIcon="@mipmap/ic_launcher_round_kun_zheshi"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityKunBiyu"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_kun_biyu"
+            android:roundIcon="@mipmap/ic_launcher_round_kun_biyu"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityKunZishou"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_kun_zishou"
+            android:roundIcon="@mipmap/ic_launcher_round_kun_zishou"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityDefault"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 未捕获异常时由 AIEditorApp 的全局 handler 拉起，全屏展示崩溃详情供复制反馈。独立进程运行，避免被主进程崩溃影响或引发 Application 业务逻辑重跑。 -->
         <activity
