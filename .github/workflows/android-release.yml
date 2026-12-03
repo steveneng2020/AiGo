@@ -257,17 +257,62 @@ jobs:
 
       - name: Restore release keystore
         env:
-          # keystore 文件以 base64 存入 Secret，避免二进制被破坏。
-          # 还原到 app/aigo.jks，与 build.gradle.kts 期望的位置一致。
-          KEYSTORE_BASE64: ${{ secrets.AIGO_KEYSTORE_BASE64 }}
+          # keystore 以 base64 存入 Secret。
+          #
+          # 为什么拆成 4 段：GitHub 网页的 Secret 输入框是 textarea，
+          # 粘贴超长单行文本会被截断。实测一次 5832 字符的 base64 被截到
+          # 5000 字符，解出 3750 字节的残包，直到 packageRelease 才以
+          # java.io.EOFException 报错，白跑一轮完整编译。
+          # 每段控制在 1500 字符以内，避开这个限制。
+          #
+          # 兼容旧配置：AIGO_KEYSTORE_BASE64 单独存在时也接受（单段够短时）。
+          # 优先级：4 段齐全用 4 段，否则回退到单段。
+          KS_1: ${{ secrets.AIGO_KEYSTORE_BASE64_1 }}
+          KS_2: ${{ secrets.AIGO_KEYSTORE_BASE64_2 }}
+          KS_3: ${{ secrets.AIGO_KEYSTORE_BASE64_3 }}
+          KS_4: ${{ secrets.AIGO_KEYSTORE_BASE64_4 }}
+          KS_SINGLE: ${{ secrets.AIGO_KEYSTORE_BASE64 }}
+          # 期望的 keystore 字节数。用于尽早发现截断，而不是等到签名阶段。
+          # 换 keystore 时这个值要跟着改（scripts/gen-keystore.sh 会打印）。
+          EXPECTED_BYTES: '4372'
         run: |
           set -euo pipefail
-          if [[ -z "$KEYSTORE_BASE64" ]]; then
-            echo "::error::缺少 Secret AIGO_KEYSTORE_BASE64，无法出签名包。见 docs/RELEASE.md"
+
+          if [[ -n "$KS_1" && -n "$KS_2" && -n "$KS_3" && -n "$KS_4" ]]; then
+            echo "使用 4 段 Secret 拼接"
+            B64="${KS_1}${KS_2}${KS_3}${KS_4}"
+          elif [[ -n "$KS_SINGLE" ]]; then
+            echo "使用单段 Secret AIGO_KEYSTORE_BASE64"
+            B64="$KS_SINGLE"
+          else
+            echo "::error::未找到 keystore Secret。请配置 AIGO_KEYSTORE_BASE64_1..4（推荐）或 AIGO_KEYSTORE_BASE64。见 docs/RELEASE.md"
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > app/aigo.jks
-          echo "keystore restored ($(stat -c%s app/aigo.jks) bytes)"
+
+          # 去掉可能混入的空白字符（粘贴时常带进换行、空格、全角空格）
+          B64="$(printf '%s' "$B64" | tr -d '[:space:]')"
+
+          echo "base64 长度：${#B64}"
+          printf '%s' "$B64" | base64 -d > app/aigo.jks
+
+          SIZE=$(stat -c%s app/aigo.jks)
+          echo "keystore restored ($SIZE bytes)"
+          if [[ "$SIZE" != "$EXPECTED_BYTES" ]]; then
+            echo "::error::keystore 大小不符：期望 ${EXPECTED_BYTES} 字节，实际 ${SIZE} 字节。"
+            echo "::error::通常是 Secret 粘贴被截断。base64 长度 ${#B64} 对应约 $(( ${#B64} / 4 * 3 )) 字节。"
+            echo "::error::见 docs/RELEASE.md 的 keystore 章节。"
+            exit 1
+          fi
+
+          # 真正读一次，确认口令、别名、文件结构都对。
+          # 这一步不做的话，口令错要到 packageRelease 才暴露。
+          if ! keytool -list -keystore app/aigo.jks \
+                 -storepass "${{ secrets.AIGO_KEYSTORE_PASSWORD }}" \
+                 -alias "${{ secrets.AIGO_KEY_ALIAS }}" >/dev/null 2>&1; then
+            echo "::error::keystore 无法读取：口令或别名不匹配，或文件已损坏。"
+            exit 1
+          fi
+          echo "keystore 校验通过（别名与口令正确）"
 
       - name: Generate keystore.properties
         env:
