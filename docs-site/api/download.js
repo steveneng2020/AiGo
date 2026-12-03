@@ -1,6 +1,12 @@
 // 「下载 APK」直链端点：302 到最新正式版 Release 的 universal APK。
-// 资产名格式 aicode-universal-<tag>.apk 由 .github/workflows/android-release.yml 的 Rename 步骤决定，改名时这里要同步。
-const REPO = 'jieapi/aicode'
+//
+// 资产名格式 AiGo-universal-<versionName>-vc<versionCode>-<YYYYMMDD>.apk，
+// 由 .github/workflows/android-release.yml 的 Rename APK 步骤决定。
+// 其中 versionCode 与日期是变量，无法用固定字符串拼出，因此这里改为
+// 列出 Release 资产后按 `AiGo-universal-` 前缀挑选——改名时本文件不用跟着改，
+// 只要前缀仍然一致。
+const REPO = 'steveneng2020/AiGo'
+const ASSET_PREFIX = 'AiGo-universal-'
 const LATEST_PAGE = `https://github.com/${REPO}/releases/latest`
 // 国内直连 GitHub 下载资产常常龟速，默认套一层 gh-proxy 镜像；镜像探测不通（下线/故障）时退回 GitHub 原链。
 const MIRROR_PREFIX = 'https://v6.gh-proxy.org/'
@@ -32,9 +38,23 @@ async function resolveApkUrl() {
   const tag = page.headers.get('location')?.match(/\/releases\/tag\/([^/?#]+)$/)?.[1]
   if (!tag) return null
 
-  const githubUrl = `https://github.com/${REPO}/releases/download/${tag}/aicode-universal-${tag}.apk`
+  const asset = await findUniversalAsset(tag)
+  if (!asset) return null
+  const githubUrl = `https://github.com/${REPO}/releases/download/${tag}/${encodeURIComponent(asset)}`
   if (await reachable(MIRROR_PREFIX + githubUrl)) return MIRROR_PREFIX + githubUrl
   return (await reachable(githubUrl)) ? githubUrl : null
+}
+
+// 从 Release 页面解析资产文件名。
+// 不走 API：未认证的 API 按 IP 限流，与上面对 /releases/latest 的处理保持一致。
+// expanded_assets 页面即 Release 的「Assets」列表（tag 页默认折叠，展开后才含文件名）。
+async function findUniversalAsset(tag) {
+  const page = await request(`https://github.com/${REPO}/releases/expanded_assets/${tag}`)
+  if (page.status >= 400) return null
+  const html = await page.text()
+  const names = [...html.matchAll(/\/([^/"]+\.apk)(?:[?"#]|$)/g)].map((m) => m[1])
+  const hit = names.find((name) => name.startsWith(ASSET_PREFIX))
+  return hit ?? null
 }
 
 export default async function handler(req, res) {

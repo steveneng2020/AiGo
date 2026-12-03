@@ -53,18 +53,6 @@ AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 
 上手无需任何准备：装上 App、在「AI 供应商」配好模型即可直接开发，不用电脑，也不用自己搭建环境。AiGo 不内置模型、不绑定供应商，支持 OpenAI / Anthropic / Gemini 三类协议与自定义供应商，模型、密钥与端点都由你自行配置。
 
-## 赞助商
-
-| 图标 | 描述 |
-|------|------|
-| <img src="https://www.rainyun.com/favicon.ico" width="24" alt="RainYun" /> | **[雨云](https://www.rainyun.com/logins_)** — 本项目服务器赞助商，国产云服务商，主营云服务器与游戏云（Minecraft 等预装服务端一键开服），兼有裸金属物理机与对象存储，新用户优惠 |
-
-## 广告
-
-| 图标 | 描述 |
-|------|------|
-| <img src="https://www.qiniu.com/favicon.ico" width="24" alt="Qiniu" /> | **[七牛云 AI](https://s.qiniu.com/vUryau)** — 新用户注册赠 300 万 Token（2 年有效），支持 50+ 热门大模型 |
-
 ## 功能特性
 
 ### AI Agent
@@ -76,7 +64,7 @@ AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 - **检查点与撤销** — Agent 改代码前自动记录文件快照，对话中可一键回滚代码、对话或两者
 - **技能与自动记忆** — 支持全局/项目级技能（Skills）与长期记忆，AI 可跨会话复用经验与项目约定
 - **MCP 协议** — 支持连接本地（stdio）与远程（HTTP）MCP 服务器，动态扩展 AI 工具能力
-- **插件系统（预览）** — 从本地 `.zip` 或内置插件商店安装插件，一次带来技能、子代理、AI 工具、MCP 服务器、OpenAI 兼容供应商、设置页与侧栏页面、运行 hooks 等能力，统一启停与卸载；插件逻辑在容器子进程中运行，不进入 App 主进程。提供 TypeScript SDK 与模板，可自行开发（详见[插件文档](https://aicode.murk.top/guide/plugins)）
+- **插件系统（预览）** — 从本地 `.zip` 或内置插件商店安装插件，一次带来技能、子代理、AI 工具、MCP 服务器、OpenAI 兼容供应商、设置页与侧栏页面、运行 hooks 等能力，统一启停与卸载；插件逻辑在容器子进程中运行，不进入 App 主进程。提供 TypeScript SDK 与模板，可自行开发（详见[插件文档](https://github.com/steveneng2020/AiGo/tree/main/docs-site/docs/guide/plugins.md)）
 - **工具授权与自定义提示词** — 逐工具配置授权规则，系统提示词支持用户覆盖且 App 升级不丢失
 
 ### 模型与供应商
@@ -132,7 +120,7 @@ AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 | 下载地址 | [GitHub Releases](https://github.com/steveneng2020/AiGo/releases/latest)：真机选 `armsolo`、模拟器选 `x86solo`、通用选 `universal` 包 |
 | 快速上手 | 「设置 → AI 供应商」配模型 → 「容器与镜像」选本地或 SSH → 新建会话开始对话 |
 | 更新记录 | [Releases](https://github.com/steveneng2020/AiGo/releases)（历史版本与更新说明） |
-| 使用指南 | [在线文档](https://aicode.murk.top)：快速上手、使用手册与进阶教程（与 App 内置文档同源，沿用上游站点） |
+| 使用指南 | [文档目录](https://github.com/steveneng2020/AiGo/tree/main/docs-site/docs)：快速上手、使用手册与进阶教程（与 App 内置文档同源） |
 
 ## 与上游同步
 

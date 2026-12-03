@@ -164,8 +164,14 @@ import com.aicode.feature.settings.data.local.ProviderPreset
 import com.aicode.feature.terminal.data.repository.TerminalSettings
 import com.aicode.feature.terminal.presentation.component.TerminalSettingsSheet
 
-/** 使用手册在线文档站地址。 */
-private const val USER_GUIDE_DOCS_URL = "https://aicode.murk.top"
+/**
+ * 使用手册地址。
+ *
+ * 指向本仓库的文档源目录（GitHub 可直接浏览 Markdown），而不是上游的 VitePress 站点：
+ * 上游站点是 jieapi 部署的，本项目不应依赖它——它随时可能改版或下线，
+ * 而且其中的下载链接、包名与版本号都是上游的，会把人引到别的项目。
+ */
+private const val USER_GUIDE_DOCS_URL = "https://github.com/steveneng2020/AiGo/tree/main/docs-site/docs"
 
 /** 大屏设置页左侧常驻菜单宽度。 */
 private val SettingsMenuWidth = 320.dp
