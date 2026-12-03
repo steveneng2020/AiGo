@@ -12,6 +12,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.aicode.MainActivity
 import com.aicode.R
+import com.aicode.core.util.FileLogger
+import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.LiveNotificationSettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +46,7 @@ class AgentLiveNotificationManager @Inject constructor(
     )
 
     private companion object {
+        const val TAG = "AgentLiveNotify"
         const val CHANNEL_ID = "agent_live"
         const val NOTIFICATION_ID = 1002
     }
@@ -65,6 +68,25 @@ class AgentLiveNotificationManager @Inject constructor(
         // 节流由上游（AIAgentViewModel 的 500ms debounce）完成，这里直接渲染。
         scope.launch {
             sessions.collect { render(it) }
+        }
+        // 图标切换后重建已发出的通知：smallIcon 在 build() 时已固化，不重新 notify 就不会变。
+        // 注册失败不能拖垮整个单例（部分 ROM 对后台广播有限制），失败就当作没有这个优化。
+        runCatching {
+            val filter = android.content.IntentFilter(AppIconManager.ACTION_ICON_CHANGED)
+            val receiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    scope.launch { render(sessions.value) }
+                }
+            }
+            // RECEIVER_NOT_EXPORTED 是 API 33 引入的约束，minSdk 26 低版本走旧签名。
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                context.registerReceiver(receiver, filter)
+            }
+        }.onFailure {
+            FileLogger.w(TAG, "注册图标变更监听失败: ${it.message}")
         }
     }
 
@@ -100,7 +122,7 @@ class AgentLiveNotificationManager @Inject constructor(
         }
         val body = running.joinToString("\n") { "${it.title} · ${it.statusLabel}" }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setSmallIcon(AppIconManager.smallIconRes(context))
             .setContentTitle(title)
             .setContentText(if (running.size == 1) running.first().title else body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

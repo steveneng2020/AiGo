@@ -14,6 +14,7 @@ import com.aicode.MainActivity
 import com.aicode.R
 import com.aicode.feature.agent.domain.permission.PermissionChoice
 import com.aicode.feature.agent.domain.tool.mode.PlanApprovalChoice
+import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.ApprovalNotificationSettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -104,7 +105,7 @@ class AgentApprovalNotificationManager @Inject constructor(
         }
         val body = pending.joinToString("\n") { "${it.sessionTitle} · ${it.label}" }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setSmallIcon(AppIconManager.smallIconRes(context))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

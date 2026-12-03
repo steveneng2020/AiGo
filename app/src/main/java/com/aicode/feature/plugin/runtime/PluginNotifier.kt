@@ -10,6 +10,7 @@ import android.os.Build
 import com.aicode.MainActivity
 import com.aicode.R
 import com.aicode.feature.plugin.domain.PluginHostPaths
+import com.aicode.feature.settings.data.repository.AppIconManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -75,7 +76,7 @@ class PluginNotifier @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setSmallIcon(AppIconManager.smallIconRes(context))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

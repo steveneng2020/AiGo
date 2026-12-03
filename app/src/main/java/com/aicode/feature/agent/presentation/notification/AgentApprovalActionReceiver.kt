@@ -45,7 +45,7 @@ class AgentApprovalActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION = "com.aicode.action.AGENT_APPROVAL"
+        const val ACTION = "com.aigo.action.AGENT_APPROVAL"
         const val EXTRA_REQUEST_ID = "extra_request_id"
         const val EXTRA_KIND = "extra_kind"
         const val EXTRA_CHOICE = "extra_choice"

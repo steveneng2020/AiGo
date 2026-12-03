@@ -78,6 +78,7 @@ import com.aicode.feature.agent.presentation.notification.AgentApprovalNotificat
 import com.aicode.feature.agent.presentation.notification.AgentApprovalNotificationManager.ApprovalKind
 import com.aicode.feature.agent.presentation.notification.AgentLiveNotificationManager
 import com.aicode.feature.agent.presentation.component.toolRunningLabelRes
+import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.AgentSoundSettingsRepository
 import com.aicode.feature.plugin.runtime.PluginObservationEvents
 import com.aicode.feature.settings.data.repository.ApprovalNotificationSettingsRepository
@@ -566,7 +567,7 @@ class AgentRunManager @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, AGENT_COMPLETE_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setSmallIcon(AppIconManager.smallIconRes(context))
             .setContentTitle(context.getString(R.string.agent_complete_notification_title))
             .setContentText(agentCompleteNotificationBody(userRequest))
             .setContentIntent(openAppIntent)

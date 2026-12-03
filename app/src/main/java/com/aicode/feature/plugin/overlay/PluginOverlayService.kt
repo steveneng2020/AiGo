@@ -18,6 +18,7 @@ import androidx.core.content.ContextCompat
 import com.aicode.MainActivity
 import com.aicode.R
 import com.aicode.core.util.FileLogger
+import com.aicode.feature.settings.data.repository.AppIconManager
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -125,7 +126,7 @@ class PluginOverlayService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setSmallIcon(AppIconManager.smallIconRes(this))
             .setContentTitle(getString(R.string.plugins_overlay_notification_title))
             .setContentText(getString(R.string.plugins_overlay_notification_text))
             .setContentIntent(openApp)
@@ -161,6 +162,6 @@ class PluginOverlayService : Service() {
         const val CHANNEL_ID = "plugin_overlay"
         const val NOTIFICATION_ID = 41
         const val EMPTY_STOP_DELAY_MS = 1_500L
-        const val ACTION_CLOSE_ALL = "com.aicode.action.CLOSE_PLUGIN_OVERLAYS"
+        const val ACTION_CLOSE_ALL = "com.aigo.action.CLOSE_PLUGIN_OVERLAYS"
     }
 }

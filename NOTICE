@@ -1,8 +1,25 @@
-AiCode
-Copyright (C) 2026 AiCode contributors
+AiGo
+Copyright (C) 2026 AiGo contributors
 
 This product is licensed under the GNU General Public License version 3.0
 (GPL-3.0). See the LICENSE file for the full license text.
+
+This repository is a modified version of AiCode:
+    Upstream: https://github.com/jieapi/AiCode
+    Original author: jieapi (https://github.com/jieapi)
+    Upstream license: GNU General Public License version 3.0 (GPL-3.0)
+
+Modification notice (GPL-3.0 section 5a):
+    Changes made from 2026-12-03 include the AiGo branding, the applicationId
+    change to com.aigo (application name and launcher icon set follow), a fix
+    for the invalid Fast-mode service_tier value, six built-in subagent
+    definitions, six switchable launcher icons (with the notification icon
+    following the selection), a permission-health page, and pointing the update
+    check and about links at this repository. Several of these were ported from
+    AiMax (https://github.com/steveneng2020/AiMax), itself a fork of Nox
+    (https://github.com/xzyy03/Nox), which in turn is a fork of AiCode.
+    Java/Kotlin source package names remain com.aicode to keep upstream merges
+    tractable. All modifications are released under GPL-3.0 as well.
 
 This product also includes third-party components distributed under their
 own licenses. Their copyright and license notices are preserved below in

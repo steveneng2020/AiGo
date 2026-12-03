@@ -86,6 +86,11 @@ val syncAiDocs = tasks.register<Sync>("syncAiDocs") {
 }
 
 android {
+    // namespace 保持 com.aicode 不变：它是源码包名（package/import 的前缀），
+    // 改了等于全仓 609 个 Kotlin 文件逐个改包名，与上游 AiCode 产生不可合入的巨量差异，
+    // 此后无法再 merge upstream。品牌只体现在 applicationId（安装包名）与应用名上。
+    // 上游 AiMax 同样采用这个策略（见其 NOTICE：「source package names remain com.nox
+    // to keep upstream merges tractable」）。
     namespace = "com.aicode"
     compileSdk = 36
     buildToolsVersion = "35.0.0"
@@ -102,7 +107,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.aicode"
+        // 安装包名（applicationId）：用户装两个 App 时靠这个区分，也是桌面图标与系统权限归属。
+        // 与源码 namespace 不同是有意的，原因见上方 android {} 处的注释。
+        applicationId = "com.aigo"
         minSdk = 26
         // 仍锁 targetSdk 28，但阻塞项已不是 PRoot：proot 全套改由 jniLibs 装到 nativeLibraryDir
         // （见 sourceSets 与 packaging.jniLibs 注释），W^X 不再挡容器启动。升级前待解决：
@@ -168,9 +175,9 @@ android {
     }
 
     buildTypes {
-        // debug 加包名后缀 .debug → applicationId 变 com.aicode.debug，与 release（com.aicode）
+        // debug 加包名后缀 .debug → applicationId 变 com.aigo.debug，与 release（com.aigo）
         // 可同机共存、互不覆盖。IDE 跑 debug 不再因签名不同卸载已装的正式版。
-        // 注意：因 applicationId 不同，debug 变体私有目录为 /data/data/com.aicode.debug/，
+        // 注意：因 applicationId 不同，debug 变体私有目录为 /data/data/com.aigo.debug/，
         // release 已解压的容器 rootfs 与工作区项目在 debug 下不可见（需重新解压/clone），属预期隔离行为。
         debug {
             applicationIdSuffix = ".debug"
@@ -190,7 +197,7 @@ android {
             }
         }
         // beta 测试版：继承 release 的全部配置（签名/R8/资源压缩/proguard），仅包名后缀 .beta
-        // → applicationId 变 com.aicode.beta，可与正式版同机共存、互不覆盖。
+        // → applicationId 变 com.aigo.beta，可与正式版同机共存、互不覆盖。
         // 由 .github/workflows/beta.yml 在 push main 时构建并上传 Artifacts，供测机验证。
         create("beta") {
             initWith(getByName("release"))

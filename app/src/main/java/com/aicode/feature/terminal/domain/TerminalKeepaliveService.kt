@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import com.aicode.MainActivity
 import com.aicode.core.util.FileLogger
 import com.aicode.R
+import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.KeepaliveSettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -139,7 +140,7 @@ class TerminalKeepaliveService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setSmallIcon(AppIconManager.smallIconRes(this))
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(openAppIntent)
@@ -184,10 +185,10 @@ class TerminalKeepaliveService : Service() {
         private const val TAG = "TerminalKeepaliveService"
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL_ID = "terminal_service"
-        const val ACTION_START_SESSION = "com.aicode.action.START_SESSION"
-        const val ACTION_STOP_SESSION = "com.aicode.action.STOP_SESSION"
-        const val ACTION_ENABLE_PERSISTENT = "com.aicode.action.ENABLE_PERSISTENT"
-        const val ACTION_DISABLE_PERSISTENT = "com.aicode.action.DISABLE_PERSISTENT"
+        const val ACTION_START_SESSION = "com.aigo.action.START_SESSION"
+        const val ACTION_STOP_SESSION = "com.aigo.action.STOP_SESSION"
+        const val ACTION_ENABLE_PERSISTENT = "com.aigo.action.ENABLE_PERSISTENT"
+        const val ACTION_DISABLE_PERSISTENT = "com.aigo.action.DISABLE_PERSISTENT"
 
         @Volatile
         private var startRequested = false

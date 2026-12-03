@@ -162,7 +162,10 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        const val GITHUB_RELEASES_API = "https://api.github.com/repos/jieapi/aicode/releases"
+        // 更新源指向本 fork（steveneng2020/AiGo），否则会拿到上游 AiCode 的包并提示更新。
+        // 注意：上游包 applicationId 是 com.aicode，与本应用 com.aigo 不同，无法覆盖安装；
+        // 检测到的更新包仍会被 ApkVerifier 的包名自检拦下，不会误装。
+        const val GITHUB_RELEASES_API = "https://api.github.com/repos/steveneng2020/AiGo/releases"
         const val SHA256_PREFIX = "sha256:"
         val SHARED_CLIENT by lazy {
             okhttp3.OkHttpClient.Builder()
