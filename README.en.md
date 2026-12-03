@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="docs/icon.webp" width="112" alt="AiCode" />
-  <h1 align="center">AiCode</h1>
+  <img src="docs/icon.webp" width="112" alt="AiGo" />
+  <h1 align="center">AiGo</h1>
   <p align="center">
     Universal AI Coding Agent for Android · Linux dev environment · Local & remote SSH
     <br />
@@ -8,30 +8,35 @@
   </p>
 </p>
 
+> [!IMPORTANT]
+> **AiGo is an unofficial re-development of AiCode, released under GPL-3.0.**
+>
+> - **This project**: [github.com/steveneng2020/AiGo](https://github.com/steveneng2020/AiGo)
+> - **Upstream**: [jieapi/AiCode](https://github.com/jieapi/AiCode) (this repo is a fork and keeps merging from it)
+> - **License**: [GPL-3.0](LICENSE) (same as upstream; modifications are released under it too)
+> - **Package**: `com.aigo` (differs from upstream's `com.aicode`, so both can coexist on one device)
+>
+> Main differences from upstream: six built-in subagents, six switchable launcher icons, a permission-health self-check page, and a fix for the invalid Fast-mode `service_tier` value. The Java/Kotlin source package names remain `com.aicode` so upstream merges stay tractable (same approach as upstream AiMax).
+
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" /></a>
   <img src="https://img.shields.io/badge/Platform-Android-green.svg" alt="Android Platform" />
-  <a href="https://github.com/jieapi/aicode/releases"><img src="https://img.shields.io/github/v/release/jieapi/aicode?display_name=tag&include_prereleases" alt="Latest Release" /></a>
-  <a href="https://ifdian.net/a/jieapi"><img src="https://img.shields.io/badge/Sponsor-Afdian-946ce6.svg" alt="Sponsor on Afdian" /></a>
-</p>
-
-<p align="center">
-  <a href="https://trendshift.io/repositories/193355?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-193355" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/193355" alt="jieapi%2FAiCode | Trendshift" width="250" height="55"/></a>
+  <a href="https://github.com/steveneng2020/AiGo/releases"><img src="https://img.shields.io/github/v/release/steveneng2020/AiGo?display_name=tag&include_prereleases" alt="Latest Release" /></a>
 </p>
 
 <p align="center">
   <table>
     <tr>
-      <td align="center"><img src="docs/screenshots/home.png" alt="AiCode home - AI chat interface with code generation and Markdown rendering" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/git.png" alt="AiCode Git integration - visual commit history and branch management" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/home.png" alt="AiGo home - AI chat interface with code generation and Markdown rendering" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/git.png" alt="AiGo Git integration - visual commit history and branch management" width="270"/></td>
     </tr>
     <tr>
       <td align="center">Home · AI Chat</td>
       <td align="center">Git · Commit History</td>
     </tr>
     <tr>
-      <td align="center"><img src="docs/screenshots/container.png" alt="AiCode container settings - container image management" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/models.png" alt="AiCode model list - multi-provider model management" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/container.png" alt="AiGo container settings - container image management" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/models.png" alt="AiGo model list - multi-provider model management" width="270"/></td>
     </tr>
     <tr>
       <td align="center">Container · Image Manager</td>
@@ -44,9 +49,9 @@
 
 ## Overview
 
-AiCode is a universal AI coding agent that runs on Android, packing a full Linux development environment into your phone: it bundles an Alpine Linux container and terminal, and the AI agent can read and write files, run shell commands and run build tools, so writing, debugging and building all happen on-device. A remote SSH server can also serve as the execution backend, turning your phone into a mobile workstation for remote projects.
+AiGo is a universal AI coding agent that runs on Android, packing a full Linux development environment into your phone: it bundles an Alpine Linux container and terminal, and the AI agent can read and write files, run shell commands and run build tools, so writing, debugging and building all happen on-device. A remote SSH server can also serve as the execution backend, turning your phone into a mobile workstation for remote projects.
 
-There is nothing to set up beforehand: install the app, configure a model under AI Vendors, and you can start coding — no computer, no environment to build yourself. AiCode ships no models and locks you into no vendor: it supports the OpenAI / Anthropic / Gemini protocols plus custom providers, with models, keys and endpoints all configured by you.
+There is nothing to set up beforehand: install the app, configure a model under AI Vendors, and you can start coding — no computer, no environment to build yourself. AiGo ships no models and locks you into no vendor: it supports the OpenAI / Anthropic / Gemini protocols plus custom providers, with models, keys and endpoints all configured by you.
 
 ## Sponsors
 
@@ -66,7 +71,7 @@ There is nothing to set up beforehand: install the app, configure a model under 
 
 - **AI Agent** — Built-in tools for file read/write/edit, shell execution, background terminal, code & web search, image recognition, todo lists, and more; streaming output with live Markdown rendering and automatic context compression
 - **Built-in browser** — A multi-tab WebView browser the AI can drive to navigate, click, fill forms and take screenshots to complete web tasks; supports night mode and local file previews
-- **Parallel subagents** — Spawn subagents with their own isolated context to research, review or compare approaches in the background without blocking the current chat; a read-only **Explore** subagent is built in, and you can define your own with a custom model, tool set and prompt
+- **Parallel subagents** — Spawn subagents with their own isolated context to research, review or compare approaches in the background without blocking the current chat; six built-in subagents cover exploration, implementation, debugging, review, verification and UI, each constraining the usual failure modes of that kind of task, and you can define your own with a custom model, tool set and prompt
 - **Three run modes** — BUILD for normal development, PLAN for read-only planning (writes blocked at the tool layer), AUTO to approve everything without prompts — pick the permission scope you trust
 - **Checkpoints & Undo** — Snapshots are recorded before the agent edits code; one-tap rollback of code, chat history, or both
 - **Skills & Auto Memory** — Global/project-level skills and long-term memory let the AI reuse experience and project conventions across sessions
@@ -102,14 +107,26 @@ There is nothing to set up beforehand: install the app, configure a model under 
 | Item | Description |
 |------|-------------|
 | System requirements | Android 8.0+ (API 26), arm64-v8a / x86_64 |
-| Download | [GitHub Releases](https://github.com/jieapi/aicode/releases/latest): pick `armsolo` for real devices, `x86solo` for emulators, `universal` for both |
+| Download | [GitHub Releases](https://github.com/steveneng2020/AiGo/releases/latest): pick `armsolo` for real devices, `x86solo` for emulators, `universal` for both |
 | Quick start | Settings → AI Vendors to add a model → Container & Images to pick local or SSH → new session and chat |
-| Changelog | [Releases](https://github.com/jieapi/aicode/releases) (all versions & notes) |
-| User guide | [Online docs](https://aicode.murk.top): quick start, user manual and advanced guides (same content as the in-app docs) |
+| Changelog | [Releases](https://github.com/steveneng2020/AiGo/releases) (all versions & notes) |
+| User guide | [Online docs](https://aicode.murk.top): quick start, user manual and advanced guides (same content as the in-app docs; upstream site) |
 
-## Support & Sponsor
+## Keeping Up With Upstream
 
-If AiCode is helpful to you, give it a [Star](https://github.com/jieapi/aicode) — it helps more developers discover the project. You can also support ongoing development on **[Afdian](https://ifdian.net/a/jieapi)**.
+This project is a fork of [jieapi/AiCode](https://github.com/jieapi/AiCode) and keeps merging upstream changes:
+
+```bash
+git remote add upstream https://github.com/jieapi/AiCode.git   # once
+git fetch upstream
+git merge upstream/main --no-ff
+```
+
+Never rebase or rewrite history: `versionCode` is derived from `git rev-list --count HEAD`, so rewriting it makes the value go backwards and breaks upgrade detection. When porting features from other forks (e.g. AiMax), copy the content only — their histories share no common ancestor with AiCode and must never be merged.
+
+## Supporting Upstream
+
+If this project is helpful, please star the upstream first: [jieapi/AiCode](https://github.com/jieapi/AiCode). You can also sponsor the upstream author on **[Afdian](https://ifdian.net/a/jieapi)**.
 
 ## Star History
 
@@ -123,10 +140,9 @@ If AiCode is helpful to you, give it a [Star](https://github.com/jieapi/aicode) 
 
 ## Feedback & Contribution
 
-- **QQ group**: join the [AiCode QQ group](https://qm.qq.com/q/ByvqODJdIs) (group number: 1107110698) to share tips and feedback
-- **Bug reports**: open an [Issue](https://github.com/jieapi/aicode/issues) with reproduction steps, device model and OS version
-- **Feature requests**: discuss your ideas in [Issues](https://github.com/jieapi/aicode/issues)
-- **Contributing**: submit a [Pull Request](https://github.com/jieapi/aicode/pulls)
+- **QQ group**: join the upstream [AiCode QQ group](https://qm.qq.com/q/ByvqODJdIs) (group number: 1107110698) to share tips and feedback
+- **Bug reports**: open an [Issue](https://github.com/steveneng2020/AiGo/issues) with reproduction steps, device model and OS version; upstream bugs belong in the [upstream tracker](https://github.com/jieapi/aicode/issues)
+- **Contributing**: fork-specific changes are preferably sent back as a [Pull Request](https://github.com/jieapi/aicode/pulls) to upstream
 
 ## Acknowledgements
 
@@ -136,7 +152,7 @@ If AiCode is helpful to you, give it a [Star](https://github.com/jieapi/aicode) 
 
 ## Disclaimer
 
-AiCode is provided "as is", for learning, research and lawful software development only. Using it for any illegal or infringing purpose is strictly prohibited, including but not limited to unauthorized access to, cracking or reverse engineering of others' software or systems, circumventing technological protection measures, stealing or leaking others' data, or distributing malicious code.
+AiGo is provided "as is", for learning, research and lawful software development only. Using it for any illegal or infringing purpose is strictly prohibited, including but not limited to unauthorized access to, cracking or reverse engineering of others' software or systems, circumventing technological protection measures, stealing or leaking others' data, or distributing malicious code.
 
 You bear all risks and responsibility for your use of this software. The authors and contributors shall not be liable for any loss arising from your use of, or inability to use, this software, nor for any act you perform using it or its consequences.
 

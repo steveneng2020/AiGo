@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="docs/icon.webp" width="112" alt="AiCode" />
-  <h1 align="center">AiCode</h1>
+  <img src="docs/icon.webp" width="112" alt="AiGo" />
+  <h1 align="center">AiGo</h1>
   <p align="center">
     Android 上的通用 AI Coding Agent · Linux 开发环境 · 支持本地与远程 SSH
     <br />
@@ -8,30 +8,35 @@
   </p>
 </p>
 
+> [!IMPORTANT]
+> **AiGo 是 AiCode 的二次开发版（非官方），遵循 GPL-3.0 开源。**
+>
+> - **本项目**：[github.com/steveneng2020/AiGo](https://github.com/steveneng2020/AiGo)
+> - **上游**：[jieapi/AiCode](https://github.com/jieapi/AiCode)（本项目为它的 fork，持续同步上游）
+> - **许可证**：[GPL-3.0](LICENSE)（与上游一致，改动同样开源）
+> - **包名**：`com.aigo`（与上游 `com.aicode` 不同，可同机共存）
+>
+> 与上游相比的主要差异：内置六类子代理、六套可切换图标、权限健康自检、修正 Fast 模式的 `service_tier` 取值。源码包名仍为 `com.aicode`，以保证上游合并可持续（同上游 AiMax 的做法）。
+
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" /></a>
   <img src="https://img.shields.io/badge/Platform-Android-green.svg" alt="Android Platform" />
-  <a href="https://github.com/jieapi/aicode/releases"><img src="https://img.shields.io/github/v/release/jieapi/aicode?display_name=tag&include_prereleases" alt="Latest Release" /></a>
-  <a href="https://ifdian.net/a/jieapi"><img src="https://img.shields.io/badge/Sponsor-%E7%88%B1%E5%8F%91%E7%94%B5-946ce6.svg" alt="爱发电赞助" /></a>
-</p>
-
-<p align="center">
-  <a href="https://trendshift.io/repositories/193355?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-193355" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/193355" alt="jieapi%2FAiCode | Trendshift" width="250" height="55"/></a>
+  <a href="https://github.com/steveneng2020/AiGo/releases"><img src="https://img.shields.io/github/v/release/steveneng2020/AiGo?display_name=tag&include_prereleases" alt="Latest Release" /></a>
 </p>
 
 <p align="center">
   <table>
     <tr>
-      <td align="center"><img src="docs/screenshots/home.png" alt="AiCode 主页 - AI 对话界面，支持代码生成与 Markdown 渲染" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/git.png" alt="AiCode Git 集成 - 可视化提交记录与分支管理" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/home.png" alt="AiGo 主页 - AI 对话界面，支持代码生成与 Markdown 渲染" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/git.png" alt="AiGo Git 集成 - 可视化提交记录与分支管理" width="270"/></td>
     </tr>
     <tr>
       <td align="center">主页 · AI 对话</td>
       <td align="center">Git · 提交历史</td>
     </tr>
     <tr>
-      <td align="center"><img src="docs/screenshots/container.png" alt="AiCode 容器设置 - 容器镜像管理" width="270"/></td>
-      <td align="center"><img src="docs/screenshots/models.png" alt="AiCode 模型列表 - 多供应商模型管理" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/container.png" alt="AiGo 容器设置 - 容器镜像管理" width="270"/></td>
+      <td align="center"><img src="docs/screenshots/models.png" alt="AiGo 模型列表 - 多供应商模型管理" width="270"/></td>
     </tr>
     <tr>
       <td align="center">容器 · 镜像管理</td>
@@ -44,9 +49,9 @@
 
 ## 简介
 
-AiCode 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linux 开发环境装进手机：内置 Alpine Linux 容器与终端，AI Agent 能读写文件、执行 Shell 命令、运行构建工具，写代码、调试到构建都在手机本地完成；也可改用远程 SSH 服务器作为执行后端，把手机变成远程项目的移动工作站。
+AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linux 开发环境装进手机：内置 Alpine Linux 容器与终端，AI Agent 能读写文件、执行 Shell 命令、运行构建工具，写代码、调试到构建都在手机本地完成；也可改用远程 SSH 服务器作为执行后端，把手机变成远程项目的移动工作站。
 
-上手无需任何准备：装上 App、在「AI 供应商」配好模型即可直接开发，不用电脑，也不用自己搭建环境。AiCode 不内置模型、不绑定供应商，支持 OpenAI / Anthropic / Gemini 三类协议与自定义供应商，模型、密钥与端点都由你自行配置。
+上手无需任何准备：装上 App、在「AI 供应商」配好模型即可直接开发，不用电脑，也不用自己搭建环境。AiGo 不内置模型、不绑定供应商，支持 OpenAI / Anthropic / Gemini 三类协议与自定义供应商，模型、密钥与端点都由你自行配置。
 
 ## 赞助商
 
@@ -66,7 +71,7 @@ AiCode 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Li
 
 - **AI Agent** — 内置文件读写与编辑、Shell 执行、后台终端、代码与网页搜索、图片识别、待办清单等工具；流式输出并实时渲染 Markdown，长对话自动压缩上下文
 - **内置浏览器** — 内置多标签 WebView 浏览器，AI 可导航、点击、填表与截图，直接在网页上完成操作；支持夜间模式与本地文件预览
-- **子代理并行** — 主会话可派生独立上下文的子代理在后台并行调研、审查或对比方案，不阻塞当前对话；内置只读的 Explore 子代理，也可自定义模型、工具集与提示词
+- **子代理并行** — 主会话可派生独立上下文的子代理在后台并行调研、审查或对比方案，不阻塞当前对话；内置探索 / 实现 / 排查 / 审查 / 验证 / 界面六类子代理，各自约束该类任务的常见失误，也可自定义模型、工具集与提示词
 - **三种运行模式** — BUILD 正常开发、PLAN 只读规划（工具层拦截写操作）、AUTO 免授权全放行，按信任程度切换 AI 权限
 - **检查点与撤销** — Agent 改代码前自动记录文件快照，对话中可一键回滚代码、对话或两者
 - **技能与自动记忆** — 支持全局/项目级技能（Skills）与长期记忆，AI 可跨会话复用经验与项目约定
@@ -102,14 +107,26 @@ AiCode 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Li
 | 项目 | 说明 |
 |------|------|
 | 系统要求 | Android 8.0+（API 26），arm64-v8a / x86_64 |
-| 下载地址 | [GitHub Releases](https://github.com/jieapi/aicode/releases/latest)：真机选 `armsolo`、模拟器选 `x86solo`、通用选 `universal` 包 |
-| 快速上手 | 「设置 → AI 供应商」配模型 →「容器与镜像」选本地或 SSH → 新建会话开始对话 |
-| 更新记录 | [Releases](https://github.com/jieapi/aicode/releases)（历史版本与更新说明） |
-| 使用指南 | [在线文档](https://aicode.murk.top)：快速上手、使用手册与进阶教程（与 App 内置文档同源） |
+| 下载地址 | [GitHub Releases](https://github.com/steveneng2020/AiGo/releases/latest)：真机选 `armsolo`、模拟器选 `x86solo`、通用选 `universal` 包 |
+| 快速上手 | 「设置 → AI 供应商」配模型 → 「容器与镜像」选本地或 SSH → 新建会话开始对话 |
+| 更新记录 | [Releases](https://github.com/steveneng2020/AiGo/releases)（历史版本与更新说明） |
+| 使用指南 | [在线文档](https://aicode.murk.top)：快速上手、使用手册与进阶教程（与 App 内置文档同源，沿用上游站点） |
 
-## 支持与赞助
+## 与上游同步
 
-如果 AiCode 对你有帮助，欢迎 [Star](https://github.com/jieapi/aicode) 支持，让更多开发者看到这个项目；也可以通过 **[爱发电](https://ifdian.net/a/jieapi)** 赞助项目持续维护。
+本项目是 [jieapi/AiCode](https://github.com/jieapi/AiCode) 的 fork，会持续合并上游改动。自建与发版时：
+
+```bash
+git remote add upstream https://github.com/jieapi/AiCode.git   # 首次
+git fetch upstream
+git merge upstream/main --no-ff
+```
+
+不要 rebase、不要改写历史：`versionCode` 由 `git rev-list --count HEAD` 推导，重写历史会让它回退，升级判定失效。从其它 fork（如 AiMax）移植功能时只能「抄内容」，不能 merge 其提交——那些仓库的历史与 AiCode 没有共同祖先。
+
+## 支持上游
+
+如果这个项目对你有帮助，请优先给上游点 Star：[jieapi/AiCode](https://github.com/jieapi/AiCode)；也可以通过 **[爱发电](https://ifdian.net/a/jieapi)** 赞助上游作者。
 
 ## Star History
 
@@ -123,10 +140,9 @@ AiCode 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Li
 
 ## 反馈与贡献
 
-- **交流群**：加入 [AiCode QQ 交流群](https://qm.qq.com/q/ByvqODJdIs)（群号：1107110698），交流使用心得、反馈问题
-- **Bug 反馈**：到 [Issues](https://github.com/jieapi/aicode/issues) 提交，附上复现步骤、设备型号与系统版本，便于定位
-- **功能建议**：想加新功能或改进，欢迎先在 [Issues](https://github.com/jieapi/aicode/issues) 讨论
-- **贡献代码**：欢迎提交 [Pull Request](https://github.com/jieapi/aicode/pulls)
+- **交流群**：加入上游 [AiCode QQ 交流群](https://qm.qq.com/q/ByvqODJdIs)（群号：1107110698），交流使用心得、反馈问题
+- **Bug 反馈**：到 [Issues](https://github.com/steveneng2020/AiGo/issues) 提交，附上复现步骤、设备型号与系统版本，便于定位；上游本身的 bug 请提交到 [上游 Issues](https://github.com/jieapi/aicode/issues)
+- **贡献代码**：本 fork 的改动优先以 [Pull Request](https://github.com/jieapi/aicode/pulls) 形式回流上游；上游接受的改动由上游维护
 
 ## 致谢
 
@@ -136,7 +152,7 @@ AiCode 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Li
 
 ## 免责声明
 
-AiCode 按「现状」提供，仅供学习、研究与合法的软件开发用途。严禁将本软件用于任何违法或侵权用途，包括但不限于未经授权入侵、破解、逆向工程他人软件或系统，绕过技术保护措施，窃取或泄露他人数据，传播恶意代码等侵害他人合法权益的行为。
+AiGo 按「现状」提供，仅供学习、研究与合法的软件开发用途。严禁将本软件用于任何违法或侵权用途，包括但不限于未经授权入侵、破解、逆向工程他人软件或系统，绕过技术保护措施，窃取或泄露他人数据，传播恶意代码等侵害他人合法权益的行为。
 
 使用者应自行承担使用本软件的全部风险与责任；对于使用者因使用或无法使用本软件而产生的任何损失，以及其利用本软件实施的任何行为及后果，作者与贡献者均不承担任何责任。
 

@@ -368,7 +368,8 @@ class AIEditorApp : Application(), Configuration.Provider {
         appScope.launch {
             ContainerInstaller.extractScripts(this@AIEditorApp)
         }
-        // 启动即释放内置子代理定义（Explore）到 ~/.aicode/agents/；已存在不覆盖，用户改过或删掉都不会被升级拉回。
+        // 启动即释放内置子代理定义（Explore / Coder / Debugger / Reviewer / Tester / UI）到 ~/.aicode/agents/；
+        // 已存在不覆盖，用户改过、改名或删掉都不会被升级拉回。
         appScope.launch {
             ContainerInstaller.extractAgents(this@AIEditorApp)
         }
@@ -684,7 +685,7 @@ class AIEditorApp : Application(), Configuration.Provider {
     }
 
     /**
-     * 释放内置子代理定义（Explore）与面板示例脚本到远程 `~/.aicode/agents`、`~/.aicode/scripts`。
+     * 释放内置子代理定义（见 assets/agents/ 下六个 .md）与面板示例脚本到远程 `~/.aicode/agents`、`~/.aicode/scripts`。
      * 远程模式下全局 agents/scripts 以远端为准，内置默认需在远端存在才能开箱即用；仅补齐缺失、不覆盖用户修改。
      */
     private suspend fun releaseBuiltinAssetsToRemote() {
