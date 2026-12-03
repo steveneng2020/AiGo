@@ -130,6 +130,9 @@ def upstream_items(text: str):
             if section == "上游同步":
                 item = ITEM_ANY.match(line)
                 if item:
+                    # 只取加粗短语本身（标题），不含冒号后的说明正文。
+                    # 取整行会把正文里顺带提到的提交号也当成「来源」去校验，
+                    # 于是正文一提到别的仓库的哈希就误报——那不是声明的来源。
                     yield header.group(1), item.group(1)
 
 
@@ -174,8 +177,16 @@ def main() -> int:
     version = latest_header.group(1)
     base = args.base or previous_release_tag(version)
     if base is None:
-        print(f"[FAIL] 无法找到 {version} 之前的正式 release tag，拒绝猜测实现基线")
-        return 1
+        # 首个版本没有「前一版本」可比对：此时「这条改动是否真的新增」无从 diff，
+        # 因为一切相对上一版都是新增。仍做能做的两项——上游来源标注与条目格式，
+        # 只是跳过「自研条目必须有实现标识符 + 该标识符确实出现在 diff 里」这一段。
+        problems = validate_upstream(text)
+        if problems:
+            for p in problems:
+                print(f"[FAIL] {p}")
+            return 1
+        print(f"[PASS] {version} 为首个版本，无前置基线；已完成上游来源标注与格式校验")
+        return 0
     if git("rev-parse", "--verify", "-q", f"{base}^{{commit}}").returncode:
         print(f"[FAIL] 基线 tag 不存在：{base}")
         return 1
