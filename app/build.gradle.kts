@@ -55,6 +55,20 @@ fun gitVersionName(): String = try {
     "1.7.0-dev"
 }
 
+/**
+ * 发版时由 CI 用 -PversionNameOverride=v1.2.3 显式指定 versionName。
+ *
+ * 为什么必须有：release tag 是 release job 在**构建之后**才创建的，
+ * 构建阶段仓库里没有该 tag，git describe 只能返回裸 hash，
+ * gitVersionName() 就落到 dev 分支，产出 1.7.0-dev+<hash> 这种版本号。
+ * 后果是正式包的 versionName 小于 tag（1.0.0-rc1 < 1.7.0-dev 的比较看似相反，
+ * 实际是 dev 后缀让它参与更新比较时行为不可预期），
+ * 用户装上后检查更新会误报有新版本，点安装又因 versionCode 相同被拒。
+ *
+ * 本地构建不传该参数，仍然走 git describe，不影响日常开发。
+ */
+val versionNameOverride: String? = (findProperty("versionNameOverride") as String?)?.takeIf { it.isNotBlank() }
+
 // versionCode 从 git 提交数自动生成：随每次提交单调递增，无需手动维护，
 // 杜绝"升 versionName 忘升 versionCode"导致升级判定失效。
 // 工作目录用 rootProject.projectDir（仓库根），无 git 环境（如下载 zip 构建）时 fallback 到 1。
@@ -120,7 +134,8 @@ android {
         // 代价：不能上 Google Play。
         targetSdk = 28
         versionCode = gitCommitCount()
-        versionName = gitVersionName()
+        // 发版走 CI 传入的 tag，本地走 git describe
+        versionName = versionNameOverride ?: gitVersionName()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
