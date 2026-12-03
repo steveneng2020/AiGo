@@ -1,30 +1,80 @@
 name: Android Release
 
-# 打 Tag（如 v1.0.0）时触发：构建三个签名 Release APK
-#   - universal : arm64-v8a + x86_64，含 arm + x86 两套容器镜像（通用，体积最大）
-#   - armsolo    : 仅 arm64-v8a，仅含 arm 镜像（真机首选，体积约为 universal 的一半）
-#   - x86solo    : 仅 x86_64，仅含 x86 镜像（x86 模拟器/Chromebook，体积约为 universal 的一半）
-# 创建 GitHub Release 并把三个 APK 作为资产发布。
+# 构建三个签名 Release APK 并创建 GitHub Release：
+#   - arm64      : 仅 arm64-v8a（真机首选）
+#   - x86_64     : 仅 x86_64（模拟器 / Chromebook）
+#   - universal  : 两个架构都含（不确定时用，体积最大）
+#
+# ## 触发方式：为什么主路径是手动触发
+#
+# 本仓库是 jieapi/AiCode 的 fork。GitHub 对 fork 仓库的 push（含 tag push）
+# **不会**启动 workflow —— 这是平台行为，无法用仓库设置绕过（除非脱离 fork 网络，
+# 那会破坏与上游的血缘关系）。
+#
+# 所以 tag 由 CI 自己创建，人只需要填一个版本号：
+#   Actions → Android Release → Run workflow → release_tag = v1.0.0-rc1
+#
+# push tag 的触发器保留着，便于将来脱离 fork 或上游接受合并后直接用。
+#
+# ## 为什么拆成 verify / build(matrix) / release 三个 job
+#
+# 三个 flavor 的 Java/Kotlin 字节码完全相同，差异只在 assets 与 jniLibs。
+# 串行 `assembleRelease` 会把同一份 5000+ 个类编三遍。
+# 拆成 matrix 后三个 flavor 在独立 runner 并行，墙钟取决于最慢的那个。
+#
+# job 依赖：verify ──► build (matrix × 3) ──► release
+#   verify: 门禁 + 版本单调校验 + 单测（与 flavor 无关，做一次）
+#   build : 只编一个 flavor + 重命名 + 上传 artifact
+#   release: 汇总三个 artifact，建 tag 与 Release，正文取 CHANGELOG.md
 on:
+  # 单一发版入口，避免 tag push 与 dispatch 双触发同一版本。
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '要发布的版本 tag，如 v1.0.0-rc1（须与 CHANGELOG.md 的版本标题一致）'
+        required: true
+        type: string
+      prerelease:
+        description: '标记为预发布（RC/测试版）'
+        required: false
+        type: boolean
+        default: false
+      replace_existing:
+        description: '替换同名 Release 与 tag（仅明确要求时启用）'
+        required: false
+        type: boolean
+        default: false
+      flavors:
+        description: '要构建的架构：all=三包全出 / arm64=只出真机包 / x86_64=只出模拟器包'
+        required: false
+        type: choice
+        options:
+          - all
+          - arm64
+          - x86_64
+        default: all
   push:
     tags:
       - 'v*'
-  # 允许在 Actions 页面手动触发，便于验证构建链路。
-  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.release_tag }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build & Release
+  # ── 1. 前置校验：与 flavor 无关的检查只做一次 ──
+  verify:
+    name: Verify
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # 创建 Release 与上传资产需要写权限
+      contents: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           # versionCode 由 build.gradle.kts 的 gitCommitCount() 取 git rev-list --count HEAD，
-          # 浅克隆（默认 depth=1）会得到 1，必须拉完整历史，否则 Release APK 版本号错乱。
+          # 浅克隆（默认 depth=1）会得到 1，必须拉完整历史，否则版本号错乱。
           fetch-depth: 0
 
       - name: Set up JDK 17
@@ -36,61 +86,198 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          # 复用 Gradle 构建缓存，加速后续构建。
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          # 发版只在 tag ref 上跑，而 GitHub 缓存按 ref 隔离：
+          # tag 作用域写入的条目除同 tag 重跑外永远无人读取。
+          # 缓存由 ci.yml（push main）播种，这里只读。
+          cache-read-only: true
 
-      # 打印当前 Tag，Tag 驱动直接生成 versionName。
-      # 仅打 tag 触发时校验；workflow_dispatch（手动，无 tag）跳过。
-      - name: Display release tag info
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Resolve release tag
+        id: tag
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+          RELEASE_GITHUB_REF: ${{ github.ref }}
         run: |
-          set -e
-          tag_ver="${GITHUB_REF_NAME#v}"            # 1.7.0 / 1.7.0-rc1 / ...
-          echo "tag version (without v) = $tag_ver"
-          echo "✓ tag 将直接驱动应用 versionName ($tag_ver)"
+          set -euo pipefail
+          tag="${RELEASE_TAG_INPUT:-}"
+          if [[ -z "$tag" && "$RELEASE_GITHUB_REF" == refs/tags/* ]]; then
+            tag="${RELEASE_GITHUB_REF#refs/tags/}"
+          fi
+          if [[ -z "$tag" ]]; then
+            echo "::error::未提供 release_tag。手动触发时必须填写，如 v1.0.0-rc1"
+            exit 1
+          fi
+          [[ "$tag" != v* ]] && tag="v${tag}"
+          # 允许 SemVer 预发布后缀（rc1 / beta.2 / dev.3），不允许日期段——
+          # 日期由 CHANGELOG 承载，写进 tag 会污染 versionName 比较。
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::tag 格式不合法：$tag（应形如 v1.0.0 或 v1.0.0-rc1）"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release tag = $tag"
 
-      # 校验 versionCode 单调递增：versionCode = git commit count，rebase/squash 改写历史
-      # 可能让 commit count 变小，导致新版本 versionCode < 旧版本、升级判定失效。
-      # 取按提交时间倒序最近的非当前 tag，算其 commit count，要求当前 HEAD 不小于上个 Release。
-      # 允许相等：rc 转正式版时常在同一提交上打 tag，versionCode 相等是正常的。
-      # 仅打 tag 触发时校验；workflow_dispatch（手动，无 tag）跳过。
       - name: Verify versionCode monotonic
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          set -e
+          set -euo pipefail
           cur_vc=$(git rev-list --count HEAD)
-          prev_tag=$(git tag --sort=-creatordate | grep -vE "^${GITHUB_REF_NAME}$" | head -1)
+          tag="${{ steps.tag.outputs.tag }}"
+          if ! refs=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}"); then
+            echo "::error::无法查询远端 tag；拒绝在状态未知时继续发版"
+            exit 1
+          fi
+          replace="${{ inputs.replace_existing }}"
+          if [[ -n "$refs" && "$replace" != "true" ]]; then
+            echo "::error::tag $tag 已存在；如需替换，必须明确启用 replace_existing"
+            exit 1
+          fi
+          if [[ -z "$refs" && "$replace" == "true" ]]; then
+            echo "::error::replace_existing=true 但 tag $tag 不存在；拒绝以替换模式创建新版本"
+            exit 1
+          fi
+
+          prev_tag=$(git tag --list 'v*' --sort=-version:refname | grep -Fxv "$tag" | python3 scripts/select_previous_release_tag.py "$tag" || true)
           if [[ -z "$prev_tag" ]]; then
-            echo "无历史 tag，跳过 versionCode 单调校验（首次发版）"
+            # 首个版本没有历史 tag：没有基线可比较，放行并说明。
+            echo "无低于 $tag 的 Release tag，判定为首个发版，跳过 versionCode 单调校验"
             echo "当前 versionCode(commit count) = $cur_vc"
             exit 0
           fi
           prev_vc=$(git rev-list --count "$prev_tag")
           echo "上个 Release($prev_tag) versionCode = $prev_vc"
-          echo "当前(${GITHUB_REF_NAME}) versionCode     = $cur_vc"
+          echo "当前($tag) versionCode = $cur_vc"
           if [[ "$cur_vc" -lt "$prev_vc" ]]; then
-            echo "::error::versionCode 回退: 当前 $cur_vc < 上个 Release($prev_tag) $prev_vc。通常因 rebase/squash 改写历史使 commit count 变小。请确保新版本在旧 tag 之上线性推进。"
+            echo "::error::versionCode 回退: 当前 $cur_vc < 上个 Release($prev_tag) $prev_vc。通常因 rebase/squash 改写历史使 commit count 变小。"
             exit 1
           fi
           echo "✓ versionCode 单调递增: $prev_vc -> $cur_vc"
 
+      - name: Fetch upstream provenance history
+        run: |
+          # check_changelog_claims 要核验「上游同步」条目的来源 commit 是否属于 upstream/main。
+          git remote add upstream https://github.com/jieapi/AiCode.git || true
+          git fetch upstream main
+
+      - name: Install gate dependencies
+        run: sh scripts/install-gate-deps.sh
+
+      - name: Run unified fail-closed quality gate
+        run: |
+          set -euo pipefail
+          PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --ci --tree HEAD
+          # CHANGELOG 必须能为本版本解析出正文与发布日期，否则 Release 会空着。
+          PYTHONPATH=.venv-gate/lib python3 scripts/parse-changelog.py --date-for "${{ steps.tag.outputs.tag }}" >/dev/null
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      # Robolectric 在测试运行时自己下载 android-all-instrumented jar（约 106MB），
+      # 落在 ~/.m2 —— 不在 setup-gradle 的缓存范围内（它只缓存 Gradle User Home），
+      # 所以每次 CI 都要现场下载。缓存命中很快，未命中时必须先下载：
+      # 直接在测试里拉会因网络抖动失败（MavenArtifactFetcher IOException），
+      # 表现为 MigrationTest classMethod FAILED、整条发版流水线变红。
+      - name: Cache Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            robolectric-${{ runner.os }}-
+
+      # 单测只跑 universal debug：单测逻辑与 flavor 无关，跑多个变体是重复编译。
+      - name: Run unit tests
+        run: ./gradlew :app:testUniversalDebugUnitTest --stacktrace
+
+  # ── 2. 构建：按选择的架构并行 ──
+  # 用 prepare 生成 matrix 而不是静态 include：job 级的 if 不能引用 matrix.*
+  # （报 Unrecognized named-value: 'matrix'），静态 matrix 无法按输入跳过 flavor。
+  prepare:
+    name: Prepare matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - name: Build matrix
+        id: m
+        run: |
+          set -euo pipefail
+          sel="${{ inputs.flavors }}"
+          [[ -z "$sel" ]] && sel="all"
+          universal='{"flavor":"universal","gradle":"assembleUniversalRelease","apk":"app-universal-release.apk","abi":"universal"}'
+          armsolo='{"flavor":"armsolo","gradle":"assembleArmsoloRelease","apk":"app-armsolo-release.apk","abi":"arm64"}'
+          x86solo='{"flavor":"x86solo","gradle":"assembleX86soloRelease","apk":"app-x86solo-release.apk","abi":"x86_64"}'
+          case "$sel" in
+            arm64)  list="[$armsolo]" ;;
+            x86_64) list="[$x86solo]" ;;
+            *)      list="[$universal,$armsolo,$x86solo]" ;;
+          esac
+          echo "matrix={\"include\":$list}" >> "$GITHUB_OUTPUT"
+          echo "flavors: $sel -> $list"
+
+  build:
+    name: Build ${{ matrix.flavor }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Resolve release tag
+        id: tag
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+          RELEASE_GITHUB_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          tag="${RELEASE_TAG_INPUT:-}"
+          if [[ -z "$tag" && "$RELEASE_GITHUB_REF" == refs/tags/* ]]; then
+            tag="${RELEASE_GITHUB_REF#refs/tags/}"
+          fi
+          [[ "$tag" != v* ]] && tag="v${tag}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::invalid release tag"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Restore release keystore
         env:
-          # keystore 文件以 base64 存入 Secret，避免二进制文件被破坏。
-          # 还原到 app/aicode.jks，与 build.gradle.kts 期望的位置一致。
-          KEYSTORE_BASE64: ${{ secrets.AICODE_KEYSTORE_BASE64 }}
+          # keystore 文件以 base64 存入 Secret，避免二进制被破坏。
+          # 还原到 app/aigo.jks，与 build.gradle.kts 期望的位置一致。
+          KEYSTORE_BASE64: ${{ secrets.AIGO_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > app/aicode.jks
-          echo "keystore restored ($(stat -c%s app/aicode.jks) bytes)"
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::缺少 Secret AIGO_KEYSTORE_BASE64，无法出签名包。见 docs/RELEASE.md"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > app/aigo.jks
+          echo "keystore restored ($(stat -c%s app/aigo.jks) bytes)"
 
       - name: Generate keystore.properties
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.AICODE_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.AICODE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.AICODE_KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.AIGO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.AIGO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.AIGO_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           cat > app/keystore.properties <<EOF
-          storeFile=aicode.jks
+          storeFile=aigo.jks
           storePassword=$KEYSTORE_PASSWORD
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASSWORD
@@ -100,70 +287,159 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
-      # 迁移版本号对账（发版前最后一道闸）：编号连续、SCHEMA_VERSION 一致、
-      # 已发布迁移未被篡改/复用。tag 是迁移版本号的分界线，发版前必须通过。
-      - name: Check migration versions
-        run: python3 scripts/check_migrations.py
-
-      # 发版质量门禁：跑单元测试，失败即中止，避免发出回归包。
-      # 只跑 universal debug 变体：单测逻辑与 flavor 无关，跑全 flavor 6 变体是重复编译。
-      - name: Run unit tests
-        run: ./gradlew :app:testUniversalDebugUnitTest
-
-      # 一次性构建全部 flavor 的 release APK（universal/armsolo/x86solo）
-      # --stacktrace：构建失败时输出完整调用栈，便于在 CI 定位 OOM/内存类根因。
-      - name: Build all flavor Release APKs
-        run: ./gradlew assembleRelease --stacktrace
-
-      # 给三个 APK 重命名为「包名-架构-版本」格式，架构用真实 ABI 名便于用户识别：
-      #   aicode-arm64-v1.0.0-rc1.apk      (armsolo)
-      #   aicode-x86_64-v1.0.0-rc1.apk     (x86solo)
-      #   aicode-universal-v1.0.0-rc1.apk  (universal，含两套镜像)
-      - name: Rename APKs by flavor
+      # 只编这一个 flavor。三个 job 并行，各自跑自己的 KSP + Kotlin + R8。
+      #
+      # 必须显式传 versionNameOverride：
+      # tag 是 release job 在构建**之后**才创建的，构建时仓库里没有该 tag，
+      # git describe 只能返回裸 hash，gitVersionName() 落到 dev 分支，
+      # 正式包的 versionName 于是变成 1.0.0-dev+<hash>，比 tag 的 1.0.0 小。
+      # 后果：用户装上后检查更新永远提示有新版本（1.0.0 > 1.0.0-dev），
+      # 点安装又因 versionCode 相同被拒，形成死循环误报。
+      - name: Build ${{ matrix.flavor }} Release APK
         run: |
-          mkdir -p dist
-          ver="${GITHUB_REF_NAME:-manual}"   # tag 如 v1.0.0-rc1；手动触发时为 manual-N
-          declare -A abi=( [armsolo]=arm64 [x86solo]=x86_64 [universal]=universal )
-          for f in universal armsolo x86solo; do
-            src="app/build/outputs/apk/$f/release/app-$f-release.apk"
-            if [[ -f "$src" ]]; then
-              out="dist/aicode-${abi[$f]}-${ver}.apk"
-              cp "$src" "$out"
-              echo "packaged $out"
-            else
-              echo "::warning::missing $src"
-            fi
-          done
+          set -euo pipefail
+          VERSION="${{ steps.tag.outputs.tag }}"
+          VERSION="${VERSION#v}"
+          echo "versionNameOverride=$VERSION"
+          ./gradlew :app:${{ matrix.gradle }} --stacktrace \
+            -PversionNameOverride="$VERSION"
 
-          # 保留 R8 混淆映射（mapping.txt）到 dist/，随 Release 一起发布，供崩溃堆栈反混淆。
-          # 三个 flavor 共享同一份字节码与混淆结果，取 universal 一份即可；
-          # gzip 压缩后只有几 MB（原始约 90MB），retrace/Android Studio 解析前 gunzip 一下。
-          # 命名沿用 aicode-<abi>-<ver> 约定，看到崩溃报告里的版本号即可取对应 mapping。
-          # AGP 8.x 的 mapping 输出目录是 variant 驼峰名（flavor + BuildType），
-          # 即 outputs/mapping/universalRelease/，不是 outputs/mapping/universal/release/。
-          if [[ -f "app/build/outputs/mapping/universalRelease/mapping.txt" ]]; then
-            gzip -c "app/build/outputs/mapping/universalRelease/mapping.txt" > "dist/aicode-universal-${ver}-mapping.txt.gz"
-            echo "packaged aicode-universal-${ver}-mapping.txt.gz"
-          else
-            echo "::warning::missing mapping.txt（R8 混淆映射）"
+      # 重命名：AiGo-<abi>-<versionName>-vc<versionCode>-<日期>.apk
+      # 版本取自 APK 自身（aapt2 dump badging），不依赖 tag 命名习惯。
+      - name: Rename APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          SRC="app/build/outputs/apk/${{ matrix.flavor }}/release/${{ matrix.apk }}"
+          [[ -f "$SRC" ]] || { echo "::error::missing $SRC"; exit 1; }
+
+          VERSION_NAME=$("$AAPT2" dump badging "$SRC" | head -1 | grep -o "versionName='[^']*'" | cut -d"'" -f2)
+          echo "versionName from APK: $VERSION_NAME"
+
+          # 资产日期是首次发布日期，唯一来源为 CHANGELOG 对应版本标题。
+          # 不用 UTC runner 当前日期，避免跨日和同版本重发时文件名日期漂移。
+          RELEASE_DATE=$(PYTHONPATH=.venv-gate/lib python3 scripts/parse-changelog.py --date-for "${{ steps.tag.outputs.tag }}")
+          BUILD_DATE=${RELEASE_DATE//-/}
+          [[ "$BUILD_DATE" =~ ^[0-9]{8}$ ]] || { echo "::error::invalid release date: $RELEASE_DATE"; exit 1; }
+          echo "release/build date: $BUILD_DATE"
+
+          # 资产名带 -vc<versionCode>：update check 在限流时会退回 releases.atom，
+          # 那条通道拿不到 Release 正文里的版本码注释，只能靠文件名识别
+          # 「同版本号重发但内容不同」的修复版。
+          VC=$(git rev-list --count HEAD)
+          out="dist/AiGo-${{ matrix.abi }}-${VERSION_NAME}-vc${VC}-${BUILD_DATE}.apk"
+          cp "$SRC" "$out"
+          echo "packaged $out"
+
+          # artifact 上传/下载之间中文文件名会被替换成 '-'，
+          # 因此 artifact 内统一用 ASCII 名，真实文件名记在 MANIFEST 里。
+          ascii="AiGo-${{ matrix.abi }}-${VERSION_NAME}.apk"
+          cp "$SRC" "dist/$ascii"
+          real_encoded=$(printf '%s' "$(basename "$out")" | python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))')
+          printf '%s\t%s\n' "$ascii" "$real_encoded" > "dist/MANIFEST.txt"
+          # 若 out 与 ascii 同名（不含 vc/日期段时），不能删——那会把唯一一份删掉。
+          [[ "$out" != "dist/$ascii" ]] && rm -f "$out" || true
+
+          # universal 单独产一份 R8 映射（三个 flavor 字节码相同，取一份即可）
+          if [[ "${{ matrix.flavor }}" == "universal" ]]; then
+            MAPPING="app/build/outputs/mapping/universalRelease/mapping.txt"
+            if [[ -f "$MAPPING" ]]; then
+              gzip -c "$MAPPING" > "dist/AiGo-universal-${VERSION_NAME}-mapping.txt.gz"
+              enc=$(printf '%s' "AiGo-universal-${VERSION_NAME}-mapping.txt.gz" | python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))')
+              printf '%s\t%s\n' "AiGo-universal-${VERSION_NAME}-mapping.txt.gz" "$enc" >> "dist/MANIFEST.txt"
+            else
+              echo "::warning::missing mapping.txt（R8 混淆映射）"
+            fi
           fi
           ls -lh dist/
 
-      - name: Determine release name
-        id: release
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.flavor }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # ── 3. 汇总发布 ──
+  # release 等 verify 与 build 都成功才发版：单测失败时不发布，
+  # 但构建已并行跑完，正常路径上省掉了串行等待。
+  release:
+    name: Release
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python deps for changelog parsing
+        run: sh scripts/install-gate-deps.sh
+
+      # 三个 build job 的产物下载到 dist-tmp/<artifact 名>/ 子目录。
+      # 不能开 merge-multiple：三个 artifact 各带一份 MANIFEST.txt，
+      # 合并到同一目录会互相覆盖，只剩最后一份。
+      - name: Download all APK artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          path: dist-tmp
+          merge-multiple: false
+
+      - name: Collect assets
         run: |
-          # 手动触发（无 tag）时用 run id 作为临时名，避免破坏 tag 发布。
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=manual-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          mkdir -p dist
+          while IFS=$'\t' read -r ascii encoded; do
+            [[ -z "$ascii" || -z "$encoded" ]] && continue
+            real=$(printf '%s' "$encoded" | python3 -c 'import sys,urllib.parse; print(urllib.parse.unquote(sys.stdin.read()))')
+            src=$(find dist-tmp -type f -name "$ascii" | head -1)
+            if [[ -n "$src" ]]; then
+              cp "$src" "dist/$real"
+              echo "restored: $real"
+            else
+              echo "::warning::未找到 $ascii"
+            fi
+          done < <(find dist-tmp -name 'MANIFEST.txt' -exec cat {} \; | sort -u)
+          ls -lh dist/
+          count=$(ls dist/*.apk 2>/dev/null | wc -l)
+          sel="${{ inputs.flavors }}"
+          [[ -z "$sel" ]] && sel="all"
+          if [[ "$sel" == "all" ]]; then expect=3; else expect=1; fi
+          if [[ "$count" -ne "$expect" ]]; then
+            echo "::error::期望 $expect 个 APK（flavors=$sel），实际 $count 个"
+            exit 1
           fi
+          echo "✓ 收集到 $count 个 APK"
+
+      - name: Resolve release tag
+        id: tag
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+          RELEASE_GITHUB_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          tag="${RELEASE_TAG_INPUT:-}"
+          if [[ -z "$tag" && "$RELEASE_GITHUB_REF" == refs/tags/* ]]; then
+            tag="${RELEASE_GITHUB_REF#refs/tags/}"
+          fi
+          [[ "$tag" != v* ]] && tag="v${tag}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || { echo "::error::invalid release tag"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Determine prerelease flag
         id: prerelease
         run: |
-          tag="${{ steps.release.outputs.tag }}"
-          if [[ "$tag" =~ -(rc|dev|beta|alpha)([.0-9]*)?$ ]]; then
+          tag="${{ steps.tag.outputs.tag }}"
+          if [[ "${{ inputs.prerelease }}" == "true" ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "手动标记为 pre-release"
+          elif [[ "$tag" =~ -(rc|dev|beta|alpha)([.0-9]*)?$ ]]; then
             echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
             echo "检测到预发布后缀，标记为 pre-release"
           else
@@ -171,62 +447,72 @@ jobs:
             echo "正式版，不标记 pre-release"
           fi
 
-      # GitHub 的 generate_release_notes 只列 merged PR，直接 push 的 commit 不会出现。
-      # 本仓库在 main 上直接 commit，不走 PR 流程，所以手动用 git log 生成 changelog。
-      - name: Generate changelog from git log
+      # Release 正文从仓库根的 CHANGELOG.md 读取，人工撰写、面向用户。
+      # 此前用 git log 生成：只有提交标题、混入 CI 改动、顺序与用户关心的重要性无关。
+      - name: Read release notes from CHANGELOG.md
         id: changelog
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          cur_tag="${GITHUB_REF_NAME}"
-          # 正式版（vX.Y.Z 无后缀）从上一个正式版起算，包含整个发布周期（含全部 RC）的提交，
-          # 保证应用内检测更新能看到完整日志；RC/预发布从最近创建的 tag 起算（增量）。
-          if [[ "$cur_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            prev_tag=$(git tag --sort=-creatordate | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+$" | grep -vE "^${cur_tag}$" | head -1)
-            echo "正式版：从上一个正式版 ${prev_tag:-无} 起算 changelog（含全部 RC 提交）"
-          else
-            prev_tag=$(git tag --sort=-creatordate | grep -vE "^${cur_tag}$" | head -1)
-            echo "预发布：从最近 tag ${prev_tag:-无} 起算 changelog"
+          set -euo pipefail
+          tag="${{ steps.tag.outputs.tag }}"
+          if [[ ! -f CHANGELOG.md ]]; then
+            echo "::error::CHANGELOG.md 不存在，Release 正文无法生成"
+            exit 1
           fi
-          if [[ -z "$prev_tag" ]]; then
-            echo "无历史 tag，列出最近 30 条提交"
-            log=$(git log --oneline --no-decorate -30)
-          else
-            echo "生成 ${prev_tag}..${cur_tag} 的 changelog"
-            log=$(git log --oneline --no-decorate "${prev_tag}..HEAD")
+          export PYTHONPATH=.venv-gate/lib
+          notes=$(python3 scripts/parse-changelog.py --markdown-for "$tag")
+          release_date=$(python3 scripts/parse-changelog.py --date-for "$tag")
+          echo "date=$release_date" >> "$GITHUB_OUTPUT"
+          if [[ -z "$notes" ]]; then
+            echo "::error::CHANGELOG.md 中没有 $tag 的条目，拒绝用其他版本说明代替"
+            exit 1
           fi
-          # 转义为 GitHub Actions 输出（多行用 EOF 分隔符）
+
+          # 把 versionCode 写进正文的 HTML 注释，供应用内更新检查读取。
+          # 为什么需要：checkForUpdate 只比 versionName，同版本号重发（只改内容不升号）
+          # 会被判为「已是最新」，装了旧包的用户永远收不到通知——真实区别在 versionCode。
+          # 为什么用注释：GitHub 渲染 Markdown 时注释不显示，但 API 返回的 body 原样保留。
+          version_code=$(git rev-list --count HEAD)
+          notes=$(printf '<!-- aigo-versionCode:%s -->\n%s' "$version_code" "$notes")
+          echo "release body versionCode = $version_code"
+
           delimiter="EOF_$(date +%s)"
           echo "body<<${delimiter}" >> "$GITHUB_OUTPUT"
-          echo "## What's Changed" >> "$GITHUB_OUTPUT"
-          echo "" >> "$GITHUB_OUTPUT"
-          if [[ -z "$log" ]]; then
-            echo "- 无新增提交（与上次发布同一提交）" >> "$GITHUB_OUTPUT"
-          else
-            echo "$log" | while IFS= read -r line; do
-              # 提取 commit hash 和 message，格式化为列表项
-              sha=$(echo "$line" | cut -d' ' -f1)
-              msg=$(echo "$line" | cut -d' ' -f2-)
-              echo "- ${msg} (${sha})" >> "$GITHUB_OUTPUT"
-            done
-          fi
-          echo "" >> "$GITHUB_OUTPUT"
-          echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${prev_tag}...${cur_tag}" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$notes" >> "$GITHUB_OUTPUT"
           echo "${delimiter}" >> "$GITHUB_OUTPUT"
+
+      - name: Remove existing release and tag for explicit replacement
+        if: ${{ inputs.replace_existing }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/$REPOSITORY"
+          headers=(-H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28')
+          release_id=$(curl --fail-with-body -sS "${headers[@]}" "$api/releases/tags/$RELEASE_TAG" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          echo "Deleting old Release id=$release_id tag=$RELEASE_TAG"
+          curl --fail-with-body -sS -X DELETE "${headers[@]}" "$api/releases/$release_id" >/dev/null
+          encoded_tag=$(python3 -c 'import os,urllib.parse; print(urllib.parse.quote(os.environ["RELEASE_TAG"], safe=""))')
+          curl --fail-with-body -sS -X DELETE "${headers[@]}" "$api/git/refs/tags/$encoded_tag" >/dev/null
+          echo "Old Release and tag deleted; replacement assets will be created from $GITHUB_SHA"
 
       - name: Create GitHub Release & Upload assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.release.outputs.tag }}
-          name: Release ${{ steps.release.outputs.tag }}
+          tag_name: ${{ steps.tag.outputs.tag }}
+          # CI 自己创建 tag（指向本次构建的 commit）：fork 仓库的 tag push 不触发
+          # workflow，所以 tag 由这里创建，本地不需要预先打 tag。
+          target_commitish: ${{ github.sha }}
+          # 即使意外重跑也绝不覆盖已有同名资产。
+          overwrite_files: false
+          name: AiGo ${{ steps.tag.outputs.tag }} — ${{ steps.changelog.outputs.date }}
           body: ${{ steps.changelog.outputs.body }}
           prerelease: ${{ steps.prerelease.outputs.is_prerelease }}
-          # 产物名约定 aicode-<abi>-<版本>.apk（见 Rename 步骤），故 glob 把 ABI 段放 aicode- 紧后、版本段用 * 兜底。
-          # 不要写成 aicode-*-<abi>.apk——那会把 abi 误放末段，与 aicode-<abi>-<ver> 永远匹配不上（rc3 翻车原因）。
           files: |
-            dist/aicode-universal-*.apk
-            dist/aicode-arm64-*.apk
-            dist/aicode-x86_64-*.apk
-            # R8 映射与 APK 同版本发布，反混淆崩溃报告的凭据（gzip 压缩，体积小）
-            dist/aicode-universal-*mapping.txt.gz
+            dist/AiGo-universal-*.apk
+            dist/AiGo-arm64-*.apk
+            dist/AiGo-x86_64-*.apk
+            dist/AiGo-universal-*mapping*.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

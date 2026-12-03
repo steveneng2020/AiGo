@@ -1,0 +1,282 @@
+# 发版流程
+
+本文是本仓库的发版 SOP。**它是唯一权威来源**，CLAUDE.md 里只留摘要与指向这里的链接。
+
+## 一、版本号：唯一来源是 Git
+
+`app/build.gradle.kts` 从 git 推导，不要手改：
+
+| 字段 | 来源 | 规则 |
+| --- | --- | --- |
+| `versionName` | `git describe --tags` | 当前 commit 有 tag → 去掉 `v` 前缀（`v1.0.0-rc1` → `1.0.0-rc1`）；领先 tag N 个提交 → `1.0.0-rc1-dev.N+g<hash>`；无 tag → `1.7.0-dev+<hash>` |
+| `versionCode` | `git rev-list --count HEAD` | 每次提交 +1，单调递增 |
+
+推论：
+
+- **提交数就是 versionCode**。任何改写历史（rebase / squash / force push）都会让它变小，导致新包装不上旧包。
+- **CI 不能浅克隆**。`actions/checkout` 必须 `fetch-depth: 0`，否则 `rev-list --count` 得到 1。
+- 同一 commit 上打 rc 与正式 tag，versionCode 相等，这是允许的。
+
+### 日期不进 tag
+
+写进 tag 的预发布段会参与 SemVer 比较，`1.0.0-rc1@2026.12.4` 这种格式还会让 `git describe` 与比较器都要特殊处理。**日期由 `CHANGELOG.md` 的版本标题承载**，资产名与 Release 标题从那里读：
+
+```
+tag          v1.0.0-rc1
+versionName  1.0.0-rc1
+CHANGELOG    ## v1.0.0-rc1 — 2026-12-04
+资产名        AiGo-arm64-1.0.0-rc1-vc1391-20261204.apk
+Release 标题  AiGo v1.0.0-rc1 — 2026-12-04
+```
+
+### 本仓库的 tag 从头开始
+
+上游 AiCode 的 tag（`v1.14.0-rc5` 等）指向的是上游历史，会让 `git describe` 返回 `1.14.0-rc5-14-g<hash>` 这种与本文档版本体系不符的值。**本项目的 tag 从 `v1.0.0-rc1` 重新起算**，首次发版前清掉本地从上游继承的 tag：
+
+```bash
+git tag | xargs -r git tag -d      # 只删本地 tag，不影响 fork 血缘
+```
+
+删 tag 不影响 fork 关系：fork 是仓库层面的链接（GitHub 维护 `fork` / `parent` 元数据），tag 只是指向提交的指针。
+
+## 二、首次发版的一次性准备
+
+### 1. 生成自己的 keystore
+
+**必须自己生成，不要用上游的**——签名不同，包无法覆盖安装，这也是安全底线。
+
+```bash
+cd app
+keytool -genkeypair -v \
+  -keystore aigo.jks \
+  -alias aigo \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -storepass '<你的口令>' -keypass '<你的口令>' \
+  -dname "CN=AiGo, OU=AiGo, O=AiGo, L=, ST=, C=CN"
+```
+
+`*.jks` 已在 `.gitignore` 里，不会误提交。**务必备份到仓库之外**（丢了只能换包名或让用户卸载重装）。
+
+核验生成结果：
+
+```bash
+keytool -list -v -keystore app/aigo.jks -storepass '<你的口令>' | grep -E "Alias|Valid|Signature algorithm"
+```
+
+### 2. 配置 GitHub Secrets
+
+仓库 `Settings → Secrets and variables → Actions → New repository secret`，添加 4 个：
+
+| Secret | 值 |
+| --- | --- |
+| `AIGO_KEYSTORE_BASE64` | `base64 -w 0 app/aigo.jks` 的输出（**单行，不能带换行**） |
+| `AIGO_KEYSTORE_PASSWORD` | keystore 口令 |
+| `AIGO_KEY_ALIAS` | `aigo` |
+| `AIGO_KEY_PASSWORD` | key 口令 |
+
+生成 base64：
+
+```bash
+base64 -w 0 app/aigo.jks > /tmp/aigo-ks.b64
+wc -c /tmp/aigo-ks.b64    # 确认是单行
+# 复制内容粘贴到 Secret，注意不要带换行
+```
+
+workflow 会把 base64 还原到 `app/aigo.jks` 并生成 `app/keystore.properties`，与 `build.gradle.kts` 期望一致。
+
+若 Secret 名称沿用上游（`AICODE_*`），改 workflow 里的四个引用即可；本仓库已统一为 `AIGO_*`。
+
+### 3. 无用的 workflow 建议禁用
+
+上游自带的以下 workflow 对本 fork 无意义（**不要删文件**，删了会与上游冲突，在 Actions 页面逐个 **Disable**）：
+
+| workflow | 处理 | 原因 |
+| --- | --- | --- |
+| `ci.yml` | 保留 | push 到 main 时编译 + 门禁 |
+| `beta.yml` | 保留 | 每次 push 产出可测包 |
+| `android-release.yml` | 保留 | 发版主路径 |
+| `docs-deploy.yml` | 禁用 | 部署上游 VitePress 文档站到 Pages |
+| `sync-gitcode.yml` | 禁用 | 同步到 GitCode 镜像 |
+| `sync-container-images.yml` | 禁用 | 每日抓容器镜像清单写 data 分支 |
+| `sync-models.yml` | 禁用 | 每日同步模型清单 |
+
+禁用副作用：`app/src/main/assets/container-images.json` 不再自动刷新。需要更新时手动跑：
+
+```bash
+python3 scripts/sync-container-images.py --out app/src/main/assets/container-images.json
+```
+
+## 三、日常发版
+
+### 为什么要手动触发而不是 push tag
+
+**本仓库是 fork。GitHub 对 fork 仓库的 push（含 tag push）事件不启动 workflow**，这是平台行为，无法用仓库设置绕过（除非脱离 fork 网络，那会破坏与上游的血缘）。
+
+所以发版主路径是 `workflow_dispatch` 手动触发，**由 CI 自己创建 tag 与 Release**。
+
+### 步骤
+
+```bash
+# 1. 工作区干净、与远端一致
+git status --short
+git fetch origin && git rev-list --left-right --count origin/main...HEAD
+
+# 2. 拉最新 tag（首版之后需要）
+git fetch --tags origin
+
+# 3. 确认没有会污染 versionName 的临时 tag
+git tag --list | grep -E '^(manual|tmp|test)-' && echo "有临时 tag，先删" || echo "无临时 tag"
+
+# 4. 门禁（--compile --tests 是 pre-push 默认档）
+PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --compile --tests
+
+# 5. CHANGELOG 必须已写好本版条目
+PYTHONPATH=.venv-gate/lib python3 scripts/parse-changelog.py --markdown-for v1.0.0-rc1 | head -20
+
+# 6. 推送代码
+git push origin main
+```
+
+### 触发发版
+
+容器内没有 `gh` CLI，用 API：
+
+```bash
+TOKEN=$(printf 'protocol=https\nhost=github.com\n\n' \
+  | /root/.aicode/git-credential-aicode get | sed -n 's/^password=//p')
+
+curl -s -o /dev/null -w "HTTP %{http_code}\n" -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  https://api.github.com/repos/steveneng2020/AiGo/actions/workflows/android-release.yml/dispatches \
+  -d '{"ref":"main","inputs":{"release_tag":"v1.0.0-rc1","prerelease":"true","flavors":"all"}}'
+# 期望 HTTP 204
+```
+
+| 输入 | 值 | 说明 |
+| --- | --- | --- |
+| `release_tag` | `v1.0.0-rc1` | 须与 `CHANGELOG.md` 的版本标题**完全一致**（CI 会校验） |
+| `prerelease` | `true` | RC 用 true；正式版 false（带 `-rc1` 后缀时也会自动判定） |
+| `flavors` | `all` | 三包全出；只出真机包用 `arm64` |
+| `replace_existing` | `false` | 重发同版本时才设 true |
+
+### 流水线结构
+
+```
+verify ──► build (matrix × 3) ──► release
+```
+
+| job | 内容 |
+| --- | --- |
+| `verify` | versionCode 单调校验、门禁全套、单元测试 |
+| `build` | matrix 并行三个 flavor：`armsolo` / `x86solo` / `universal` |
+| `release` | 汇总三个 artifact，建 tag 与 Release，正文从 `CHANGELOG.md` 读取 |
+
+**`verify` 里的门禁与单测是硬门槛。** 任一项失败，三个 APK 都建好了也出不了 Release。
+
+### 产物
+
+| 产物 | 内容 | 适用 |
+| --- | --- | --- |
+| `AiGo-arm64-<ver>-vc<N>-<date>.apk` | 仅 arm64-v8a | 绝大多数真机 |
+| `AiGo-x86_64-<ver>-vc<N>-<date>.apk` | 仅 x86_64 | 模拟器 / Chromebook |
+| `AiGo-universal-<ver>-vc<N>-<date>.apk` | 两套镜像 | 不确定架构时用，体积最大 |
+| `AiGo-universal-<ver>-mapping.txt.gz` | R8 混淆映射 | 排查崩溃栈 |
+
+## 四、发版后归档
+
+下载 arm64 包到 `~/workspace/build-output/`，并按 `check_pushed_apk.py` 期望的名字保存：
+
+```
+AiGo-arm64-v8a-<版本>-release-<摘要>-<日期>.apk
+```
+
+核验（不要相信命令行参数，直接读 APK）：
+
+```bash
+$ANDROID_HOME/build-tools/35.0.0/aapt2 dump badging <apk> | head -1     # versionCode / versionName
+$ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs <apk>   # 应为 CN=AiGo
+```
+
+按 Release 真实发布时间回填 mtime，否则文件管理器按时间排序会乱：
+
+```bash
+touch -d "2026-12-04 12:00:00" "AiGo-arm64-v8a-1.0.0-rc1-release-....apk"
+```
+
+## 五、发版前必查
+
+| 项 | 检查方式 |
+| --- | --- |
+| versionCode 是否递增 | `git rev-list --count HEAD`，与上个 tag 的提交数比较 |
+| applicationId 仍是 `com.aigo` | `rg -n 'applicationId' app/build.gradle.kts` |
+| 迁移编号连续且未篡改已发布迁移 | `python3 scripts/check_migrations.py` |
+| 中英 strings 都有新文案 | 新增 `R.string.xxx` 时搜两份 `strings.xml` |
+| 更新检查地址指向本仓库 | `rg -n 'jieapi/AiCode' app/src/main/java/com/aicode/feature/settings/data/remote/UpdateCheckService.kt` 应只出现在注释里 |
+| CHANGELOG 有本版条目且条目带实现标识符 | `run_quality_gate.py` 的 `changelog claims` 项 |
+| NOTICE 修改声明已更新 | 新增显著改动时补一条 |
+
+## 六、常见失败
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `versionCode 回退` | 历史被改写（rebase/squash） | 不要改写历史；在旧 tag 之上重新线性推进 |
+| release 变 unsigned | 4 个 Secret 缺任一个 | 补齐 Secrets |
+| `Keystore was tampered with` | base64 带换行或口令错 | 重新生成 base64（`-w 0`），核对口令 |
+| 构建 OOM | runner 内存不足 | `gradle.properties` 已按 16 GB runner 调优，别调低 |
+| `Verify` job 红在单元测试 | 改行为漏改测试断言 | 本地先跑 `run_quality_gate.py --tests`；改断言而非删测试 |
+| `Verify` job 红在 `changelog claims` | 自研条目没写在 diff 里能找到的实现标识符 | 给条目加 `（类名或函数名）`，或删掉没做的条目 |
+| `versionName` 变成 `1.0.0-rc1-dev.N+<hash>` | 构建时仓库里没有该 tag（tag 由 CI 后建） | 正常现象，`build` job 已显式传 `-PversionNameOverride`，检查是否被删 |
+| `Release` job 报 tag 或 Release 已存在 | 重发时忘了启用替换 | 用 `replace_existing=true` 重新触发 |
+| Actions 未触发 | workflow 被禁用 / fork 的 tag push 不触发 | Actions 页面确认启用；用 `workflow_dispatch` |
+
+## 七、重发同版本
+
+**只改 `CHANGELOG.md` 不够**——那只改仓库文件，已发布的 Release 页面不会自动更新。
+
+```bash
+# 1. 先推代码（改动必须先上去，否则重发的包还是旧的）
+git push origin main
+
+# 2. 用 replace_existing=true 重新触发 workflow（release job 会先删旧 Release 与 tag）
+```
+
+CI 的 `Remove existing release and tag for explicit replacement` 步骤会处理删除，**不要手动删 tag 再 push**——`pre-push` 钩子会阻止删除发布 tag。
+
+**删之前确认**：代码已推送、门禁通过、单测过了。中途失败会留下「tag 存在但无 Release」的半成品，再跑一次替换流程即可。
+
+## 八、签名长期管理
+
+- keystore 与口令离线备份至少一份（丢了只能换包名或让用户卸载重装）。
+- 不要提交 keystore 到任何仓库，也不要贴进 AI 对话。
+- 换机器后把 `app/aigo.jks` 放回原位即可本地出正式包。
+
+## 九、包名变更的历史包袱
+
+`v1.0.0-rc1` 把 applicationId 从 `com.aicode` 改成了 `com.aigo`，因此：
+
+- **不能覆盖安装上游 AiCode**，用户需先卸载旧版。
+- 卸载会清掉本地数据（会话、供应商配置、已下载的容器镜像）。
+- 若将来再用别的包名，同样需要在 CHANGELOG 的「优化」类里明确写出来，并考虑加数据迁移。
+
+## 十、门禁清单（与本仓库的对应关系）
+
+`scripts/run_quality_gate.py` 是统一入口，检查项：
+
+| 检查 | 脚本 | 何时会红 |
+| --- | --- | --- |
+| 敏感文件与密钥泄露 | `check_secrets.py` | 提交了 `*.jks` / `.env` / 私钥 / token |
+| 版本日期合法且倒序 | `check_changelog_date.py` | 日期格式错、未来日期、版本顺序乱 |
+| CHANGELOG 就绪 | `check_changelog_ready.py` | 最新版本不是今天/昨天、没有合规条目 |
+| 条目声明与上游来源 | `check_changelog_claims.py` | 自研条目缺实现标识符、来源 commit 不属于 upstream |
+| 资产名与日期 | `check_release_metadata.py` | 归档 APK 名与 CHANGELOG 日期不一致 |
+| 重复机制 | `check_duplicate_mechanism.py` | 新写的机制与既有能力重复（首版无基线时跳过） |
+| 数据库迁移 | `check_migrations.py` | 编号不连续、SCHEMA_VERSION 不一致、改了已发布迁移 |
+| 插件契约 | `check_plugin_contracts.py` | 宿主方法表 / 页面桥 / 清单 schema 三处不同步 |
+| 文档交叉引用 | `check_doc_xref.py` | CLAUDE.md 用了 `N.M` 编号但「见 3.5」指向不存在的条目 |
+| README 双语一致 | `check_readme_parity.py` | 中英章节数量不一致、英文缺 CHANGELOG 链接 |
+| workflow YAML | `check_workflows.py` | YAML 语法错、同 job 内 step id 重复 |
+| CHANGELOG 可解析 | `parse-changelog.py` | 解析不出本版本（发版必红） |
+
+未移植的三项及原因见 `scripts/run_quality_gate.py` 文件头注释。

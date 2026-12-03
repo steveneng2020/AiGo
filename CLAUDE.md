@@ -22,10 +22,13 @@
 
 | 用途 | 命令 |
 | --- | --- |
-| 冒烟编译（日常默认） | `./gradlew :app:assembleUniversalDebug` |
-| 推送前单测 | `./gradlew :app:testUniversalDebugUnitTest` |
-| 推送前迁移对账 | `python3 scripts/check_migrations.py`（或 `./gradlew checkMigrations`） |
-| 发版构建 APK / AAB | `./gradlew assembleRelease` / `./gradlew bundleRelease` |
+| 一次性：启用钩子与门禁依赖 | `sh scripts/install-hooks.sh` |
+| 静态门禁全套（快） | `PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py` |
+| 完整门禁（静态 + 编译 + 单测） | `PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --compile --tests` |
+| 冒烟编译（单独跑） | `./gradlew :app:compileUniversalDebugKotlin` |
+| 单测（单独跑） | `./gradlew :app:testUniversalDebugUnitTest` |
+| 插件契约对账（三项） | `python3 scripts/check_plugin_contracts.py` |
+| 发版构建 APK | `./gradlew assembleArmsoloRelease`（CI 会分 flavor 并行） |
 
 - **插件 SDK / 示例 / 页面资源改动**：`npm --prefix plugins run typecheck:plugins`；改宿主 `PluginRuntimeManager` 的 `host.*` 分支时必跑 `npm --prefix plugins run check:host-methods`（对账 `plugins/sdk/types/host.d.ts` 的 `HostMethodMap`，漏改直接报错）；改 `PluginWebBridge` / `PluginOverlayBridge` 的 `dispatch` 分支或 `app/src/main/assets/plugin-ui/aicode.js` 时必跑 `npm --prefix plugins run check:page-bridge`（两边方法名必须一一对应，否则运行期 `METHOD_UNKNOWN`）；改 `plugin.json` 字段或 `PluginManifestParser` 时必跑 `npm --prefix plugins run check:manifests`（按 `plugins/schema/plugin.schema.json` 校验仓库内全部清单）；改 `plugins/samples` 的 TS 或页面源码后跑 `npm --prefix plugins run build:plugins` 验证构建（`dist/` 与 `pages/` 是生成产物，不提交）；改插件 API 后必须同步改 `plugins/sdk`（`src/index.ts`、`types/aicode.d.ts`、`types/aicode-vue.d.ts`、`types/host.d.ts`），需要发布时再跑 `npm --prefix plugins run build:sdk`；改 `app/src/main/assets/plugin-ui/aicode.js` 后跑 `node scripts/test-plugin-sdk.cjs`。纯文档 / Markdown 跳过。
 - **别用聚合任务做日常验证**：`assembleDebug` / `assembleRelease` / `test` / `build` 都会跨三个 flavor 全跑，耗时极长。
@@ -150,7 +153,15 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 
 ## 发版
 
-**版本号唯一事实源是 Git Tag / Commit，无需手写。** `versionName` 由 `gitVersionName()` 解析（tag `v1.7.0` → `1.7.0`，非 Tag 提交 → `1.7.0-dev.N+<hash>`）；`versionCode` 由 `gitCommitCount()` 递增。
+**完整流程见 [docs/RELEASE.md](docs/RELEASE.md)**，这里只留必须记住的几条。
+
+**版本号唯一事实源是 Git Tag / Commit，无需手写。** `versionName` 由 `gitVersionName()` 解析（tag `v1.0.0-rc1` → `1.0.0-rc1`，非 Tag 提交 → `1.0.0-rc1-dev.N+<hash>`）；`versionCode` 由 `gitCommitCount()` 递增。
+
+- **本仓库是 fork，tag push 不触发 workflow。** 发版走 `workflow_dispatch` 手动触发，由 CI 自己创建 tag 与 Release。不要在本地打 tag 再 push。
+- **本项目的 tag 从 `v1.0.0-rc1` 重新起算**，与上游 AiCode 的 `v1.x` 无继承关系。
+- **日期不进 tag**：日期由 `CHANGELOG.md` 的版本标题承载，资产名与 Release 标题从那里读。
+- **严禁 rebase / squash / force push**：提交数就是 versionCode，改写历史会让新包装不上旧包。
+- **必须更新 `CHANGELOG.md` 再发版**：Release 正文只从那里读，没有本版条目 CI 直接失败。
 
 ### 是否先发 RC
 
@@ -160,11 +171,28 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 - **可直接发正式**：仅纯文档 / typo / 资源文案（定档 `x.y.Z`）。
 - **看改动面**：仅纯 bug 修复（定档 `x.y.Z`）小改直接正式，触碰启动或容器的仍先发 RC。
 
-### 步骤
+### 步骤摘要
 
-0. **更新内置模型数据（仅打 Tag 前执行）**：`python3 scripts/update-models-dev-assets.py` 从 models.dev 刷新 `app/src/main/assets/api.official.json`（只保留内置 12 个官方 provider、不引入新 provider，现有 provider 下可扩充模型与单价）。**该脚本只在打 Tag 发版前手动执行；日常提交 / 推 main / 其它开发流程一律不跑**。**失败时脚本非零退出且不改快照——直接跳过此步发版，不要重试或手改文件**；成功则把快照改动一并提交到即将打 Tag 的分支。
-1. **在 `main` 最新提交上打 Tag 并推送**：`git tag v1.7.0-rc1 && git push origin v1.7.0-rc1`。**严禁在 `feat/*` / `refactor/*` 上打 Tag 发版**，必须先合入 `main`。
-2. CI 捕获 `v*` Tag 后自动推导版本、构建 APK、发布 Release。
-3. **真机装 RC 包**，至少跑通 AI 对话 + 终端 + 容器启动三条主线。
-4. **有问题**：从该 RC Tag 拉 `hotfix/xxx` 修复（**勿从最新 `main` 或功能分支拉**，否则会把已合入的未发版功能带进修复包）→ 升 rc 序号打 Tag 重发 → 修复合回 `main` 并推送 → 删 hotfix 分支。这是允许在非 `main` 分支打 Tag 的唯一例外。**无问题**：直接打正式 Tag（`v1.7.0`）转正。
-   - 若 hotfix 带数据库迁移：迁移号随 tag 发布即冻结（发布即冻结），合回 `main` 时 `main` 上编号更小的未发布迁移必须后移（见〈数据库与迁移〉合流后移），push 前先跑 `check_migrations.py`，CI 兜底拦截。
+0. **更新内置模型数据（仅发版前执行）**：`python3 scripts/update-models-dev-assets.py`。**失败时脚本非零退出且不改快照——直接跳过此步，不要重试或手改文件**。
+1. **写 CHANGELOG.md**：在文件顶部加 `## vX.Y.Z-rcN — YYYY-MM-DD` 段落，按「新增 / 优化 / 修复 / 上游同步」分类，自研在前按重要度排序，上游同步在最后且每个功能一小条并标注来源 commit。
+2. **跑门禁**：`PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --compile --tests`。
+3. **推 main**：`git push origin main`（pre-push 钩子会自动再跑一遍完整门禁）。
+4. **手动触发发版**：Actions → Android Release → Run workflow，填 `release_tag`（须与 CHANGELOG 标题完全一致）、`prerelease`、`flavors`。
+5. **真机装 RC 包**，至少跑通 AI 对话 + 终端 + 容器启动三条主线。
+6. **有问题**：改完重推 main，用 `replace_existing=true` 重新触发同版本号；**不要手动删 tag**（pre-push 会拦）。**无问题**：打正式 tag 转正（`v1.0.0`）。
+
+## 质量门禁
+
+统一入口：`PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py`。首次克隆后跑一次 `sh scripts/install-hooks.sh` 启用钩子。
+
+| 时机 | 跑什么 | 耗时 |
+| --- | --- | --- |
+| `git commit` | 定向快速检查：敏感文件、迁移对账、CHANGELOG 格式、插件契约 | 秒级 |
+| `git push` | 完整门禁：静态全套 + 冒烟编译 + 单元测试 | 十几分钟 |
+| CI | 同上，且不接受 `--no-verify` | — |
+
+赶时间可 `AIGO_GATE_FAST=1 git push` 只跑静态门禁，CI 会补查。
+
+**改插件宿主或 SDK 必跑 `check_plugin_contracts.py`**：进程侧方法表（`PluginHostApiDispatcher` ↔ `host.d.ts`）、页面桥（`PluginWebBridge` / `PluginOverlayBridge` ↔ 页面 SDK）、清单 schema 三处必须同步，否则运行期抛 `METHOD_UNKNOWN`，且不报编译错。
+
+新增门禁时改 `scripts/run_quality_gate.py` 的 `REQUIRED` 与 `checks` 两处，并在 `docs/RELEASE.md` 第十节的表里补一行。
