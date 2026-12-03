@@ -36,7 +36,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class PermissionHealthProbe @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) {
 
     /** 单项状态。分三档而不是「有/无」，因为有些权限是「部分可用」。 */

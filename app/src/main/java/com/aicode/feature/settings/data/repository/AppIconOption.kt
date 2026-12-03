@@ -26,9 +26,9 @@ import com.aicode.R
 enum class AppIconOption(
     val id: String,
     val aliasSuffix: String,
-    @StringRes val labelRes: Int,
-    @DrawableRes val previewRes: Int,
-    @DrawableRes val smallIconRes: Int
+    @param:StringRes val labelRes: Int,
+    @param:DrawableRes val previewRes: Int,
+    @param:DrawableRes val smallIconRes: Int
 ) {
     KUN_GOLD(
         "kun_gold", ".MainActivityKunGold",
