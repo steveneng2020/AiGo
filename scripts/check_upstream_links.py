@@ -34,6 +34,8 @@ ALLOWLIST = [
     "docs-site/docs/en/privacy.md",
     "docs-site/docs/en/terms.md",
     "CHANGELOG.md",
+    # 本脚本自身：检测规则里必然包含违规字面量，不排除会自我误报
+    "scripts/check_upstream_links.py",
 ]
 
 # 只扫这些后缀（用户可见内容的载体）
@@ -96,7 +98,7 @@ def main() -> int:
             text = rel.read_text(encoding="utf-8", errors="ignore")
         except (OSError, FileNotFoundError):
             continue
-        if "jieapi" not in text and "ifdian.net/a/jieapi" not in text:
+        if "jieapi" not in text:
             continue
         scanned += 1
 
