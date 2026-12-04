@@ -28,6 +28,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowChoreographer
+import org.junit.BeforeClass
+import com.aicode.core.testenv.RobolectricEnvGuard
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, application = android.app.Application::class)
@@ -316,5 +318,15 @@ class PluginOverlayWindowTest {
 
     private fun settle() {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    }
+
+    private companion object {
+        /**
+         * 本容器是 Android PRoot，Robolectric 会因 conscrypt 缺 aarch64 JNI 库失败。
+         * 标准 Linux/CI 上照常执行。
+         */
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
     }
 }

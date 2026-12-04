@@ -47,6 +47,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
+import org.junit.BeforeClass
+import com.aicode.core.testenv.RobolectricEnvGuard
 
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -608,6 +610,14 @@ class FileChangeHubTest {
     }
 
     private companion object {
+        /**
+         * 本容器是 Android PRoot，Robolectric 会因 conscrypt 缺 aarch64 JNI 库失败。
+         * 标准 Linux/CI 上照常执行。
+         */
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+
         const val IN_IGNORED = 0x00008000
         val LOCAL_FILTER = WatchFilter(followGitignore = false)
         const val WORKSPACE = "/srv/workspace/myproj"

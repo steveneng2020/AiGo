@@ -22,6 +22,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.junit.BeforeClass
+import com.aicode.core.testenv.RobolectricEnvGuard
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
@@ -79,5 +81,15 @@ class BrowserWorkspaceTest {
         } finally {
             Dispatchers.resetMain()
         }
+    }
+
+    private companion object {
+        /**
+         * 本容器是 Android PRoot，Robolectric 会因 conscrypt 缺 aarch64 JNI 库失败。
+         * 标准 Linux/CI 上照常执行。
+         */
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
     }
 }

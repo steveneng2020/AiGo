@@ -33,6 +33,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.junit.BeforeClass
+import com.aicode.core.testenv.RobolectricEnvGuard
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -245,5 +247,15 @@ class ChatAnimationsTest {
             recomposer.cancel()
             scope.runCurrent()
         }
+    }
+
+    private companion object {
+        /**
+         * 本容器是 Android PRoot，Robolectric 会因 conscrypt 缺 aarch64 JNI 库失败。
+         * 标准 Linux/CI 上照常执行。
+         */
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
     }
 }

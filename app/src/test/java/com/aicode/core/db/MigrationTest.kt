@@ -9,12 +9,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.aicode.feature.agent.data.local.database.AgentDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Rule
+import com.aicode.core.testenv.RobolectricEnvGuard
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /**
  * Room 官方迁移测试（Robolectric，JVM 上跑真实的 Android SQLite）。
@@ -45,11 +44,7 @@ class MigrationTest {
     companion object {
         @JvmStatic
         @BeforeClass
-        fun guardEnvironment() {
-            val androidContainer = File("/system").exists() ||
-                System.getProperty("java.library.path")?.contains("/data/app") == true
-            assumeTrue("Robolectric 仅支持标准 Linux/CI 环境（当前为 Android PRoot 容器，会 UnsatisfiedLinkError）", !androidContainer)
-        }
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
     }
 
     @Test

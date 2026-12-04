@@ -35,6 +35,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.junit.BeforeClass
+import com.aicode.core.testenv.RobolectricEnvGuard
 
 /**
  * 回退与上下文压缩的交互：回退点之后的压缩被撤销，回退点之前已生效的摘要必须保留，
@@ -273,6 +275,14 @@ class AgentMessageDaoRewindTest {
     }
 
     private companion object {
+        /**
+         * 本容器是 Android PRoot，Robolectric 会因 conscrypt 缺 aarch64 JNI 库失败。
+         * 标准 Linux/CI 上照常执行。
+         */
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+
         const val SESSION = "session"
         const val SUMMARY = "Concise handoff"
         const val LAST_INPUT_TOKENS = 10_400
