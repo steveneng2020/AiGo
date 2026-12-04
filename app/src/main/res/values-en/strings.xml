@@ -2689,4 +2689,22 @@
     <string name="chat_attachment_saved">Saved to gallery</string>
     <string name="chat_attachment_save_failed">Failed to save</string>
     <string name="chat_attachment_missing">Image file no longer exists</string>
+
+    <!-- Root 授权 -->
+    <string name="tool_root_confirmation_reason">Root operates the Android system as uid 0 and requires per-call confirmation. You can enable "Skip confirmation" in Root permission settings.</string>
+
+    <!-- Root 权限设置 -->
+    <string name="settings_root_permission">Root permission</string>
+    <string name="settings_root_status_group">Detection status</string>
+    <string name="settings_root_switch_group">Permission switches</string>
+    <string name="settings_root_probing">Detecting…</string>
+    <string name="settings_root_granted">Root granted (su: %1$s, Android %2$s)</string>
+    <string name="settings_root_reprobe">Re-detect</string>
+    <string name="settings_root_enable">Enable Root permission</string>
+    <string name="settings_root_enable_summary">When off, the Root tool is hidden from the AI; other features are unaffected</string>
+    <string name="settings_root_private_data">Allow access to other apps\' data</string>
+    <string name="settings_root_private_data_summary">When off, commands touching /data/data and similar paths are rejected</string>
+    <string name="settings_root_skip_confirm">Skip per-call confirmation</string>
+    <string name="settings_root_skip_confirm_summary">When off, every root call requires your confirmation</string>
+    <string name="settings_root_warning">With all switches on, the AI can modify system files without confirmation. PLAN mode and catastrophic-command protection always apply and cannot be bypassed.</string>
 </resources>

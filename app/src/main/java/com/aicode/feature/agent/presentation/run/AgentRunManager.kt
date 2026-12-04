@@ -17,6 +17,7 @@ import com.aicode.feature.agent.data.local.dao.AgentMessageDao
 import com.aicode.feature.agent.data.local.dao.ChatSessionDao
 import com.aicode.feature.agent.data.local.dao.LlmCallRecordDao
 import com.aicode.feature.agent.data.local.entity.ChatSessionEntity
+import com.aicode.feature.agent.domain.root.RootSettingsRepository
 import com.aicode.feature.agent.domain.checkpoint.CheckpointManager
 import com.aicode.feature.agent.domain.command.SlashCommandContext
 import com.aicode.feature.agent.domain.command.SlashCommandRegistry
@@ -185,6 +186,7 @@ class AgentRunManager @Inject constructor(
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val pluginObservations: PluginObservationEvents,
     private val workspaceRepository: WorkspaceRepository,
+    private val rootSettings: RootSettingsRepository,
     @ApplicationContext private val context: Context
 ) {
 
@@ -1636,7 +1638,7 @@ class AgentRunManager @Inject constructor(
             session?.takeIf { it.parentId != null }?.subagentType?.let { agentDefinitionRepository.findIncludingDisabled(it) }
         }
 
-    private fun toolsForRoomSession(definition: AgentDefinition?, isSub: Boolean, goalActive: Boolean) =
+    private suspend fun toolsForRoomSession(definition: AgentDefinition?, isSub: Boolean, goalActive: Boolean) =
         toolRegistry.getAvailableTools().let { all ->
             when {
                 definition != null -> {
@@ -1645,8 +1647,16 @@ class AgentRunManager @Inject constructor(
                 }
                 isSub -> all.filterNot { it.name == AgentDefinition.NESTED_TOOL }
                 else -> all.filterNot { it.name == AgentDefinition.PARENT_MESSAGE_TOOL }
-            }.filterNot { it.name == if (goalActive) "planMode" else "goalStatus" }
+            }
+                .filterNot { it.name == if (goalActive) "planMode" else "goalStatus" }
+                // Root 总开关关闭时不把工具交给模型：AI 看不到它，自然不会去调，
+                // 比让模型调用后再报 "ROOT_DISABLED" 体验好得多（后者会浪费一轮上下文）。
+                .filterNot { it.name == ROOT_TOOL_NAME && !rootEnabledAtTurn() }
         }
+
+    /** 读取 Root 总开关；失败按关闭处理（不能因为读设置失败就放开 root）。 */
+    private suspend fun rootEnabledAtTurn(): Boolean =
+        runCatching { rootSettings.isEnabled() }.getOrDefault(false)
 
     fun executeAgentRequestStream(
         request: String,
@@ -2684,6 +2694,9 @@ class AgentRunManager @Inject constructor(
 
     private companion object {
         const val TAG = "AgentRunManager"
+
+        /** Root 工具名，与 RootTool.name 保持一致。 */
+        const val ROOT_TOOL_NAME = "Root"
         const val AGENT_COMPLETE_CHANNEL = "agent_complete"
         const val AGENT_COMPLETE_NOTIFICATION_ID = 100
         const val MAX_SUBAGENT_CARDS = 50

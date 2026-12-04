@@ -3,6 +3,7 @@ package com.aicode.feature.agent.domain.permission
 import android.content.Context
 import com.aicode.R
 import com.aicode.feature.agent.domain.model.AgentMode
+import com.aicode.feature.agent.domain.root.RootSettingsRepository
 import com.aicode.feature.agent.domain.tool.AgentTool
 import com.aicode.feature.agent.domain.tool.ToolCapability
 import com.aicode.feature.settings.data.repository.ToolSafetySettingsRepository
@@ -16,6 +17,7 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,12 +42,16 @@ class ToolPermissionPolicyEngineTest {
         }
     }
 
-    private fun engine(vararg rules: PermissionRule, safetyDisabled: Boolean = false): ToolPermissionPolicyEngine {
+    private fun engine(
+        vararg rules: PermissionRule,
+        safetyDisabled: Boolean = false,
+        skipConfirm: Boolean = false
+    ): ToolPermissionPolicyEngine {
         val repo = mockk<PermissionRulesRepository>(relaxed = true)
         coEvery { repo.loadEffectiveForCurrentProject() } returns rules.toList()
         val safety = mockk<ToolSafetySettingsRepository>(relaxed = true)
         coEvery { safety.isSafetyInterceptionDisabled() } returns safetyDisabled
-        return ToolPermissionPolicyEngine(repo, safety, appContext())
+        return ToolPermissionPolicyEngine(repo, safety, rootSettings(skipConfirm), appContext())
     }
 
     private fun tool(vararg caps: ToolCapability): AgentTool {
@@ -486,6 +492,80 @@ class ToolPermissionPolicyEngineTest {
         assertTrue(r.rememberablePatterns.isEmpty())
     }
 
+    // ── Root：PLAN 恒拒；BUILD/AUTO 由「跳过确认」开关决定 ────────────
+
+    private fun rootCmd(command: String) = mapOf("command" to JsonPrimitive(command))
+
+    @Test
+    fun root_planMode_alwaysDenied() = runTest {
+        // PLAN 是硬约束：即便用户开了跳过确认，也必须拒。
+        val e = engine(skipConfirm = true)
+        val r = e.evaluate(
+            tool(ToolCapability.EXECUTE_COMMANDS), "Root",
+            rootCmd("ls /data/local/tmp"), AgentMode.PLAN
+        )
+        assertEquals(ToolPermissionPolicyEngine.Verdict.DENY, r.verdict)
+    }
+
+    @Test
+    fun root_planMode_deniedEvenForReadOnlyCommand() = runTest {
+        // 只读命令在 PLAN 下同样被拒：root 通道不区分读写，
+        // 允许它就等于允许模型在"只读规划"阶段触碰系统。
+        val e = engine(skipConfirm = true)
+        val r = e.evaluate(
+            tool(ToolCapability.EXECUTE_COMMANDS), "Root",
+            rootCmd("getprop ro.build.version.release"), AgentMode.PLAN
+        )
+        assertEquals(ToolPermissionPolicyEngine.Verdict.DENY, r.verdict)
+    }
+
+    @Test
+    fun root_buildMode_asksByDefault() = runTest {
+        val e = engine(skipConfirm = false)
+        val r = e.evaluate(
+            tool(ToolCapability.EXECUTE_COMMANDS), "Root",
+            rootCmd("ls /data/local/tmp"), AgentMode.BUILD
+        )
+        assertEquals(ToolPermissionPolicyEngine.Verdict.ASK, r.verdict)
+        assertNotNull("应说明可在设置里关掉确认", r.rememberDisabledReason)
+    }
+
+    @Test
+    fun root_autoMode_asksByDefault() = runTest {
+        // AUTO 不无条件放行 root——与 Shizuku 同理，但 root 权限更高。
+        val e = engine(skipConfirm = false)
+        val r = e.evaluate(
+            tool(ToolCapability.EXECUTE_COMMANDS), "Root",
+            rootCmd("ls /data/local/tmp"), AgentMode.AUTO
+        )
+        assertEquals(ToolPermissionPolicyEngine.Verdict.ASK, r.verdict)
+    }
+
+    @Test
+    fun root_autoMode_allowedWhenSkipConfirmEnabled() = runTest {
+        // 用户主动开了「跳过确认」就尊重该选择——这是与 Shizuku 的关键差别。
+        val e = engine(skipConfirm = true)
+        val r = e.evaluate(
+            tool(ToolCapability.EXECUTE_COMMANDS), "Root",
+            rootCmd("ls /data/local/tmp"), AgentMode.AUTO
+        )
+        assertEquals(ToolPermissionPolicyEngine.Verdict.ALLOW, r.verdict)
+    }
+
+    @Test
+    fun root_catastrophicRm_stillBlockedEvenWithSkipConfirm() = runTest {
+        // 灾难性 rm 防护不可被「跳过确认」绕过：这是本方案里唯一的绝对底线。
+        val e = engine(skipConfirm = true)
+        val r = e.evaluate(
+            tool(ToolCapability.EXECUTE_COMMANDS), "Root",
+            rootCmd("rm -rf /"), AgentMode.AUTO
+        )
+        assertNotEquals(
+            "AUTO + 跳过确认 也不能放行 rm -rf /",
+            ToolPermissionPolicyEngine.Verdict.ALLOW, r.verdict
+        )
+    }
+
     @Test
     fun shizuku_denyRuleStillDenies() = runTest {
         val e = engine(PermissionRule("Shizuku", "pm", PermissionDecision.DENY))
@@ -618,7 +698,7 @@ class ToolPermissionPolicyEngineTest {
             PermissionRule("Bash", "git pull")
         )
         coEvery { repo.loadEffectiveForCurrentProject() } returns listOf(PermissionRule("writeFile", "*"))
-        val e = ToolPermissionPolicyEngine(repo, mockk(relaxed = true), appContext())
+        val e = ToolPermissionPolicyEngine(repo, mockk(relaxed = true), rootSettings(), appContext())
         val captured = e.captureProject("/project-a")
 
         val write = e.evaluate(tool(ToolCapability.WRITE_WORKSPACE), "writeFile", emptyMap(), AgentMode.BUILD, captured)
@@ -634,7 +714,7 @@ class ToolPermissionPolicyEngineTest {
     fun explicitProjectRemember_dedupesAndWritesOnlyCapturedProject() = runTest {
         val repo = mockk<PermissionRulesRepository>(relaxed = true)
         val project = mockk<PermissionRulesRepository.ProjectContext>()
-        val e = ToolPermissionPolicyEngine(repo, mockk(relaxed = true), appContext())
+        val e = ToolPermissionPolicyEngine(repo, mockk(relaxed = true), rootSettings(), appContext())
 
         e.remember("Bash", listOf("git pull", "git pull", "ls"), project)
 
@@ -650,12 +730,21 @@ class ToolPermissionPolicyEngineTest {
     fun remember_dedupesAndAddsEach() = runTest {
         val repo = mockk<PermissionRulesRepository>(relaxed = true)
         coEvery { repo.add(any(), any()) } just runs
-        val e = ToolPermissionPolicyEngine(repo, mockk(relaxed = true), appContext())
+        val e = ToolPermissionPolicyEngine(repo, mockk(relaxed = true), rootSettings(), appContext())
 
         e.remember("Bash", listOf("git pull", "git pull", "ls"), PermissionScope.PROJECT)
 
         coVerify(exactly = 2) { repo.add(PermissionScope.PROJECT, any()) }
         coVerify { repo.add(PermissionScope.PROJECT, PermissionRule("Bash", "git pull", PermissionDecision.ALLOW)) }
         coVerify { repo.add(PermissionScope.PROJECT, PermissionRule("Bash", "ls", PermissionDecision.ALLOW)) }
+    }
+
+    /** Root 开关的 mock。默认「跳过确认」为 false，即每次都要确认。 */
+    private fun rootSettings(skipConfirm: Boolean = false): RootSettingsRepository {
+        val repo = mockk<RootSettingsRepository>(relaxed = true)
+        coEvery { repo.isSkipConfirm() } returns skipConfirm
+        coEvery { repo.isEnabled() } returns true
+        coEvery { repo.isPrivateDataAllowed() } returns false
+        return repo
     }
 }

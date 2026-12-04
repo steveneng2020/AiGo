@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
+import com.aicode.feature.agent.domain.root.RootManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,13 +31,16 @@ import javax.inject.Singleton
  * 不照搬同类实现把所有系统权限都列出来——列了但本应用不用，
  * 用户会以为「不授权会少功能」，那是误导。每一项都对应真实功能。
  *
- * 移植自上游 AiMax 的同名实现，按其「只列真实用到的权限」原则裁掉了两项
- * 本项目没有的能力：无障碍服务（本项目未实现 AccessibilityService 与手机控制）
- * 与修改系统设置（未声明 WRITE_SETTINGS，也无写入 Settings.System 的路径）。
+ * 移植自上游 AiMax 的同名实现，按其「只列真实用到的权限」原则裁掉了
+ * 修改系统设置（未声明 WRITE_SETTINGS，也无写入 Settings.System 的路径）。
+ *
+ * 无障碍服务这项原先也被裁掉（当时本项目没有 AccessibilityService），
+ * 现在加回来了：它是后台虚拟屏操作其他应用的前提，没有它虚拟屏只是个空屏。
  */
 @Singleton
 class PermissionHealthProbe @Inject constructor(
     @param:ApplicationContext private val context: Context,
+    private val rootManager: RootManager,
 ) {
 
     /** 单项状态。分三档而不是「有/无」，因为有些权限是「部分可用」。 */
@@ -58,6 +62,12 @@ class PermissionHealthProbe @Inject constructor(
         APK_INSTALL,
         STORAGE,
         NOTIFICATION,
+
+        /** 跳到本应用自己的 Root 权限设置页（不是系统设置——系统里没有这个开关）。 */
+        ROOT,
+
+        /** 跳到系统无障碍服务列表。 */
+        ACCESSIBILITY,
     }
 
     data class Item(
@@ -68,9 +78,99 @@ class PermissionHealthProbe @Inject constructor(
         val action: Action,
     )
 
-    fun probeAll(): List<Item> = listOf(
-        battery(), overlay(), storage(), notification(), apkInstall(),
+    /**
+     * 探测全部项。
+     *
+     * suspend 是因为 Root 项要真的执行一次 `su -c id` 才算准：只看文件是否存在
+     * 无法区分「有 su 但被拒」和「已授权」。
+     */
+    suspend fun probeAll(): List<Item> = listOf(
+        root(), accessibility(), battery(), overlay(), storage(), notification(), apkInstall(),
     )
+
+    /**
+     * Root 授权。
+     *
+     * 三档对应 [RootManager.Availability] 的三种结果，**不能用「有/无」两档**：
+     * 设备根本没 root 时不该显示成「未授予」——那不是用户拒绝，是他做不到，
+     * 显示成红色警告会让人反复去系统设置里找开关。
+     */
+    private suspend fun root(): Item {
+        val availability = runCatching { rootManager.probe() }.getOrNull()
+        return when (availability) {
+            is RootManager.Availability.Granted -> Item(
+                key = "root",
+                title = "Root 授权",
+                description = "已获得 uid 0，AI 可读写系统目录、操作其他应用数据" +
+                    (availability.androidVersion?.let { "（Android $it）" } ?: ""),
+                state = State.READY,
+                action = Action.ROOT,
+            )
+
+            is RootManager.Availability.Denied -> Item(
+                key = "root",
+                title = "Root 授权",
+                description = "su 存在但未授权。${availability.reason}",
+                state = State.MISSING,
+                action = Action.ROOT,
+            )
+
+            is RootManager.Availability.NotRooted -> Item(
+                key = "root",
+                title = "Root 授权",
+                description = "设备未 root，Root 相关功能不可用。${availability.reason}",
+                // 用 ATTENTION 而不是 MISSING：这不是用户漏授的权限，
+                // 是设备条件不满足。红色「未授予」会误导用户去反复找开关。
+                state = State.ATTENTION,
+                action = Action.ROOT,
+            )
+
+            null -> Item(
+                key = "root",
+                title = "Root 授权",
+                description = "探测失败，可点开重新检测",
+                state = State.ATTENTION,
+                action = Action.ROOT,
+            )
+        }
+    }
+
+    /**
+     * 无障碍服务。
+     *
+     * 后台虚拟屏能创建出来，但里面没有操作能力——点击、滑动、读节点树都靠无障碍。
+     * 没有它虚拟屏只是个空屏，所以这项要列出来。
+     */
+    private fun accessibility(): Item {
+        val enabled = isAccessibilityServiceEnabled()
+        return Item(
+            key = "accessibility",
+            title = "无障碍服务",
+            description = if (enabled) {
+                "已开启，AI 可在后台虚拟屏中点击、滑动与读取界面"
+            } else {
+                "未开启。后台虚拟屏无法操作其他应用，只能显示画面"
+            },
+            state = if (enabled) State.READY else State.MISSING,
+            action = Action.ACCESSIBILITY,
+        )
+    }
+
+    /**
+     * 读系统设置判断无障碍服务是否启用。
+     *
+     * 用 `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` 而不是
+     * `AccessibilityManager.getEnabledAccessibilityServiceList`：
+     * 后者在部分 ROM 上对本应用看不到的服务返回不全。
+     * 值形如 `pkg/cls:pkg2/cls2`，按包名前缀判断即可。
+     */
+    private fun isAccessibilityServiceEnabled(): Boolean = runCatching {
+        val raw = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ).orEmpty()
+        raw.split(':').any { it.startsWith(context.packageName + "/") }
+    }.getOrDefault(false)
 
     private fun battery(): Item {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager

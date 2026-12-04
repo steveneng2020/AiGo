@@ -105,6 +105,13 @@ class PermissionHealthViewModel @Inject constructor(
                 // 这里返回 null 表示「无系统页可跳」，由调用方决定弹框。
                 PermissionHealthProbe.Action.STORAGE -> null
 
+                // Root 与无障碍都没有直达的系统页：
+                // Root 权限是 root 管理器（Magisk/KernelSU）给的，系统设置里没有这个开关；
+                // 无障碍虽有系统页，但各家 ROM 的 Action 名不统一，跳过去经常失败。
+                // 两者都返回 null，由 UI 层决定去本应用自己的设置页。
+                PermissionHealthProbe.Action.ROOT -> null
+                PermissionHealthProbe.Action.ACCESSIBILITY -> null
+
                 PermissionHealthProbe.Action.NOTIFICATION ->
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

@@ -307,11 +307,22 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="Root 权限分级",
-        status="未移植",
-        detail="按路径与操作维度授权 root 命令，含策略引擎与审批流",
-        source="root/ 目录 9 文件 + 迁移 64",
+        status="部分移植",
+        detail=(
+            "已做执行层（su 探测三态 / 管道防死锁 / stderr 合并）、"
+            "RootTokenizer 拒绝 shell 元字符、三层开关（总开关/私有数据/跳过确认）、"
+            "与工作模式联动（PLAN 恒 DENY，BUILD/AUTO 由用户跳过确认开关决定）。"
+            "未做 AiMax 的路径级 RootPolicyEngine（realpath 校验、路径拆两段的绕法拦不住）"
+        ),
+        source="AiMax root/ 9 文件（策略引擎）+ VantaCode RootManager/RootSection（执行层与 UI）",
         priority="P2",
         effort="大",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/domain/root/RootManager.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/root/RootTokenizer.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/tool/root/RootTool.kt",
+            "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt",
+        ),
     ),
     Feature(
         name="无障碍守护",

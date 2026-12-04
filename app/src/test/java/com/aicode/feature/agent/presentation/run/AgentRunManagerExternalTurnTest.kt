@@ -144,6 +144,7 @@ class AgentRunManagerExternalTurnTest {
                 every { current } returns MutableStateFlow(null)
                 every { bindBrowserWorkspace(null) } returns null
             },
+            rootSettings = mockk(relaxed = true),
             context = context
         )
     }

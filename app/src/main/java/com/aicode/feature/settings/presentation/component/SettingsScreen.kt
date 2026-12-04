@@ -231,6 +231,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     Permissions(R.string.settings_permissions),
     AppPermissions(R.string.settings_app_permissions),
     PermissionHealth(R.string.settings_permission_health),
+    RootPermission(R.string.settings_root_permission),
     BackgroundRun(R.string.settings_category_background),
     RemoteServers(R.string.settings_remote_servers),
     SessionManagement(R.string.settings_session_management),
@@ -1725,7 +1726,13 @@ fun SettingsScreen(
                         onRefreshShizuku = { shizukuViewModel.refresh() }
                     )
                 }
-                SettingsSection.PermissionHealth -> PermissionHealthScreen()
+                SettingsSection.PermissionHealth -> PermissionHealthScreen(
+                    // 点「Root 授权」项时切到本页自己的 Root 设置页。
+                    // Root 开关是应用内设置，系统设置里没有这一项，所以不能走系统跳转。
+                    onOpenRootSettings = { section = SettingsSection.RootPermission }
+                )
+
+                SettingsSection.RootPermission -> RootSection()
                 SettingsSection.BackgroundRun -> BackgroundRunSection(
                     keepaliveEnabled = keepaliveEnabled,
                     onToggleKeepalive = { viewModel.setKeepaliveEnabled(it) },
@@ -2639,6 +2646,13 @@ internal fun SettingsMenu(
                 icon = FeatherIcons.Activity,
                 title = stringResource(SettingsSection.PermissionHealth.titleRes),
                 onClick = { onOpen(SettingsSection.PermissionHealth) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Terminal,
+                iconKey = "settings.rootPermission",
+                title = stringResource(SettingsSection.RootPermission.titleRes),
+                onClick = { onOpen(SettingsSection.RootPermission) }
             )
             SettingsDivider()
             SettingsRow(

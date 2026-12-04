@@ -208,6 +208,7 @@ class AgentRunManagerSlashCommandTest {
                     secondArg<suspend () -> Boolean>().invoke()
                 }
             },
+            rootSettings = mockk(relaxed = true),
             context = context
         )
     }

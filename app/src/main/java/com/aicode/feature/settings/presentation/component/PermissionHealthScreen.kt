@@ -57,6 +57,8 @@ import com.aicode.feature.settings.presentation.PermissionHealthViewModel
 @Composable
 internal fun PermissionHealthScreen(
     viewModel: PermissionHealthViewModel = hiltViewModel(),
+    /** 点「Root 授权」项时跳到本应用的 Root 设置页；null 表示不跳。 */
+    onOpenRootSettings: (() -> Unit)? = null,
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
 
@@ -127,6 +129,9 @@ internal fun PermissionHealthScreen(
                                     ),
                                 )
                             }
+                        } else if (item.action == PermissionHealthProbe.Action.ROOT) {
+                            // Root 开关在本应用设置里，系统设置没有这一项。
+                            onOpenRootSettings?.invoke()
                         } else {
                             viewModel.onItemClick(item.action)
                         }

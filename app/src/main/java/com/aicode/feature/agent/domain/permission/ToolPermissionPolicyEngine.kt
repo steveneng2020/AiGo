@@ -3,6 +3,7 @@ package com.aicode.feature.agent.domain.permission
 import android.content.Context
 import com.aicode.R
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.aicode.feature.agent.domain.root.RootSettingsRepository
 import com.aicode.feature.agent.domain.tool.AgentTool
 import com.aicode.feature.agent.domain.tool.ToolCapability
 import com.aicode.feature.settings.data.repository.ToolSafetySettingsRepository
@@ -26,19 +27,28 @@ import javax.inject.Singleton
  *
  * [SHIZUKU_TOOL]（Shizuku）按高危处理：无论内置白名单或已记忆规则，一律 ASK 且不可记忆；
  * AUTO 模式也不自动放行（除非已开启「禁用安全拦截」）。
+ *
+ * [ROOT_TOOL]（Root）权限高于 Shizuku（uid 0 vs uid 2000），但确认策略交给用户：
+ * 用户在设置里主动开启「跳过确认」时不再逐次询问。理由见 [RootSettingsRepository]。
+ * 唯一的硬约束是 PLAN 模式——它由 [isDangerousTool] 命中 [ToolCapability.EXECUTE_COMMANDS] 直接 DENY，
+ * 任何开关都绕不过。
  */
 @Singleton
 class ToolPermissionPolicyEngine @Inject constructor(
     private val rulesRepo: PermissionRulesRepository,
     private val toolSafetySettings: ToolSafetySettingsRepository,
+    private val rootSettings: RootSettingsRepository,
     @param:ApplicationContext private val appContext: Context
 ) {
     private companion object {
         /** 以 `command` 参数承载 shell 命令、按命令前缀做指令级匹配的工具。 */
-        val SHELL_TOOLS = setOf("Bash", SHIZUKU_TOOL)
+        val SHELL_TOOLS = setOf("Bash", SHIZUKU_TOOL, ROOT_TOOL)
 
         /** Shizuku 工具：以 adb shell 身份直接操作宿主 Android 系统，按高危处理（一律弹窗、不可记忆）。 */
         const val SHIZUKU_TOOL = "Shizuku"
+
+        /** Root 工具：以 uid 0 直接操作宿主，权限高于 Shizuku。确认策略受用户「跳过确认」开关控制。 */
+        const val ROOT_TOOL = "Root"
 
         /**
          * 合并后的终端会话工具：其 `start` 动作承载 shell 命令，需走指令级前缀匹配；
@@ -164,6 +174,12 @@ class ToolPermissionPolicyEngine @Inject constructor(
             if (toolName == SHIZUKU_TOOL && !safetyDisabled) {
                 return EvalResult(Verdict.ASK, emptyList(), rememberDisabledReason = appContext.getString(R.string.tool_shizuku_confirmation_reason))
             }
+            // Root 比 Shizuku 权限更高，同样不在 AUTO 下无条件放行。
+            // 但用户主动开了「跳过确认」时就尊重该选择——那是一次显式的意图表达，
+            // 再在每次调用时否决它等于不信任自己给的开关。
+            if (toolName == ROOT_TOOL && !safetyDisabled && !rootSettings.isSkipConfirm()) {
+                return EvalResult(Verdict.ASK, emptyList(), rememberDisabledReason = appContext.getString(R.string.tool_root_confirmation_reason))
+            }
             return EvalResult(Verdict.ALLOW, emptyList())
         }
 
@@ -198,7 +214,10 @@ class ToolPermissionPolicyEngine @Inject constructor(
 
         val rules = loadRules(project).filter { it.toolName == toolName }
         return if (isShellTool(toolName, args)) {
-            evaluateShell(rules, args, forceAsk = toolName == SHIZUKU_TOOL)
+            // Root 的「强制询问」可被用户设置关闭，Shizuku 则始终强制
+            val forceAsk = toolName == SHIZUKU_TOOL ||
+                (toolName == ROOT_TOOL && !rootSettings.isSkipConfirm())
+            evaluateShell(rules, args, forceAsk = forceAsk)
         } else {
             evaluateGeneric(rules, capabilities)
         }

@@ -2686,4 +2686,22 @@
     <string name="chat_attachment_saved">已保存到相册</string>
     <string name="chat_attachment_save_failed">保存失败</string>
     <string name="chat_attachment_missing">图片文件已不存在</string>
+
+    <!-- Root 授权 -->
+    <string name="tool_root_confirmation_reason">Root 会以 uid 0 操作 Android 系统，需要逐次确认。可在「Root 权限」设置中开启跳过确认。</string>
+
+    <!-- Root 权限设置 -->
+    <string name="settings_root_permission">Root 权限</string>
+    <string name="settings_root_status_group">探测状态</string>
+    <string name="settings_root_switch_group">权限开关</string>
+    <string name="settings_root_probing">正在探测…</string>
+    <string name="settings_root_granted">已获得 uid 0（su: %1$s，Android %2$s）</string>
+    <string name="settings_root_reprobe">重新检测</string>
+    <string name="settings_root_enable">启用 Root 权限</string>
+    <string name="settings_root_enable_summary">关闭时 Root 工具不会交给 AI，其余功能不受影响</string>
+    <string name="settings_root_private_data">允许访问其他应用数据</string>
+    <string name="settings_root_private_data_summary">关闭时含 /data/data 等路径的命令会被直接拒绝</string>
+    <string name="settings_root_skip_confirm">跳过逐次确认</string>
+    <string name="settings_root_skip_confirm_summary">关闭时每次 root 调用都需要你点一下确认</string>
+    <string name="settings_root_warning">开启全部开关后，AI 可以在无人确认的情况下修改系统文件。PLAN 模式与灾难性命令防护始终生效，无法被这些开关绕过。</string>
 </resources>
