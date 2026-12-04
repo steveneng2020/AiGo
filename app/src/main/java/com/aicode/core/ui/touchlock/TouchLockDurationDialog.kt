@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aicode.R
 import com.aicode.core.theme.Spacing
+import com.aicode.core.ui.formatTouchLockSeconds
 import kotlin.math.roundToLong
 
 /**
@@ -32,7 +33,7 @@ import kotlin.math.roundToLong
  * 它是防误触自身的参数，从同一个菜单项进去更直觉，也不必为一根滑杆占掉设置页篇幅。
  *
  * 用滑杆而不是几个预设档：手感是连续的，1 秒和 1.5 秒的差别用户能感觉到。
- * 步长 0.1 秒，范围 0.1~5 秒（见 [TouchLockSettingsRepository]）。
+ * 步长 0.1 秒，范围 0.3~5 秒（见 [TouchLockSettingsRepository]）。
  */
 @Composable
 fun TouchLockDurationDialog(
@@ -70,7 +71,7 @@ fun TouchLockDurationDialog(
                     Text(
                         text = stringResource(
                             R.string.touch_lock_hold_seconds,
-                            formatSeconds(sliderValue.roundToLong())
+                            formatTouchLockSeconds(sliderValue.roundToLong())
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
@@ -104,15 +105,4 @@ fun TouchLockDurationDialog(
             }
         }
     )
-}
-
-/** 与遮罩上的展示保持一致：整数秒不带小数点，其余保留一位。 */
-private fun formatSeconds(ms: Long): String {
-    val rounded = ms / 100.0
-    val tenths = (rounded * 10).roundToLong()
-    return if (tenths % 10L == 0L) {
-        (tenths / 10).toString()
-    } else {
-        String.format(java.util.Locale.US, "%.1f", tenths / 10.0)
-    }
 }

@@ -62,7 +62,7 @@ import kotlin.math.max
 /**
  * 默认长按解锁时长。
  *
- * 实际值由用户在顶栏菜单「防误触」的长按弹窗里调（0.1~5 秒），
+ * 实际值由用户在顶栏菜单「防误触」的长按弹窗里调（0.3~5 秒），
  * 持久化在 [com.aicode.core.ui.touchlock.TouchLockSettingsRepository]。
  * 这里的常量只作为未注入设置时的兜底，也是老版本升级后的手感默认值。
  */
@@ -186,8 +186,8 @@ fun TouchLockOverlay(
         animationSpec = spring(stiffness = Spring.StiffnessMedium),
         label = "touch-lock-button-scale"
     )
-    // 时长可调到 0.1 秒精度，用格式化字符串而不是整数秒，
-    // 否则设 0.5 秒会显示成「长按 1 秒」，与滑杆读数对不上。
+    // 时长可调到 0.1 秒精度，必须走格式化而不要取整成整数秒，
+    // 否则设 0.3 秒会显示成「长按 1 秒」，与滑杆读数对不上。
     val totalSecondsText = formatTouchLockSeconds(holdDurationMs)
     val unlockDescription = stringResource(R.string.touch_lock_unlock_cd, totalSecondsText)
     val tolerancePx = with(density) { UNLOCK_TOUCH_TOLERANCE.toPx() }

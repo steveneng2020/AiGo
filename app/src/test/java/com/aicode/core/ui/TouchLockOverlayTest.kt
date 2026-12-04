@@ -15,6 +15,19 @@ class TouchLockOverlayTest {
     }
 
     @Test
+    fun `formatted seconds match the stored millis`() {
+        // 回归：对话框曾用 ms/100.0 格式化，把 400ms 显示成「4 秒」，
+        // 而遮罩用 ms/1000.0 显示「0.4 秒」。同一份设置在两个界面显示不同数字。
+        assertEquals("0.3", formatTouchLockSeconds(300L))
+        assertEquals("0.4", formatTouchLockSeconds(400L))
+        assertEquals("1", formatTouchLockSeconds(1_000L))
+        assertEquals("3", formatTouchLockSeconds(3_000L))
+        assertEquals("5", formatTouchLockSeconds(5_000L))
+        assertEquals("0", formatTouchLockSeconds(0L))
+        assertEquals("0", formatTouchLockSeconds(-500L))
+    }
+
+    @Test
     fun `holdProgress maps elapsed time and clamps bounds`() {
         assertEquals(0f, touchLockHoldProgress(-100L), eps)
         assertEquals(0f, touchLockHoldProgress(0L), eps)
