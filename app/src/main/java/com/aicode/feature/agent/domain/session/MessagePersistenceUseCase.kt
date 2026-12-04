@@ -105,7 +105,8 @@ class MessagePersistenceUseCase @Inject constructor(
         ttfbMillis: Int? = null,
         generationWindowMillis: Int? = null,
         isCompacted: Boolean = false,
-        isContextExcluded: Boolean = false
+        isContextExcluded: Boolean = false,
+        isUserInterjection: Boolean = false
     ) {
         val workspaceRef = pluginObservations.captureWorkspaceRef()
         agentMessageDao.insert(
@@ -130,7 +131,8 @@ class MessagePersistenceUseCase @Inject constructor(
                 ttfbMillis = ttfbMillis,
                 generationWindowMillis = generationWindowMillis,
                 isCompacted = isCompacted,
-                isContextExcluded = isContextExcluded
+                isContextExcluded = isContextExcluded,
+                isUserInterjection = isUserInterjection
             )
         )
         if (workspaceRef != null) pluginObservations.messagesChanged(sessionId, workspaceRef)

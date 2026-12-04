@@ -56,7 +56,10 @@ data class AgentMessageEntity(
     val isContextExcluded: Boolean = false,
     val compactedBySummaryId: String? = null,
     val ttfbMillis: Int? = null,
-    val generationWindowMillis: Int? = null
+    val generationWindowMillis: Int? = null,
+    /** 用户插话（AI 运行中补充的要求）：气泡加标识与普通对话区分。只能追加在末尾。 */
+    @ColumnInfo(defaultValue = "0")
+    val isUserInterjection: Boolean = false
 ) {
     fun toUIMessage(): AgentUIMessage {
         val roleEnum = MessageRole.valueOf(role)
@@ -73,6 +76,7 @@ data class AgentMessageEntity(
             isCompactionMarker = isCompactionMarker,
             isContextSummary = isContextSummary,
             isCompactionFailure = roleEnum == MessageRole.TOOL && toolName == COMPACTION_FAILURE_TOOL_NAME,
+            isUserInterjection = isUserInterjection,
             isBackgroundNotification = roleEnum == MessageRole.USER &&
                 content.startsWith(BACKGROUND_NOTIFICATION_PREFIX),
             inputTokens = inputTokens,

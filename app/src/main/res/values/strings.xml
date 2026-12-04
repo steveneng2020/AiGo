@@ -2557,4 +2557,8 @@
     <string name="context_usage_card_open">查看上下文用量</string>
     <string name="plugin_text_action_desc">插件动作</string>
     <string name="project_tools_all_settings">全部配置</string>
+    <!-- 上下文用量入口按钮的无障碍描述 -->
+    <string name="context_btn_normal">上下文已用 %1$d%%，点开查看用量明细</string>
+    <string name="context_btn_warn">上下文已达 %1$d%%，点开立即压缩</string>
+    <string name="chat_user_interjection_badge">用户中途插话</string>
 </resources>

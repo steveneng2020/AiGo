@@ -361,6 +361,16 @@ internal fun AgentMessageItem(
                                 )
                             }
                         } else if (isUser) {
+                            // 用户插话（AI 运行中补充的要求）：气泡上方加一行标识，
+                            // 否则事后回看分不清哪句是正常提问、哪句是打断运行塞进去的。
+                            if (message.isUserInterjection) {
+                                Text(
+                                    text = stringResource(R.string.chat_user_interjection_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(bottom = Spacing.xs)
+                                )
+                            }
                             // 用户消息：右对齐浅色药丸 + 深色文字（不再整块主题色反白）。
                             Surface(
                                 shape = RoundedCornerShape(ChatStyle.bubbleCorner),

@@ -119,6 +119,7 @@ import com.aicode.feature.workspace.presentation.WorkspaceViewModel
 import com.aicode.feature.workspace.presentation.component.WorkspaceIconButton
 import com.aicode.core.ui.ExpandableChevronIcon
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Activity
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.ArrowUp
 import compose.icons.feathericons.Check
@@ -195,6 +196,8 @@ internal fun ChatInputBar(
     tokenProgress: Float = 0f,
     tokenEstimated: Boolean = false,
     tokenEstimatePending: Boolean = false,
+    /** 压缩触发阈值（百分比）。用量入口的琥珀/红色切换与发送键外圈圆环都按它判断。 */
+    compactionThresholdPercent: Int = 85,
     /** 点用量圆环打开上下文占用卡片。 */
     onShowContextUsage: (() -> Unit)? = null,
     dashboardState: ProviderDashboardState = ProviderDashboardState.Idle,
@@ -647,9 +650,21 @@ internal fun ChatInputBar(
                                 enabled = !isBusy
                             )
                         }
+                        // 上下文用量入口：紧跟推理档位文字，与左侧图标同间距。
+                        // 放在加权区内，靠左贴住档位；右侧 + 与发送键保持原有位置。
+                        Spacer(Modifier.width(Spacing.xs))
+                        ContextUsageIconButton(
+                            progress = tokenProgress,
+                            thresholdPercent = compactionThresholdPercent,
+                            enabled = onShowContextUsage != null,
+                            onClick = { onShowContextUsage?.invoke() }
+                        )
                     }
+                    // 运行中也允许添加附件：sendMessage 会把附件随队列消息一起提交
+                    // （enqueueAgentRequest 已接收 inputImages / inputAttachments），
+                    // 禁用只是拦住了入口，反而让「插队/排队补资料」变得不可用。
                     UploadIconButton(
-                        enabled = !isBusy,
+                        enabled = true,
                         icon = FeatherIcons.Plus,
                         iconKey = "chat.add",
                         contentDescription = stringResource(R.string.chat_add_attachment),
@@ -673,9 +688,10 @@ internal fun ChatInputBar(
     }
 
     if (showAttachmentSheet) {
+        // 运行中同样可上传：附件随队列消息一起提交，用于插队/排队补资料。
         AttachmentSheet(
-            canUploadFiles = canUploadFiles && !isBusy,
-            canUploadImages = canUploadImages && !isBusy,
+            canUploadFiles = canUploadFiles,
+            canUploadImages = canUploadImages,
             onUploadFile = {
                 showAttachmentSheet = false
                 onUploadFile()
@@ -794,6 +810,58 @@ private fun FullScreenInputDialog(
                     )
                 )
             }
+        }
+    }
+}
+
+/**
+ * 上下文用量入口：输入框下方 `+` 左侧的彩色小方块。
+ *
+ * 形状与尺寸照搬 AiMax：外层 36dp 触摸区（与相邻 IconButton 一致，保证点得中），
+ * 内层 18dp 可见方块（等于相邻文件夹 / 立方体图标的可见字形，
+ * 不能用 36dp 当基准——本按钮的底色就是全部可见面积、没有透明边距）。
+ *
+ * 颜色随用量三档切换，与右侧发送键外圈的用量弧**同源**（都来自 [progress]）：
+ * 低于阈值 85% 为蓝，接近阈值为琥珀，达到阈值为红。
+ */
+@Composable
+internal fun ContextUsageIconButton(
+    progress: Float,
+    thresholdPercent: Int,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val pct = progress.coerceIn(0f, 1f) * 100
+    // 达到阈值的 85% 即转琥珀，给用户留出「还来得及手动清理」的缓冲。
+    val colors = when {
+        pct >= thresholdPercent -> listOf(Color(0xFFEF4444), Color(0xFFDC2626))
+        pct >= thresholdPercent * 0.85f -> listOf(Color(0xFFF59E0B), Color(0xFFD97706))
+        else -> listOf(Color(0xFF2563EB), Color(0xFF1D4ED8))
+    }
+    val label = stringResource(
+        if (pct >= thresholdPercent) R.string.context_btn_warn else R.string.context_btn_normal,
+        pct.toInt()
+    )
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Brush.linearGradient(colors)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = FeatherIcons.Activity,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = if (enabled) 1f else 0.5f),
+                modifier = Modifier.size(10.dp)
+            )
         }
     }
 }

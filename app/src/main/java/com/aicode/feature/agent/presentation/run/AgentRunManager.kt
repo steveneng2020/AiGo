@@ -697,6 +697,23 @@ class AgentRunManager @Inject constructor(
             val queue = all[sessionId] ?: return@update all
             all + (sessionId to queue.filterNot { queued -> queued.id == id })
         }
+        // 立刻把用户原话落库成一条 user 消息：本轮还在跑，通知要等下一批工具结果才搭车送达，
+        // 只靠通知的话用户说完这句后界面上长时间什么都没有，无法确认自己插的话是否被听见。
+        // 落库后由消息流渲染成正常用户气泡（带「用户中途插话」标识与附件）；
+        // 通知侧对用户插话关闭 persistUserMessage，避免同一个状态再落一遍造成重复气泡。
+        scope.launch {
+            runCatching {
+                messagePersistenceUseCase.persist(
+                    sessionId = sessionId,
+                    role = MessageRole.USER,
+                    content = req.request,
+                    attachments = req.inputAttachments,
+                    isUserInterjection = true
+                )
+            }.onFailure {
+                FileLogger.w(TAG, "interject persist failed: ${it.message}")
+            }
+        }
         deliverSystemEvent(
             sessionId,
             PendingNotification(
@@ -704,7 +721,9 @@ class AgentRunManager @Inject constructor(
                 sourceId = sessionId,
                 title = "",
                 outcome = NotificationOutcome.COMPLETED,
-                message = req.request
+                message = req.request,
+                // 图片随插话一起带上，否则通知文本里只有文字，用户插的话里的图在聊天窗口看不到。
+                images = req.inputImages
             )
         )
     }

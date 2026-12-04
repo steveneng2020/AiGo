@@ -888,6 +888,9 @@ fun AIChatPanel(
     val contextUsage = rewindUsage ?: contextUsages[currentSessionId]?.takeIf { sessionLastInputTokens > 0 || isBusy }
     // 点发送按钮那圈用量弧时打开的上下文占用卡片。
     var showContextUsageCard by remember { mutableStateOf(false) }
+    // 压缩触发阈值：上下文入口的蓝/琥珀/红切换与用量弧都用它，保证两处判断同源。
+    val compactionThresholdPercent = settingsViewModel?.compactionThresholdPercent
+        ?.collectAsStateWithLifecycle()?.value ?: 85
     // 拆块 + 工具分组：超长助手消息展开成多条有界 item（单条滚动轴、外观连续），
     // 连续的工具调用折成一个「N 次工具调用」分组；chatItems 的顺序即 LazyColumn item 顺序。
     // 提到这里（而不是 LazyColumn 分支内）是因为 isFarFromBottom 的「布局是否对应当前消息」判定
@@ -1974,6 +1977,7 @@ fun AIChatPanel(
                 tokenEstimatePending = rewindContextUsage is RewindContextUsage.Calculating,
                 tokenEstimated = contextUsage?.estimated ?: false,
                 onShowContextUsage = { showContextUsageCard = true },
+                compactionThresholdPercent = compactionThresholdPercent,
                 tokenProgress = run {
                     val contextLimit = contextUsage?.inputBudget?.takeIf { it > 0 } ?: activeModelMetadata?.let {
                         com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
@@ -2008,6 +2012,7 @@ fun AIChatPanel(
                         contextBudget = budget,
                         contextWindow = activeModelMetadata?.contextTokens ?: 0,
                         estimated = contextUsage?.estimated ?: true,
+                        thresholdPercent = compactionThresholdPercent,
                         compacting = isCompacting,
                         canCompact = budget > 0 && !isCompacting,
                         onCompact = {

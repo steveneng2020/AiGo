@@ -175,6 +175,8 @@ data class AgentUIMessage(
     val isContextSummary: Boolean = false,
     // 上下文压缩失败记录（TOOL 消息）：渲染为可展开的失败卡片，展示失败原因。
     val isCompactionFailure: Boolean = false,
+    // 用户插话（AI 运行中补充的要求）：气泡内加标识与普通对话区分，并提示已优先执行。
+    val isUserInterjection: Boolean = false,
     // 后台任务完成通知：参与模型上下文但不显示为普通用户气泡，渲染为轻量提示条。
     val isBackgroundNotification: Boolean = false,
     val inputTokens: Int = 0,

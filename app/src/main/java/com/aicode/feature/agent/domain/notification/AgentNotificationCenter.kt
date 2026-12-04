@@ -42,7 +42,14 @@ data class PendingNotification(
     val newMode: AgentMode? = null,
     val resultExcerpt: String? = null,
     val changedFiles: List<String> = emptyList(),
-    val seq: Long = 0
+    val seq: Long = 0,
+    /**
+     * 用户插话携带的图片。
+     *
+     * 只在 [AgentNotificationKind.USER_MESSAGE] 有意义：插话消息可能带图，
+     * 而通知文本只放了文字，图片必须跟着通知一起传给模型才能看到。
+     */
+    val images: List<com.aicode.feature.agent.domain.model.AgentImage> = emptyList()
 )
 
 /**
