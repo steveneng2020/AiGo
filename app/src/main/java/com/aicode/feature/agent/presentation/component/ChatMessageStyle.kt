@@ -25,11 +25,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.ClipEntry
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.aicode.R
 import com.aicode.core.theme.Spacing
+import com.aicode.feature.settings.data.repository.ChatBubbleStyle
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.Copy
@@ -85,13 +88,101 @@ internal object ChatStyle {
     val rowIconSize = 16.dp
 }
 
-/** 用户消息底色：浅色主题下即主题容器色（默认蓝即参考图那种淡蓝），深色下自动变深。 */
-@Composable
-internal fun chatUserBubbleColor(): Color = MaterialTheme.colorScheme.primaryContainer
+/**
+ * 当前生效的聊天气泡样式。
+ *
+ * 走 CompositionLocal 而不是把样式参数逐层透传：气泡渲染散落在
+ * 消息列表、导航缩略图、样式选择器的预览里，逐层传参会污染一长串
+ * 与气泡无关的 Composable 签名。
+ */
+val LocalChatBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.CLASSIC }
 
-/** 用户消息文字：压在浅药丸上的深色文字，不再用白字反白。 */
+/**
+ * 用户消息底色：按当前气泡样式取色。
+ *
+ * 全部取自主题语义槽位（除两套刻意固定的品牌色），因此四套预设主题、
+ * 深色模式与莫奈取色都能自动适配。
+ */
 @Composable
-internal fun chatUserBubbleTextColor(): Color = MaterialTheme.colorScheme.onPrimaryContainer
+internal fun chatUserBubbleColor(): Color = when (LocalChatBubbleStyle.current) {
+    // 四套白底样式共用纯白，靠描边/投影区分。
+    //
+    // 用固定白而不是 `surface`：`surface` 在深色主题下是深灰，
+    // 而这几套样式的字色是固定的深色，两者组合会变成深字压深底。
+    // 白底黑字是这几套样式的定义特征，不该随主题反转。
+    ChatBubbleStyle.CLASSIC,
+    ChatBubbleStyle.SHADOW,
+    ChatBubbleStyle.MINIMAL,
+    ChatBubbleStyle.SQUARE -> Color(0xFFFFFFFF)
+    ChatBubbleStyle.DARK -> Color(0xFF2B2B2E)
+    ChatBubbleStyle.GREEN -> Color(0xFF95EC69)
+    ChatBubbleStyle.VALENTINE -> MaterialTheme.colorScheme.surfaceVariant
+    ChatBubbleStyle.ORIGINAL -> MaterialTheme.colorScheme.primaryContainer
+}
+
+/**
+ * 用户气泡描边色：无描边的样式返回 [Color.Transparent]，调用方据此不画边。
+ *
+ * CLASSIC 在浅色底上用纯黑描边（白底黑框的「纸片感」是这套样式的全部特征），
+ * 深色主题下改用 onSurface，否则黑边黑底完全看不见。
+ */
+@Composable
+internal fun chatUserBubbleBorderColor(): Color = when (LocalChatBubbleStyle.current) {
+    ChatBubbleStyle.CLASSIC ->
+        if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+            Color(0xFF000000)
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+    ChatBubbleStyle.SQUARE -> Color(0xFF2B2B2E)
+    ChatBubbleStyle.VALENTINE -> MaterialTheme.colorScheme.outline
+    // 投影样式自带层次，再描一圈边会显得脏；绿/暗夜/极简/原版均为纯色块。
+    ChatBubbleStyle.SHADOW,
+    ChatBubbleStyle.MINIMAL,
+    ChatBubbleStyle.DARK,
+    ChatBubbleStyle.GREEN,
+    ChatBubbleStyle.ORIGINAL -> Color.Transparent
+}
+
+/**
+ * 用户消息文字。
+ *
+ * 只有 VALENTINE 与 ORIGINAL 的底色取自主题（surfaceVariant /
+ * primaryContainer），这两套才用主题的配套文字色。
+ *
+ * 其余样式的底色都是**固定色**，不随主题变化，文字也必须固定：
+ * - DARK 是深灰底 → 浅色字；
+ * - GREEN 是微信绿、另四套是白底 → 深色字。深色主题下若用 `onSurface`
+ *   （浅色），就会出现「浅字压白底 / 浅字压浅绿」，几乎不可读。
+ */
+@Composable
+internal fun chatUserBubbleTextColor(): Color = when (LocalChatBubbleStyle.current) {
+    ChatBubbleStyle.DARK -> Color(0xFFF2F2F4)
+    ChatBubbleStyle.GREEN -> Color(0xFF1A1A1A)
+    ChatBubbleStyle.CLASSIC,
+    ChatBubbleStyle.SHADOW,
+    ChatBubbleStyle.MINIMAL,
+    ChatBubbleStyle.SQUARE -> Color(0xFF1A1A1A)
+    ChatBubbleStyle.VALENTINE -> MaterialTheme.colorScheme.onSurfaceVariant
+    ChatBubbleStyle.ORIGINAL -> MaterialTheme.colorScheme.onPrimaryContainer
+}
+
+/**
+ * 气泡是否用投影而非描边。
+ *
+ * 投影画在容器外，与描边互斥：两者叠加会在气泡边缘形成一圈灰晕。
+ */
+@Composable
+internal fun chatUserBubbleUsesShadow(): Boolean =
+    LocalChatBubbleStyle.current == ChatBubbleStyle.SHADOW
+
+/** 气泡圆角：漫画方格要方正，绿色/极简要更圆。 */
+@Composable
+internal fun chatUserBubbleCorner(): Dp = when (LocalChatBubbleStyle.current) {
+    ChatBubbleStyle.SQUARE -> 2.dp
+    ChatBubbleStyle.MINIMAL, ChatBubbleStyle.GREEN -> 16.dp
+    else -> ChatStyle.bubbleCorner
+}
 
 /** 1px 细线：扁平风格里唯一的分组手段。 */
 @Composable

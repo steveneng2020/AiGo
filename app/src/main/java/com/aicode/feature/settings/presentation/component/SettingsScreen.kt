@@ -90,6 +90,7 @@ import com.aicode.feature.agent.presentation.component.MarkdownContent
 import com.aicode.feature.agent.presentation.component.MarkdownRenderCache
 import com.aicode.feature.backup.presentation.BackupScreen
 import com.aicode.feature.settings.data.repository.AppThemeMode
+import com.aicode.feature.settings.data.repository.ChatBubbleStyle
 import com.aicode.feature.settings.data.repository.BackgroundSettingsRepository
 import com.aicode.feature.settings.domain.model.AIProviderConfig
 import com.aicode.feature.settings.domain.model.ModelMetadata
@@ -362,9 +363,11 @@ fun SettingsScreen(
     val downloadedImages by viewModel.downloadedImages.collectAsStateWithLifecycle()
     val sourceUnavailableIds by viewModel.sourceUnavailableIds.collectAsStateWithLifecycle()
     val terminalSettings by viewModel.terminalSettings.collectAsStateWithLifecycle()
+    val chatBubbleStyle by viewModel.chatBubbleStyle.collectAsStateWithLifecycle()
     val proxyConfig by viewModel.proxyConfig.collectAsStateWithLifecycle()
     val proxyTestState by viewModel.proxyTestState.collectAsStateWithLifecycle()
     var showTerminalSettingsSheet by remember { mutableStateOf(false) }
+    var showChatBubbleSheet by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val currentLanguageDisplayName = if (languageTag.isNullOrBlank()) {
@@ -730,6 +733,8 @@ fun SettingsScreen(
             backgroundImagePath = backgroundImagePath,
             backgroundAlpha = backgroundAlpha,
             onOpenTerminalSettingsSheet = { if (!appearanceBusy) showTerminalSettingsSheet = true },
+            onOpenChatBubbleSheet = { showChatBubbleSheet = true },
+            chatBubbleStyle = chatBubbleStyle,
             onOpenBackgroundSheet = { if (!appearanceBusy) showBackgroundSheet = true },
             onOpenLanguageSheet = { if (!appearanceBusy) showLanguageSheet = true },
             onOpenManual = {
@@ -1996,6 +2001,17 @@ fun SettingsScreen(
         )
     }
 
+    if (showChatBubbleSheet) {
+        ChatBubbleStyleSheet(
+            selected = chatBubbleStyle,
+            onSelect = {
+                viewModel.setChatBubbleStyle(it)
+                showChatBubbleSheet = false
+            },
+            onDismiss = { showChatBubbleSheet = false }
+        )
+    }
+
     if (showBackgroundSheet) {
         BackgroundImageSheet(
             imagePath = backgroundImagePath,
@@ -2391,6 +2407,8 @@ internal fun SettingsMenu(
     backgroundImagePath: String?,
     backgroundAlpha: Float,
     onOpenTerminalSettingsSheet: () -> Unit,
+    onOpenChatBubbleSheet: () -> Unit,
+    chatBubbleStyle: ChatBubbleStyle,
     onOpenBackgroundSheet: () -> Unit,
     onOpenLanguageSheet: () -> Unit,
     onOpenManual: () -> Unit,
@@ -2445,6 +2463,22 @@ internal fun SettingsMenu(
                 trailing = {
                     Text(
                         text = terminalSettings.packThemeName ?: stringResource(terminalSettings.theme.nameRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+            )
+            SettingsDivider()
+            // 聊天气泡放在终端设置与背景图之间：三者都是「外观」类，
+            // 且都进弹窗而不是跳二级页，连续排列时交互方式一致。
+            SettingsRow(
+                icon = FeatherIcons.MessageSquare,
+                iconKey = "settings.chatBubble",
+                title = stringResource(R.string.chat_bubble_title),
+                onClick = onOpenChatBubbleSheet,
+                trailing = {
+                    Text(
+                        text = stringResource(chatBubbleStyle.nameRes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.semanticColors.subtleText
                     )

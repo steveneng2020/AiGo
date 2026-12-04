@@ -57,6 +57,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,6 +88,7 @@ import com.aicode.R
 import com.aicode.core.theme.Brand
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
+import com.aicode.core.ui.AnchorPopup
 import com.aicode.core.theme.ThemeIcon
 import com.aicode.core.theme.ThemeIconRole
 import com.aicode.core.theme.semanticColors
@@ -198,8 +201,23 @@ internal fun ChatInputBar(
     tokenEstimatePending: Boolean = false,
     /** 压缩触发阈值（百分比）。用量入口的琥珀/红色切换与发送键外圈圆环都按它判断。 */
     compactionThresholdPercent: Int = 85,
-    /** 点用量圆环打开上下文占用卡片。 */
-    onShowContextUsage: (() -> Unit)? = null,
+    /** 会话累计用量：面板打开时展示，由 AIChatPanel 聚合后传入。 */
+    sessionStats: SessionStatsUi? = null,
+    /** 面板打开时再拉一次：冷启动或刚切会话时缓存可能还是空的。 */
+    onRefreshSessionStats: () -> Unit = {},
+    /** 输入框左侧用量图标是否可点（宿主未提供数据时置 false）。 */
+    contextUsageEnabled: Boolean = false,
+    /** 当前上下文占用 token；0 表示还没有用量数据。 */
+    contextTokens: Int = 0,
+    /** 真实输入预算（模型窗口扣除预留后），面板分母的兜底值。 */
+    contextInputBudget: Int = 0,
+    /** 标称上下文窗口（1M / 128K），面板优先用它当分母。 */
+    contextWindowSize: Int = 0,
+    /** 面板里调整压缩阈值。 */
+    onCompactionThresholdChange: (Int) -> Unit = {},
+    /** 正在压缩：面板按钮显示进行中并禁用。 */
+    isCompacting: Boolean = false,
+    onCompactContext: () -> Unit = {},
     dashboardState: ProviderDashboardState = ProviderDashboardState.Idle,
     onRefreshDashboard: () -> Unit = {},
     onRefreshDashboardByButton: () -> Unit = {},
@@ -220,6 +238,11 @@ internal fun ChatInputBar(
     val hasContent = value.isNotBlank() || pendingAttachments.isNotEmpty()
     val canSend = hasContent
     var showAttachmentSheet by remember { mutableStateOf(false) }
+    // 上下文用量浮层：用 AnchorPopup 而不是 Dialog。
+    // 对话框会压暗整屏并强制走「关闭」按钮，面板本身也失去宽度区间与滚动能力。
+    var showContextUsagePanel by remember { mutableStateOf(false) }
+    // 触发按钮在窗口中的矩形期，浮层靠它决定向上还是向下弹。
+    var usageAnchor by remember { mutableStateOf(androidx.compose.ui.unit.IntRect.Zero) }
     var showFullScreenInput by remember { mutableStateOf(false) }
     // TextField 的 String 重载在整串替换时会保留旧 selection 下标（点快捷命令补全时光标会停在中间），
     // 这里自持 TextFieldValue：外部改值时把光标移到末尾。
@@ -656,8 +679,9 @@ internal fun ChatInputBar(
                         ContextUsageIconButton(
                             progress = tokenProgress,
                             thresholdPercent = compactionThresholdPercent,
-                            enabled = onShowContextUsage != null,
-                            onClick = { onShowContextUsage?.invoke() }
+                            enabled = contextUsageEnabled,
+                            onClick = { showContextUsagePanel = true },
+                            onBoundsChange = { usageAnchor = it }
                         )
                     }
                     // 运行中也允许添加附件：sendMessage 会把附件随队列消息一起提交
@@ -679,11 +703,38 @@ internal fun ChatInputBar(
                         tokenEstimatePending = tokenEstimatePending,
                         onSend = onSend,
                         onStop = onStop,
-                        onShowContextUsage = onShowContextUsage
+                        onSendRingClick = { showContextUsagePanel = true }
                     )
                 }
             }
         }
+        }
+    }
+
+    // 上下文用量浮层。
+    //
+    // 用 AnchorPopup 而不是 Dialog：面板有 3 组十几行明细，固定在屏幕中间会盖住
+    // 用户正在看的消息，且失去「贴着用量图标弹出」的空间关联。Popup 浮在内容之上，
+    // 展开收起都不改变任何布局高度。
+    if (showContextUsagePanel) {
+        // 每次打开都拉一次：统计缓存只在调用结束时刷新，冷启动或刚切会话时可能还是空的。
+        LaunchedEffect(Unit) { onRefreshSessionStats() }
+        AnchorPopup(
+            anchor = usageAnchor,
+            onDismiss = { showContextUsagePanel = false }
+        ) {
+            ContextUsagePanel(
+                stats = sessionStats ?: SessionStatsUi(),
+                contextInputTokens = contextTokens,
+                contextBudget = contextInputBudget,
+                contextWindow = contextWindowSize,
+                contextEstimated = tokenEstimated,
+                thresholdPercent = compactionThresholdPercent,
+                onThresholdChange = onCompactionThresholdChange,
+                compacting = isCompacting,
+                canCompact = !isCompacting,
+                onCompact = onCompactContext
+            )
         }
     }
 
@@ -829,7 +880,9 @@ internal fun ContextUsageIconButton(
     progress: Float,
     thresholdPercent: Int,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    /** 按钮在窗口中的矩形，供浮层定位。未测量到时浮层不显示。 */
+    onBoundsChange: (androidx.compose.ui.unit.IntRect) -> Unit = {}
 ) {
     val pct = progress.coerceIn(0f, 1f) * 100
     // 达到阈值的 85% 即转琥珀，给用户留出「还来得及手动清理」的缓冲。
@@ -844,7 +897,21 @@ internal fun ContextUsageIconButton(
     )
     Box(
         modifier = Modifier
+            // 外层是触摸区，保持 36dp 与旁边 IconButton 一致。
             .size(36.dp)
+            // 把自身在窗口中的真实矩形报给宿主：Popup 的 anchorBounds 是宿主容器
+            // 而非触发控件，直接拿来定位会与按钮位置无关。
+            .onGloballyPositioned { coords ->
+                val r = coords.boundsInWindow()
+                onBoundsChange(
+                    androidx.compose.ui.unit.IntRect(
+                        left = r.left.toInt(),
+                        top = r.top.toInt(),
+                        right = r.right.toInt(),
+                        bottom = r.bottom.toInt()
+                    )
+                )
+            }
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
@@ -909,8 +976,8 @@ internal fun SendButton(
     tokenEstimatePending: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit,
-    /** 点用量圆环时打开上下文占用卡片；为 null 时不响应点击。 */
-    onShowContextUsage: (() -> Unit)? = null
+    /** 点用量圆环时打开上下文用量浮层。 */
+    onSendRingClick: () -> Unit = {}
 ) {
     // AI 工作中：输入框为空显示停止按钮；有内容显示橙色发送（消息排队发送）；空闲时按常规发送按钮
     val showStop = isBusy && !hasContent
@@ -953,13 +1020,9 @@ internal fun SendButton(
                     .size(44.dp)
                     // 上下文用量只靠这圈弧表达，给读屏补上百分比；
                     // 可点开详细卡片时补上按钮角色与动作描述。
-                    .then(
-                        if (onShowContextUsage != null) {
-                            Modifier.clickable(onClick = onShowContextUsage)
-                        } else {
-                            Modifier
-                        }
-                    )
+                    // 圆弧本身也可点：与左侧用量图标同一个浮层入口，
+                    // 用户习惯点发送键外圈那一弧。
+                    .clickable(onClick = onSendRingClick)
                     .semantics { contentDescription = usageLabel }
             ) {
                 val stroke = 3.dp.toPx()

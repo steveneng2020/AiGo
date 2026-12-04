@@ -2647,4 +2647,37 @@
     <!-- 设置页新增分区入口 -->
     <string name="settings_memory">记忆</string>
     <string name="settings_roles">角色</string>
+
+    <!-- 插话气泡标识 -->
+    <string name="chat_interjection_header">用户中途插话，具体内容如下：</string>
+    <string name="chat_bg_user_interjection">用户在工作期间插入了一条消息</string>
+    <string name="chat_interjection_ack">已收到用户新要求，并优先执行。</string>
+
+    <!-- 头像裁剪 -->
+    <string name="roles_avatar_decode_failed_title">无法读取图片</string>
+    <string name="roles_avatar_decode_failed_message">这张图片无法解码，换一张试试。</string>
+    <string name="roles_avatar_crop_title">调整头像</string>
+    <string name="roles_avatar_crop_hint">拖动与缩放，圆框内就是最终头像</string>
+
+    <!-- 聊天气泡样式 -->
+    <string name="chat_bubble_classic">经典白描边</string>
+    <string name="chat_bubble_shadow">柔和投影</string>
+    <string name="chat_bubble_minimal">极简纯白</string>
+    <string name="chat_bubble_dark">暗夜黑</string>
+    <string name="chat_bubble_square">漫画方格</string>
+    <string name="chat_bubble_green">清新绿</string>
+    <string name="chat_bubble_valentine">心动时刻</string>
+    <string name="chat_bubble_original">原版 AiMax</string>
+
+    <!-- 聊天气泡样式：选择器 -->
+    <string name="chat_bubble_sample_classic">气泡样式</string>
+    <string name="chat_bubble_sample_shadow">柔和投影</string>
+    <string name="chat_bubble_sample_minimal">极简纯白</string>
+    <string name="chat_bubble_sample_dark">暗夜模式</string>
+    <string name="chat_bubble_sample_square">漫画方格</string>
+    <string name="chat_bubble_sample_green">清新绿</string>
+    <string name="chat_bubble_sample_valentine">心动时刻</string>
+    <string name="chat_bubble_sample_original">原版风格</string>
+    <string name="chat_bubble_title">聊天气泡</string>
+    <string name="chat_bubble_subtitle">选择你喜欢的消息气泡样式</string>
 </resources>

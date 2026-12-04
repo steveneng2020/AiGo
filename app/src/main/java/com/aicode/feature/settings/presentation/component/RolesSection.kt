@@ -191,16 +191,14 @@ internal fun RolesSection(
         )
     }
 
-    // 选完图直接落盘，不弹裁剪界面。
-    //
-    // 上游这里调用 AvatarCropDialog，但那个 Composable 在它的源码里根本不存在
-    // （编译不过的遗留引用）。本项目也没有裁剪组件，于是改成「原图直接用」：
-    // 头像显示是 ContentScale.Crop 的圆形，方形原图会被自然裁成圆形，
-    // 少一步交互反而更快。真要精修的用户可以先在相册里裁好再选。
+    // 选完头像先裁剪：头像只显示成小圆，直接拿整张照片裁成圆，
+    // 人脸经常偏在一边。让用户自己拖动缩放确认构图。
     pendingCrop?.let { pending ->
-        LaunchedEffect(pending) {
-            onCommitCrop(pending.source)
-        }
+        AvatarCropDialog(
+            source = pending.source,
+            onCancel = onCancelCrop,
+            onConfirm = onCommitCrop
+        )
     }
 }
 

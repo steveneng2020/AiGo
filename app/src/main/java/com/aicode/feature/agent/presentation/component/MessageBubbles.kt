@@ -361,37 +361,35 @@ internal fun AgentMessageItem(
                                 )
                             }
                         } else if (isUser) {
-                            // 用户插话（AI 运行中补充的要求）：气泡上方加一行标识，
-                            // 否则事后回看分不清哪句是正常提问、哪句是打断运行塞进去的。
+                            // 用户插话（AI 运行中补充的要求）。
+                            //
+                            // 分两层说明：气泡外这行讲「这条是怎么来的」（工作期间插进去的），
+                            // 气泡内首行讲「这是什么内容」（具体的要求）。只有一层时，
+                            // 回看聊天记录分不清哪句是正常提问、哪句是打断运行塞进来的。
                             if (message.isUserInterjection) {
                                 Text(
-                                    text = stringResource(R.string.chat_user_interjection_badge),
+                                    text = stringResource(R.string.chat_bg_user_interjection),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(bottom = Spacing.xs)
                                 )
                             }
-                            // 用户消息：右对齐浅色药丸 + 深色文字（不再整块主题色反白）。
-                            Surface(
-                                shape = RoundedCornerShape(ChatStyle.bubbleCorner),
-                                color = chatUserBubbleColor(),
-                                modifier = Modifier.widthIn(max = maxUserBubbleWidth)
-                            ) {
-                                SelectionContainer {
-                                    CompositionLocalProvider(
-                                        LocalTextSelectionColors provides TextSelectionColors(
-                                            handleColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            backgroundColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.24f),
-                                        )
-                                    ) {
-                                        Text(
-                                            text = message.content,
-                                            color = chatUserBubbleTextColor(),
-                                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
-                                        )
-                                    }
-                                }
+                            // 用户消息：右对齐气泡，外观由「通用设置 → 聊天气泡」所选样式决定。
+                            UserMessageBubble(
+                                text = message.content,
+                                maxWidth = maxUserBubbleWidth,
+                                interjection = message.isUserInterjection
+                            )
+                            // 插话的确认文案排在气泡下方：让用户知道 AI 收到了这条插话，
+                            // 而不是把内容丢进去就没下文。
+                            if (message.isUserInterjection) {
+                                Text(
+                                    text = stringResource(R.string.chat_interjection_ack),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = Spacing.xs)
+                                )
                             }
                         } else {
                             // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，

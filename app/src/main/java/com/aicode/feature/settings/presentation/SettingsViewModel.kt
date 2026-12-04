@@ -71,6 +71,8 @@ import com.aicode.feature.settings.data.repository.UpdateCheckSettingsRepository
 import com.aicode.feature.settings.data.repository.UpdateChannel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.aicode.feature.settings.data.repository.AppThemeMode
+import com.aicode.feature.settings.data.repository.ChatBubbleSettingsRepository
+import com.aicode.feature.settings.data.repository.ChatBubbleStyle
 import com.aicode.feature.settings.data.repository.ContainerSettingsRepository
 import com.aicode.feature.settings.data.repository.DownloadedImageRecord
 import com.aicode.feature.settings.data.repository.effectiveVersion
@@ -424,6 +426,7 @@ class SettingsViewModel @Inject constructor(
     private val apkVerifier: ApkVerifier,
     private val providerDashboardRunner: ProviderDashboardRunner,
     private val terminalSettingsRepository: TerminalSettingsRepository,
+    private val chatBubbleSettingsRepository: ChatBubbleSettingsRepository,
     private val proxySettingsRepository: ProxySettingsRepository
 ) : ViewModel() {
     private companion object {
@@ -444,6 +447,14 @@ class SettingsViewModel @Inject constructor(
     /** 终端个性化配置。 */
     val terminalSettings: StateFlow<TerminalSettings> = terminalSettingsRepository.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, TerminalSettings())
+
+    /** 聊天气泡样式：设置页选择器与消息区共用同一来源。 */
+    val chatBubbleStyle: StateFlow<ChatBubbleStyle> = chatBubbleSettingsRepository.styleFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatBubbleStyle.CLASSIC)
+
+    fun setChatBubbleStyle(style: ChatBubbleStyle) {
+        viewModelScope.launch { chatBubbleSettingsRepository.setStyle(style) }
+    }
 
     fun setTerminalTheme(themeId: String) {
         viewModelScope.launch { terminalSettingsRepository.setThemeId(themeId) }

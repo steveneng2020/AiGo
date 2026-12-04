@@ -96,6 +96,7 @@ import com.aicode.feature.onboarding.domain.OnboardingStep
 import com.aicode.feature.onboarding.presentation.onboardingTarget
 import com.aicode.feature.plugin.domain.PluginUiEntry
 import com.aicode.feature.plugin.presentation.PluginTipBanner
+import com.aicode.feature.settings.data.repository.ChatBubbleStyle
 import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.settings.domain.model.DashboardContext
 import com.aicode.feature.settings.domain.model.ProviderDashboardState
@@ -888,8 +889,6 @@ fun AIChatPanel(
     val contextUsage = rewindUsage ?: contextUsages[currentSessionId]?.takeIf { sessionLastInputTokens > 0 || isBusy }
     // 会话累计用量（缓存命中 / TTFB / 重试 / 压缩代价 / 子代理），面板打开时用。
     val sessionStats = viewModel.sessionStats.collectAsStateWithLifecycle().value
-    // 点发送按钮那圈用量弧时打开的上下文占用卡片。
-    var showContextUsageCard by remember { mutableStateOf(false) }
     // 压缩触发阈值：上下文入口的蓝/琥珀/红切换与用量弧都用它，保证两处判断同源。
     val compactionThresholdPercent = settingsViewModel?.compactionThresholdPercent
         ?.collectAsStateWithLifecycle()?.value ?: 85
@@ -1637,10 +1636,17 @@ fun AIChatPanel(
         }
     }
 
+    // 气泡样式从设置页流到这里，与消息区共用同一个 CompositionLocal：
+    // 各处分别读 DataStore 会在切换后出现不同步（选完没立即生效）。
+    val bubbleStyle by (settingsViewModel?.chatBubbleStyle
+        ?: kotlinx.coroutines.flow.flowOf(ChatBubbleStyle.CLASSIC))
+        .collectAsStateWithLifecycle(initialValue = ChatBubbleStyle.CLASSIC)
+
     CompositionLocalProvider(
         LocalMarkdownImageTransformer provides markdownImageTransformer,
         LocalImageViewer provides imageViewerState,
         LocalAttachmentOpener provides attachmentOpener,
+        LocalChatBubbleStyle provides bubbleStyle,
         LocalSubAgentCardHost provides SubAgentCardHost(
             states = subAgentCards,
             onOpen = { id -> viewModel.selectSession(id) },
@@ -1648,7 +1654,7 @@ fun AIChatPanel(
         )
     ) {
         Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+            containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ChatHeader(
@@ -1987,8 +1993,23 @@ fun AIChatPanel(
                 },
                 tokenEstimatePending = rewindContextUsage is RewindContextUsage.Calculating,
                 tokenEstimated = contextUsage?.estimated ?: false,
-                onShowContextUsage = { showContextUsageCard = true },
                 compactionThresholdPercent = compactionThresholdPercent,
+                // 用量面板的数据与回调：面板本体在 ChatInputBar 内部（需要用到
+                // 用量图标自己的窗口坐标来定位浮层，宿主拿不到那个坐标）。
+                sessionStats = sessionStats[currentSessionId],
+                onRefreshSessionStats = {
+                    currentSessionId?.let { viewModel.refreshSessionStats(it) }
+                },
+                contextUsageEnabled = true,
+                contextTokens = contextUsage?.inputTokens ?: sessionLastInputTokens,
+                contextInputBudget = contextUsage?.inputBudget?.takeIf { it > 0 }
+                    ?: activeModelMetadata?.let {
+                        com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
+                    } ?: 0,
+                contextWindowSize = activeModelMetadata?.contextTokens ?: 0,
+                onCompactionThresholdChange = { settingsViewModel?.setCompactionThresholdPercent(it) },
+                isCompacting = isCompacting,
+                onCompactContext = { viewModel.compactCurrentSession() },
                 tokenProgress = run {
                     val contextLimit = contextUsage?.inputBudget?.takeIf { it > 0 } ?: activeModelMetadata?.let {
                         com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
@@ -2008,33 +2029,6 @@ fun AIChatPanel(
                     .onboardingTarget(OnboardingStep.SEND_MESSAGE)
             )
             } // 悬浮层结束
-
-            // 上下文用量面板：点输入框左侧的用量图标弹出。
-            // 用 Dialog 而不是 Popup：用量图标只有 36dp，锚定弹层在窄屏容易超出边缘。
-            if (showContextUsageCard) {
-                val budget = contextUsage?.inputBudget?.takeIf { it > 0 } ?: activeModelMetadata?.let {
-                    com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
-                } ?: 0
-                val used = contextUsage?.inputTokens ?: sessionLastInputTokens
-                val stats = sessionStats[currentSessionId] ?: SessionStatsUi()
-                androidx.compose.ui.window.Dialog(onDismissRequest = { showContextUsageCard = false }) {
-                    ContextUsagePanel(
-                        stats = stats,
-                        contextInputTokens = used,
-                        contextBudget = budget,
-                        contextWindow = activeModelMetadata?.contextTokens ?: 0,
-                        contextEstimated = contextUsage?.estimated ?: true,
-                        thresholdPercent = compactionThresholdPercent,
-                        onThresholdChange = { settingsViewModel?.setCompactionThresholdPercent(it) },
-                        compacting = isCompacting,
-                        canCompact = budget > 0 && !isCompacting,
-                        onCompact = {
-                            showContextUsageCard = false
-                            viewModel.compactCurrentSession()
-                        }
-                    )
-                }
-            }
 
             // 悬浮授权弹窗：独立于底栏排版流，悬浮于输入框上方，避免撑大底栏高度导致消息列表被顶上去。
             // 用户上下滑动消息列表时跟随透明弱化，不遮挡阅读视线。

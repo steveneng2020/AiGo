@@ -74,7 +74,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="记忆 Memory",
         status="已移植",
-        detail="全局存 ~/.aicode/memory，项目存 <项目>/.aicode/memory；设置页可增删改。移植时去掉了上游对 ProjectAicodeRoot 的依赖（该符号在 AiMax 源码里也不存在），项目级固定落项目目录",
+        detail="全局存 ~/.aicode/memory，项目存 <项目>/.aicode/memory；设置页可增删改。全局与项目双作用域；远程 SSH 下项目级改存私有目录并按 host:port:path 哈希隔离",
         source="MemorySection + MemoryViewModel + domain/memory（434 行）",
         priority="P0",
         effort="中",
@@ -86,7 +86,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="角色 Roles",
         status="已移植",
-        detail="每个角色一份身份提示词与可选头像，存 ~/.aicode/roles/index.json。上游 24 处文案是硬编码中文，已全部抽成资源并补英文；AvatarCropDialog 在上游源码中不存在，改为选图后直接用原图",
+        detail="每个角色一份身份提示词与可选头像，存 ~/.aicode/roles/index.json。24 处文案原为硬编码中文，已抽成资源并补英文；含 AvatarCropDialog 拖动缩放裁剪",
         source="RolesSection + RolesViewModel + domain/role（493 行）",
         priority="P0",
         effort="中",

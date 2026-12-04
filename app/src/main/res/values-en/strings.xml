@@ -2650,4 +2650,37 @@
     <!-- 设置页新增分区入口 -->
     <string name="settings_memory">Memory</string>
     <string name="settings_roles">Roles</string>
+
+    <!-- 插话气泡标识 -->
+    <string name="chat_interjection_header">You interjected mid-run. Your message:</string>
+    <string name="chat_bg_user_interjection">You inserted a message while the agent was working</string>
+    <string name="chat_interjection_ack">New request received and prioritized.</string>
+
+    <!-- 头像裁剪 -->
+    <string name="roles_avatar_decode_failed_title">Cannot read image</string>
+    <string name="roles_avatar_decode_failed_message">This image could not be decoded. Try another one.</string>
+    <string name="roles_avatar_crop_title">Crop avatar</string>
+    <string name="roles_avatar_crop_hint">Drag and zoom; the circle is the final avatar</string>
+
+    <!-- 聊天气泡样式 -->
+    <string name="chat_bubble_classic">Classic outline</string>
+    <string name="chat_bubble_shadow">Soft shadow</string>
+    <string name="chat_bubble_minimal">Minimal white</string>
+    <string name="chat_bubble_dark">Midnight black</string>
+    <string name="chat_bubble_square">Comic square</string>
+    <string name="chat_bubble_green">Fresh green</string>
+    <string name="chat_bubble_valentine">Valentine</string>
+    <string name="chat_bubble_original">AiMax original</string>
+
+    <!-- 聊天气泡样式：选择器 -->
+    <string name="chat_bubble_sample_classic">Bubble</string>
+    <string name="chat_bubble_sample_shadow">Shadow</string>
+    <string name="chat_bubble_sample_minimal">Minimal</string>
+    <string name="chat_bubble_sample_dark">Dark mode</string>
+    <string name="chat_bubble_sample_square">Comic</string>
+    <string name="chat_bubble_sample_green">Green</string>
+    <string name="chat_bubble_sample_valentine">Valentine</string>
+    <string name="chat_bubble_sample_original">Original</string>
+    <string name="chat_bubble_title">Chat bubbles</string>
+    <string name="chat_bubble_subtitle">Pick the bubble style you like</string>
 </resources>
