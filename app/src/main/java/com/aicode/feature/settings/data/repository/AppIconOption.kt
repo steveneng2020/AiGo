@@ -13,7 +13,7 @@ import com.aicode.R
  * 可切换的启动图标。每个选项对应 Manifest 里一个 activity-alias，
  * 切换时启用目标 alias、禁用其余全部，桌面入口随之变化。
  *
- * 排序即 UI 展示顺序：鲲（《山海经》神兽）六套配色在最前，原有那套应用图标在最后。
+ * 排序即 UI 展示顺序：鲲（《山海经》神兽）六套配色。
  * KUN_GOLD 是声明顺序第一个，也就是「金黄色鲲」，与 manifest 里
  * android:enabled="true" 的 alias 保持一致。
  *
@@ -60,17 +60,7 @@ enum class AppIconOption(
         R.string.app_icon_kun_zishou, R.mipmap.ic_launcher_kun_zishou,
         R.drawable.kun_brand_fg_zishou
     ),
-    /**
-     * 上游原生图标（AiCode 原始的 `<{ }>` 标志）。
-     *
-     * previewRes 用 mipmap.ic_launcher 而不是 app_icon_brand_default：
-     * 后者是我们早期做的金黄鲲单张位图，与「默认图标」这个说法不符——
-     * 用户选「默认」时期望的是回到上游原样，不是换成另一个品牌图。
-     */
-    DEFAULT(
-        "default", ".MainActivityDefault",
-        R.string.app_icon_default, R.mipmap.ic_launcher, R.mipmap.ic_launcher
-    );
+    ;
 
     companion object {
         /** 首次安装与无法识别的 id 都落到金黄色鲲。 */
@@ -104,6 +94,9 @@ enum class AppIconOption(
 object AppIconManager {
     private const val TAG = "AppIconManager"
     private const val PREFS = "app_icon_prefs"
+
+    /** 历史版本提供过、现已移除的图标 alias。 */
+    private val LEGACY_ALIAS_SUFFIXES = listOf(".MainActivityDefault")
     private const val KEY = "selected_icon"
 
     /** 图标变更广播：常驻通知的持有者收到后重建通知，否则状态栏仍是旧图标。 */
@@ -132,6 +125,21 @@ object AppIconManager {
     fun apply(context: Context, option: AppIconOption) {
         val pm = context.packageManager
         var failed = 0
+        // 已删除的 alias 也要显式关掉：老版本装过「默认图标」的用户，
+        // 桌面上启用的还是 .MainActivityDefault。新版本里该 alias 已从
+        // Manifest 移除，但共享偏好里存的是 "default"，byId 会回退到
+        // KUN_GOLD 并只启用金色鲲——旧 alias 的记录残留在 PackageManager 里，
+        // 组件已不存在时 setComponentEnabledSetting 静默失败，不影响结果，
+        // 这里主动关一遍是为了消除「桌面出现两个图标」的历史残留。
+        LEGACY_ALIAS_SUFFIXES.forEach { suffix ->
+            runCatching {
+                pm.setComponentEnabledSetting(
+                    ComponentName(context.packageName, MainActivity::class.java.packageName + suffix),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+        }
         AppIconOption.entries.forEach { candidate ->
             val component = aliasComponent(context, candidate)
             val newState = if (candidate == option) {

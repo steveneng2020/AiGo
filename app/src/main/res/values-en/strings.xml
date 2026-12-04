@@ -659,7 +659,6 @@
     <string name="app_icon_kun_zheshi">Kun · Ochre</string>
     <string name="app_icon_kun_biyu">Kun · Jade</string>
     <string name="app_icon_kun_zishou">Kun · Violet</string>
-    <string name="app_icon_default">Default icon</string>
     <string name="about_github_repo">GitHub Repository</string>
     <string name="about_star_prompt">Support AiGo</string>
     <string name="about_star_prompt_desc">Star the project on GitHub</string>
@@ -2683,4 +2682,11 @@
     <string name="chat_bubble_sample_original">Original</string>
     <string name="chat_bubble_title">Chat bubbles</string>
     <string name="chat_bubble_subtitle">Pick the bubble style you like</string>
+
+    <!-- 图片附件操作 -->
+    <string name="chat_attachment_save">Save</string>
+    <string name="chat_attachment_share">Share</string>
+    <string name="chat_attachment_saved">Saved to gallery</string>
+    <string name="chat_attachment_save_failed">Failed to save</string>
+    <string name="chat_attachment_missing">Image file no longer exists</string>
 </resources>

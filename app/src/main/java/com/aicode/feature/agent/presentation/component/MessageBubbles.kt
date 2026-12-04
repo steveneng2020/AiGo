@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -367,11 +368,17 @@ internal fun AgentMessageItem(
                             // 气泡内首行讲「这是什么内容」（具体的要求）。只有一层时，
                             // 回看聊天记录分不清哪句是正常提问、哪句是打断运行塞进来的。
                             if (message.isUserInterjection) {
+                                // fillMaxWidth 不是可选的：外层 Row 按内容宽度测量子项，
+                                // 不给宽度的 Text 只能分到极窄的可用宽度，中文会被逐字
+                                // 竖排下来（截图里「已收到用户新要求…」就是这种情况）。
                                 Text(
                                     text = stringResource(R.string.chat_bg_user_interjection),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = Spacing.xs)
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = Spacing.xs)
                                 )
                             }
                             // 用户消息：右对齐气泡，外观由「通用设置 → 聊天气泡」所选样式决定。
@@ -388,7 +395,10 @@ internal fun AgentMessageItem(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = Spacing.xs)
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = Spacing.xs)
                                 )
                             }
                         } else {
