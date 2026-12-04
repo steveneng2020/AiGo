@@ -43,6 +43,10 @@ import compose.icons.feathericons.Camera
 import compose.icons.feathericons.Monitor
 import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.XCircle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.aicode.core.ui.AppTextField
+import compose.icons.feathericons.Play
 
 /** Root 探测状态，供界面展示。 */
 sealed interface RootProbeUi {
@@ -108,6 +112,7 @@ internal fun RootSection(viewModel: RootViewModel = hiltViewModel()) {
         onCreateDisplay = viewModel::createDisplay,
         onCaptureDisplay = viewModel::captureDisplay,
         onReleaseDisplay = viewModel::releaseDisplay,
+        onLaunchDisplay = viewModel::launchOnDisplay,
     )
 }
 
@@ -128,6 +133,7 @@ internal fun RootSectionContent(
     onCreateDisplay: () -> Unit,
     onCaptureDisplay: () -> Unit,
     onReleaseDisplay: () -> Unit,
+    onLaunchDisplay: (String) -> Unit,
 ) {
     // 关掉总开关时提示用户：真正生效要重开会话。工具表在会话启动时构建。
     var showRestartHint by remember { mutableStateOf(false) }
@@ -211,6 +217,7 @@ internal fun RootSectionContent(
             onCreate = onCreateDisplay,
             onCapture = onCaptureDisplay,
             onRelease = onReleaseDisplay,
+            onLaunch = onLaunchDisplay,
         )
 
         RootWarningCard()
@@ -301,8 +308,10 @@ private fun VirtualDisplayGroup(
     onCreate: () -> Unit,
     onCapture: () -> Unit,
     onRelease: () -> Unit,
+    onLaunch: (String) -> Unit,
 ) {
     val active = state as? VirtualDisplayController.Snapshot.Active
+    var launchDialog by remember { mutableStateOf(false) }
 
     SettingsGroup {
         SettingsRow(
@@ -354,6 +363,14 @@ private fun VirtualDisplayGroup(
         if (active != null) {
             SettingsDivider()
             SettingsRow(
+                icon = FeatherIcons.Play,
+                title = stringResource(R.string.settings_root_vd_launch),
+                subtitle = stringResource(R.string.settings_root_vd_launch_summary),
+                enabled = !busy,
+                onClick = { launchDialog = true }
+            )
+            SettingsDivider()
+            SettingsRow(
                 icon = FeatherIcons.Camera,
                 title = stringResource(R.string.settings_root_vd_capture),
                 subtitle = stringResource(R.string.settings_root_vd_capture_summary),
@@ -383,6 +400,42 @@ private fun VirtualDisplayGroup(
                 .height(240.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+        )
+    }
+    if (launchDialog) {
+        var pkg by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { launchDialog = false },
+            title = { Text(stringResource(R.string.settings_root_vd_launch_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text(
+                        text = stringResource(R.string.settings_root_vd_launch_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                    AppTextField(
+                        value = pkg,
+                        onValueChange = { pkg = it },
+                        label = stringResource(R.string.settings_root_vd_launch_label),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pkg.isNotBlank(),
+                    onClick = {
+                        onLaunch(pkg.trim())
+                        launchDialog = false
+                    }
+                ) { Text(stringResource(R.string.settings_root_vd_launch_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { launchDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
         )
     }
 }

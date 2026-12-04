@@ -31,14 +31,17 @@ import org.json.JSONObject
  *   ├──────────────────────────────────────────▶ 创建 TRUSTED VirtualDisplay
  *   │  ◀──────────── AIGO_VD_READY:<displayId> ──  回报 displayId
  *   │  持有 stdin 管道（关闭即释放）
+ *   │  ─────── capture <path> ──────────────────▶
+ *   │  ◀──────────── AIGO_VD_CAPTURE:OK ────────  子进程自己截帧写文件
  *   │
- *   └─ 后续操作用 su -c "input -d <displayId> tap x y" / "screencap -d <displayId>"
+ *   └─ 操作用 su -c "input -d <displayId> tap x y"
  * ```
  *
- * ## 为什么屏幕内容不进 App
+ * ## 截图为什么不由本类做
  *
- * 见 [VirtualDisplayBridge] 的类注释：不传 Surface，靠 `screencap` 按需截图。
- * 因此本类不持有 ImageReader、不做帧回调，只是一条「建屏 / 删屏 / 操作」的控制通道。
+ * `screencap -d` 只认物理显示，虚拟屏 id 一律报 `Display Id 'N' is not valid`。
+ * 截帧必须在持有 ImageReader 的子进程里完成，见 [VirtualDisplayBridge] 类注释。
+ * 本类只负责传路径并等回执。
  *
  * ## 生命周期
  *
@@ -57,6 +60,15 @@ class VirtualDisplayController @Inject constructor(
 
         /** 删屏超时：给子进程优雅退出的时间，超时强杀。 */
         const val RELEASE_TIMEOUT_MS = 3_000L
+
+        /**
+         * 截图超时。子进程内部先重试拉帧（最多约 1 秒）再写 PNG，
+         * 大屏编码也耗时，给 10 秒。
+         */
+        const val CAPTURE_TIMEOUT_MS = 10_000L
+
+        /** 启动应用超时：resolve-activity + am start 两次调用，各给 10 秒。 */
+        const val LAUNCH_TIMEOUT_MS = 10_000L
     }
 
     /** 虚拟屏状态快照。 */
@@ -98,6 +110,18 @@ class VirtualDisplayController @Inject constructor(
      * 持锁期间会让出，用 synchronized 会把线程一起挂住。
      */
     private val sessionLock = kotlinx.coroutines.sync.Mutex()
+
+    /** 截图串行化：子进程一次只处理一条 capture，并发发会拿错回执。 */
+    private val captureLock = kotlinx.coroutines.sync.Mutex()
+
+    /** 当前在等的截图回执。子进程回话时由读取线程填完。 */
+    private class CaptureWait(
+        val latch: CountDownLatch = CountDownLatch(1),
+        val error: java.util.concurrent.atomic.AtomicReference<String?> =
+            java.util.concurrent.atomic.AtomicReference(null),
+    )
+
+    private val pendingCapture = java.util.concurrent.atomic.AtomicReference<CaptureWait?>(null)
 
     private class Session(
         val process: Process,
@@ -232,6 +256,14 @@ class VirtualDisplayController @Inject constructor(
                             readyLatch.countDown()
                         }
 
+                        line.startsWith(VirtualDisplayBridge.CAPTURE_PREFIX) -> {
+                            val body = line.removePrefix(VirtualDisplayBridge.CAPTURE_PREFIX).trim()
+                            pendingCapture.get()?.let { wait ->
+                                if (body != "OK") wait.error.set(body.removePrefix("ERR:").ifBlank { "截图失败" })
+                                wait.latch.countDown()
+                            }
+                        }
+
                         else -> FileLogger.v(TAG, "vd: $line")
                     }
                 }
@@ -240,6 +272,8 @@ class VirtualDisplayController @Inject constructor(
             } finally {
                 disconnected.set(true)
                 readyLatch.countDown()
+                // 子进程没了就不能再等截图回执，否则调用方要白等到超时
+                pendingCapture.getAndSet(null)?.latch?.countDown()
             }
         }.apply { isDaemon = true; start() }
 
@@ -280,6 +314,93 @@ class VirtualDisplayController @Inject constructor(
 
     /** 当前 displayId；未就绪时 null。 */
     fun currentDisplayId(): Int? = (_snapshot.value as? Snapshot.Active)?.displayId
+
+    /**
+     * 在虚拟屏上启动一个应用，返回启动的组件名。
+     *
+     * 虚拟屏本身不跑任何东西，屏幕是空的——必须先启动一个应用，否则截图全黑。
+     *
+     * ## 为什么要先 resolve-activity
+     *
+     * `am start` 只认组件名（`pkg/.Activity`），用户与 AI 通常只给包名。
+     * `cmd package resolve-activity --brief` 能从包名反查出 launcher activity，
+     * 比让模型去猜 `MainActivity` 可靠。
+     *
+     * @throws VirtualDisplayUnavailableException 未建屏或启动失败
+     */
+    suspend fun launchOnDisplay(packageName: String): String = withContext(Dispatchers.IO) {
+        val displayId = currentDisplayId()
+            ?: throw VirtualDisplayUnavailableException("虚拟屏未就绪，请先创建")
+
+        val resolve = rootManager.execute(
+            listOf("cmd", "package", "resolve-activity", "--brief", packageName),
+            LAUNCH_TIMEOUT_MS,
+        )
+        if (resolve.exitCode != 0) {
+            val msg = resolve.output.trim().ifBlank { "退出码 ${resolve.exitCode}" }
+            throw VirtualDisplayUnavailableException("找不到应用 $packageName：$msg")
+        }
+        // 输出是多行，最后一行才是组件名（前面是 Starting: Intent {...}）
+        val component = resolve.output.lineSequence()
+            .map { it.trim() }
+            .lastOrNull { it.contains('/') && !it.contains(' ') }
+            ?: throw VirtualDisplayUnavailableException("应用 $packageName 没有可启动的入口")
+
+        val start = rootManager.execute(
+            listOf("am", "start", "--display", displayId.toString(), "-n", component),
+            LAUNCH_TIMEOUT_MS,
+        )
+        if (start.exitCode != 0) {
+            val msg = start.output.trim().ifBlank { "退出码 ${start.exitCode}" }
+            // 常见原因：targetSdk 33+ 的应用没声明 supportsMultiDisplay，系统拒绝在副屏启动
+            throw VirtualDisplayUnavailableException(
+                "在虚拟屏上启动 $component 失败：$msg。" +
+                    "部分应用不允许在副屏运行，换一个应用再试"
+            )
+        }
+
+        FileLogger.d(TAG, "已在 display $displayId 启动 $component")
+        component
+    }
+
+    /**
+     * 让子进程把当前帧写成 PNG 到 [path]。
+     *
+     * 路径必须子进程可写、App 可读。给了 App 私有 cacheDir 下的文件时，
+     * 子进程会自己 chmod 644（root 写出的文件属主是 root，不改权限 App 打不开）。
+     *
+     * @throws VirtualDisplayUnavailableException 未建屏、超时或子进程报错
+     */
+    suspend fun captureTo(path: String) = withContext(Dispatchers.IO) {
+        captureLock.withLock {
+            val current = session
+                ?: throw VirtualDisplayUnavailableException("虚拟屏未就绪，请先创建")
+            if (current.closed.get()) {
+                throw VirtualDisplayUnavailableException("虚拟屏已关闭，请重新创建")
+            }
+
+            val wait = CaptureWait()
+            pendingCapture.set(wait)
+            try {
+                current.writer.write("capture $path\n")
+                current.writer.flush()
+            } catch (e: Exception) {
+                pendingCapture.set(null)
+                throw VirtualDisplayUnavailableException("向虚拟屏进程发送截图请求失败：${e.message}")
+            }
+
+            val done = try {
+                wait.latch.await(CAPTURE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                false
+            } finally {
+                pendingCapture.set(null)
+            }
+            if (!done) throw VirtualDisplayUnavailableException("截图超时")
+            wait.error.get()?.let { throw VirtualDisplayUnavailableException("截图失败：$it") }
+        }
+    }
 
     /** 释放虚拟屏并置为 Inactive。重复调用安全。 */
     fun close() {

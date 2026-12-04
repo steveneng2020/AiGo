@@ -151,4 +151,18 @@ class RootViewModel @Inject constructor(
         _preview.value = null
         _displayError.value = null
     }
+
+    /** 在虚拟屏上启动应用。空屏截图是黑的，自测前必须先拉起一个应用。 */
+    fun launchOnDisplay(packageName: String) {
+        viewModelScope.launch {
+            _displayBusy.value = true
+            _displayError.value = null
+            runCatching { virtualDisplay.launchOnDisplay(packageName) }
+                .onFailure {
+                    FileLogger.w(TAG, "在虚拟屏启动 $packageName 失败：${it.message}")
+                    _displayError.value = it.message ?: "启动失败"
+                }
+            _displayBusy.value = false
+        }
+    }
 }

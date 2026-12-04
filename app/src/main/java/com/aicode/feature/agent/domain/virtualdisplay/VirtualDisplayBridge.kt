@@ -1,12 +1,18 @@
 package com.aicode.feature.agent.domain.virtualdisplay
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
 import android.hardware.display.VirtualDisplay
 import android.hardware.display.VirtualDisplayConfig
+import android.media.Image
+import android.media.ImageReader
 import android.os.Looper
 import android.os.Process
+import android.system.Os
 import android.view.Display
 import java.io.BufferedReader
+import java.io.FileOutputStream
 import java.io.InputStreamReader
 import kotlin.system.exitProcess
 import org.json.JSONObject
@@ -20,38 +26,51 @@ import org.json.JSONObject
  * 普通应用拿不到。以 uid 0 启动本类后，通过 `ActivityThread.systemMain()` 拿到
  * 系统 Context，`DisplayManagerGlobal` 的权限校验就会通过。
  *
- * ## 与 Eta 的差别：不需要 Surface 跨进程传递
+ * ## 为什么截图必须在这里做，不能用 `screencap -d`
  *
- * Eta 从这里通过 ContentProvider 向 App 进程取 `ImageReader` 的 Surface，
- * 那条路需要 LSPosed 把 provider 注入 system_server。本项目没这套机制，也不打算做。
+ * `screencap -d <id>` 走的是 `SurfaceComposerClient::getPhysicalDisplayToken`，只认
+ * **物理显示**。虚拟屏的 id 不在物理显示集合里，`screencap` 一律报
+ * `Display Id 'N' is not valid`。这一点在真机上验证过。
  *
- * 改用**不传 Surface** 的方式：`VirtualDisplayConfig` 不调 `setSurface`，
- * 屏幕由系统自己合成，显示内容通过 `screencap -d <displayId>` 按需读取。
- * 代价是没有实时画面流，好处是零跨进程 Surface 传递、零 LSPosed 依赖。
- * 对 AI 操作场景（截图 → 判断 → 点击）来说，按需截图本来就够。
+ * 所以虚拟屏必须自带输出面：建屏时挂一个 [ImageReader] 的 Surface，由 SurfaceFlinger
+ * 把合成结果喂进来，截图就是从这个 ImageReader 取最新一帧。代价是屏幕内容只在这一份
+ * 输出面上（不再有系统自己合成的那条路），好处是截图不依赖 display id 语义。
+ *
+ * 输出面必须由本进程持有：Surface 跨进程传递会让引用失效，虚拟屏变成黑屏。
  *
  * ## 协议
  *
- * stdin 第一行是 JSON 请求，之后持续读 stdin：
- * - 收到 `release` 或 stdin 关闭 → 释放虚拟屏并退出
+ * stdin 第一行是 JSON 建屏请求，之后逐行命令：
+ * - `capture <绝对路径>` → 取一帧写 PNG 到该路径
+ * - `release` 或 stdin 关闭 → 释放并退出
  *
  * stdout 输出：
  * - `AIGO_VD_READY:<displayId>` 建屏成功
- * - `AIGO_VD_RESULT:{json}` 失败，json 含 code/reason
+ * - `AIGO_VD_CAPTURE:OK` 截图成功
+ * - `AIGO_VD_CAPTURE:ERR:<reason>` 截图失败
+ * - `AIGO_VD_RESULT:{json}` 建屏失败，json 含 code/reason
  */
 object VirtualDisplayBridge {
 
     const val READY_PREFIX = "AIGO_VD_READY:"
     const val RESULT_PREFIX = "AIGO_VD_RESULT:"
+    const val CAPTURE_PREFIX = "AIGO_VD_CAPTURE:"
+
+    /** 取帧重试次数与间隔。刚建屏、刚操作完时合成器还没产出新帧，直接取会拿到 null。 */
+    private const val CAPTURE_RETRY = 12
+    private const val CAPTURE_RETRY_MS = 80L
 
     /**
-     * 静态强引用持有 VirtualDisplay。
+     * 静态强引用持有 VirtualDisplay 与 ImageReader。
      *
-     * 不加这个引用，ART 的局部栈帧优化可能在本方法返回后把对象判为不可达，
-     * GC 一跑 finalize 就把虚拟屏销毁了——表现是「建屏成功但立刻消失」。
+     * 不加这个引用，ART 的局部栈帧优化可能在本方法返回后把对象判为不可达，GC 一跑
+     * 就把虚拟屏销毁了——表现是「建屏成功但立刻消失」。
      */
     @Volatile
     private var retainedDisplay: VirtualDisplay? = null
+
+    @Volatile
+    private var retainedReader: ImageReader? = null
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -82,7 +101,10 @@ object VirtualDisplayBridge {
         val densityDpi = request.optInt("density_dpi", VirtualDisplaySupport.DEFAULT_DPI)
             .coerceIn(VirtualDisplaySupport.MIN_DPI, VirtualDisplaySupport.MAX_DPI)
 
-        val display = createTrustedDisplay(width, height, densityDpi)
+        val imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        retainedReader = imageReader
+
+        val display = createTrustedDisplay(imageReader, width, height, densityDpi)
             ?: fail("CREATE_DISPLAY_FAILED", "反射创建虚拟屏失败，可能系统版本不支持")
 
         val displayId = display.display?.displayId ?: Display.INVALID_DISPLAY
@@ -111,21 +133,85 @@ object VirtualDisplayBridge {
         println("$READY_PREFIX$displayId")
         System.out.flush()
 
-        // 持续等 release 或 stdin 断开。stdin 断开意味着 App 进程没了，
-        // 这时必须主动释放——否则虚拟屏会永久留在系统里，
-        // 用户只能重启手机才能清掉。
+        // 持续等命令或 stdin 断开。stdin 断开意味着 App 进程没了，
+        // 这时必须主动释放——否则虚拟屏会永久留在系统里，用户只能重启手机清掉。
         try {
             while (true) {
-                val line = reader.readLine() ?: break
-                if (line.trim() == "release") break
+                val line = reader.readLine()?.trim() ?: break
+                when {
+                    line == "release" -> break
+                    line.startsWith(CAPTURE_COMMAND) -> {
+                        val path = line.removePrefix(CAPTURE_COMMAND).trim()
+                        capture(imageReader, width, height, path)
+                    }
+                }
             }
         } catch (_: Throwable) {
             // 管道断开，走下面的 finally
         } finally {
             runCatching { retainedDisplay?.release() }
             retainedDisplay = null
+            runCatching { retainedReader?.close() }
+            retainedReader = null
         }
         exitProcess(0)
+    }
+
+    /**
+     * 取一帧写 PNG。
+     *
+     * 用 [ImageReader.acquireLatestImage]：它会把积压的旧帧一并丢弃，正好是「只要最新画面」
+     * 的语义。不主动排空队列的话，缓冲区占满后生产者会阻塞，虚拟屏跟着卡住。
+     *
+     * `RGBA_8888` 的 planes[0].rowStride 可能大于 `width * 4`（对齐补位），此时必须先按行
+     * 压紧再交给 Bitmap，否则图像会斜切。
+     */
+    private fun capture(imageReader: ImageReader, width: Int, height: Int, path: String) {
+        var image: Image? = null
+        for (i in 0 until CAPTURE_RETRY) {
+            image = runCatching { imageReader.acquireLatestImage() }.getOrNull()
+            if (image != null) break
+            Thread.sleep(CAPTURE_RETRY_MS)
+        }
+        val img = image ?: run {
+            failCapture("虚拟屏没有产生新帧")
+            return
+        }
+
+        try {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val plane = img.planes[0]
+            val rowBytes = width * 4
+            if (plane.rowStride == rowBytes) {
+                bitmap.copyPixelsFromBuffer(plane.buffer)
+            } else {
+                val padded = ByteArray(plane.rowStride * height)
+                plane.buffer.get(padded)
+                val compact = ByteArray(rowBytes * height)
+                for (y in 0 until height) {
+                    System.arraycopy(padded, y * plane.rowStride, compact, y * rowBytes, rowBytes)
+                }
+                bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(compact))
+            }
+
+            FileOutputStream(path).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            bitmap.recycle()
+            // 子进程是 root，写出来的文件属主也是 root；不给读权限的话 App 打不开。
+            runCatching { Os.chmod(path, 420) } // 0644
+            println("${CAPTURE_PREFIX}OK")
+        } catch (t: Throwable) {
+            failCapture("${t.javaClass.simpleName}: ${t.message}")
+        } finally {
+            runCatching { img.close() }
+        }
+        System.out.flush()
+    }
+
+    private fun failCapture(reason: String) {
+        println("$CAPTURE_PREFIX" + "ERR:" + reason)
+        System.out.flush()
     }
 
     /**
@@ -134,9 +220,10 @@ object VirtualDisplayBridge {
      * 三个关键点：
      * 1. `ActivityThread.systemMain()` 拿到系统 Context——普通 Context 过不了权限校验
      * 2. `DisplayManagerGlobal.getInstance()` 拿全局实例
-     * 3. 不调 `setSurface`，让系统自己合成（见类注释）
+     * 3. 挂上 ImageReader 的 Surface（见类注释）
      */
     private fun createTrustedDisplay(
+        imageReader: ImageReader,
         width: Int,
         height: Int,
         densityDpi: Int,
@@ -153,7 +240,7 @@ object VirtualDisplayBridge {
             height,
             densityDpi,
         )
-            // 刻意不 setSurface：见类注释「与 Eta 的差别」
+            .setSurface(imageReader.surface)
             .setFlags(VirtualDisplaySupport.TRUSTED_INTERACTIVE_FLAGS)
             .build()
 
@@ -173,6 +260,8 @@ object VirtualDisplayBridge {
         // 其余参数（callback / handler）留 null，系统会用默认
         createMethod.invoke(dmg, *args) as? VirtualDisplay
     }.getOrNull()
+
+    private const val CAPTURE_COMMAND = "capture "
 
     private fun fail(code: String, reason: String): Nothing {
         println(

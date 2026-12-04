@@ -59,6 +59,7 @@ class VirtualDisplayTool @Inject constructor(
         const val ACTION_INPUT_TEXT = "input_text"
         const val ACTION_PRESS_KEY = "press_key"
         const val ACTION_CAPTURE = "capture"
+        const val ACTION_LAUNCH = "launch"
         const val ACTION_RELEASE = "release"
         const val ACTION_STATUS = "status"
 
@@ -74,7 +75,8 @@ class VirtualDisplayTool @Inject constructor(
         "在后台创建一块独立的虚拟屏幕，并在上面操作应用，不打扰用户正在用的主屏。" +
             "适合「静默打开某个应用做一件事」的场景。需要设备已 root 且已开启 Root 权限。" +
             "动作：create 创建（可选 word 尺寸）、tap 点击、swipe 滑动、" +
-            "input_text 输入文字、press_key 发送按键、capture 截图、release 释放。";
+            "input_text 输入文字、press_key 发送按键、launch 在虚拟屏上启动应用、" +
+            "capture 截图、release 释放。建屏后必须先 launch 一个应用，否则屏上是空的。";
 
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.EXECUTE_COMMANDS)
@@ -87,7 +89,7 @@ class VirtualDisplayTool @Inject constructor(
             required = true,
             enum = listOf(
                 ACTION_CREATE, ACTION_TAP, ACTION_SWIPE, ACTION_INPUT_TEXT,
-                ACTION_PRESS_KEY, ACTION_CAPTURE, ACTION_RELEASE, ACTION_STATUS,
+                ACTION_PRESS_KEY, ACTION_LAUNCH, ACTION_CAPTURE, ACTION_RELEASE, ACTION_STATUS,
             ),
         ),
         "x" to ToolParameter(
@@ -121,6 +123,12 @@ class VirtualDisplayTool @Inject constructor(
         "key_event" to ToolParameter(
             name = "key_event", type = ParameterType.STRING,
             description = "press_key 时的按键名，如 KEYCODE_BACK / KEYCODE_HOME / KEYCODE_ENTER",
+            required = false,
+        ),
+        "package_name" to ToolParameter(
+            name = "package_name",
+            type = ParameterType.STRING,
+            description = "launch 时启动的应用包名，如 com.android.settings",
             required = false,
         ),
         "width" to ToolParameter(
@@ -190,6 +198,7 @@ class VirtualDisplayTool @Inject constructor(
                 ACTION_SWIPE -> swipe(args)
                 ACTION_INPUT_TEXT -> inputText(args)
                 ACTION_PRESS_KEY -> pressKey(args)
+                ACTION_LAUNCH -> launch(args)
                 ACTION_CAPTURE -> capture()
                 ACTION_RELEASE -> release()
                 ACTION_STATUS -> status()
@@ -271,6 +280,21 @@ class VirtualDisplayTool @Inject constructor(
         } else {
             ToolResult.Error("按键失败：${result.message}")
         }
+    }
+
+    /**
+     * 在虚拟屏上启动应用。
+     *
+     * 不归入 [MUTATING_ACTIONS]：它只是把应用拉起来，不改任何数据，
+     * 和 create 一样属于准备动作，确认弹窗留给后续真正的 tap/输入。
+     */
+    private suspend fun launch(args: Map<String, JsonElement>): ToolResult {
+        val pkg = args["package_name"]?.jsonPrimitive?.contentOrNull?.trim()
+            ?: return ToolResult.Error("缺少 package_name")
+        val component = controller.launchOnDisplay(pkg)
+        return ToolResult.Success(
+            JsonPrimitive("已在虚拟屏启动 $component。可用 capture 看画面，用 tap 等操作。")
+        )
     }
 
     private suspend fun capture(): ToolResult {
