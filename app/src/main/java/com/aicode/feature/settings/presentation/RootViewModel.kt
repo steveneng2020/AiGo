@@ -1,10 +1,14 @@
 package com.aicode.feature.settings.presentation
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.root.RootManager
 import com.aicode.feature.agent.domain.root.RootSettingsRepository
+import com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayController
+import com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayScreenshot
+import com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplaySupport
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +26,9 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class RootViewModel @Inject constructor(
     private val rootManager: RootManager,
-    private val settings: RootSettingsRepository
+    private val settings: RootSettingsRepository,
+    private val virtualDisplay: VirtualDisplayController,
+    private val screenshot: VirtualDisplayScreenshot
 ) : ViewModel() {
 
     private companion object {
@@ -38,6 +44,20 @@ class RootViewModel @Inject constructor(
     val enabled: StateFlow<Boolean>
     val skipConfirm: StateFlow<Boolean>
     val privateDataAllowed: StateFlow<Boolean>
+
+    /** 虚拟屏状态，直接透传控制器，不另存一份。 */
+    val display: StateFlow<VirtualDisplayController.Snapshot> = virtualDisplay.snapshot
+
+    /** 手动自测的最近一张截图；未截图时为 null。 */
+    private val _preview = MutableStateFlow<Bitmap?>(null)
+    val preview: StateFlow<Bitmap?> = _preview.asStateFlow()
+
+    /** 自测操作的进行中标志与错误，成功路径不提示（画面本身即结果）。 */
+    private val _displayBusy = MutableStateFlow(false)
+    val displayBusy: StateFlow<Boolean> = _displayBusy.asStateFlow()
+
+    private val _displayError = MutableStateFlow<String?>(null)
+    val displayError: StateFlow<String?> = _displayError.asStateFlow()
 
     init {
         // 三个开关都用 stateIn 式的收集：DataStore 是冷流，每个订阅各自读一次盘，
@@ -86,5 +106,49 @@ class RootViewModel @Inject constructor(
 
     fun setPrivateDataAllowed(value: Boolean) {
         viewModelScope.launch { runCatching { settings.setPrivateDataAllowed(value) } }
+    }
+
+    /**
+     * 建一块默认尺寸的虚拟屏。
+     *
+     * 用默认尺寸而不是让用户填：这里是自测入口，目的是确认「能不能建起来」，
+     * 尺寸调参是后续让 AI 在会话里做的事。
+     */
+    fun createDisplay() {
+        viewModelScope.launch {
+            _displayBusy.value = true
+            _displayError.value = null
+            _preview.value = null
+            runCatching { virtualDisplay.ensureDisplay() }
+                .onFailure {
+                    FileLogger.w(TAG, "建虚拟屏失败：${it.message}")
+                    _displayError.value = it.message ?: "建屏失败"
+                }
+            _displayBusy.value = false
+        }
+    }
+
+    /** 截一张虚拟屏画面当预览。走 screencap -d，不需要额外授权。 */
+    fun captureDisplay() {
+        viewModelScope.launch {
+            _displayBusy.value = true
+            _displayError.value = null
+            runCatching { screenshot.capture(scale = 0.5f) }
+                .onSuccess {
+                    if (it.ok) _preview.value = it.bitmap else _displayError.value = it.error ?: "截图失败"
+                }
+                .onFailure {
+                    FileLogger.w(TAG, "截虚拟屏失败：${it.message}")
+                    _displayError.value = it.message ?: "截图失败"
+                }
+            _displayBusy.value = false
+        }
+    }
+
+    /** 释放虚拟屏。不释放的话它会一直挂在系统里，直到进程退出或重启。 */
+    fun releaseDisplay() {
+        virtualDisplay.close()
+        _preview.value = null
+        _displayError.value = null
     }
 }
