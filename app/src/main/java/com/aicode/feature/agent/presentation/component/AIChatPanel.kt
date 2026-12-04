@@ -716,6 +716,8 @@ fun AIChatPanel(
     onNavigateToTerminal: () -> Unit = {},
     onNavigateToGit: () -> Unit = {},
     onEnterTouchLock: () -> Unit = {},
+    /** 长按「防误触」时弹出解锁时长设置。 */
+    onConfigureTouchLockDuration: () -> Unit = {},
     pluginEntries: List<PluginUiEntry> = emptyList(),
     pluginLanguageTag: String = "zh-CN",
     onPluginEntry: (PluginUiEntry) -> Unit = {},
@@ -1646,6 +1648,7 @@ fun AIChatPanel(
                 onNavigateToTerminal = onNavigateToTerminal,
                 onNavigateToGit = onNavigateToGit,
                 onEnterTouchLock = onEnterTouchLock,
+                onConfigureTouchLockDuration = onConfigureTouchLockDuration,
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
                 connectionState = connectionState?.takeIf { isRemote && isBuiltinRemoteSsh },

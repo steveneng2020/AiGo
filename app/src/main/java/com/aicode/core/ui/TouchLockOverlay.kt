@@ -59,7 +59,15 @@ import compose.icons.feathericons.Lock
 import kotlin.math.ceil
 import kotlin.math.max
 
-internal const val TOUCH_LOCK_HOLD_DURATION_MS = 3_000L
+/**
+ * 默认长按解锁时长。
+ *
+ * 实际值由用户在顶栏菜单「防误触」的长按弹窗里调（0.1~5 秒），
+ * 持久化在 [com.aicode.core.ui.touchlock.TouchLockSettingsRepository]。
+ * 这里的常量只作为未注入设置时的兜底，也是老版本升级后的手感默认值。
+ */
+internal const val TOUCH_LOCK_HOLD_DURATION_MS =
+    com.aicode.core.ui.touchlock.TouchLockSettingsRepository.DEFAULT_HOLD_MS
 internal const val TOUCH_LOCK_WINDOW_BRIGHTNESS = 0.02f
 
 private val UNLOCK_BUTTON_SIZE = 112.dp
@@ -72,6 +80,22 @@ internal fun touchLockHoldProgress(
 ): Float {
     if (holdDurationMs <= 0L) return 1f
     return (elapsedMs.toFloat() / holdDurationMs.toFloat()).coerceIn(0f, 1f)
+}
+
+/**
+ * 把毫秒时长格式化成「3」「0.5」「1.2」这类秒数文本。
+ *
+ * 整数秒不显示小数点（3 而不是 3.0），保留小数时最多一位——
+ * 滑杆步长就是 0.1 秒，多余的位数没有意义。
+ */
+internal fun formatTouchLockSeconds(ms: Long): String {
+    val seconds = ms.coerceAtLeast(0L) / 1_000.0
+    val rounded = (seconds * 10).toLong() / 10.0
+    return if (rounded == rounded.toLong().toDouble()) {
+        rounded.toLong().toString()
+    } else {
+        String.format(java.util.Locale.US, "%.1f", rounded)
+    }
 }
 
 internal fun touchLockRemainingSeconds(
@@ -110,7 +134,9 @@ internal fun resolveTouchLockTargetBrightness(previousBrightness: Float): Float 
 @Composable
 fun TouchLockOverlay(
     onUnlock: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 长按解锁所需时长，来自用户设置；默认值见 [TOUCH_LOCK_HOLD_DURATION_MS]。 */
+    holdDurationMs: Long = TOUCH_LOCK_HOLD_DURATION_MS
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -130,7 +156,7 @@ fun TouchLockOverlay(
     var elapsedMs by remember { mutableLongStateOf(0L) }
     var holdProgress by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(holding) {
+    LaunchedEffect(holding, holdDurationMs) {
         if (!holding || unlocked) {
             if (!unlocked) {
                 elapsedMs = 0L
@@ -143,7 +169,7 @@ fun TouchLockOverlay(
             val frameNs = withFrameNanos { it }
             val currentElapsed = ((frameNs - startNs) / 1_000_000L).coerceAtLeast(0L)
             elapsedMs = currentElapsed
-            val progress = touchLockHoldProgress(currentElapsed, TOUCH_LOCK_HOLD_DURATION_MS)
+            val progress = touchLockHoldProgress(currentElapsed, holdDurationMs)
             holdProgress = progress
             if (progress >= 1f) {
                 unlocked = true
@@ -160,9 +186,11 @@ fun TouchLockOverlay(
         animationSpec = spring(stiffness = Spring.StiffnessMedium),
         label = "touch-lock-button-scale"
     )
-    val unlockDescription = stringResource(R.string.touch_lock_unlock_cd)
+    // 时长可调到 0.1 秒精度，用格式化字符串而不是整数秒，
+    // 否则设 0.5 秒会显示成「长按 1 秒」，与滑杆读数对不上。
+    val totalSecondsText = formatTouchLockSeconds(holdDurationMs)
+    val unlockDescription = stringResource(R.string.touch_lock_unlock_cd, totalSecondsText)
     val tolerancePx = with(density) { UNLOCK_TOUCH_TOLERANCE.toPx() }
-    val totalSeconds = (TOUCH_LOCK_HOLD_DURATION_MS / 1_000L).toInt()
 
     Box(
         modifier = modifier
@@ -285,10 +313,12 @@ fun TouchLockOverlay(
                 text = if (holding) {
                     stringResource(
                         R.string.touch_lock_holding_countdown,
-                        touchLockRemainingSeconds(elapsedMs)
+                        formatTouchLockSeconds(
+                            (holdDurationMs - elapsedMs).coerceAtLeast(0L)
+                        )
                     )
                 } else {
-                    stringResource(R.string.touch_lock_hold_hint, totalSeconds)
+                    stringResource(R.string.touch_lock_hold_hint, totalSecondsText)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = if (holding) 0.80f else 0.42f)

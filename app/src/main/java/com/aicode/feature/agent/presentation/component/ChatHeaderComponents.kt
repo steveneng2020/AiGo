@@ -6,6 +6,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +80,8 @@ internal fun ChatHeader(
     onNavigateToTerminal: () -> Unit,
     onNavigateToGit: () -> Unit,
     onEnterTouchLock: () -> Unit = {},
+    /** 长按「防误触」菜单项时弹出解锁时长设置。 */
+    onConfigureTouchLockDuration: () -> Unit = {},
     currentMode: AgentMode,
     onToggleMode: (AgentMode) -> Unit,
     connectionState: com.aicode.feature.agent.domain.container.ConnectionState? = null,
@@ -160,6 +164,7 @@ internal fun ChatHeader(
                     onNavigateToTerminal = onNavigateToTerminal,
                     onNavigateToGit = onNavigateToGit,
                     onEnterTouchLock = onEnterTouchLock,
+                    onConfigureTouchLockDuration = onConfigureTouchLockDuration,
                     pluginEntries = pluginEntries,
                     pluginLanguageTag = pluginLanguageTag,
                     onPluginEntry = onPluginEntry
@@ -193,6 +198,7 @@ private fun WorkbenchMenuButton(
     onNavigateToTerminal: () -> Unit,
     onNavigateToGit: () -> Unit,
     onEnterTouchLock: () -> Unit,
+    onConfigureTouchLockDuration: () -> Unit = {},
     pluginEntries: List<PluginUiEntry>,
     pluginLanguageTag: String,
     onPluginEntry: (PluginUiEntry) -> Unit
@@ -241,6 +247,13 @@ private fun WorkbenchMenuButton(
                 onClick = {
                     expanded = false
                     onEnterTouchLock()
+                },
+                // 隐藏入口：长按「防误触」可调解锁时长。
+                // 不放设置页是因为它是防误触自身的参数，从同一处进入更直觉，
+                // 也不必为一个滑杆占掉设置页篇幅。
+                onLongClick = {
+                    expanded = false
+                    onConfigureTouchLockDuration()
                 }
             )
             if (pluginEntries.isNotEmpty()) {
@@ -274,9 +287,21 @@ private fun WorkbenchMenuItem(
     icon: ImageVector,
     label: String,
     active: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    /** 传入时支持长按 —— 用于「防误触」的隐藏配置入口（解锁时长）。 */
+    onLongClick: (() -> Unit)? = null
 ) {
     DropdownMenuItem(
+        modifier = if (onLongClick == null) {
+            Modifier
+        } else {
+            Modifier.combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+        },
         text = { Text(label) },
         leadingIcon = {
             ThemeIcon(

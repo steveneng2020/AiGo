@@ -192,6 +192,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var screenOnSettings: ScreenOnSettingsRepository
 
+    @Inject
+    lateinit var touchLockSettings: com.aicode.core.ui.touchlock.TouchLockSettingsRepository
+
     /** 语言偏好：attachBaseContext 时同步读取以应用 locale，变化时 recreate。 */
     @Inject
     lateinit var languageSettings: com.aicode.feature.settings.data.repository.LanguageSettingsRepository
@@ -362,6 +365,10 @@ class MainActivity : ComponentActivity() {
             val appearance = prepared ?: return@setContent
             val darkTheme = appearance.dark
             val touchLockActive by touchLockActiveFlow.collectAsStateWithLifecycle()
+            // 防误触解锁时长：只在遮罩显示时用到，但需在进入组合前就拿到值，
+            // 否则首次长按会用默认 3 秒而不是用户设定的时长。
+            val touchLockHoldMs by touchLockSettings.holdDurationMs
+                .collectAsStateWithLifecycle(initialValue = com.aicode.core.ui.touchlock.TouchLockSettingsRepository.DEFAULT_HOLD_MS)
             val view = LocalView.current
             SideEffect {
                 appearanceReady = true
@@ -408,7 +415,11 @@ class MainActivity : ComponentActivity() {
                                 restoreSavedSession = savedInstanceState?.getLong(KEY_PROCESS_INSTANCE_ID) == AIEditorApp.processInstanceId,
                                 touchLockActive = touchLockActive,
                                 editorEditSessions = editorEditSessions,
-                                onEnterTouchLock = { touchLockActiveFlow.value = true }
+                                onEnterTouchLock = { touchLockActiveFlow.value = true },
+                                touchLockHoldMs = touchLockHoldMs,
+                                onTouchLockHoldMsChange = { value ->
+                                    lifecycleScope.launch { touchLockSettings.setHoldDurationMs(value) }
+                                }
                             )
                             if (agreementAccepted && !touchLockActive) {
                                 // 全局凭据弹窗：覆盖所有页面，命令行 git 缺凭据在任意页面都能弹。
@@ -426,7 +437,9 @@ class MainActivity : ComponentActivity() {
                         )
                         if (touchLockActive) {
                             TouchLockOverlay(
-                                onUnlock = { touchLockActiveFlow.value = false }
+                                onUnlock = { touchLockActiveFlow.value = false },
+                                // 解锁时长由用户在「防误触」长按弹窗里调，默认 3 秒。
+                                holdDurationMs = touchLockHoldMs
                             )
                         }
                     }
@@ -597,11 +610,18 @@ fun AppNavigation(
     restoreSavedSession: Boolean,
     editorEditSessions: EditorEditSessionRegistry,
     touchLockActive: Boolean = false,
-    onEnterTouchLock: () -> Unit = {}
+    onEnterTouchLock: () -> Unit = {},
+    /** 当前防误触解锁时长；null 表示尚未加载完成，此时用默认值。 */
+    touchLockHoldMs: Long? = null,
+    /** 用户确认了新的解锁时长。 */
+    onTouchLockHoldMsChange: (Long) -> Unit = {}
 ) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+    // 长按顶栏「防误触」打开的解锁时长弹窗。
+    var showTouchLockDurationDialog by rememberSaveable { mutableStateOf(false) }
 
     // 用于判断当前路由：仅在聊天页允许 Drawer 手势。
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
@@ -1143,6 +1163,7 @@ fun AppNavigation(
                                     onNavigateToTerminal = { openWorkbench(WorkbenchPaneKind.TERMINAL) },
                                     onNavigateToGit = { openWorkbench(WorkbenchPaneKind.GIT) },
                                     onEnterTouchLock = onEnterTouchLock,
+                                    onConfigureTouchLockDuration = { showTouchLockDurationDialog = true },
                                     pluginEntries = headerPluginEntries,
                                     pluginLanguageTag = pluginLanguageTag,
                                     onPluginEntry = { entry -> runPluginEntry(entry, PluginEntryContext()) },
@@ -1379,6 +1400,18 @@ fun AppNavigation(
                     ToolUnavailableScreen(onBack = returnFromToolDetail)
                 }
             }
+        }
+
+        if (showTouchLockDurationDialog) {
+            com.aicode.core.ui.touchlock.TouchLockDurationDialog(
+                currentMs = touchLockHoldMs
+                    ?: com.aicode.core.ui.touchlock.TouchLockSettingsRepository.DEFAULT_HOLD_MS,
+                onConfirm = { value ->
+                    showTouchLockDurationDialog = false
+                    onTouchLockHoldMsChange(value)
+                },
+                onDismiss = { showTouchLockDurationDialog = false }
+            )
         }
     }
 

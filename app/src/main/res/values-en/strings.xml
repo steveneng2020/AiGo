@@ -2559,9 +2559,12 @@
 
     <string name="chat_touch_lock">Touch lock</string>
     <string name="touch_lock_active_title">Touch lock active</string>
-    <string name="touch_lock_hold_hint">Hold %1$d s to exit</string>
-    <string name="touch_lock_holding_countdown">Keep holding (%1$d s)</string>
-    <string name="touch_lock_unlock_cd">Hold for 3 seconds to exit touch lock</string>
+    <string name="touch_lock_hold_hint">Hold %1$s s to exit</string>
+    <string name="touch_lock_holding_countdown">Keep holding (%1$s s)</string>
+    <string name="touch_lock_unlock_cd">Hold for %1$s seconds to exit touch lock</string>
+    <string name="touch_lock_hold_duration_title">Unlock duration</string>
+    <string name="touch_lock_hold_duration_desc">How long to hold the unlock button to exit touch lock</string>
+    <string name="touch_lock_hold_duration_value">%1$s s</string>
     <string name="plugin_text_action_desc">Plugin actions</string>
     <string name="project_tools_all_settings">All settings</string>
 </resources>
