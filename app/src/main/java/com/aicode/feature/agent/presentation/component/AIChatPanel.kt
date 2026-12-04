@@ -110,6 +110,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 
 
 /**
@@ -755,6 +760,12 @@ fun AIChatPanel(
     val sessionInputTokens = currentSession?.totalInputTokens ?: 0
     val sessionOutputTokens = currentSession?.totalOutputTokens ?: 0
     val sessionLastInputTokens = currentSession?.lastInputTokens ?: 0
+    // 交接提示：只关心「当前会话」是不是候选，别的会话到自己被选中时再管。
+    val handoffCandidates by viewModel.handoffCandidates.collectAsStateWithLifecycle()
+    val handoffPending = currentSessionId != null && currentSessionId in handoffCandidates
+    val handoffThreshold by viewModel.handoffThreshold.collectAsStateWithLifecycle()
+    var handoffBusy by remember { mutableStateOf(false) }
+    var handoffResult by remember { mutableStateOf<String?>(null) }
     val contextUsages by viewModel.contextUsages.collectAsStateWithLifecycle()
     val rewindContextUsages by viewModel.rewindContextUsages.collectAsStateWithLifecycle()
     val rewindContextUsage = rewindContextUsages[currentSessionId]
@@ -1855,6 +1866,78 @@ fun AIChatPanel(
                 )
             }
             } // 内容层结束
+
+            // 交接提示：阈值在本轮结束时已达，等用户决定。
+            // 放在根 Box 内、内容层之后，这样它覆盖在消息之上而不是被滚动区域裁掉。
+            if (handoffPending && currentSessionId != null) {
+                val sid = currentSessionId!!
+                // sessionInputTokens 是 Int，formatTokenCount 要 Long。
+                val consumedText = remember(currentSession) {
+                    formatTokenCount(sessionInputTokens.toLong())
+                }
+                AlertDialog(
+                    onDismissRequest = {
+                        // 点外部等同「暂不」：本次不交接，但会话仍是候选，
+                        // 下次轮末若还在阈值之上会再弹。不悄悄丢掉这个状态。
+                        viewModel.dismissHandoff(sid)
+                    },
+                    title = { Text(stringResource(R.string.handoff_trigger_title)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Text(
+                                stringResource(
+                                    R.string.handoff_trigger_message,
+                                    consumedText,
+                                    formatTokenCount(handoffThreshold)
+                                )
+                            )
+                            if (handoffResult != null) {
+                                Text(
+                                    text = handoffResult!!,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !handoffBusy,
+                            onClick = {
+                                handoffBusy = true
+                                handoffResult = null
+                                viewModel.performHandoff(sid) { ok, detail ->
+                                    handoffBusy = false
+                                    if (!ok) {
+                                        handoffResult = detail ?: "未知错误"
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                if (handoffBusy) stringResource(R.string.handoff_generating)
+                                else stringResource(R.string.handoff_trigger_go)
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        Row {
+                            TextButton(
+                                enabled = !handoffBusy,
+                                onClick = { viewModel.snoozeHandoff(sid); handoffResult = null }
+                            ) {
+                                Text(stringResource(R.string.handoff_trigger_never))
+                            }
+                            TextButton(
+                                enabled = !handoffBusy,
+                                onClick = { viewModel.dismissHandoff(sid); handoffResult = null }
+                            ) {
+                                Text(stringResource(R.string.handoff_trigger_later))
+                            }
+                        }
+                    }
+                )
+            }
 
             // 悬浮层：错误气泡 / 面板 / 输入框（蒙版在 ChatInputBar 内部，跟随键盘上移）
             val floatingPanelAlpha by animateFloatAsState(

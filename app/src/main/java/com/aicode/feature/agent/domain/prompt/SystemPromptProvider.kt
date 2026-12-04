@@ -36,6 +36,7 @@ class SystemPromptProvider @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val skillRepository: SkillRepository,
     private val memoryRepository: MemoryRepository,
+    private val standardsRepository: com.aicode.feature.agent.domain.memory.StandardsRepository,
     private val promptFragmentCatalog: PromptFragmentCatalog,
     private val containerInstaller: ContainerInstaller,
     private val agentDefinitionRepository: AgentDefinitionRepository,
@@ -252,10 +253,30 @@ class SystemPromptProvider @Inject constructor(
     private fun cacheEnvironment(): String =
         executionModeHolder.currentBackend().environmentCacheKey()
 
+    /**
+     * 规范手册：**全文**注入，且**不做会话级缓存**。
+     *
+     * 与记忆相反——记忆只注入名称与摘要（AI 需要时再用工具读全文），
+     * 规范必须每轮都在上下文里，否则 AI 会「忘了」用户的约束。
+     * 用户明确要求「全文发送给 AI，不用它主动查询」。
+     *
+     * 不缓存的原因：条目总量小（十几条、几千字），读盘成本可忽略；
+     * 而用户编辑规范后应立即生效，缓存会让改动要重开会话才看到。
+     */
+    private inner class StandardsSource {
+        fun build(): String? = try {
+            standardsRepository.renderForPrompt()
+        } catch (e: Exception) {
+            FileLogger.w(TAG, "读取规范手册失败：${e.message}")
+            null
+        }
+    }
+
     private val staticRuleSource = StaticRuleSource()
     private val subAgentBaseSource = SubAgentBaseSource()
     private val subAgentListSource = SubAgentListSource()
     private val memoryListSource = MemoryListSource()
+    private val standardsSource = StandardsSource()
 
     private val activeSkillsSource = ActiveSkillsSource()
     private val projectRuleSource = ProjectRuleSource()
@@ -293,6 +314,7 @@ class SystemPromptProvider @Inject constructor(
             memories.global,
             memories.project,
             subAgentsContent,
+            standardsSource.build(),
             projectRules?.global,
             projectRules?.project,
             workspaceContent,
@@ -326,6 +348,7 @@ class SystemPromptProvider @Inject constructor(
             memories.global,
             memories.project,
             subAgentListSource.build(ctx),
+            standardsSource.build(),
             projectRules?.global,
             projectRules?.project,
             workspaceSource.build(ctx),
@@ -363,6 +386,8 @@ class SystemPromptProvider @Inject constructor(
                 // 可用子代理清单不注入子代理（无嵌套派发），此处恒为空，防止定义正文
                 // 里写 {{AICODE_SUBAGENTS}} 把清单漏给不该看到它的子代理
                 null,
+                // 规范手册对子代理同样生效：用户的约束不应因为派发了子代理就失效。
+                standardsSource.build(),
                 projectRules?.global,
                 projectRules?.project,
                 workspaceSource.build(agentContext),
@@ -416,6 +441,7 @@ class SystemPromptProvider @Inject constructor(
         memoryGlobal: String?,
         memoryProject: String?,
         subAgents: String?,
+        standards: String?,
         projectRulesGlobal: String?,
         projectRulesProject: String?,
         workspace: String,
@@ -429,6 +455,7 @@ class SystemPromptProvider @Inject constructor(
         out = out.replace(MEMORY_GLOBAL_VAR, memoryGlobal.orEmpty())
         out = out.replace(MEMORY_PROJECT_VAR, memoryProject.orEmpty())
         out = out.replace(SUBAGENTS_VAR, subAgents.orEmpty())
+        out = out.replace(STANDARDS_VAR, standards.orEmpty())
         out = out.replace(PROJECT_RULES_GLOBAL_VAR, projectRulesGlobal.orEmpty())
         out = out.replace(PROJECT_RULES_PROJECT_VAR, projectRulesProject.orEmpty())
         out = out.replace(PROJECT_RULES_VAR, projectRulesProject.orEmpty())
@@ -497,6 +524,7 @@ class SystemPromptProvider @Inject constructor(
         const val MEMORY_GLOBAL_VAR = "{{AICODE_MEMORY_GLOBAL}}"
         const val MEMORY_PROJECT_VAR = "{{AICODE_MEMORY_PROJECT}}"
         const val SUBAGENTS_VAR = "{{AICODE_SUBAGENTS}}"
+        const val STANDARDS_VAR = "{{AICODE_STANDARDS}}"
         const val PROJECT_RULES_VAR = "{{AICODE_PROJECT_RULES}}"
         const val PROJECT_RULES_GLOBAL_VAR = "{{AICODE_PROJECT_RULES_GLOBAL}}"
         const val PROJECT_RULES_PROJECT_VAR = "{{AICODE_PROJECT_RULES_PROJECT}}"

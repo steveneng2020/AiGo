@@ -112,6 +112,8 @@ class AgentRunManagerExternalTurnTest {
             toolRegistry = toolRegistry,
             agentMessageDao = agentMessageDao,
             chatSessionDao = chatSessionDao,
+            handoffTrigger = mockk(relaxed = true),
+            handoffSettings = mockk(relaxed = true),
             llmCallRecordDao = llmCallRecordDao,
             aiProviderRepository = aiProviderRepository,
             modelCostCalculator = modelCostCalculator,

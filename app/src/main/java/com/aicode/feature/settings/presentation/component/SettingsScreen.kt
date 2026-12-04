@@ -153,6 +153,7 @@ import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.PieChart
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.RefreshCw
+import compose.icons.feathericons.Repeat
 import compose.icons.feathericons.RotateCcw
 import compose.icons.feathericons.Save
 import compose.icons.feathericons.Server
@@ -212,6 +213,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     Memory(R.string.settings_memory),
     Roles(R.string.settings_roles),
     Prompts(R.string.prompts_title),
+    Standards(R.string.settings_standards),
     PromptDetail(R.string.prompts_title),
     PromptEditor(R.string.prompts_title),
     SkillDetail(R.string.settings_skills),
@@ -232,6 +234,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     AppPermissions(R.string.settings_app_permissions),
     PermissionHealth(R.string.settings_permission_health),
     RootPermission(R.string.settings_root_permission),
+    Handoff(R.string.settings_handoff),
     Accessibility(R.string.settings_accessibility),
     BackgroundRun(R.string.settings_category_background),
     RemoteServers(R.string.settings_remote_servers),
@@ -1734,6 +1737,13 @@ fun SettingsScreen(
                     onOpenRootSettings = { section = SettingsSection.RootPermission }
                 )
 
+                SettingsSection.Standards ->
+                    com.aicode.feature.standards.presentation.component.StandardsSection()
+                SettingsSection.Handoff ->
+                    com.aicode.feature.handoff.presentation.component.HandoffSettingsSection(
+                        providers = providers,
+                        modelMetadata = modelMetadata
+                    )
                 SettingsSection.RootPermission -> RootSection()
                 SettingsSection.Accessibility -> AccessibilitySection()
                 SettingsSection.BackgroundRun -> BackgroundRunSection(
@@ -2599,6 +2609,13 @@ internal fun SettingsMenu(
                 title = stringResource(SettingsSection.Prompts.titleRes),
                 onClick = { onOpen(SettingsSection.Prompts) }
             )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.FileText,
+                iconKey = "settings.standards",
+                title = stringResource(SettingsSection.Standards.titleRes),
+                onClick = { onOpen(SettingsSection.Standards) }
+            )
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_AI, pluginLanguageTag, onOpenPluginPage)
         }
 
@@ -2663,6 +2680,13 @@ internal fun SettingsMenu(
                 iconKey = "settings.backgroundRun",
                 title = stringResource(SettingsSection.BackgroundRun.titleRes),
                 onClick = { onOpen(SettingsSection.BackgroundRun) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Repeat,
+                iconKey = "settings.handoff",
+                title = stringResource(SettingsSection.Handoff.titleRes),
+                onClick = { onOpen(SettingsSection.Handoff) }
             )
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_PERMISSIONS, pluginLanguageTag, onOpenPluginPage)
         }

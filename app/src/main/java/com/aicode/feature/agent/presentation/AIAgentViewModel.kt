@@ -174,6 +174,8 @@ class AIAgentViewModel @Inject constructor(
     private val sessionUseCase: SessionUseCase,
     private val sessionSelectionStore: SessionSelectionStore,
     private val messagePersistenceUseCase: MessagePersistenceUseCase,
+    private val handoffDocumentGenerator: com.aicode.feature.handoff.domain.HandoffDocumentGenerator,
+    private val handoffSettings: com.aicode.feature.handoff.domain.HandoffSettingsRepository,
     private val planApprovalManager: PlanApprovalManager,
     private val terminalSessionManager: TerminalSessionManager,
     private val terminalSessionProvider: TerminalSessionProvider,
@@ -330,6 +332,10 @@ class AIAgentViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
+        // 交接阈值：界面弹窗要显示它，用 StateFlow 订阅一次即可。
+        viewModelScope.launch {
+            handoffSettings.thresholdFlow.collect { _handoffThreshold.value = it.toLong() }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val restored = attachmentDraftPrefs.all.mapNotNull { (k, v) ->
                 val raw = (v as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -1671,6 +1677,16 @@ class AIAgentViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "AIAgentViewModel"
+
+        /**
+         * 交接后新会话首条消息的开场白。
+         *
+         * 写成常量而不是取 R.string：它会被写进数据库成为消息正文，
+         * 之后即使切语言也不会变，用资源反而造成「历史消息语言不一致」。
+         */
+        const val INJECTED_PREAMBLE =
+            "你正在接手一个已有工作的会话。前情摘要见下方的交接文档，" +
+                "请先核对现状（读相关文件、检查 git status）再继续，不要重复已完成的工作。"
         const val MAX_CACHED_TURN_KEY_SESSIONS = 8
         const val MAX_REASONING_SCROLL_STATES = 24
 
@@ -1968,6 +1984,113 @@ class AIAgentViewModel @Inject constructor(
         val sid = createAndUpsertSession(ws)
         pluginObservations.sessionCreated(sid, source = "user", workspaceRef = workspaceRef)
         updateSelectedSessionId(sid)
+    }
+
+    /**
+     * 执行交接：生成文档 → 建新会话 → 把文档与最近几轮原文作为首条消息注入。
+     *
+     * ## 为什么首条消息要带「最近 3 轮原文」
+     *
+     * 交接文档是**归纳**，必然丢失细节。接手时最常见的问题是「文档说改了 X，
+     * 但具体改成什么样」——把最近几轮原文附上，新会话的 AI 能看到实际的
+     * 命令、报错与结论，而不是只能相信摘要。
+     *
+     * ## 为什么不复制全部历史
+     *
+     * 复制历史等于没交接：token 一点没省，还多了一份文档。
+     *
+     * ## 失败处理
+     *
+     * 生成失败时不切会话——把用户推到一个空的新会话、而旧会话又停在阈值之上，
+     * 他既没得到文档也失去了上下文，是最坏的结果。
+     */
+    /**
+     * 当前设置的交接阈值，供提示文案显示。
+     *
+     * 用 StateFlow 而不是 suspend 读取：弹窗在 composition 里直接要用，
+     * 挂起读会让弹窗先画一帧 0。
+     */
+    private val _handoffThreshold = MutableStateFlow(
+        com.aicode.feature.handoff.domain.HandoffSettingsRepository.DEFAULT_THRESHOLD.toLong()
+    )
+    val handoffThreshold: StateFlow<Long> = _handoffThreshold.asStateFlow()
+
+    /** 达到交接阈值的会话集合，供界面决定是否弹提示。 */
+    val handoffCandidates: StateFlow<Set<String>> get() = agentRunManager.handoffCandidates
+
+    /** 用户选择「暂不」：本次不再提示。 */
+    fun dismissHandoff(sessionId: String) = agentRunManager.dismissHandoffCandidate(sessionId)
+
+    /** 用户选择「不再提醒」：涨到阈值的 1.2 倍才会再问。 */
+    fun snoozeHandoff(sessionId: String) = agentRunManager.snoozeHandoff(sessionId)
+
+    fun performHandoff(sessionId: String, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            val workspace = _currentWorkspace.value
+            runCatching {
+                val entities = agentMessageDao.getMessagesBySessionOnce(sessionId)
+                val transcript = buildTranscript(entities)
+                handoffDocumentGenerator.generate(workspace, transcript)
+            }.onSuccess { doc ->
+                // 建新会话
+                val newId = createAndUpsertSession(workspace)
+                // 注入首条消息：说明 + 文档全文 + 最近 3 轮原文
+                val injected = buildHandoffSeed(doc, agentMessageDao.getMessagesBySessionOnce(sessionId))
+                agentMessageDao.insert(
+                    com.aicode.feature.agent.data.local.entity.AgentMessageEntity(
+                        id = java.util.UUID.randomUUID().toString(),
+                        sessionId = newId,
+                        role = "USER",
+                        content = injected,
+                        timestamp = messagePersistenceUseCase.nextTimestamp(),
+                    )
+                )
+                agentRunManager.markHandedOff(sessionId)
+                updateSelectedSessionId(newId)
+                onResult(true, doc.relativePath)
+            }.onFailure { e ->
+                com.aicode.core.util.FileLogger.e(TAG, "交接失败", e)
+                onResult(false, e.message)
+            }
+        }
+    }
+
+    /** 把历史实体拼成纯文本转录，供摘要模型使用。 */
+    private fun buildTranscript(
+        entities: List<com.aicode.feature.agent.data.local.entity.AgentMessageEntity>
+    ): String = buildString {
+        entities.forEach { m ->
+            val role = when (m.role.uppercase()) {
+                "USER" -> "用户"
+                "ASSISTANT" -> "助手"
+                "TOOL" -> "工具(${m.toolName ?: "?"})"
+                else -> m.role
+            }
+            val text = m.content.trim()
+            if (text.isNotEmpty()) {
+                append("$role：")
+                appendLine(text.take(4_000))
+                appendLine()
+            }
+        }
+    }
+
+    /** 新会话的首条消息：交接说明 + 文档全文 + 最近 3 轮原文。 */
+    private fun buildHandoffSeed(
+        doc: com.aicode.feature.handoff.domain.HandoffDocument,
+        entities: List<com.aicode.feature.agent.data.local.entity.AgentMessageEntity>
+    ): String = buildString {
+        appendLine(INJECTED_PREAMBLE)
+        appendLine()
+        appendLine("交接文档：${doc.relativePath}")
+        appendLine()
+        appendLine("---")
+        appendLine(doc.file.readText())
+        appendLine("---")
+        appendLine()
+        appendLine("## 最近 3 轮原文（供核对细节）")
+        appendLine()
+        appendLine(buildTranscript(entities.takeLast(6)))
     }
 
     fun setCurrentSessionId(id: String) {

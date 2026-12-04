@@ -157,6 +157,8 @@ class AgentRunManager @Inject constructor(
     private val toolRegistry: ToolRegistry,
     private val agentMessageDao: AgentMessageDao,
     private val chatSessionDao: ChatSessionDao,
+    private val handoffTrigger: com.aicode.feature.handoff.domain.HandoffTrigger,
+    private val handoffSettings: com.aicode.feature.handoff.domain.HandoffSettingsRepository,
     private val llmCallRecordDao: LlmCallRecordDao,
     private val aiProviderRepository: AIProviderRepository,
     private val modelCostCalculator: ModelCostCalculator,
@@ -263,6 +265,18 @@ class AgentRunManager @Inject constructor(
     private val _compactingSessions = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val compactingSessions: StateFlow<Map<String, Boolean>> = _compactingSessions.asStateFlow()
     private val _compactionFailedSessions = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * 达到交接阈值、等待用户决定的会话。
+     *
+     * 存成 StateFlow 而不是弹一次 Dialog 就丢：轮末触发时 UI 不一定在前台
+     * （用户可能切走了），状态留着才能在回到界面时补弹。
+     */
+    private val _handoffCandidates = MutableStateFlow<Set<String>>(emptySet())
+    val handoffCandidates: StateFlow<Set<String>> = _handoffCandidates.asStateFlow()
+
+    /** 本次进程内已交接过一次的会话，防止同一会话重复生成文档。 */
+    private val handedOffSessions = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private val _contextUsages = MutableStateFlow<Map<String, AgentEvent.ContextUsage>>(emptyMap())
     val contextUsages: StateFlow<Map<String, AgentEvent.ContextUsage>> = _contextUsages.asStateFlow()
@@ -472,6 +486,58 @@ class AgentRunManager @Inject constructor(
 
     private fun setAgentState(sessionId: String, state: AgentUIState) {
         _agentStates.update { it + (sessionId to state) }
+    }
+
+    /**
+     * 判断当前会话是否该提示交接，该提示就登记到 [handoffCandidates]。
+     *
+     * 这里只登记、不执行：交接要生成文档并切会话，属于用户决策，
+     * 必须等他在弹窗里点确认。轮末直接切走会打断他正在看的内容。
+     */
+    private fun maybePromptHandoff(sessionId: String) {
+        scope.launch {
+            runCatching {
+                if (!handoffSettings.isEnabled()) return@runCatching
+                if (sessionId in handedOffSessions) return@runCatching
+                val session = chatSessionDao.getById(sessionId) ?: return@runCatching
+                val hit = handoffTrigger.shouldPrompt(
+                    enabled = true,
+                    totalInputTokens = session.totalInputTokens,
+                    threshold = handoffSettings.threshold(),
+                    snoozeUntil = handoffSettings.snoozeUntil(),
+                    alreadyHandedOff = false,
+                )
+                if (hit) {
+                    FileLogger.i(
+                        TAG,
+                        "会话 $sessionId 达到交接阈值（累计 ${session.totalInputTokens} tokens），登记待确认"
+                    )
+                    _handoffCandidates.update { it + sessionId }
+                }
+            }.onFailure { FileLogger.w(TAG, "交接触发检测失败：${it.message}") }
+        }
+    }
+
+    /** 用户选择「暂不」：本次轮末不再提示，下次轮末会重新判断。 */
+    fun dismissHandoffCandidate(sessionId: String) {
+        _handoffCandidates.update { it - sessionId }
+    }
+
+    /** 用户选择「不再提醒」：记录当前 token 水位，涨到阈值的 1.2 倍才会再问。 */
+    fun snoozeHandoff(sessionId: String) {
+        _handoffCandidates.update { it - sessionId }
+        scope.launch {
+            runCatching {
+                val tokens = chatSessionDao.getById(sessionId)?.totalInputTokens ?: 0
+                handoffSettings.snoozeAt(tokens)
+            }.onFailure { FileLogger.w(TAG, "记录交接稍后提醒失败：${it.message}") }
+        }
+    }
+
+    /** 交接完成后登记，避免同一会话重复生成文档。 */
+    fun markHandedOff(sessionId: String) {
+        handedOffSessions.add(sessionId)
+        _handoffCandidates.update { it - sessionId }
     }
 
     private fun describeFailure(event: AgentEvent.Failed): String {
@@ -2110,6 +2176,10 @@ class AgentRunManager @Inject constructor(
                 }
             }
             turnSucceeded = true
+
+            // 交接检测放在「本轮已成功」之后：轮次失败或中断时不该提示交接，
+            // 用户正要重试，把他推到新会话只会更乱。
+            if (!isSubSession) maybePromptHandoff(sessionId)
 
             sessionUseCase.touch(sessionId, messagePersistenceUseCase.nextTimestamp())
             val finishedState = _agentStates.value[sessionId]
