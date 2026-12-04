@@ -526,13 +526,12 @@ object PluginManifestParser {
                 }
             }
             val configPage = readConfigPage(contributes["configPage"], "contributes.configPage")
-<<<<<<< HEAD
             val themes = readContributionList(contributes["themes"], "contributes.themes", ".json", 1..MAX_THEMES)
                 ?: run { ok = false; emptyList() }
-            if (ok && themes.isEmpty() && skills.isEmpty() && agents.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() &&
-=======
-            if (ok && skills.isEmpty() && agents.isEmpty() && languages.isEmpty() && workspaceTools.isEmpty() && uiEntries.isEmpty() &&
->>>>>>> f048eb17 (feat(plugin): 新增编辑器插件接口与 editor 分类)
+            // 「什么都没贡献」判定要同时包含 themes 与 languages，否则只提供主题包
+            // 或只提供语言包的插件会被误判为空清单。
+            if (ok && themes.isEmpty() && skills.isEmpty() && agents.isEmpty() && languages.isEmpty() &&
+                workspaceTools.isEmpty() && uiEntries.isEmpty() &&
                 tools.isEmpty() && hooks.isEmpty() && mcp.isEmpty() && providers.isEmpty() &&
                 executionBackends.isEmpty() && workflows.isEmpty() && sessions.isEmpty() &&
                 shizuku == null && overlay == null &&
@@ -542,13 +541,8 @@ object PluginManifestParser {
                 ok = false
             }
             return if (ok) Contributes(
-<<<<<<< HEAD
-                skills, agents, workspaceTools, uiEntries, tools, hooks, mcp, providers,
-                executionBackends, workflows, sessions, shizuku, overlay, backup, modelAccess, themes, configPage
-=======
                 skills, agents, languages, workspaceTools, uiEntries, tools, hooks, mcp, providers,
-                executionBackends, workflows, sessions, shizuku, overlay, backup, modelAccess, configPage
->>>>>>> f048eb17 (feat(plugin): 新增编辑器插件接口与 editor 分类)
+                executionBackends, workflows, sessions, shizuku, overlay, backup, modelAccess, themes, configPage
             ) else null
         }
 
