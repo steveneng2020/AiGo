@@ -2565,6 +2565,11 @@
     <string name="touch_lock_hold_duration_title">Unlock duration</string>
     <string name="touch_lock_hold_duration_desc">How long to hold the unlock button to exit touch lock</string>
     <string name="touch_lock_hold_duration_value">%1$s s</string>
+    <string name="context_usage_card_threshold">Compacts automatically at %1$d%%</string>
+    <string name="context_usage_card_estimated">Estimated; compacts automatically at %1$d%%</string>
+    <string name="context_usage_card_compact">Compact now</string>
+    <string name="context_usage_card_compacting">Compacting…</string>
+    <string name="context_usage_card_open">View context usage</string>
     <string name="plugin_text_action_desc">Plugin actions</string>
     <string name="project_tools_all_settings">All settings</string>
 </resources>

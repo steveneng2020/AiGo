@@ -2562,6 +2562,11 @@
     <string name="touch_lock_hold_duration_title">解锁时长</string>
     <string name="touch_lock_hold_duration_desc">长按解锁按钮多久可退出防误触</string>
     <string name="touch_lock_hold_duration_value">%1$s 秒</string>
+    <string name="context_usage_card_threshold">达到 %1$d%% 时自动压缩上下文</string>
+    <string name="context_usage_card_estimated">数值为估算；达到 %1$d%% 时自动压缩上下文</string>
+    <string name="context_usage_card_compact">立即压缩</string>
+    <string name="context_usage_card_compacting">正在压缩…</string>
+    <string name="context_usage_card_open">查看上下文用量</string>
     <string name="plugin_text_action_desc">插件动作</string>
     <string name="project_tools_all_settings">全部配置</string>
 </resources>
