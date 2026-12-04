@@ -110,7 +110,10 @@ android {
     // 不能降到 35.0.0：该版本的 aidl.exe 会把命令行原文写进生成 .java 的首部注释，Windows 路径里的
     // `\universalDebug` 被 javac 当成 Unicode 转义，报“非法的 Unicode 转义”（仅 universal flavor 会踩到）。
     // 官方在 35.0.1 修复（issuetracker.google.com/issues/354735915），保持与 AGP 8.9 默认值同一版本线。
-    buildToolsVersion = "35.0.1"
+    //
+    // 可被 `-PaigoBuildTools` 覆盖：Linux 路径没有反斜杠，踩不到那个 bug，而只装得起
+    // 35.0.0 的环境（本仓库的容器）能用属性换版本，不必改这一行。
+    buildToolsVersion = providers.gradleProperty("aigoBuildTools").orNull ?: "35.0.1"
 
     signingConfigs {
         create("release") {
