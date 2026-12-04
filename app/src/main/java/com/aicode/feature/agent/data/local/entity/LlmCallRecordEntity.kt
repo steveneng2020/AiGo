@@ -41,6 +41,14 @@ data class LlmCallRecordEntity(
     val cachedInputTokens: Int = 0,
     /** 本轮写入服务端缓存的 token 数（Anthropic cache_creation_input_tokens），按高于输入的单价计费。 */
     val cacheCreationTokens: Int = 0,
+    /**
+     * 响应头到达耗时（毫秒）：请求发出 - 收到响应头结束。
+     *
+     * 与 [ttfbMillis] 的分工：ttfb 是「到首个内容 token」，混了网络排队与模型预填充；
+     * 本字段只有网络与服务端排队。两者相减才是模型真正开始吐字前花的时间。
+     * 缺这一项时，用户看到首 token 慢，无法判断该换网络还是换模型。
+     */
+    val headersMillis: Int? = null,
     /** 首字延迟（毫秒）：流式调用首个文本块到达 - 请求发出；非流式或失败为 null。 */
     val ttfbMillis: Int? = null,
     /** 总耗时（毫秒）：结束 - 请求发出。 */
@@ -52,6 +60,13 @@ data class LlmCallRecordEntity(
     val stopReason: String? = null,
     /** 本次交互底层发生网络重试的次数（0 表示首试成功或非重试类失败）。 */
     val retryCount: Int = 0,
+    /**
+     * 输出中推理（思考）token 数，已包含在 [outputTokens] 内。
+     *
+     * 单独记一份是为了让用户看到「多少花在思考上」——推理 token 按输出价计费，
+     * 却看不见，是账单里最容易被忽略的一块。不支持推理的模型记 0。
+     */
+    val reasoningTokens: Int = 0,
     /** 请求发出时间（epoch 毫秒）。 */
     val createdAt: Long
 )

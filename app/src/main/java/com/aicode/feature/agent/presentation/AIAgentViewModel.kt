@@ -164,6 +164,7 @@ class AIAgentViewModel @Inject constructor(
     private val agentWorkflow: AgentWorkflow,
     private val toolRegistry: ToolRegistry,
     private val agentMessageDao: AgentMessageDao,
+    private val llmCallRecordDao: com.aicode.feature.agent.data.local.dao.LlmCallRecordDao,
     private val chatSessionDao: ChatSessionDao,
     private val defaultModelSettingsRepository: DefaultModelSettingsRepository,
     private val modelReasoningEffortRepository: ModelReasoningEffortRepository,
@@ -1496,6 +1497,77 @@ class AIAgentViewModel @Inject constructor(
 
     val contextUsages: StateFlow<Map<String, AgentEvent.ContextUsage>> = agentRunManager.contextUsages
     val rewindContextUsages = agentRunManager.rewindContextUsages
+
+    /**
+     * 会话累计用量，供上下文用量面板展示。
+     *
+     * 与 [contextUsages] 的分工：后者是「这一次请求的实时占用」，由 workflow 在发请求前
+     * 算出并推送；本项是历史累计（缓存命中、TTFB、重试、压缩代价、子代理用量），
+     * 只能从 `llm_call_records` 聚合，因此单独一条流。
+     *
+     * 按 sessionId 缓存：面板打开时直接命中，避免每次重新跑聚合查询。
+     */
+    private val _sessionStats =
+        MutableStateFlow<Map<String, com.aicode.feature.agent.presentation.component.SessionStatsUi>>(emptyMap())
+    val sessionStats: StateFlow<Map<String, com.aicode.feature.agent.presentation.component.SessionStatsUi>> =
+        _sessionStats.asStateFlow()
+
+    /**
+     * 重新聚合指定会话的用量统计。
+     *
+     * 每次模型调用结束与压缩完成后调用；聚合查询是同步的一次性读取（`.first()`），
+     * 放在 viewModelScope 里跑，不让它挡主线程。
+     */
+    fun refreshSessionStats(sessionId: String) {
+        viewModelScope.launch {
+            val stats = runCatching {
+                val summary = llmCallRecordDao.getSessionSummary(sessionId).first()
+                val ttfbSamples = llmCallRecordDao.getSessionTtfbSamples(sessionId).first()
+                // 子代理与缓存失效都要跨行/跨会话统计，任一失败按 0 处理，
+                // 不让附属指标拖垮整块面板。
+                val subagent = runCatching {
+                    llmCallRecordDao.getSubagentSummary(sessionId).first()
+                }.getOrNull()
+                val missTokens = runCatching {
+                    llmCallRecordDao.getNonIncrementalMissTokens(sessionId).first()
+                }.getOrDefault(0L)
+                com.aicode.feature.agent.presentation.component.SessionStatsUi(
+                    calls = summary.calls,
+                    chatCalls = summary.chatCalls,
+                    compactionCalls = summary.compactionCalls,
+                    inputTokens = summary.inputTokens,
+                    outputTokens = summary.outputTokens,
+                    cachedInputTokens = summary.cachedInputTokens,
+                    cacheCreationTokens = summary.cacheCreationTokens,
+                    errors = summary.errors,
+                    cancelledCalls = summary.cancelledCalls,
+                    // 轮数从消息表算（排除压缩锚点/摘要）；calls 是模型调用次数，即步数。
+                    turns = runCatching { agentMessageDao.getUserTurnCount(sessionId) }.getOrDefault(0),
+                    avgTtfbMillis = summary.avgTtfbMillis,
+                    avgHeadersMillis = summary.avgHeadersMillis,
+                    avgTtfbWithHeadersMillis = summary.avgTtfbWithHeadersMillis,
+                    avgDurationMillis = summary.avgDurationMillis,
+                    totalDurationMillis = summary.totalDurationMillis,
+                    retryCount = summary.retryCount,
+                    maxContextTokens = summary.maxContextTokens,
+                    lastCompactionInputTokens = summary.lastCompactionInputTokens,
+                    lastCompactionCachedTokens = summary.lastCompactionCachedTokens,
+                    compactionOutputTokens = summary.compactionOutputTokens,
+                    compactionInputTokens = summary.compactionInputTokens,
+                    decodeMillis = summary.decodeMillis,
+                    decodeTokens = summary.decodeTokens,
+                    ttfbSamples = ttfbSamples,
+                    reasoningTokens = summary.reasoningTokens,
+                    subagentCount = subagent?.subagentCount ?: 0,
+                    subagentPromptTokens = subagent?.promptTokens ?: 0L,
+                    subagentCachedTokens = subagent?.cachedTokens ?: 0L,
+                    subagentOutputTokens = subagent?.outputTokens ?: 0L,
+                    nonIncrementalMissTokens = missTokens
+                )
+            }.getOrNull() ?: return@launch
+            _sessionStats.value = _sessionStats.value + (sessionId to stats)
+        }
+    }
 
     val llmCallEvents: SharedFlow<LlmCallEvent> = agentRunManager.llmCallEvents
 

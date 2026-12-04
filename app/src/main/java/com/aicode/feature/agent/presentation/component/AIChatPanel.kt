@@ -886,6 +886,8 @@ fun AIChatPanel(
             activeProvider != null && it.estimate.providerId == activeProvider.id && it.estimate.model == activeProvider.effectiveModel
     }?.estimate?.usage
     val contextUsage = rewindUsage ?: contextUsages[currentSessionId]?.takeIf { sessionLastInputTokens > 0 || isBusy }
+    // 会话累计用量（缓存命中 / TTFB / 重试 / 压缩代价 / 子代理），面板打开时用。
+    val sessionStats = viewModel.sessionStats.collectAsStateWithLifecycle().value
     // 点发送按钮那圈用量弧时打开的上下文占用卡片。
     var showContextUsageCard by remember { mutableStateOf(false) }
     // 压缩触发阈值：上下文入口的蓝/琥珀/红切换与用量弧都用它，保证两处判断同源。
@@ -1084,8 +1086,17 @@ fun AIChatPanel(
         }
     )
     val latestActiveProvider by rememberUpdatedState(activeProvider)
+    // 每次模型调用结束后重算会话用量统计：面板打开时直接命中缓存，
+    // 不必等打开才跑聚合查询，避免点开时数字先空一下再跳变。
+    val statsSessionId by rememberUpdatedState(currentSessionId)
+    // 切换会话时先算一次：老会话的历史记录不会再有新调用事件，
+    // 不在这里算的话，打开一个旧会话的面板会看到全 0。
+    LaunchedEffect(currentSessionId) {
+        currentSessionId?.let { viewModel.refreshSessionStats(it) }
+    }
     LaunchedEffect(Unit) {
         viewModel.llmCallEvents.collect { callEvent ->
+            statsSessionId?.let { viewModel.refreshSessionStats(it) }
             val provider = latestActiveProvider ?: return@collect
             if (provider.dashboardScriptPath.isBlank()) return@collect
             val context = latestBuildDashboardContext(
@@ -1998,21 +2009,23 @@ fun AIChatPanel(
             )
             } // 悬浮层结束
 
-            // 上下文占用卡片：点发送按钮那圈用量弧弹出。
-            // 用 Dialog 而不是 Popup：本项目没有锚点定位封装（AiMax 的 AnchorPopup 是后加的），
-            // 而用量弧只有 44dp，锚定弹层容易超出屏幕边缘，居中对话框更稳。
+            // 上下文用量面板：点输入框左侧的用量图标弹出。
+            // 用 Dialog 而不是 Popup：用量图标只有 36dp，锚定弹层在窄屏容易超出边缘。
             if (showContextUsageCard) {
                 val budget = contextUsage?.inputBudget?.takeIf { it > 0 } ?: activeModelMetadata?.let {
                     com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
                 } ?: 0
                 val used = contextUsage?.inputTokens ?: sessionLastInputTokens
+                val stats = sessionStats[currentSessionId] ?: SessionStatsUi()
                 androidx.compose.ui.window.Dialog(onDismissRequest = { showContextUsageCard = false }) {
-                    ContextUsageCard(
-                        inputTokens = used,
+                    ContextUsagePanel(
+                        stats = stats,
+                        contextInputTokens = used,
                         contextBudget = budget,
                         contextWindow = activeModelMetadata?.contextTokens ?: 0,
-                        estimated = contextUsage?.estimated ?: true,
+                        contextEstimated = contextUsage?.estimated ?: true,
                         thresholdPercent = compactionThresholdPercent,
+                        onThresholdChange = { settingsViewModel?.setCompactionThresholdPercent(it) },
                         compacting = isCompacting,
                         canCompact = budget > 0 && !isCompacting,
                         onCompact = {

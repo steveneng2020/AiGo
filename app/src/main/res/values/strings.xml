@@ -2568,4 +2568,83 @@
     <string name="backup_data_memory">记忆</string>
     <string name="backup_data_skills">技能</string>
     <string name="backup_data_plugins">插件</string>
+
+    <!-- 上下文用量面板（移植自上游） -->
+    <string name="chat_turn_detail_tool_time">工具调用用时</string>
+    <string name="context_panel_cache_hit">缓存命中（累计）</string>
+    <string name="context_panel_cache_miss">未命中</string>
+    <string name="context_panel_cache_read">缓存读取</string>
+    <string name="context_panel_cache_write">缓存写入</string>
+    <string name="context_panel_compact_now_sc">手动压缩上下文</string>
+    <string name="context_panel_compacting">正在压缩…</string>
+    <string name="context_panel_compaction_total">压缩产出合计（共 %1$d 次）</string>
+    <string name="context_panel_errors_cancelled_retries">失败 / 中断 / 重试</string>
+    <string name="context_panel_errors_retries">失败 / 重试</string>
+    <string name="context_panel_input">输入</string>
+    <string name="context_panel_last_compaction">上次压缩（单次）</string>
+    <string name="context_panel_model_time">模型用时</string>
+    <string name="context_panel_non_incremental_miss">非增量未命中</string>
+    <string name="context_panel_output">输出</string>
+    <string name="context_panel_output_with_reasoning">%1$s（其中推理 %2$s）</string>
+    <string name="context_panel_section_auto_compact">自动压缩</string>
+    <string name="context_panel_section_context">上下文用量</string>
+    <string name="context_panel_section_session">会话统计</string>
+    <string name="context_panel_section_tokens">Token 用量</string>
+    <string name="context_panel_subagent_count">子代理（%1$d 个）</string>
+    <string name="context_panel_subagent_output">子代理输出</string>
+    <string name="context_panel_threshold_range">50%–95%</string>
+    <string name="context_panel_tps">输出速度</string>
+    <string name="context_panel_ttfb">首 token 平均</string>
+    <string name="context_panel_turns_steps">%1$d 轮 %2$d 步</string>
+
+    <!-- 角色管理（移植自上游，文案已做国际化） -->
+    <string name="roles_desc">选中哪个角色，就用它的身份提示词对话。身份已从系统规则中独立出来，这里修改后对新会话立即生效。</string>
+    <string name="roles_group_title">角色</string>
+    <string name="roles_create">新建角色</string>
+    <string name="roles_create_subtitle">从空白身份开始</string>
+    <string name="roles_name">角色名</string>
+    <string name="roles_create_action">创建</string>
+    <string name="roles_delete_blocked_title">无法删除</string>
+    <string name="roles_delete_blocked_message">至少要保留一个角色。</string>
+    <string name="common_ok">知道了</string>
+    <string name="roles_identity_unset">未设置身份提示词</string>
+    <string name="roles_identity_summary">身份提示词 %1$d 字</string>
+    <string name="roles_current">当前角色</string>
+    <string name="roles_edit">编辑角色</string>
+    <string name="roles_change_avatar">更换头像</string>
+    <string name="roles_remove_avatar">移除头像</string>
+    <string name="roles_identity">身份提示词</string>
+    <string name="roles_import_identity">导入提示词</string>
+    <string name="roles_delete">删除角色</string>
+    <string name="roles_default_new_name">新角色</string>
+
+    <!-- 记忆（Memory，移植自上游） -->
+    <string name="memory_global_title">全局记忆</string>
+    <string name="memory_project_title">项目记忆</string>
+    <string name="memory_project_title_named">项目记忆 · %1$s</string>
+    <string name="memory_add">新建记忆</string>
+    <string name="memory_empty_global">还没有全局记忆</string>
+    <string name="memory_empty_project">这个项目还没有记忆</string>
+    <string name="memory_no_workspace">未选择工作区，项目记忆暂不可用</string>
+    <string name="memory_editor_new">新建记忆</string>
+    <string name="memory_editor_edit">编辑记忆</string>
+    <string name="memory_name">名称</string>
+    <string name="memory_name_hint">字母、数字、连字符，作为记忆标识</string>
+    <string name="memory_description">描述</string>
+    <string name="memory_description_hint">一句话说明这条记忆的内容</string>
+    <string name="memory_content">内容</string>
+    <string name="memory_content_hint">写给 AI 的长期记忆正文，支持 Markdown</string>
+    <string name="memory_scope">作用域</string>
+    <string name="memory_scope_global">全局</string>
+    <string name="memory_scope_project">项目</string>
+    <string name="memory_saved">已保存</string>
+    <string name="memory_save_failed">保存失败</string>
+    <string name="memory_deleted">已删除</string>
+    <string name="memory_delete_failed">删除失败</string>
+    <string name="memory_delete_confirm_title">删除记忆</string>
+    <string name="memory_delete_confirm_message">确定删除「%1$s」吗？此操作不可撤销。</string>
+
+    <!-- 设置页新增分区入口 -->
+    <string name="settings_memory">记忆</string>
+    <string name="settings_roles">角色</string>
 </resources>

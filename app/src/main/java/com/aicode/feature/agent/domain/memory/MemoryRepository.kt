@@ -1,21 +1,15 @@
 package com.aicode.feature.agent.domain.memory
 
-import com.aicode.feature.agent.domain.container.ContainerInstaller
-import com.aicode.feature.settings.data.repository.ExecutionModeHolder
-import com.aicode.feature.workspace.domain.ProjectAicodeRoot
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class MemoryRepository @Inject constructor(
-    private val globalMemorySource: GlobalMemorySource,
-    private val executionModeHolder: ExecutionModeHolder,
-    private val containerInstaller: ContainerInstaller,
-    private val projectAicodeRoot: ProjectAicodeRoot
+    private val globalMemorySource: GlobalMemorySource
 ) {
     /** 按当前会话 projectRoot 创建项目级数据源（内部按执行模式决定存储位置）。 */
     private fun projectSource(projectRoot: String) =
-        ProjectMemorySource(projectRoot, executionModeHolder, containerInstaller, projectAicodeRoot)
+        ProjectMemorySource(projectRoot)
 
     /** 扫描并聚合全局和项目级的 memory。同名 memory 项目级优先。 */
     fun listMemories(projectRoot: String?): List<Memory> {
@@ -34,6 +28,13 @@ class MemoryRepository @Inject constructor(
             .groupBy { it.name.lowercase() }
             .map { it.value.last() }
     }
+
+    /** 只列全局记忆（设置页分组展示用）。 */
+    fun listGlobalMemories(): List<Memory> = globalMemorySource.listMemories()
+
+    /** 只列项目记忆；未选工作区时为空。 */
+    fun listProjectMemories(projectRoot: String?): List<Memory> =
+        if (projectRoot.isNullOrBlank()) emptyList() else projectSource(projectRoot).listMemories()
 
     /** 读取指定 memory 的完整指令正文；不存在 / 解析失败返回 null。 */
     fun loadContent(name: String, projectRoot: String?): String? {

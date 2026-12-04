@@ -326,6 +326,19 @@ interface AgentMessageDao {
         """
     )
     suspend fun sessionStorageUsage(limit: Int): List<SessionStorageUsage>
+
+    /**
+     * 会话的「轮数」：用户真正发起的对话次数。
+     *
+     * 排除压缩锚点与摘要——它们也是 USER 角色，但属于内部产物，
+     * 不排除的话每压缩一次就会多算一轮，面板上的轮数会虚高。
+     */
+    @Query(
+        "SELECT COUNT(*) FROM agent_messages " +
+            "WHERE sessionId = :sessionId AND role = 'USER' " +
+            "AND isCompactionMarker = 0 AND isContextSummary = 0"
+    )
+    suspend fun getUserTurnCount(sessionId: String): Int
 }
 
 /** 跨会话聊天记录搜索的命中投影（[AgentMessageDao.searchInWorkspace] 的投影）。 */

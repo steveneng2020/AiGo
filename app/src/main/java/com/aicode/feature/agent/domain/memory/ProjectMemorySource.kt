@@ -1,35 +1,23 @@
 package com.aicode.feature.agent.domain.memory
 
 import com.aicode.core.util.FileLogger
-import com.aicode.feature.agent.domain.container.ContainerInstaller
-import com.aicode.feature.agent.domain.container.ProjectConfigLocation
-import com.aicode.feature.settings.data.repository.ExecutionModeHolder
-import com.aicode.feature.workspace.domain.ProjectAicodeRoot
 import java.io.File
 
 /**
- * 项目级记忆数据源。由 Repository 动态创建（依赖当前会话的 projectRoot）。
- *
- * 本地模式：存 `<projectRoot>/.aicode/memory/`（跟随工作区目录）；
- * 远程模式：projectRoot 是远程服务器路径，java.io.File 无法在本地创建该目录（保存必失败），
- * 故改存全局配置目录下 `memory/projects/<项目名>-<标识哈希>/`（本地可写、跨连接稳定）。
- * 标识哈希基于「IP:端口:路径」计算，不同服务器上的同名路径（如都叫 /home/u/workspace/default）
- * 也会落到不同目录，不会混淆。
+ * 项目级记忆数据源。由 Repository 按当前会话的 projectRoot 动态创建。
  */
 class ProjectMemorySource(
-    private val projectRoot: String,
-    private val executionModeHolder: ExecutionModeHolder,
-    private val containerInstaller: ContainerInstaller,
-    private val projectAicodeRoot: ProjectAicodeRoot
+    private val projectRoot: String
 ) : MemorySource {
 
-    private val memoryRoot: File by lazy {
-        if (executionModeHolder.capabilities().projectConfigLocation == ProjectConfigLocation.APP_PRIVATE_DIR) {
-            File(File(containerInstaller.aicodeDir, "memory/projects"), projectAicodeRoot.projectKey(projectRoot))
-        } else {
-            File(projectRoot, ".aicode/memory")
-        }
-    }
+    /**
+     * 项目级记忆固定放在项目目录下的 `.aicode/memory`。
+     *
+     * 本项目只有本地容器一种执行方式，没有远端/本地两套路径需要分支。
+     * 放在项目目录内而不是应用数据目录：记忆是项目的一部分，跟着项目一起被
+     * git 忽略、一起被备份、一起被复制走；放在应用数据目录里换台设备就丢了。
+     */
+    private val memoryRoot: File by lazy { File(projectRoot, ".aicode/memory") }
 
     override fun listMemories(): List<Memory> {
         if (projectRoot.isBlank() || !memoryRoot.exists()) return emptyList()

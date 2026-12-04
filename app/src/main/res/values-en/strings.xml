@@ -38,10 +38,10 @@
     <string name="tool_memory_saved">Saved memory “%1$s” (%2$s). Its summary will be available in later sessions; use read for the full text.</string>
     <string name="tool_subagent_message_delivered">Message delivered. A running subagent will receive it shortly; an idle subagent will resume to process it.</string>
     <string name="tool_subagent_plan_readonly_warning">PLAN mode is active: subagents inherit read-only permissions, so file edits and commands will be blocked. If implementation is needed, request to exit PLAN before delegating.</string>
-    <string name="tool_subagent_tier_pinned">This subagent pins its model (%1$s), so the requested "%2$s" tier was ignored.</string>
-    <string name="tool_subagent_tier_fallback">The requested "%1$s" tier is not configured or its provider is unavailable; using the "%2$s" tier (%3$s) instead.</string>
-    <string name="tool_subagent_tier_unavailable">The requested "%1$s" tier is not configured or its provider is unavailable; this subagent will inherit the current session model.</string>
-    <string name="tool_subagent_provider_unresolved">The provider "%1$s" in this subagent definition was not found (missing or name mismatch); the parent session provider will be combined with the definition model "%2$s", which may not be callable.</string>
+    <string name="tool_subagent_tier_pinned">This subagent pins its model (%1$s), so the requested \"%2$s\" tier was ignored.</string>
+    <string name="tool_subagent_tier_fallback">The requested \"%1$s\" tier is not configured or its provider is unavailable; using the \"%2$s\" tier (%3$s) instead.</string>
+    <string name="tool_subagent_tier_unavailable">The requested \"%1$s\" tier is not configured or its provider is unavailable; this subagent will inherit the current session model.</string>
+    <string name="tool_subagent_provider_unresolved">The provider \"%1$s\" in this subagent definition was not found (missing or name mismatch); the parent session provider will be combined with the definition model \"%2$s\", which may not be callable.</string>
     <!-- Subagent model tiers -->
     <string name="settings_subagent_tiers_header">Subagent model tiers</string>
     <string name="settings_subagent_tier_light">Light</string>
@@ -396,7 +396,7 @@
     <string name="settings_approval_notification_subtitle">Notify when the AI requests permission, asks a question, or waits for plan approval</string>
     <string name="agent_complete_notification_title">Task complete</string>
     <string name="agent_complete_notification_body">Tap to view</string>
-    <string name="agent_complete_notification_background_body">Background task "%1$s" finished</string>
+    <string name="agent_complete_notification_background_body">Background task \"%1$s\" finished</string>
     <string name="agent_complete_notification_background_multi_body">%1$d background tasks finished</string>
     <string name="notification_channel_terminal_service">Terminal Services</string>
     <string name="notification_channel_terminal_service_desc">Notifications for background terminal tasks</string>
@@ -426,7 +426,7 @@
     <string name="settings_permission_health_summary">%1$d of %2$d ready</string>
     <string name="settings_permission_health_group">Permissions &amp; status</string>
     <string name="settings_permission_storage_granted_hint">Storage access is granted. To revoke: Settings → Apps → AiGo → Permissions</string>
-    <string name="settings_permission_health_hint">This page only reports status. Tap any item to open it in system settings. Items marked "Attention" look enabled but the feature does not actually work.</string>
+    <string name="settings_permission_health_hint">This page only reports status. Tap any item to open it in system settings. Items marked \"Attention\" look enabled but the feature does not actually work.</string>
     <string name="settings_perm_state_ready">Ready</string>
     <string name="settings_perm_state_attention">Attention</string>
     <string name="settings_perm_state_missing">Not granted</string>
@@ -720,11 +720,11 @@
     <string name="agreement_title">Welcome to AiGo</string>
     <string name="agreement_terms">User Agreement</string>
     <string name="agreement_privacy">Privacy Policy</string>
-    <string name="agreement_notice_prefix">"Before using AiGo, please read and agree to the "</string>
+    <string name="agreement_notice_prefix">\"Before using AiGo, please read and agree to the \"</string>
     <string name="agreement_terms_link">User Agreement</string>
-    <string name="agreement_notice_conjunction">" and "</string>
+    <string name="agreement_notice_conjunction">\" and \"</string>
     <string name="agreement_privacy_link">Privacy Policy</string>
-    <string name="agreement_notice_suffix">" to understand the usage rules and data handling practices.\n\nBy tapping “Agree and continue”, you confirm that you have read and agree to both documents."</string>
+    <string name="agreement_notice_suffix">\" to understand the usage rules and data handling practices.\n\nBy tapping “Agree and continue”, you confirm that you have read and agree to both documents.\"</string>
     <string name="agreement_accept">Agree and continue</string>
     <string name="agreement_decline">Disagree</string>
     <string name="agreement_terms_url">https://github.com/steveneng2020/AiGo/blob/main/docs-site/docs/terms.md</string>
@@ -849,7 +849,7 @@
     <string name="chat_pin_session">Pin to Top</string>
     <string name="chat_unpin_session">Unpin</string>
     <string name="chat_delete_session">Delete Session</string>
-    <string name="chat_delete_session_confirm">Delete "%1$s"? All messages in this session will be cleared and cannot be undone.</string>
+    <string name="chat_delete_session_confirm">Delete \"%1$s\"? All messages in this session will be cleared and cannot be undone.</string>
     <string name="chat_batch_select">Select Multiple</string>
     <string name="chat_batch_delete_title">Delete Selected Sessions</string>
     <string name="chat_batch_delete_confirm">Delete the selected %1$d sessions? All messages in these sessions will be cleared and cannot be undone.</string>
@@ -922,14 +922,14 @@
     <string name="file_browser_new_file">New file</string>
     <string name="file_browser_new_folder">New folder</string>
     <string name="file_browser_name_label">Name</string>
-    <string name="file_browser_delete_file_confirm">Delete file "%1$s"?</string>
-    <string name="file_browser_delete_folder_confirm">Delete folder "%1$s" and all of its contents?</string>
+    <string name="file_browser_delete_file_confirm">Delete file \"%1$s\"?</string>
+    <string name="file_browser_delete_folder_confirm">Delete folder \"%1$s\" and all of its contents?</string>
     <string name="file_browser_create_failed">Create failed: name may already exist or the folder is not writable</string>
     <string name="file_browser_rename_failed">Rename failed: the name may already exist</string>
     <string name="file_browser_delete_failed">Delete failed</string>
     <string name="file_browser_paste_here">Paste here</string>
     <string name="file_browser_paste_conflict_title">Same name already exists</string>
-    <string name="file_browser_paste_conflict_message">An item named "%1$s" already exists at the destination. Overwrite?</string>
+    <string name="file_browser_paste_conflict_message">An item named \"%1$s\" already exists at the destination. Overwrite?</string>
     <string name="common_overwrite">Overwrite</string>
     <string name="file_browser_clipboard_cut">Cut</string>
     <string name="file_browser_clipboard_copy">Copy</string>
@@ -976,15 +976,15 @@
     <string name="chat_queue_drag">Drag to reorder</string>
     <string name="chat_upload_file">Upload File</string>
     <string name="chat_upload_image">Upload Image</string>
-    <string name="chat_remove_attachment">Remove attachment</string>    <string name="chat_no_models_hint">No models available, add one in "AI Vendors"</string>
+    <string name="chat_remove_attachment">Remove attachment</string>    <string name="chat_no_models_hint">No models available, add one in \"AI Vendors\"</string>
     <string name="chat_stop">Stop</string>
     <string name="chat_send">Send</string>
     <string name="chat_perm_single_use_desc">Contains command substitution/pipes/redirects, cannot be remembered, single-use only</string>
-    <string name="chat_perm_always_tool_desc">"Always allow" will remember all calls of this tool for this project</string>
-    <string name="chat_perm_always_prefix">"Always allow" will remember for this project:</string>
+    <string name="chat_perm_always_tool_desc">\"Always allow\" will remember all calls of this tool for this project</string>
+    <string name="chat_perm_always_prefix">\"Always allow\" will remember for this project:</string>
     <string name="chat_perm_deny">Deny</string>
     <string name="chat_perm_always_allow">Always Allow</string>
-    <string name="chat_perm_session_label">Session "%1$s"</string>
+    <string name="chat_perm_session_label">Session \"%1$s\"</string>
     <string name="chat_plan_completed">Plan completed</string>
     <string name="chat_continue_feedback">Continue feedback</string>
     <string name="chat_approve_and_implement">Approve and implement</string>
@@ -1088,12 +1088,12 @@
     <string name="container_remote_ssh">Remote SSH</string>
     <string name="container_custom_image">Custom Image</string>
     <string name="container_delete_config">Delete Image Config</string>
-    <string name="container_delete_confirm">Delete "%1$s"? %2$s</string>
+    <string name="container_delete_confirm">Delete \"%1$s\"? %2$s</string>
     <string name="container_rootfs_will_be_cleared">Its rootfs directory will also be removed.</string>
     <string name="container_builtin_restorable">Built-in images can be restored from the empty list.</string>
     <string name="container_switch_image">Switch Container &amp; Images</string>
     <string name="container_switch_backend_title">Switch Execution Backend</string>
-    <string name="container_switch_confirm">After switching to "%1$s", the currently running AI sessions will be stopped and terminal tabs will be closed. Continue?</string>
+    <string name="container_switch_confirm">After switching to \"%1$s\", the currently running AI sessions will be stopped and terminal tabs will be closed. Continue?</string>
     <string name="container_plugin_backends">Plugin Execution Backends</string>
     <string name="container_plugin_backend_local">Local</string>
     <string name="container_experimental_tawcroot">Use tawcroot runtime (Experimental)</string>
@@ -1102,8 +1102,8 @@
     <string name="container_plugin_backend_subtitle">%1$s · Plugin %2$s</string>
     <string name="container_reset_title">Reset Container</string>
     <string name="container_resetting_title">Cleaning Container Data</string>
-    <string name="container_resetting_message">Deleting data for "%1$s"…\n%2$s items removed</string>
-    <string name="container_reset_confirm">This will delete the rootfs directory of "%1$s" (including installed tools and configs). It will be re-extracted and initialized on next use. Continue?</string>
+    <string name="container_resetting_message">Deleting data for \"%1$s\"…\n%2$s items removed</string>
+    <string name="container_reset_confirm">This will delete the rootfs directory of \"%1$s\" (including installed tools and configs). It will be re-extracted and initialized on next use. Continue?</string>
     <string name="container_builtin_badge">Built-in</string>
     <string name="container_custom_badge">Custom</string>
     <string name="container_ssh_badge">SSH</string>
@@ -1136,7 +1136,7 @@
     <string name="container_env_value">Variable value</string>
     <string name="container_no_env_vars">No custom environment variables</string>
     <string name="container_add_env_var">Add environment variable</string>
-    <string name="container_no_sftp_channel">No SFTP channel available. Please configure an SFTP connection in the "Connections &amp; Sync" page first.</string>
+    <string name="container_no_sftp_channel">No SFTP channel available. Please configure an SFTP connection in the \"Connections &amp; Sync\" page first.</string>
     <string name="container_select_ssh_channel">Select SSH Channel</string>
     <string name="container_ssh_channel">SSH Channel</string>
     <string name="container_remote_workspace_path">Remote Workspace Path</string>
@@ -1165,7 +1165,7 @@
     <string name="container_download_eol_fully_ends">Fully end-of-life: %1$s</string>
     <string name="container_download_size">Size: %1$s</string>
     <string name="container_download_delete_title">Delete downloaded image</string>
-    <string name="container_download_delete_confirm">Delete the downloaded file for "%1$s"? Imported containers will not be able to extract again.</string>
+    <string name="container_download_delete_confirm">Delete the downloaded file for \"%1$s\"? Imported containers will not be able to extract again.</string>
 
     <!-- Credential Editor -->
     <string name="credential_edit">Edit Credential</string>
@@ -1258,7 +1258,7 @@
     <string name="git_modified_label">Modified</string>
     <string name="git_untracked_label">Untracked</string>
     <string name="git_commit_changes">Commit Changes</string>
-    <string name="git_no_identity">No identity configured, cannot commit. Please fill in user.name / user.email in the "Credentials" page.</string>
+    <string name="git_no_identity">No identity configured, cannot commit. Please fill in user.name / user.email in the \"Credentials\" page.</string>
     <string name="git_stage_all">Stage All</string>
     <string name="git_pull">Pull</string>
     <string name="git_push">Push</string>
@@ -1661,7 +1661,7 @@
     <string name="mcp_add_env_var">Add Environment Variable</string>
 
     <!-- Permissions Settings -->
-    <string name="perm_rules_short">Choosing "Always Allow" in chat creates remembered rules matched by command or path</string>
+    <string name="perm_rules_short">Choosing \"Always Allow\" in chat creates remembered rules matched by command or path</string>
     <string name="perm_current_project">Current project: %1$s</string>
     <string name="perm_current_project_none">Current project (not selected)</string>
     <string name="perm_no_project_rules">No rules for this project</string>
@@ -1860,7 +1860,7 @@
     <string name="remote_no_workspaces">No mounted directories yet</string>
     <string name="remote_no_workspaces_desc">Local changes auto-sync to the remote; remote files can be downloaded manually</string>
     <string name="remote_hint_title">Hint</string>
-    <string name="remote_add_channel_first">Please add a remote channel in "Connections" first.</string>
+    <string name="remote_add_channel_first">Please add a remote channel in \"Connections\" first.</string>
     <string name="remote_go_add">Go Add</string>
 
     <!-- Remote Server ViewModel -->
@@ -1929,7 +1929,7 @@
     <string name="terminal_title">Terminal</string>
     <string name="terminal_prepare_error_unknown">Unknown error</string>
     <string name="terminal_start_failed">Cannot start terminal:\n%1$s</string>
-    <string name="terminal_backend_unsupported">Terminal is not supported by execution backend "%1$s"</string>
+    <string name="terminal_backend_unsupported">Terminal is not supported by execution backend \"%1$s\"</string>
     <string name="terminal_connecting_remote">Connecting to remote terminal…</string>
     <string name="terminal_retry">Retry</string>
     <string name="terminal_no_open_tabs">No open terminal tabs</string>
@@ -1980,14 +1980,14 @@
     <string name="tool_changed_files_summary">+%1$d −%2$d · %3$d files</string>
 
     <!-- Vision Model -->
-    <string name="vision_no_models">No models available. Please add and configure a model in "AI Vendors" before selecting a vision model.</string>
+    <string name="vision_no_models">No models available. Please add and configure a model in \"AI Vendors\" before selecting a vision model.</string>
 
     <!-- Compaction Model -->
-    <string name="compaction_no_models">No models available. Please add and configure a model in "AI Vendors" before selecting a dedicated compaction model.</string>
-    <string name="title_no_models">No models available. Please add and configure a model in "AI Vendors" before selecting a dedicated title model.</string>
+    <string name="compaction_no_models">No models available. Please add and configure a model in \"AI Vendors\" before selecting a dedicated compaction model.</string>
+    <string name="title_no_models">No models available. Please add and configure a model in \"AI Vendors\" before selecting a dedicated title model.</string>
 
     <!-- Image Generation Model -->
-    <string name="image_gen_no_models">No models available. Please add and configure a model in "AI Vendors" (must support image output, e.g. gpt-image-1 / dall-e-3) before selecting an image generation model.</string>
+    <string name="image_gen_no_models">No models available. Please add and configure a model in \"AI Vendors\" (must support image output, e.g. gpt-image-1 / dall-e-3) before selecting an image generation model.</string>
 
     <!-- Web Search Result -->
     <string name="web_search_title">Web Search</string>
@@ -2010,21 +2010,21 @@
     <string name="workspace_remote_root_create_failed">Failed to create the remote workspace directory. Check the path and server permissions.</string>
     <string name="workspace_remote_default_create_failed">Failed to create the default remote workspace. Check server permissions and disk space.</string>
     <string name="workspace_add_external">Add External Workspace</string>
-    <string name="workspace_external_added">External workspace "%1$s" added</string>
+    <string name="workspace_external_added">External workspace \"%1$s\" added</string>
     <string name="workspace_external_warning_title">Add External Workspace</string>
     <string name="workspace_external_warning_message">AI directly reads and writes the real files in the selected directory. Public storage does not support symlinks, so npm, yarn, pnpm, and git operations involving symlinks may fail. Removing the workspace only removes the association and does not delete directory contents.</string>
     <string name="workspace_external_warning_dont_show_again">Don’t show again</string>
     <string name="workspace_external_warning_continue">Continue</string>
-    <string name="workspace_external_remove_confirm">Remove workspace "%1$s"? Only the link is removed; the directory and its files will not be deleted.</string>
+    <string name="workspace_external_remove_confirm">Remove workspace \"%1$s\"? Only the link is removed; the directory and its files will not be deleted.</string>
     <string name="workspace_external_remove_confirm_sessions">Remove workspace "%1$s"? Only the link is removed; the directory and its files are kept, but this workspace\'s chats will be deleted.</string>
-    <string name="workspace_external_unresolvable">Could not resolve the selected directory. Pick from the "Internal storage" or "SD card" root; other file providers are not supported</string>
+    <string name="workspace_external_unresolvable">Could not resolve the selected directory. Pick from the \"Internal storage\" or \"SD card\" root; other file providers are not supported</string>
     <string name="workspace_external_invalid">The selection is not a valid directory</string>
-    <string name="workspace_external_unsupported_path">The directory path contains the unsupported character ":"</string>
+    <string name="workspace_external_unsupported_path">The directory path contains the unsupported character \":\"</string>
     <string name="workspace_external_unwritable">This directory is not writable. Grant storage permission in system settings and try again</string>
     <string name="workspace_external_exists">This directory is already a workspace</string>
     <string name="workspace_external_unavailable_hint">This directory is currently unavailable (may have been moved or deleted). You can remove the record</string>
-    <string name="workspace_unavailable_current">Workspace "%1$s" is currently unavailable (the directory may have been moved or deleted)</string>
-    <string name="workspace_unavailable_fallback">Workspace "%1$s" is unavailable; switched to "%2$s"</string>
+    <string name="workspace_unavailable_current">Workspace \"%1$s\" is currently unavailable (the directory may have been moved or deleted)</string>
+    <string name="workspace_unavailable_fallback">Workspace \"%1$s\" is unavailable; switched to \"%2$s\"</string>
 
     <!-- Helper Strings -->
     <string name="container_channel_deleted">Channel deleted</string>
@@ -2373,7 +2373,7 @@
     <string name="plugins_overlay_section">Overlay</string>
     <string name="plugins_model_access_section">Model access</string>
     <string name="plugins_model_access_desc">Can call your configured AI providers; requests count toward that provider&#8217;s usage</string>
-    <string name="plugins_overlay_system_missing">Enable "Display over other apps" in Settings → App permissions first.</string>
+    <string name="plugins_overlay_system_missing">Enable \"Display over other apps\" in Settings → App permissions first.</string>
     <string name="plugins_overlay_notification_title">Plugin overlays are running</string>
     <string name="plugins_overlay_notification_text">A plugin is displaying content above other apps</string>
     <string name="plugins_overlay_notification_close">Close all</string>
@@ -2571,4 +2571,83 @@
     <string name="backup_data_memory">Memories</string>
     <string name="backup_data_skills">Skills</string>
     <string name="backup_data_plugins">Plugins</string>
+
+    <!-- 上下文用量面板（移植自上游） -->
+    <string name="chat_turn_detail_tool_time">Tool time</string>
+    <string name="context_panel_cache_hit">Cache hit (total)</string>
+    <string name="context_panel_cache_miss">Cache miss</string>
+    <string name="context_panel_cache_read">Cache read</string>
+    <string name="context_panel_cache_write">Cache write</string>
+    <string name="context_panel_compact_now_sc">Compact now manually</string>
+    <string name="context_panel_compacting">Compacting…</string>
+    <string name="context_panel_compaction_total">Compaction output (%1$d total)</string>
+    <string name="context_panel_errors_cancelled_retries">Errors / cancelled / retries</string>
+    <string name="context_panel_errors_retries">Errors / retries</string>
+    <string name="context_panel_input">Input</string>
+    <string name="context_panel_last_compaction">Last compaction (single)</string>
+    <string name="context_panel_model_time">Model time</string>
+    <string name="context_panel_non_incremental_miss">Non-incremental miss</string>
+    <string name="context_panel_output">Output</string>
+    <string name="context_panel_output_with_reasoning">%1$s (reasoning %2$s)</string>
+    <string name="context_panel_section_auto_compact">Auto-compact</string>
+    <string name="context_panel_section_context">Context usage</string>
+    <string name="context_panel_section_session">Session</string>
+    <string name="context_panel_section_tokens">Token usage</string>
+    <string name="context_panel_subagent_count">Subagents (%1$d)</string>
+    <string name="context_panel_subagent_output">Subagent output</string>
+    <string name="context_panel_threshold_range">50%–95%</string>
+    <string name="context_panel_tps">Output speed</string>
+    <string name="context_panel_ttfb">Time to first token</string>
+    <string name="context_panel_turns_steps">%1$d turns · %2$d steps</string>
+
+    <!-- 角色管理（移植自上游，文案已做国际化） -->
+    <string name="roles_desc">The selected role\'s identity prompt is used in conversation. Identity is no longer part of system rules, so changes here take effect for new sessions immediately.</string>
+    <string name="roles_group_title">Roles</string>
+    <string name="roles_create">New role</string>
+    <string name="roles_create_subtitle">Start with an empty identity</string>
+    <string name="roles_name">Role name</string>
+    <string name="roles_create_action">Create</string>
+    <string name="roles_delete_blocked_title">Cannot delete</string>
+    <string name="roles_delete_blocked_message">At least one role must remain.</string>
+    <string name="common_ok">Got it</string>
+    <string name="roles_identity_unset">No identity prompt</string>
+    <string name="roles_identity_summary">Identity prompt: %1$d chars</string>
+    <string name="roles_current">Current role</string>
+    <string name="roles_edit">Edit role</string>
+    <string name="roles_change_avatar">Change avatar</string>
+    <string name="roles_remove_avatar">Remove avatar</string>
+    <string name="roles_identity">Identity prompt</string>
+    <string name="roles_import_identity">Import prompt</string>
+    <string name="roles_delete">Delete role</string>
+    <string name="roles_default_new_name">New role</string>
+
+    <!-- 记忆（Memory，移植自上游） -->
+    <string name="memory_global_title">Global memories</string>
+    <string name="memory_project_title">Project memories</string>
+    <string name="memory_project_title_named">Project memories · %1$s</string>
+    <string name="memory_add">New memory</string>
+    <string name="memory_empty_global">No global memories yet</string>
+    <string name="memory_empty_project">No memories for this project yet</string>
+    <string name="memory_no_workspace">No workspace selected; project memories are unavailable</string>
+    <string name="memory_editor_new">New memory</string>
+    <string name="memory_editor_edit">Edit memory</string>
+    <string name="memory_name">Name</string>
+    <string name="memory_name_hint">Letters, digits and hyphens; used as the identifier</string>
+    <string name="memory_description">Description</string>
+    <string name="memory_description_hint">One sentence describing this memory</string>
+    <string name="memory_content">Content</string>
+    <string name="memory_content_hint">Long-term memory text for the AI, Markdown supported</string>
+    <string name="memory_scope">Scope</string>
+    <string name="memory_scope_global">Global</string>
+    <string name="memory_scope_project">Project</string>
+    <string name="memory_saved">Saved</string>
+    <string name="memory_save_failed">Failed to save</string>
+    <string name="memory_deleted">Deleted</string>
+    <string name="memory_delete_failed">Failed to delete</string>
+    <string name="memory_delete_confirm_title">Delete memory</string>
+    <string name="memory_delete_confirm_message">Delete \"%1$s\"? This cannot be undone.</string>
+
+    <!-- 设置页新增分区入口 -->
+    <string name="settings_memory">Memory</string>
+    <string name="settings_roles">Roles</string>
 </resources>
