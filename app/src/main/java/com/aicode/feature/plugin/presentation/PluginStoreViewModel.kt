@@ -43,7 +43,13 @@ data class PluginStoreItem(
     val installedVersion: String?,
     val updateAvailable: Boolean,
     val compatible: Boolean,
-    /** 插件源码仓库是否归属 AiCode 官方账号。 */
+    /**
+     * 插件源码仓库是否归属本项目账号（[PluginOfficialRepositories.GITHUB_OWNERS]）。
+     *
+     * 注意与 [PluginIndexSource.official] 区分：那个表示「宿主内置的固定源」（不可删、排首位），
+     * 这个表示「插件作者是不是我们自己」。内置源目前指向 AiCode 生态，
+     * 里面的插件作者都是上游或第三方 → 一律为 false，商店里显示为社区插件。
+     */
     val official: Boolean
 )
 

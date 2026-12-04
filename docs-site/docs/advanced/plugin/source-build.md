@@ -38,7 +38,11 @@ my-plugin/
 
 ## 运行时与 SDK
 
-独立项目使用 npm 包 `@jieapi/plugin-sdk`，当前契约版本为 `0.2.0`，依赖范围使用 `^0.2.0`，对应清单 `engines.pluginApi: "^1.0.0"`。SDK 包版本与宿主插件 API 版本不是同一编号。在 `src/index.ts` 注册 handler：
+独立项目使用 npm 包 `@jieapi/plugin-sdk`，当前契约版本为 `0.2.0`，依赖范围使用 `^0.2.0`，对应清单 `engines.pluginApi: "^1.0.0"`。SDK 包版本与宿主插件 API 版本不是同一编号。
+
+> **关于包名中的 `jieapi`**：插件接口契约由 AiCode 定义，AiGo 保持完全兼容，因此继续使用已发布到 npm 的同名包，而不是另发一个分叉包——那样插件作者得为同一个 API 装两份依赖，而存量插件在新宿主里也无法直接构建。本仓库 `plugins/sdk/` 是这份 SDK 的源码，改了接口就同步改这里。
+
+在 `src/index.ts` 注册 handler：
 
 ```ts
 import { definePlugin } from '@jieapi/plugin-sdk';

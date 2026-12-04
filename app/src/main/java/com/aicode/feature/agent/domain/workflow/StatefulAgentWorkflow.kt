@@ -31,6 +31,7 @@ import com.aicode.feature.agent.domain.model.id
 import com.aicode.feature.agent.domain.provider.AIProvider
 import com.aicode.feature.agent.domain.provider.AIResponse
 import com.aicode.feature.agent.domain.provider.AIStreamChunk
+import com.aicode.feature.agent.domain.provider.EnrichedHttpException
 import com.aicode.feature.agent.domain.provider.ThinkingSignatureInvalidException
 import com.aicode.feature.agent.domain.tool.AgentTool
 import com.aicode.feature.agent.domain.tool.StreamingAgentTool
@@ -837,6 +838,44 @@ class StatefulAgentWorkflow @Inject constructor(
             )
         }
 
+        // 字节预检：token 没超但请求体超了，发出去必然被网关拒掉（HTTP 413）。
+        // 常见于带图会话：一张 5MB 图 token 只算 image_token_estimate，
+        // 请求体却是 6.7MB base64。此时不等服务端报错，直接当作上下文超限、
+        // 走同一套压缩恢复流程。
+        val requestBytes = kotlinx.coroutines.withContext(Dispatchers.Default) {
+            ContextTokenEstimator.estimateRequestBytes(systemPrompt, compactedMessages, tools)
+        }
+        if (requestBytes > ModelContextPolicy.MAX_REQUEST_BODY_BYTES && !didAttemptOverflowRecovery) {
+            didAttemptOverflowRecovery = true
+            val recovery = contextCompactor.compactIfNeeded(
+                compactedMessages,
+                compactionProvider,
+                roomSessionId,
+                force = true,
+                windowProvider = provider,
+                systemPrompt = systemPrompt,
+                tools = tools,
+                currentInputTokens = predictedInput,
+                onEvent = sendEvent,
+                persistence = context.turn?.persistence
+            )
+            if (recovery.compacted) {
+                currentState = currentState.copy(messages = recovery.messages)
+                compactedMessages = recovery.messages
+                currentBaselineUsage = 0
+                currentBaselineEstimate = 0
+                return LlmCallResult(
+                    currentState,
+                    currentBaselineEstimate,
+                    currentBaselineUsage,
+                    didCompactionAttemptFail,
+                    didAttemptOverflowRecovery,
+                    0,
+                    AgentAction.InitRequest(recovery.messages)
+                )
+            }
+        }
+
         val requestId = UUID.randomUUID().toString()
         pluginHookDispatcher.dispatchRequestStarted(
             sessionId = hookSessionId,
@@ -1412,9 +1451,26 @@ class StatefulAgentWorkflow @Inject constructor(
 
     private fun isContextOverflow(error: Throwable): Boolean {
         if (error is StreamApiException && error.code == "context_window_exceeded") return true
+        // 网关/中转站的「请求体过大」也是上下文超限的一种：内容确实装不下，
+        // 但它的语义是「体积超了」而非「token 超了」。以前只认 token 类关键词，
+        // 于是 HTTP 413 直接抛给用户，不会触发压缩——而用户手动压缩后又能发了。
+        if (isRequestTooLarge(error)) return true
         val text = error.message.orEmpty().lowercase()
         return listOf("context_length_exceeded", "context_window_exceeded", "maximum context length",
-            "prompt is too long", "input token limit").any { it in text }
+            "prompt is too long", "input token limit", "request too large", "payload too large",
+            "request entity too large", "body too large").any { it in text }
+    }
+
+    /**
+     * 判断是否为「请求体过大」。
+     *
+     * 优先看 HTTP 状态码（[EnrichedHttpException.statusCode]，最可靠），
+     * 退回看文案——部分中转站会把 413 包成 400 返回，靠关键词兼容。
+     */
+    private fun isRequestTooLarge(error: Throwable): Boolean {
+        if (error is EnrichedHttpException && error.statusCode == 413) return true
+        val text = error.message.orEmpty().lowercase()
+        return "413" in text && ("too large" in text || "too big" in text || "exceed" in text)
     }
 
     /**

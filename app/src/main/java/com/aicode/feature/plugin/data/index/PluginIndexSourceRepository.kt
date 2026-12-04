@@ -33,8 +33,21 @@ data class PluginIndexSource(
 }
 
 object PluginIndexDefaults {
+    /**
+     * 内置插件源。
+     *
+     * 这是上游 AiCode 维护的公共插件生态（目前 27 个，作者多为上游开发者与第三方），
+     * **不是本项目的官方仓库**。内置它的理由：插件接口是上游定义的，这些插件在本项目能直接跑；
+     * 断掉则商店形同虚设，用户只能从本地 zip 装。
+     *
+     * `official = true` 是**宿主级固定源**的标记（不可删、不列进自定义地址、固定排首位），
+     * 与「插件是否由本项目背书」是两件事。名子刻意不叫「AiGo 官方插件」，
+     * 而是标明它来自 AiCode 生态，避免用户误以为本项目背书。
+     *
+     * 本项目自己的插件仓库就绪后：改这三处常量，并把名子改成不带「AiCode」的。
+     */
     const val OFFICIAL_URL = "https://raw.githubusercontent.com/jieapi/AiCode-Plugins-Store/main/index.json"
-    const val OFFICIAL_NAME = "AiCode Plugins"
+    const val OFFICIAL_NAME = "AiCode 插件生态"
     const val OFFICIAL_ID = "aicode.official"
 
     val official = PluginIndexSource(

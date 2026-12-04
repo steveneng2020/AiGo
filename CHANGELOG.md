@@ -27,6 +27,8 @@
 
 ### 修复
 
+- **带图会话发消息报 HTTP 413**（StatefulAgentWorkflow / ContextTokenEstimator）：会话里发过图片后，再发一句纯文本也会报「请求体过大」，手动压缩上下文后才能恢复。原因是三个缺陷叠加：① 历史消息里的图片每次请求都重新以 base64 内嵌发送，体积随张数累积；② token 估算把每张图固定记为 4096 token，与体积无关，一张 5MB 图实际是 6.7MB base64，估算却说「才 4096 token」，压缩永远不触发；③ 只有 token 类错误关键词会触发自动压缩，HTTP 413 不在其中，于是直接抛给用户。现在按字节单独估算请求体（`MAX_REQUEST_BODY_BYTES`），发请求前预检，超限即走压缩恢复；`isContextOverflow` 也认 413 与「request/payload too large」等文案。顺带把图片 token 常量从硬编码 4096 提到 `ModelContextPolicy.IMAGE_TOKEN_ESTIMATE`。
+
 - **短语**：具体说明。
 
 ### 上游同步
