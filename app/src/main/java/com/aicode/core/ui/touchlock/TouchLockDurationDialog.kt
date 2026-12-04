@@ -46,14 +46,14 @@ fun TouchLockDurationDialog(
         mutableFloatStateOf(TouchLockSettingsRepository.coerceHoldMs(currentMs).toFloat())
     }
 
-    val label = stringResource(R.string.touch_lock_hold_duration_title)
+    val label = stringResource(R.string.touch_lock_hold_title)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.touch_lock_hold_duration_title)) },
+        title = { Text(stringResource(R.string.touch_lock_hold_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
-                    text = stringResource(R.string.touch_lock_hold_duration_desc),
+                    text = stringResource(R.string.touch_lock_hold_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -69,7 +69,7 @@ fun TouchLockDurationDialog(
                     )
                     Text(
                         text = stringResource(
-                            R.string.touch_lock_hold_duration_value,
+                            R.string.touch_lock_hold_seconds,
                             formatSeconds(sliderValue.roundToLong())
                         ),
                         style = MaterialTheme.typography.bodyMedium,

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -291,17 +292,79 @@ private fun WorkbenchMenuItem(
     /** 传入时支持长按 —— 用于「防误触」的隐藏配置入口（解锁时长）。 */
     onLongClick: (() -> Unit)? = null
 ) {
-    DropdownMenuItem(
-        modifier = if (onLongClick == null) {
-            Modifier
-        } else {
-            Modifier.combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick
+    if (onLongClick == null) {
+        // 无长按需求：直接用官方菜单项，样式与其余项完全一致。
+        MenuItemRow(
+            iconKey = iconKey,
+            icon = icon,
+            label = label,
+            active = active,
+            onClick = onClick
+        )
+    } else {
+        // 需要长按（防误触的隐藏配置入口）：不能继续包 DropdownMenuItem。
+        //
+        // DropdownMenuItem 内部自带 clickable，会先消费手势，
+        // 外层再套 combinedClickable 的话 onLongClick 永远收不到——
+        // 之前就是这么写的，导致长按「防误触」毫无反应。
+        // 这里改为自己铺同样的 Row，手势只由 combinedClickable 一处接管。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick,
+                    onLongClick = onLongClick
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ThemeIcon(
+                key = iconKey,
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        },
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            if (active) {
+                Icon(
+                    FeatherIcons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            } else if (onLongClick != null) {
+                // 长按入口必须给视觉线索。原先这里什么都不画，用户根本不知道
+                // 「防误触」还能长按——功能其实早就存在，却反复被当成缺失。
+                Text(
+                    text = stringResource(R.string.chat_touch_lock_long_press_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            }
+        }
+    }
+}
+
+/** 普通菜单项：与 [DropdownMenuItem] 的默认排版对齐（左图标 18dp、间距 12dp、最小高度 48dp）。 */
+@Composable
+private fun MenuItemRow(
+    iconKey: String,
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    DropdownMenuItem(
         text = { Text(label) },
         leadingIcon = {
             ThemeIcon(

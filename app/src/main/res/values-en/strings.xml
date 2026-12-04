@@ -2550,9 +2550,13 @@
     <string name="touch_lock_hold_hint">Hold %1$s s to exit</string>
     <string name="touch_lock_holding_countdown">Keep holding (%1$s s)</string>
     <string name="touch_lock_unlock_cd">Hold for %1$s seconds to exit touch lock</string>
-    <string name="touch_lock_hold_duration_title">Unlock duration</string>
-    <string name="touch_lock_hold_duration_desc">How long to hold the unlock button to exit touch lock</string>
-    <string name="touch_lock_hold_duration_value">%1$s s</string>
+    <string name="touch_lock_hold_title">Unlock duration</string>
+    <string name="touch_lock_hold_desc">How long you must hold the screen before touch lock exits. Shorter is easier to unlock, but also easier to trigger by accident.</string>
+    <string name="touch_lock_hold_seconds">%1$s s</string>
+    <string name="touch_lock_hold_min_hint">0.1 s (opens on almost any touch)</string>
+    <string name="touch_lock_hold_max_hint">5 s</string>
+    <string name="touch_lock_unlock_hint">Hold the screen to exit touch lock</string>
+    <string name="chat_touch_lock_long_press_hint">Hold to adjust unlock time</string>
     <string name="context_usage_card_threshold">Compacts automatically at %1$d%%</string>
     <string name="context_usage_card_estimated">Estimated; compacts automatically at %1$d%%</string>
     <string name="context_usage_card_compact">Compact now</string>

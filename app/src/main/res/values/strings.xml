@@ -2547,9 +2547,13 @@
     <string name="touch_lock_hold_hint">长按 %1$s 秒退出</string>
     <string name="touch_lock_holding_countdown">继续按住（%1$s 秒）</string>
     <string name="touch_lock_unlock_cd">长按 %1$s 秒退出防误触模式</string>
-    <string name="touch_lock_hold_duration_title">解锁时长</string>
-    <string name="touch_lock_hold_duration_desc">长按解锁按钮多久可退出防误触</string>
-    <string name="touch_lock_hold_duration_value">%1$s 秒</string>
+    <string name="touch_lock_hold_title">解锁时长</string>
+    <string name="touch_lock_hold_desc">在防误触模式下，需要按住屏幕多久才会退出。时间越短越容易解开，也越容易误触。</string>
+    <string name="touch_lock_hold_seconds">%1$s 秒</string>
+    <string name="touch_lock_hold_min_hint">0.1 秒（几乎点一下就开）</string>
+    <string name="touch_lock_hold_max_hint">5 秒</string>
+    <string name="touch_lock_unlock_hint">长按屏幕退出防误触模式</string>
+    <string name="chat_touch_lock_long_press_hint">长按可调解锁时长</string>
     <string name="context_usage_card_threshold">达到 %1$d%% 时自动压缩上下文</string>
     <string name="context_usage_card_estimated">数值为估算；达到 %1$d%% 时自动压缩上下文</string>
     <string name="context_usage_card_compact">立即压缩</string>

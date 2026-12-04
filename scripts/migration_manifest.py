@@ -1,0 +1,507 @@
+"""AiGo 相对上游的功能移植清单——单一事实来源。
+
+`gen_migration_doc.py` 从这里读数据生成 Word 文档，`verify_manifest.py`
+用它跟源码对账。改状态只改这一处，文档重新生成即可。
+
+## 字段含义
+
+- `name`     功能名（中文）
+- `status`   「已移植」/「部分移植」/「未移植」
+- `detail`   一句话说明它是什么、为什么有用
+- `source`   上游出处（类名或目录），便于对照
+- `priority` P0/P1/P2，只对未完成项有意义
+- `effort`   规模：小/中/大
+- `verify`   源码里应存在的相对路径（`已移植`项必填，供对账脚本检查）
+
+## 维护约定
+
+声称「已移植」必须同时填 `verify`，且该路径确实存在——否则对账脚本报错。
+这条约束是为了防止清单自我美化：功能没做却说做了，比没做更糟。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+REPO_URL = "https://github.com/steveneng2020/AiGo"
+DOC_URL = "https://steveneng2020.github.io/AiGo/"
+
+
+@dataclass(frozen=True)
+class Feature:
+    name: str
+    status: str
+    detail: str
+    source: str
+    priority: str = "P2"
+    effort: str = "中"
+    verify: tuple[str, ...] = field(default_factory=tuple)
+
+
+FEATURES: list[Feature] = [
+    # ══════════════════ P0 核心 ══════════════════
+    Feature(
+        name="413 请求体超限",
+        status="已移植",
+        detail="历史图片每轮重复内联导致纯文字也 413；超限时剥离较早消息的图片 base64，只保留最近 6 条",
+        source="HistoricalImageStripper",
+        priority="P0",
+        effort="中",
+        verify=("app/src/main/java/com/aicode/feature/agent/domain/workflow/HistoricalImageStripper.kt",),
+    ),
+    Feature(
+        name="上下文用量入口图标",
+        status="已移植",
+        detail="输入框 + 左侧 18dp 渐变色块，蓝/琥珀/红三档跟随用量，与发送键外圈圆环同源",
+        source="ContextUsageIconButton",
+        priority="P0",
+        effort="小",
+        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",),
+    ),
+    Feature(
+        name="完整版上下文用量面板",
+        status="未移植",
+        detail="现有轻量版只显示占用与百分比；缺 TPS、TTFB、缓存命中率、轮次步数、重试统计、子代理统计、耗时明细",
+        source="ContextUsagePanel.kt（664 行）",
+        priority="P0",
+        effort="大",
+    ),
+    Feature(
+        name="记忆 Memory",
+        status="未移植",
+        detail="全局/项目双作用域的用户偏好记忆，可在设置页增删改，注入系统提示词",
+        source="MemorySection + MemoryViewModel（434 行）",
+        priority="P0",
+        effort="中",
+    ),
+    Feature(
+        name="角色 Roles",
+        status="未移植",
+        detail="多角色预设，每个角色带独立的人设提示词与工具集，一键切换",
+        source="RolesSection + RolesViewModel（493 行）",
+        priority="P0",
+        effort="中",
+    ),
+    Feature(
+        name="备份含记忆/技能/插件",
+        status="未移植",
+        detail="上游 BackupOptions 有 memories/plugins/skills 三项；我们只备份供应商与会话，迁移数据会丢插件与记忆",
+        source="BackupManager.BackupOptions",
+        priority="P0",
+        effort="中",
+    ),
+    Feature(
+        name="迁移助手",
+        status="未移植",
+        detail="从旧包（com.aicode）直接搬数据到新包，免手工导出导入",
+        source="LegacyMigrationManager 等 6 文件",
+        priority="P0",
+        effort="大",
+    ),
+    Feature(
+        name="上下文起点 contextStartAt",
+        status="未移植",
+        detail="上游限制会话轮数时重置计数：界面上历史完整保留，只是不再把这些旧消息发给模型",
+        source="迁移 74_add_session_context_start",
+        priority="P0",
+        effort="小",
+    ),
+
+    # ══════════════════ P1 体验 ══════════════════
+    Feature(
+        name="运行中添加附件",
+        status="已移植",
+        detail="AI 工作时 + 号保持激活，附件随队列消息一起提交，可排队补资料",
+        source="ChatInputBar.UploadIconButton",
+        priority="P1",
+        effort="小",
+        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",),
+    ),
+    Feature(
+        name="插话气泡与即时落库",
+        status="已移植",
+        detail="插话立刻落库成 user 气泡并加「用户中途插话」标识，附图一起带上，不等下一批工具结果",
+        source="AgentRunManager.interjectQueuedRequest",
+        priority="P1",
+        effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
+            "app/src/main/assets/migrations/70_add_user_interjection_flag.sql",
+        ),
+    ),
+    Feature(
+        name="防误触解锁时长可调",
+        status="已移植",
+        detail="长按顶栏三点菜单的「防误触」弹出滑杆，0.1～5 秒，默认 3 秒；菜单项右侧有「长按可调」提示",
+        source="TouchLockDurationDialog + TouchLockSettingsRepository",
+        priority="P1",
+        effort="小",
+        verify=(
+            "app/src/main/java/com/aicode/core/ui/touchlock/TouchLockDurationDialog.kt",
+            "app/src/main/java/com/aicode/core/ui/touchlock/TouchLockSettingsRepository.kt",
+        ),
+    ),
+    Feature(
+        name="消息导航器",
+        status="已移植",
+        detail="长列表里快速跳转到某条消息",
+        source="MessageNavigator",
+        priority="P1",
+        effort="小",
+        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/ChatMessageNavigator.kt",),
+    ),
+    Feature(
+        name="弧色自定义",
+        status="未移植",
+        detail="发送键外圈用量弧的颜色可自选，含预设与取色器",
+        source="ContextArcColorDialog",
+        priority="P1",
+        effort="小",
+    ),
+    Feature(
+        name="内联 HTML 渲染",
+        status="未移植",
+        detail="消息里的 HTML 片段直接内联渲染，不用跳浏览器",
+        source="InlineHtmlView",
+        priority="P1",
+        effort="中",
+    ),
+    Feature(
+        name="内联视频播放",
+        status="未移植",
+        detail="消息里的视频链接/文件内联播放",
+        source="InlineVideoPlayer",
+        priority="P1",
+        effort="中",
+    ),
+    Feature(
+        name="内联网页卡片",
+        status="未移植",
+        detail="URL 渲染成带标题与摘要的卡片",
+        source="InlineWebCard",
+        priority="P1",
+        effort="中",
+    ),
+    Feature(
+        name="图片保存到相册",
+        status="未移植",
+        detail="聊天里的图片一键存进系统相册（MediaStore）",
+        source="ImageGallerySaver",
+        priority="P1",
+        effort="小",
+    ),
+    Feature(
+        name="剪贴板图片提示条",
+        status="未移植",
+        detail="剪贴板有图时输入框上方出现提示，点一下直接插入附件",
+        source="chat_clipboard_image_hint",
+        priority="P1",
+        effort="小",
+    ),
+    Feature(
+        name="上传 App（APK）",
+        status="未移植",
+        detail="从已装应用里挑一个，提取其 APK 与图标作为附件或分析对象",
+        source="AppPickerSheet + ApkIconLoader",
+        priority="P1",
+        effort="中",
+    ),
+    Feature(
+        name="轮末耗时明细",
+        status="未移植",
+        detail="消息气泡下方显示 TPS、TTFB、工具耗时、生成窗口等，需迁移 73 + 72",
+        source="chat_turn_detail_* + 迁移 73",
+        priority="P1",
+        effort="中",
+    ),
+    Feature(
+        name="工具执行耗时埋点",
+        status="未移植",
+        detail="独立表记录每次工具调用的耗时，供轮末明细与用量面板取数",
+        source="迁移 72_tool_execution_records",
+        priority="P1",
+        effort="中",
+    ),
+    Feature(
+        name="聊天气泡样式自定义",
+        status="未移植",
+        detail="气泡配色、圆角、字号可调",
+        source="ChatBubbleStyleSheet + ChatBubbleSettingsRepository",
+        priority="P1",
+        effort="中",
+    ),
+    Feature(
+        name="插件抽屉可见性",
+        status="未移植",
+        detail="控制哪些插件出现在聊天页头部抽屉里，隐藏掉不用的",
+        source="PluginDrawerVisibilityRepository",
+        priority="P1",
+        effort="小",
+    ),
+    Feature(
+        name="提示词片段开关",
+        status="未移植",
+        detail="系统提示词里可选片段（按需注入）的开关管理",
+        source="PromptFragmentToggleRepository",
+        priority="P1",
+        effort="小",
+    ),
+    Feature(
+        name="会话分组折叠持久化",
+        status="未移植",
+        detail="会话列表的分组折叠状态记住，重进 App 不展开",
+        source="SessionGroupCollapseStore",
+        priority="P1",
+        effort="小",
+    ),
+    Feature(
+        name="聊天建议（解释/修复/测试）",
+        status="未移植",
+        detail="根据当前上下文给出快捷追问建议，点一下直接发出",
+        source="chat_suggestion_* 8 条",
+        priority="P1",
+        effort="小",
+    ),
+    Feature(
+        name="App 图标切换（眼镜/扳手）",
+        status="未移植",
+        detail="上游另有眼镜与扳手两套备用图标（我们已有六套鲲）",
+        source="app_icon_glasses / app_icon_wrench",
+        priority="P1",
+        effort="小",
+    ),
+
+    # ══════════════════ P2 专项 ══════════════════
+    Feature(
+        name="赞助页",
+        status="已移除",
+        detail="已于 rc-3 移除。它指向上游作者的赞助渠道，对 AiGo 用户无意义",
+        source="SponsorSection",
+        priority="P2",
+        effort="小",
+    ),
+    Feature(
+        name="手机控制",
+        status="未移植",
+        detail="通过无障碍服务读屏并模拟点击，让 AI 操作其他 App",
+        source="PhoneControlTool + PhoneControlService/Manager/Tracker",
+        priority="P2",
+        effort="大",
+    ),
+    Feature(
+        name="Root 权限分级",
+        status="未移植",
+        detail="按路径与操作维度授权 root 命令，含策略引擎与审批流",
+        source="root/ 目录 9 文件 + 迁移 64",
+        priority="P2",
+        effort="大",
+    ),
+    Feature(
+        name="无障碍守护",
+        status="未移植",
+        detail="保持无障碍服务不被系统回收，含分级与自愈",
+        source="AccessibilityGuard + A11yEnforcer",
+        priority="P2",
+        effort="大",
+    ),
+    Feature(
+        name="桌宠",
+        status="未移植",
+        detail="悬浮窗宠物，随 AI 状态播放动画",
+        source="PetOverlayService + PetIconView",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="插件登录 WebView",
+        status="未移植",
+        detail="插件内嵌登录页，第三方服务授权不必跳出 App",
+        source="PluginLoginWebViewActivity",
+        priority="P2",
+        effort="中大",
+    ),
+    Feature(
+        name="插件屏蔽",
+        status="未移植",
+        detail="把不用的插件屏蔽掉，不再出现在抽屉与列表中",
+        source="PluginBlockRepository",
+        priority="P2",
+        effort="小",
+    ),
+    Feature(
+        name="插件导出分享",
+        status="未移植",
+        detail="把已装插件打包成文件，可发微信或导入其他设备",
+        source="PluginPackageExporter",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="插件上传发布",
+        status="未移植",
+        detail="作者把本地开发的插件直接发布到商店",
+        source="PluginStoreUploader + PluginPublishPrep",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="插件自定义源",
+        status="未移植",
+        detail="除官方源外可添加第三方索引地址",
+        source="plugins_store_sources_* 5 条",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="供应商自定义 HTTP 头",
+        status="未移植",
+        detail="给供应商请求附加自定义头，中转站鉴权常用；支持表单与 JSON 两种编辑模式",
+        source="provider_headers_* 4 条",
+        priority="P2",
+        effort="小",
+    ),
+    Feature(
+        name="API Key 备注",
+        status="未移植",
+        detail="给每个 Key 加备注，多 Key 时知道哪个是哪个",
+        source="provider_key_note_* 3 条",
+        priority="P2",
+        effort="小",
+    ),
+    Feature(
+        name="插件 DSL 体系",
+        status="未移植",
+        detail="插件声明式 UI（ChatStyle / ScreenGate / Renderer），让插件自定义聊天外观与整屏页面",
+        source="PluginDsl + PluginDslRenderer + PluginChatStyle",
+        priority="P2",
+        effort="大",
+    ),
+    Feature(
+        name="统一面板设计令牌",
+        status="未移植",
+        detail="PanelTokens / PanelSection / PanelIcons，让各面板视觉一致",
+        source="core/theme/PanelTokens + core/ui/PanelSection",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="锚点弹层",
+        status="未移植",
+        detail="贴着触发元素弹出的浮层，带边界避让；我们没有封装，弹层都用居中 Dialog",
+        source="core/ui/AnchorPopup",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="工作区浏览器",
+        status="未移植",
+        detail="在 App 内浏览会话工作区文件，长按工作区图标进入",
+        source="WorkspaceBrowserScreen 等 4 文件",
+        priority="P2",
+        effort="中大",
+    ),
+    Feature(
+        name="会话-项目绑定",
+        status="未移植",
+        detail="会话记住所属项目目录，新会话自动落到上次的项目",
+        source="SessionProjectBindingRepository",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="内置插件工具",
+        status="未移植",
+        detail="把插件暴露为 Agent 可调用的工具",
+        source="PluginTool.kt",
+        priority="P2",
+        effort="中",
+    ),
+    Feature(
+        name="Beta 水印",
+        status="未移植",
+        detail="预发布版本在界面上显示半透明水印",
+        source="core/ui/BetaWatermark",
+        priority="P2",
+        effort="小",
+    ),
+    Feature(
+        name="会话快速模式 fastMode",
+        status="未移植",
+        detail="单开关切换供应商的快速/标准通道（需迁移 68 与 supplier 侧支持）",
+        source="迁移 68_add_session_fast_mode",
+        priority="P2",
+        effort="中",
+    ),
+]
+
+
+def status_counts() -> dict[str, int]:
+    """按状态计数，供文档首页与命令行输出。"""
+    counts = {"已移植": 0, "部分移植": 0, "未移植": 0, "已移除": 0}
+    for f in FEATURES:
+        counts[f.status] = counts.get(f.status, 0) + 1
+    return counts
+
+
+def grouped() -> dict[str, list[Feature]]:
+    """按优先级分组，供文档「未移植汇总」章节。"""
+    out: dict[str, list[Feature]] = {"P0": [], "P1": [], "P2": []}
+    for f in FEATURES:
+        if f.status in ("已移植", "已移除"):
+            continue
+        out.setdefault(f.priority, []).append(f)
+    return out
+
+
+# 分类标题 → 该类功能。顺序即文档里的呈现顺序。
+CATEGORIES: dict[str, list[Feature]] = {
+    "核心对话与上下文": [
+        f for f in FEATURES
+        if f.name in {
+            "413 请求体超限", "上下文用量入口图标", "完整版上下文用量面板",
+            "上下文起点 contextStartAt", "轮末耗时明细", "工具执行耗时埋点",
+            "聊天建议（解释/修复/测试）",
+        }
+    ],
+    "输入与插话": [
+        f for f in FEATURES
+        if f.name in {
+            "运行中添加附件", "插话气泡与即时落库", "剪贴板图片提示条",
+            "上传 App（APK）", "弧色自定义",
+        }
+    ],
+    "记忆、角色与提示词": [
+        f for f in FEATURES
+        if f.name in {"记忆 Memory", "角色 Roles", "提示词片段开关"}
+    ],
+    "数据与迁移": [
+        f for f in FEATURES
+        if f.name in {"备份含记忆/技能/插件", "迁移助手", "会话分组折叠持久化",
+                      "会话-项目绑定"}
+    ],
+    "界面与外观": [
+        f for f in FEATURES
+        if f.name in {"聊天气泡样式自定义", "内联 HTML 渲染", "内联视频播放",
+                      "内联网页卡片", "图片保存到相册", "消息导航器",
+                      "App 图标切换（眼镜/扳手）", "统一面板设计令牌",
+                      "锚点弹层", "Beta 水印", "赞助页"}
+    ],
+    "插件": [
+        f for f in FEATURES
+        if f.name in {"插件抽屉可见性", "插件登录 WebView", "插件屏蔽",
+                      "插件导出分享", "插件上传发布", "插件自定义源",
+                      "插件 DSL 体系", "内置插件工具"}
+    ],
+    "供应商": [
+        f for f in FEATURES
+        if f.name in {"供应商自定义 HTTP 头", "API Key 备注", "会话快速模式 fastMode"}
+    ],
+    "防误触与工作区": [
+        f for f in FEATURES
+        if f.name in {"防误触解锁时长可调", "工作区浏览器"}
+    ],
+    "设备能力（专项）": [
+        f for f in FEATURES
+        if f.name in {"手机控制", "Root 权限分级", "无障碍守护", "桌宠"}
+    ],
+}
