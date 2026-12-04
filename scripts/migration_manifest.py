@@ -84,11 +84,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="备份含记忆/技能/插件",
-        status="未移植",
-        detail="上游 BackupOptions 有 memories/plugins/skills 三项；我们只备份供应商与会话，迁移数据会丢插件与记忆",
+        status="已移植",
+        detail="BackupOptions 新增 memories/skills/plugins 三项，导出按相对路径写入 tar，导入时校验路径不越界后还原",
         source="BackupManager.BackupOptions",
         priority="P0",
         effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/backup/domain/BackupManager.kt",
+            "app/src/main/java/com/aicode/feature/backup/data/BackupManagerImpl.kt",
+        ),
     ),
     Feature(
         name="迁移助手",

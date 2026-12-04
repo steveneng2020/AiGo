@@ -2565,4 +2565,7 @@
     <string name="context_btn_normal">上下文已用 %1$d%%，点开查看用量明细</string>
     <string name="context_btn_warn">上下文已达 %1$d%%，点开立即压缩</string>
     <string name="chat_user_interjection_badge">用户中途插话</string>
+    <string name="backup_data_memory">记忆</string>
+    <string name="backup_data_skills">技能</string>
+    <string name="backup_data_plugins">插件</string>
 </resources>

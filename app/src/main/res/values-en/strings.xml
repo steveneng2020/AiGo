@@ -2568,4 +2568,7 @@
     <string name="context_btn_normal">Context %1$d%% used, tap to view usage</string>
     <string name="context_btn_warn">Context reached %1$d%%, tap to compact now</string>
     <string name="chat_user_interjection_badge">Interjected by user</string>
+    <string name="backup_data_memory">Memories</string>
+    <string name="backup_data_skills">Skills</string>
+    <string name="backup_data_plugins">Plugins</string>
 </resources>

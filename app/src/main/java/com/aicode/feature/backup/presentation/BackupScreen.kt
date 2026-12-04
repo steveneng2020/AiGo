@@ -550,6 +550,36 @@ private fun LocalBackupTab(
             )
             SettingsDivider()
             SettingsRow(
+                title = stringResource(R.string.backup_data_memory),
+                trailing = {
+                    AppSwitch(
+                        checked = exportOptions.memories,
+                        onCheckedChange = { onUpdateOptions(exportOptions.copy(memories = it)) }
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = stringResource(R.string.backup_data_skills),
+                trailing = {
+                    AppSwitch(
+                        checked = exportOptions.skills,
+                        onCheckedChange = { onUpdateOptions(exportOptions.copy(skills = it)) }
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                title = stringResource(R.string.backup_data_plugins),
+                trailing = {
+                    AppSwitch(
+                        checked = exportOptions.plugins,
+                        onCheckedChange = { onUpdateOptions(exportOptions.copy(plugins = it)) }
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
                 title = stringResource(R.string.backup_data_workspace),
                 trailing = {
                     AppSwitch(

@@ -317,6 +317,17 @@ class BackupManagerImpl @Inject constructor(
                 TarArchiveOutputStream(gz).use { tar ->
                     tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_GNU)
                     writeMetadataEntry(tar, buildMetadata(options))
+                    if (options.memories) {
+                        writeUserDirEntries(tar, MEMORY_PREFIX, "memory") { it.isFile && it.extension.equals("md", ignoreCase = true) }
+                    }
+                    if (options.skills) {
+                        writeUserDirEntries(tar, SKILLS_PREFIX, "skills") { it.isFile }
+                    }
+                    if (options.plugins) {
+                        // 已安装插件本体（不含插件私有数据与密钥——那些走 pluginIds 通道，
+                        // 由 PluginBackupArchiveService 按插件权限单独打包）。
+                        writeUserDirEntries(tar, PLUGIN_PREFIX, "plugins") { it.isFile }
+                    }
                     if (options.workspaceFiles) {
                         writeWorkspaceEntries(tar)
                     }
@@ -475,6 +486,31 @@ class BackupManagerImpl @Inject constructor(
         }
 
     /** 第二遍：把各本地工作区文件写入 tar（`workspaces/<name>/<相对路径>`）。 */
+    /**
+     * 把容器用户目录下的文件按相对路径写入 tar。
+     *
+     * `context.filesDir/aicode` 绑定到容器内的 `/root/.aicode`，所以记忆、技能、
+     * 插件本体都在这里。只按相对路径存，不写绝对路径——换设备后目录前缀不同，
+     * 带绝对路径的归档还原时全部落空。
+     */
+    private fun writeUserDirEntries(
+        tar: TarArchiveOutputStream,
+        prefix: String,
+        dirName: String,
+        accept: (File) -> Boolean
+    ) {
+        val root = File(File(context.filesDir, "aicode"), dirName)
+        if (!root.isDirectory) return
+        root.walkTopDown().forEach { file ->
+            if (!file.isFile || !accept(file)) return@forEach
+            // 符号链接跳过：容器里可能指向设备外部，打包出来是无意义的大文件或环。
+            if (java.nio.file.Files.isSymbolicLink(file.toPath())) return@forEach
+            val rel = file.relativeTo(root).invariantSeparatorsPath
+            val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@forEach
+            writeTarEntry(tar, prefix + rel, bytes)
+        }
+    }
+
     private fun writeWorkspaceEntries(tar: TarArchiveOutputStream) {
         backupLocalWorkspaces().forEach { ws ->
             walkWorkspaceFiles(ws) { file, parts ->
@@ -584,6 +620,14 @@ class BackupManagerImpl @Inject constructor(
                                 stats += restoreWorkspaceEntry(tar, entry.name, selectedWorkspaces, restoreMapping)
                             entry.name.startsWith(PLUGIN_PREFIX) ->
                                 restorePluginEntry(tar, entry, importedPlugins, pluginDirs, pluginBytes)
+                            entry.name.startsWith(MEMORY_PREFIX) ->
+                                if (restoreUserDirEntry(tar, entry.name, MEMORY_PREFIX, "memory")) {
+                                    stats += RestoreStats(memories = 1)
+                                }
+                            entry.name.startsWith(SKILLS_PREFIX) ->
+                                if (restoreUserDirEntry(tar, entry.name, SKILLS_PREFIX, "skills")) {
+                                    stats += RestoreStats(skills = 1)
+                                }
                         }
                     }
                 }
@@ -606,6 +650,43 @@ class BackupManagerImpl @Inject constructor(
      * 还原 `plugins/<pluginId>/<相对路径>` 区段：只写入选中的插件数据目录，
      * 由插件在 `backup.import.finished` 中自行写回真实路径。
      */
+    /**
+     * 把归档里的用户文件还原到 `filesDir/aicode/<dirName>/` 下。
+     *
+     * 路径校验不能省：`entry.name` 来自外部归档，若含 `..` 就会写到目标目录之外。
+     * 这里先规范化再确认仍在根目录内，不满足直接跳过并记日志。
+     */
+    private fun restoreUserDirEntry(
+        tar: TarArchiveInputStream,
+        entryName: String,
+        prefix: String,
+        dirName: String
+    ): Boolean {
+        val root = File(File(context.filesDir, "aicode"), dirName)
+        val rel = entryName.removePrefix(prefix)
+        if (rel.isBlank()) return false
+        val target = File(root, rel)
+        if (!isInside(root, target)) {
+            FileLogger.w(TAG, "跳过越界路径：$entryName")
+            return false
+        }
+        return runCatching {
+            target.parentFile?.mkdirs()
+            target.outputStream().use { out -> tar.copyTo(out) }
+            true
+        }.getOrElse {
+            FileLogger.w(TAG, "还原 $entryName 失败：${it.message}")
+            false
+        }
+    }
+
+    /** [target] 是否确实位于 [root] 之内（防 `..` 逃逸）。 */
+    private fun isInside(root: File, target: File): Boolean = runCatching {
+        val r = root.canonicalFile
+        val t = target.canonicalFile
+        t == r || t.path.startsWith(r.path + File.separator)
+    }.getOrDefault(false)
+
     private suspend fun restorePluginEntry(
         tar: TarArchiveInputStream,
         entry: TarArchiveEntry,
@@ -1027,6 +1108,8 @@ class BackupManagerImpl @Inject constructor(
         const val FILE_LEGACY_SNAPSHOT = "snapshot.json"
         const val WORKSPACE_PREFIX = "workspaces/"
         const val PLUGIN_PREFIX = "plugins/"
+        const val MEMORY_PREFIX = "memory/"
+        const val SKILLS_PREFIX = "skills/"
         const val MAX_PLUGIN_FILE_BYTES = 8L * 1024 * 1024
         const val MAX_PLUGIN_TOTAL_BYTES = 64L * 1024 * 1024
     }
