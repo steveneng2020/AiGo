@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -85,6 +86,19 @@ class VirtualDisplayController @Inject constructor(
     @Volatile
     private var session: Session? = null
 
+    /**
+     * 建屏/删屏互斥锁。
+     *
+     * 多个会话可能同时调 `ensureDisplay`（比如用户在两个会话里都让 AI 操作手机）。
+     * 不加锁会各自 spawn 一个 root 进程、创建两块虚拟屏，
+     * 后者覆盖 `session` 字段让前者变成无人管理的孤儿进程——
+     * 那块屏会永久留在系统里，用户只能重启手机清掉。
+     *
+     * 用 [Mutex] 而不是 `synchronized`：建屏是 suspend 操作（要等 root 子进程回报），
+     * 持锁期间会让出，用 synchronized 会把线程一起挂住。
+     */
+    private val sessionLock = kotlinx.coroutines.sync.Mutex()
+
     private class Session(
         val process: Process,
         val writer: BufferedWriter,
@@ -122,6 +136,15 @@ class VirtualDisplayController @Inject constructor(
         width: Int = VirtualDisplaySupport.DEFAULT_WIDTH,
         height: Int = VirtualDisplaySupport.DEFAULT_HEIGHT,
         densityDpi: Int = VirtualDisplaySupport.DEFAULT_DPI,
+    ): Snapshot.Active = withContext(Dispatchers.IO) {
+        // 建屏全过程串行化：见 sessionLock 注释。
+        sessionLock.withLock { ensureDisplayLocked(width, height, densityDpi) }
+    }
+
+    private suspend fun ensureDisplayLocked(
+        width: Int,
+        height: Int,
+        densityDpi: Int,
     ): Snapshot.Active = withContext(Dispatchers.IO) {
         val existing = session
         if (existing != null && !existing.closed.get()) {
@@ -260,10 +283,21 @@ class VirtualDisplayController @Inject constructor(
 
     /** 释放虚拟屏并置为 Inactive。重复调用安全。 */
     fun close() {
-        session?.release()
-        session = null
-        if (_snapshot.value !is Snapshot.Failed) {
-            _snapshot.value = Snapshot.Inactive
+        // close 不是 suspend，用 tryLock 避免阻塞调用方；
+        // 拿不到锁说明有建屏正在进行，它结束时会看到 session 被置空。
+        if (sessionLock.tryLock()) {
+            try {
+                session?.release()
+                session = null
+                if (_snapshot.value !is Snapshot.Failed) {
+                    _snapshot.value = Snapshot.Inactive
+                }
+            } finally {
+                sessionLock.unlock()
+            }
+        } else {
+            session?.release()
+            session = null
         }
     }
 
