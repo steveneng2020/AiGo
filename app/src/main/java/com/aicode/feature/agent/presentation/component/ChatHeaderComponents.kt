@@ -1,4 +1,23 @@
 package com.aicode.feature.agent.presentation.component
+import android.app.ActivityManager
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import java.util.Locale
+import kotlinx.coroutines.delay
 
 import android.os.Build
 import androidx.compose.animation.core.animateDpAsState
@@ -151,6 +170,7 @@ internal fun ChatHeader(
                         )
                     }
                 }
+                MemoryChip()
                 IconButton(onClick = onNewChat) {
                     ThemeIcon(
                         key = "chat.new",
@@ -542,6 +562,121 @@ internal fun WelcomeState(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ── 内存实时显示 ───────────────────────────────────────────
+//
+// 移植自 AiMax 的 ChatHeaderComponents.MemoryChip。
+//
+// 为什么放在顶栏而不是设置页：内存压力是「正在用的时候」才需要知道的信号。
+// 放到设置里要三层点击才能看到，看到时往往已经来不及了——
+// 用户想知道的是「我现在还能不能跑下一步」。
+
+private data class DeviceMemoryStat(
+    val usedBytes: Long,
+    val totalBytes: Long,
+    val availBytes: Long
+) {
+    val percent: Int
+        get() = if (totalBytes <= 0L) 0 else ((usedBytes * 100) / totalBytes).toInt()
+}
+
+/**
+ * 读设备整体内存。
+ *
+ * 用 `ActivityManager.MemoryInfo` 而不是 `/proc/meminfo`：
+ * 后者要解析文本、字段含义随内核版本变化，而 MemoryInfo 是官方稳定接口，
+ * 且它给的是「系统认为的可用内存」（已扣除内核可回收部分），更贴近用户体感。
+ */
+private fun readDeviceMemory(context: Context): DeviceMemoryStat {
+    val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val info = ActivityManager.MemoryInfo()
+    manager?.getMemoryInfo(info)
+    val total = info.totalMem
+    val avail = info.availMem
+    return DeviceMemoryStat(
+        usedBytes = (total - avail).coerceAtLeast(0L),
+        totalBytes = total,
+        availBytes = avail
+    )
+}
+
+private fun formatGb(bytes: Long): String =
+    String.format(Locale.US, "%.1f", bytes / 1024.0 / 1024.0 / 1024.0)
+
+/**
+ * 顶栏内存胶囊：显示占用百分比，点开显示已用 / 总 / 可用。
+ *
+ * 刷新间隔 3 秒：内存曲线变化慢，1 秒刷一次只是白白唤醒主线程；
+ * 3 秒既够看出压力上升趋势，又几乎不耗电。
+ */
+@Composable
+private fun MemoryChip() {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    var stat by remember { mutableStateOf(readDeviceMemory(context)) }
+    var expanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            stat = readDeviceMemory(context)
+            delay(3_000)
+        }
+    }
+
+    Box {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable { expanded = true }
+        ) {
+            Text(
+                text = stringResource(R.string.memory_chip_label, stat.percent),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+
+        if (expanded) {
+            Popup(
+                alignment = Alignment.TopEnd,
+                offset = IntOffset(0, with(density) { 40.dp.roundToPx() }),
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 8.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.memory_popup_used,
+                                formatGb(stat.usedBytes),
+                                formatGb(stat.totalBytes)
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.memory_popup_avail, formatGb(stat.availBytes)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

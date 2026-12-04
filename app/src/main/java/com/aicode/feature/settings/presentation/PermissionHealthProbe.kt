@@ -1,5 +1,7 @@
 package com.aicode.feature.settings.presentation
 
+import com.aicode.feature.device.a11y.AiGoAccessibilityService
+import com.aicode.feature.device.a11y.AccessibilityKeepAlive
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -142,19 +144,47 @@ class PermissionHealthProbe @Inject constructor(
      * 没有它虚拟屏只是个空屏，所以这项要列出来。
      */
     private fun accessibility(): Item {
-        val enabled = isAccessibilityServiceEnabled()
+        val inList = isAccessibilityServiceEnabled()
+        val switchOn = isAccessibilityGlobalSwitchOn()
+        val connected = AiGoAccessibilityService.current() != null
+        val disabledCount = AccessibilityKeepAlive.disabledCount(context)
+
+        // 三态而非两态：「被系统关掉过」和「从没开过」对用户的含义完全不同。
+        // 前者说明他开过、被 ROM 干掉了，需要去查省电策略；
+        // 后者只是还不知道有这个功能。
+        val (state, description) = when {
+            inList && switchOn && connected ->
+                State.READY to "已连接，AI 可以打开应用、点击与输入"
+
+            inList && switchOn ->
+                // 在列表里但还没连上：系统可能正在重绑，通常几秒内自己就好。
+                State.READY to "已开启，等待系统完成绑定"
+
+            disabledCount > 0 ->
+                State.ATTENTION to "服务已被系统关闭 $disabledCount 次。" +
+                    "在「软件权限 → 无障碍服务」里可开启自动保持"
+
+            else ->
+                State.MISSING to "未开启。AI 无法操作其他应用"
+        }
+
         return Item(
             key = "accessibility",
             title = "无障碍服务",
-            description = if (enabled) {
-                "已开启，AI 可在后台虚拟屏中点击、滑动与读取界面"
-            } else {
-                "未开启。后台虚拟屏无法操作其他应用，只能显示画面"
-            },
-            state = if (enabled) State.READY else State.MISSING,
+            description = description,
+            state = state,
             action = Action.ACCESSIBILITY,
         )
     }
+
+    /** 无障碍总开关是否打开（`accessibility_enabled = 1`）。 */
+    private fun isAccessibilityGlobalSwitchOn(): Boolean = runCatching {
+        Settings.Secure.getInt(
+            context.contentResolver,
+            Settings.Secure.ACCESSIBILITY_ENABLED,
+            0,
+        ) == 1
+    }.getOrDefault(false)
 
     /**
      * 读系统设置判断无障碍服务是否启用。

@@ -187,6 +187,22 @@
         <receiver
             android:name=".feature.agent.presentation.notification.AgentApprovalActionReceiver"
             android:exported="false" />
+
+        <!-- 无障碍服务。
+             permission 声明是必须的：少了它系统不认这个服务，用户在无障碍设置里看不到，
+             表现为「明明在 Manifest 里注册了却找不到」。 -->
+        <service
+            android:name=".feature.device.a11y.AiGoAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
     </application>
 
 </manifest>

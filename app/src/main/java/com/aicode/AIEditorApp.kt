@@ -216,6 +216,10 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var virtualDisplayScreenshot: com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayScreenshot
 
+    /** 无障碍保活：启动即开始监听系统设置变化（L1 感知）。 */
+    @Inject
+    lateinit var accessibilityGuard: com.aicode.feature.device.a11y.AccessibilityGuard
+
     @Inject
     lateinit var pluginObservations: PluginObservationEvents
 
@@ -351,6 +355,9 @@ class AIEditorApp : Application(), Configuration.Provider {
         // 这里注入一次即可（sourceDir 在进程生命周期内不变）。
         virtualDisplayController.appApkPath = applicationInfo.sourceDir
         virtualDisplayScreenshot.appCacheDir = cacheDir.absolutePath
+        // 幂等，重复调用安全。放启动而非页面：掉线可能发生在任何时刻，
+        // 只在打开设置页时监听等于多数时候漏掉。
+        accessibilityGuard.start()
         agentRunManager.start()
         logDeviceInfo()
         // 补记 Java 未捕获异常处理器覆盖不到的异常退出（native 崩溃 / ANR / 低内存被杀 / 被信号杀死）。

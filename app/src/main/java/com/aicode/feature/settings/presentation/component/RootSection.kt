@@ -2,24 +2,21 @@ package com.aicode.feature.settings.presentation.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.R
@@ -34,8 +31,18 @@ import compose.icons.feathericons.CheckCircle
 import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.XCircle
 
+/** Root 探测状态，供界面展示。 */
+sealed interface RootProbeUi {
+    data object Idle : RootProbeUi
+    data object Probing : RootProbeUi
+    data class Granted(val suPath: String, val androidVersion: String?) : RootProbeUi
+    data class Unavailable(val reason: String) : RootProbeUi
+}
+
 /**
  * 「Root 权限」设置页。
+ *
+ * 版式对齐 VantaCode：探测卡片 → 「基础」组 → 重开提示 → 「范围与确认」组 → 风险说明。
  *
  * ## 三层开关是递进的，默认全关
  *
@@ -43,22 +50,56 @@ import compose.icons.feathericons.XCircle
  * 2. 允许访问私有数据：关着时含 /data/data 等路径的命令直接被拒
  * 3. 跳过确认：关着时每次 root 调用都要用户点一下
  *
- * ## 为什么要显示探测结果
- *
- * 用户开了开关却发现没 root，只会看到工具报错而不知道为什么。
- * 页面顶部实时显示：设备到底有没有 root、su 在哪、能不能真的拿到 uid 0。
- * 三态必须分开——「设备没 root」和「授权被拒」是两件事，
- * 前者用户做什么都没用，后者去 root 管理器里放行就行。
+ * 后两项只在总开关打开时才有意义，关着时置灰但**保留可见**——
+ * 让用户知道还有这些选项，而不是开关消失后以为没有。
  */
 @Composable
-internal fun RootSection(
-    viewModel: RootViewModel = hiltViewModel(),
-) {
-    val probe by viewModel.probe.collectAsStateWithLifecycle()
+internal fun RootSection(viewModel: RootViewModel = hiltViewModel()) {
+    val availability by viewModel.probe.collectAsStateWithLifecycle()
     val probing by viewModel.probing.collectAsStateWithLifecycle()
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
     val skipConfirm by viewModel.skipConfirm.collectAsStateWithLifecycle()
     val privateDataAllowed by viewModel.privateDataAllowed.collectAsStateWithLifecycle()
+
+    val probe = remember(availability, probing) {
+        when {
+            probing -> RootProbeUi.Probing
+            availability == null -> RootProbeUi.Idle
+            else -> when (val a = availability) {
+                is RootManager.Availability.Granted ->
+                    RootProbeUi.Granted(a.suPath, a.androidVersion)
+                is RootManager.Availability.Denied -> RootProbeUi.Unavailable(a.reason)
+                is RootManager.Availability.NotRooted -> RootProbeUi.Unavailable(a.reason)
+                null -> RootProbeUi.Idle
+            }
+        }
+    }
+
+    RootSectionContent(
+        probe = probe,
+        enabled = enabled,
+        skipConfirm = skipConfirm,
+        privateDataAllowed = privateDataAllowed,
+        onToggleEnabled = viewModel::setEnabled,
+        onToggleSkipConfirm = viewModel::setSkipConfirm,
+        onTogglePrivateData = viewModel::setPrivateDataAllowed,
+        onReprobe = { viewModel.refresh(force = true) },
+    )
+}
+
+@Composable
+internal fun RootSectionContent(
+    probe: RootProbeUi,
+    enabled: Boolean,
+    skipConfirm: Boolean,
+    privateDataAllowed: Boolean,
+    onToggleEnabled: (Boolean) -> Unit,
+    onToggleSkipConfirm: (Boolean) -> Unit,
+    onTogglePrivateData: (Boolean) -> Unit,
+    onReprobe: () -> Unit,
+) {
+    // 关掉总开关时提示用户：真正生效要重开会话。工具表在会话启动时构建。
+    var showRestartHint by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -66,135 +107,131 @@ internal fun RootSection(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.lg)
             .padding(bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        SettingsGroupHeader(text = stringResource(R.string.settings_root_status_group))
-        SettingsGroup {
-            RootProbeRow(
-                probe = probe,
-                probing = probing,
-                onReprobe = { viewModel.refresh(force = true) },
-            )
-        }
+        RootStatusCard(probe = probe, onReprobe = onReprobe)
 
-        SettingsGroupHeader(text = stringResource(R.string.settings_root_switch_group))
+        SettingsGroupHeader(text = stringResource(R.string.settings_root_group_basic))
         SettingsGroup {
             SettingsRow(
+                icon = FeatherIcons.Terminal,
                 title = stringResource(R.string.settings_root_enable),
                 subtitle = stringResource(R.string.settings_root_enable_summary),
                 trailing = {
-                    AppSwitch(checked = enabled, onCheckedChange = viewModel::setEnabled)
-                },
-            )
-            SettingsDivider()
-            // 后两个开关在总开关关闭时无意义，但仍可操作——
-            // 禁用它们会让用户以为坏了；保持可点，只是不起作用。
-            SettingsRow(
-                title = stringResource(R.string.settings_root_private_data),
-                subtitle = stringResource(R.string.settings_root_private_data_summary),
-                trailing = {
                     AppSwitch(
-                        checked = privateDataAllowed,
-                        onCheckedChange = viewModel::setPrivateDataAllowed,
+                        checked = enabled,
+                        onCheckedChange = {
+                            onToggleEnabled(it)
+                            // 打开/关闭都要重开会话才反映到工具表，这里给一次提示而不是反复弹窗
+                            showRestartHint = true
+                        }
                     )
-                },
-            )
-            SettingsDivider()
-            SettingsRow(
-                title = stringResource(R.string.settings_root_skip_confirm),
-                subtitle = stringResource(R.string.settings_root_skip_confirm_summary),
-                trailing = {
-                    AppSwitch(
-                        checked = skipConfirm,
-                        onCheckedChange = viewModel::setSkipConfirm,
-                    )
-                },
+                }
             )
         }
 
-        // 说清风险：这一页的开关组合能让 AI 在无人确认的情况下改系统文件，
-        // 用户有权知道这一点，而不是出了事才回来找说明。
-        Text(
-            text = stringResource(R.string.settings_root_warning),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Spacing.sm),
+        if (showRestartHint) {
+            Text(
+                text = stringResource(R.string.settings_root_restart_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.semanticColors.subtleText,
+                modifier = Modifier.padding(horizontal = Spacing.sm)
+            )
+        }
+
+        SettingsGroupHeader(text = stringResource(R.string.settings_root_group_scope))
+        SettingsGroup {
+            SettingsRow(
+                icon = FeatherIcons.AlertTriangle,
+                title = stringResource(R.string.settings_root_private_data),
+                subtitle = stringResource(R.string.settings_root_private_data_summary),
+                enabled = enabled,
+                trailing = {
+                    AppSwitch(
+                        checked = privateDataAllowed,
+                        onCheckedChange = onTogglePrivateData,
+                        enabled = enabled,
+                    )
+                }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.CheckCircle,
+                title = stringResource(R.string.settings_root_skip_confirm),
+                subtitle = stringResource(R.string.settings_root_skip_confirm_summary),
+                enabled = enabled,
+                trailing = {
+                    AppSwitch(
+                        checked = skipConfirm,
+                        onCheckedChange = onToggleSkipConfirm,
+                        enabled = enabled,
+                    )
+                }
+            )
+        }
+
+        RootWarningCard()
+    }
+}
+
+/** 探测结果卡片：一眼看出设备能不能用 root。 */
+@Composable
+private fun RootStatusCard(probe: RootProbeUi, onReprobe: () -> Unit) {
+    SettingsGroup {
+        SettingsRow(
+            icon = when (probe) {
+                is RootProbeUi.Granted -> FeatherIcons.CheckCircle
+                is RootProbeUi.Unavailable -> FeatherIcons.XCircle
+                else -> FeatherIcons.Terminal
+            },
+            title = when (probe) {
+                RootProbeUi.Idle -> stringResource(R.string.settings_root_status_idle)
+                RootProbeUi.Probing -> stringResource(R.string.settings_root_status_probing)
+                is RootProbeUi.Granted -> buildString {
+                    append(stringResource(R.string.settings_root_status_granted))
+                    append(" · ")
+                    append(probe.suPath)
+                    probe.androidVersion?.let { append(" · Android $it") }
+                }
+                is RootProbeUi.Unavailable -> probe.reason
+            },
+            trailing = {
+                Text(
+                    text = stringResource(R.string.settings_root_reprobe),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (probe is RootProbeUi.Probing) {
+                        MaterialTheme.semanticColors.subtleText
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                    modifier = Modifier.padding(start = Spacing.sm)
+                )
+            },
+            onClick = if (probe is RootProbeUi.Probing) null else onReprobe
         )
     }
 }
 
-/** 顶部探测状态行：图标 + 一句话 + 重新检测。 */
+/** 风险提示。root 是不可逆的能力放大，必须说清楚代价。 */
 @Composable
-private fun RootProbeRow(
-    probe: RootManager.Availability?,
-    probing: Boolean,
-    onReprobe: () -> Unit,
-) {
-    val (icon, tint, text) = when {
-        probing -> Triple(
-            FeatherIcons.Terminal,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            stringResource(R.string.settings_root_probing),
-        )
-
-        probe is RootManager.Availability.Granted -> Triple(
-            FeatherIcons.CheckCircle,
-            MaterialTheme.semanticColors.success,
-            stringResource(
-                R.string.settings_root_granted,
-                probe.suPath,
-                probe.androidVersion ?: "?",
-            ),
-        )
-
-        probe is RootManager.Availability.Denied -> Triple(
-            FeatherIcons.XCircle,
-            MaterialTheme.colorScheme.error,
-            probe.reason,
-        )
-
-        probe is RootManager.Availability.NotRooted -> Triple(
-            FeatherIcons.AlertTriangle,
-            MaterialTheme.semanticColors.warning,
-            probe.reason,
-        )
-
-        else -> Triple(
-            FeatherIcons.Terminal,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            stringResource(R.string.settings_root_probing),
-        )
-    }
-
+private fun RootWarningCard() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.sm),
+            .padding(horizontal = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            modifier = Modifier.padding(horizontal = Spacing.md),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        TextButton(
-            onClick = onReprobe,
-            enabled = !probing,
-            modifier = Modifier.padding(start = Spacing.sm),
-        ) {
-            Text(stringResource(R.string.settings_root_reprobe))
-        }
+        Text(
+            text = stringResource(R.string.settings_root_warning_title),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.error
+        )
+        Text(
+            text = stringResource(R.string.settings_root_warning_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.semanticColors.subtleText
+        )
     }
 }

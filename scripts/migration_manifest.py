@@ -348,8 +348,18 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="无障碍守护",
-        status="未移植",
-        detail="保持无障碍服务不被系统回收，含分级与自愈",
+        status="部分移植",
+        detail=(
+            "已做 L1 感知（ContentObserver 监听 ENABLED_ACCESSIBILITY_SERVICES 与 "
+            "ACCESSIBILITY_ENABLED，掉线即知）+ L2 root 修复（settings put 只补回自身条目、"
+            "保留其他无障碍服务，带退避/冷却/失败上限）。"
+            "未做 L3（LSPosed 在 system_server 内纠正）——本项目无 LSPosed 模块框架"
+        ),
+        verify=(
+            "app/src/main/java/com/aicode/feature/device/a11y/AccessibilityGuard.kt",
+            "app/src/main/java/com/aicode/feature/device/a11y/AccessibilityKeepAlive.kt",
+            "app/src/main/java/com/aicode/feature/device/a11y/AiGoAccessibilityService.kt",
+        ),
         source="AccessibilityGuard + A11yEnforcer",
         priority="P2",
         effort="大",

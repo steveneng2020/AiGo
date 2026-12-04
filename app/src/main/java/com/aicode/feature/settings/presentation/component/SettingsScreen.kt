@@ -232,6 +232,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     AppPermissions(R.string.settings_app_permissions),
     PermissionHealth(R.string.settings_permission_health),
     RootPermission(R.string.settings_root_permission),
+    Accessibility(R.string.settings_accessibility),
     BackgroundRun(R.string.settings_category_background),
     RemoteServers(R.string.settings_remote_servers),
     SessionManagement(R.string.settings_session_management),
@@ -1723,7 +1724,8 @@ fun SettingsScreen(
                         shizukuState = shizukuState,
                         onRequestShizukuPermission = { shizukuViewModel.requestPermission() },
                         onOpenShizuku = { shizukuViewModel.openShizukuApp() },
-                        onRefreshShizuku = { shizukuViewModel.refresh() }
+                        onRefreshShizuku = { shizukuViewModel.refresh() },
+                        onOpenAccessibility = { section = SettingsSection.Accessibility }
                     )
                 }
                 SettingsSection.PermissionHealth -> PermissionHealthScreen(
@@ -1733,6 +1735,7 @@ fun SettingsScreen(
                 )
 
                 SettingsSection.RootPermission -> RootSection()
+                SettingsSection.Accessibility -> AccessibilitySection()
                 SettingsSection.BackgroundRun -> BackgroundRunSection(
                     keepaliveEnabled = keepaliveEnabled,
                     onToggleKeepalive = { viewModel.setKeepaliveEnabled(it) },

@@ -2691,20 +2691,40 @@
     <string name="chat_attachment_missing">Image file no longer exists</string>
 
     <!-- Root 授权 -->
+    <string name="settings_root_permission">Root access</string>
+    <string name="settings_root_group_basic">Basics</string>
+    <string name="settings_root_group_scope">Scope and confirmation</string>
+    <string name="settings_root_status_idle">Not checked</string>
+    <string name="settings_root_status_probing">Checking\u2026</string>
+    <string name="settings_root_status_granted">Running as uid 0</string>
+    <string name="settings_root_reprobe">Re-check</string>
+    <string name="settings_root_restart_hint">Changes take effect for the AI only after you start a new session</string>
+    <string name="settings_root_enable">Enable root access</string>
+    <string name="settings_root_enable_summary">When off, the Root tool is not offered to the AI; other features are unaffected</string>
+    <string name="settings_root_private_data">Allow access to other apps\' data</string>
+    <string name="settings_root_private_data_summary">When off, commands touching /data/data and similar paths are rejected outright</string>
+    <string name="settings_root_skip_confirm">Skip per-call confirmation</string>
+    <string name="settings_root_skip_confirm_summary">When off, every root call requires your confirmation</string>
+    <string name="settings_root_warning_title">Risk notice</string>
+    <string name="settings_root_warning_body">With all switches on, the AI can modify system files without confirmation. PLAN mode and catastrophic-command protection always apply and cannot be bypassed by these switches.</string>
+    <string name="accessibility_service_label">AiGo accessibility</string>
+    <string name="accessibility_service_description">Lets the AI read the screen and perform taps and text input. When off, the AI cannot operate other apps.</string>
+    <string name="settings_accessibility">Accessibility service</string>
+    <string name="settings_accessibility_connected">Connected; the AI can open apps, tap, and type</string>
+    <string name="settings_accessibility_disconnected">Not enabled; the AI cannot operate other apps</string>
+    <string name="settings_accessibility_disabled_in_list">Disabled by the system</string>
+    <string name="settings_accessibility_disabled_count">Turned off by the system %1$d time(s)</string>
+    <string name="settings_accessibility_open">Enable</string>
+    <string name="settings_accessibility_keep_alive">Keep accessibility alive</string>
+    <string name="settings_accessibility_keep_alive_summary">Re-writes the setting when the service drops; restores only this app and leaves other services untouched</string>
+    <string name="settings_accessibility_keep_alive_summary_no_root">Re-writes the setting when the service drops; requires root, which this device does not grant</string>
+    <string name="settings_accessibility_level_observe">Monitor only (no root; can only notify when it drops)</string>
+    <string name="settings_accessibility_level_root">Auto-repair (root available; can re-write the setting)</string>
+    <string name="settings_accessibility_l1_hint">Drop monitoring is active: you are notified as soon as the system disables the service</string>
+    <string name="memory_chip_label">Memory %1$d%%</string>
+    <string name="memory_popup_used">Used %1$s GB / Total %2$s GB</string>
+    <string name="memory_popup_avail">%1$s GB available</string>
     <string name="tool_root_confirmation_reason">Root operates the Android system as uid 0 and requires per-call confirmation. You can enable "Skip confirmation" in Root permission settings.</string>
 
     <!-- Root 权限设置 -->
-    <string name="settings_root_permission">Root permission</string>
-    <string name="settings_root_status_group">Detection status</string>
-    <string name="settings_root_switch_group">Permission switches</string>
-    <string name="settings_root_probing">Detecting…</string>
-    <string name="settings_root_granted">Root granted (su: %1$s, Android %2$s)</string>
-    <string name="settings_root_reprobe">Re-detect</string>
-    <string name="settings_root_enable">Enable Root permission</string>
-    <string name="settings_root_enable_summary">When off, the Root tool is hidden from the AI; other features are unaffected</string>
-    <string name="settings_root_private_data">Allow access to other apps\' data</string>
-    <string name="settings_root_private_data_summary">When off, commands touching /data/data and similar paths are rejected</string>
-    <string name="settings_root_skip_confirm">Skip per-call confirmation</string>
-    <string name="settings_root_skip_confirm_summary">When off, every root call requires your confirmation</string>
-    <string name="settings_root_warning">With all switches on, the AI can modify system files without confirmation. PLAN mode and catastrophic-command protection always apply and cannot be bypassed.</string>
 </resources>

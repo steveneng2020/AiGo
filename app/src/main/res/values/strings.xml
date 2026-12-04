@@ -2688,20 +2688,40 @@
     <string name="chat_attachment_missing">图片文件已不存在</string>
 
     <!-- Root 授权 -->
-    <string name="tool_root_confirmation_reason">Root 会以 uid 0 操作 Android 系统，需要逐次确认。可在「Root 权限」设置中开启跳过确认。</string>
-
-    <!-- Root 权限设置 -->
     <string name="settings_root_permission">Root 权限</string>
-    <string name="settings_root_status_group">探测状态</string>
-    <string name="settings_root_switch_group">权限开关</string>
-    <string name="settings_root_probing">正在探测…</string>
-    <string name="settings_root_granted">已获得 uid 0（su: %1$s，Android %2$s）</string>
+    <string name="settings_root_group_basic">基础</string>
+    <string name="settings_root_group_scope">范围与确认</string>
+    <string name="settings_root_status_idle">未检测</string>
+    <string name="settings_root_status_probing">正在探测…</string>
+    <string name="settings_root_status_granted">已获得 uid 0</string>
     <string name="settings_root_reprobe">重新检测</string>
+    <string name="settings_root_restart_hint">开关变更需重开会话后才对 AI 生效</string>
     <string name="settings_root_enable">启用 Root 权限</string>
     <string name="settings_root_enable_summary">关闭时 Root 工具不会交给 AI，其余功能不受影响</string>
     <string name="settings_root_private_data">允许访问其他应用数据</string>
     <string name="settings_root_private_data_summary">关闭时含 /data/data 等路径的命令会被直接拒绝</string>
     <string name="settings_root_skip_confirm">跳过逐次确认</string>
     <string name="settings_root_skip_confirm_summary">关闭时每次 root 调用都需要你点一下确认</string>
-    <string name="settings_root_warning">开启全部开关后，AI 可以在无人确认的情况下修改系统文件。PLAN 模式与灾难性命令防护始终生效，无法被这些开关绕过。</string>
+    <string name="settings_root_warning_title">风险提示</string>
+    <string name="settings_root_warning_body">开启全部开关后，AI 可以在无人确认的情况下修改系统文件。PLAN 模式与灾难性命令防护始终生效，无法被这些开关绕过。</string>
+    <string name="accessibility_service_label">AiGo 无障碍服务</string>
+    <string name="accessibility_service_description">让 AI 能读取界面并执行点击与输入。关闭后，AI 无法操作其他应用。</string>
+    <string name="settings_accessibility">无障碍服务</string>
+    <string name="settings_accessibility_connected">已连接，AI 可以打开应用、点击与输入</string>
+    <string name="settings_accessibility_disconnected">未开启，AI 无法操作其他应用</string>
+    <string name="settings_accessibility_disabled_in_list">服务被系统关闭</string>
+    <string name="settings_accessibility_disabled_count">已被系统关闭 %1$d 次</string>
+    <string name="settings_accessibility_open">去开启</string>
+    <string name="settings_accessibility_keep_alive">自动保持无障碍</string>
+    <string name="settings_accessibility_keep_alive_summary">掉线时自动写回设置；只补回本应用，不影响其他无障碍服务</string>
+    <string name="settings_accessibility_keep_alive_summary_no_root">掉线时自动写回设置；需 root，当前设备未获得 root 权限</string>
+    <string name="settings_accessibility_level_observe">仅监测（无 root，掉线时只能提示）</string>
+    <string name="settings_accessibility_level_root">自动修复（有 root，掉线时可写回设置）</string>
+    <string name="settings_accessibility_l1_hint">已启用掉线监测：服务被系统关闭时会立即提示</string>
+    <string name="memory_chip_label">内存 %1$d%%</string>
+    <string name="memory_popup_used">已用 %1$s GB / 总 %2$s GB</string>
+    <string name="memory_popup_avail">可用 %1$s GB</string>
+    <string name="tool_root_confirmation_reason">Root 会以 uid 0 操作 Android 系统，需要逐次确认。可在「Root 权限」设置中开启跳过确认。</string>
+
+    <!-- Root 权限设置 -->
 </resources>

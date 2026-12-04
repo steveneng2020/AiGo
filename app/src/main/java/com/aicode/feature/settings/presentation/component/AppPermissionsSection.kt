@@ -1,5 +1,9 @@
 package com.aicode.feature.settings.presentation.component
 
+import com.aicode.feature.settings.presentation.AccessibilityViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.hilt.navigation.compose.hiltViewModel
+import compose.icons.feathericons.UserCheck
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -63,9 +67,12 @@ internal fun AppPermissionsSection(
     shizukuState: ShizukuState,
     onRequestShizukuPermission: () -> Unit,
     onOpenShizuku: () -> Unit,
-    onRefreshShizuku: () -> Unit
+    onRefreshShizuku: () -> Unit,
+    onOpenAccessibility: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val accessibilityViewModel: AccessibilityViewModel = hiltViewModel()
+    val accessibilityState by accessibilityViewModel.state.collectAsStateWithLifecycle()
 
     var apkInstallAllowed by remember { mutableStateOf(context.packageManager.canRequestPackageInstalls()) }
     var storageGranted by remember { mutableStateOf(checkStorageGranted(context)) }
@@ -81,6 +88,7 @@ internal fun AppPermissionsSection(
         batteryExempt = isIgnoringBatteryOptimizations(context)
         overlayAllowed = Settings.canDrawOverlays(context)
         onRefreshShizuku()
+        accessibilityViewModel.refresh()
         onPauseOrDispose { }
     }
 
@@ -201,6 +209,38 @@ internal fun AppPermissionsSection(
                         text = stringResource(shizukuState.statusRes()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            )
+            SettingsDivider()
+            // 无障碍服务入口放在这里而不是设置首页：它本质是一种系统授权，
+            // 用户找权限时会想到这里，不会在首页找。
+            SettingsRow(
+                icon = FeatherIcons.UserCheck,
+                title = stringResource(R.string.settings_accessibility),
+                subtitle = stringResource(
+                    if (accessibilityState.usable) {
+                        R.string.settings_accessibility_connected
+                    } else {
+                        R.string.settings_accessibility_disconnected
+                    }
+                ),
+                onClick = onOpenAccessibility,
+                trailing = {
+                    Text(
+                        text = stringResource(
+                            if (accessibilityState.usable) {
+                                R.string.settings_permission_granted
+                            } else {
+                                R.string.settings_accessibility_open
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (accessibilityState.usable) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
             )
