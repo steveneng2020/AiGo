@@ -129,3 +129,23 @@
 # MacroInfo.macro 保持 null，渲染时 Method.invoke NPE——release 包上所有带 \begin / 自定义宏的
 # 公式空白，debug 不混淆故正常。整包保留类名与方法名，避免再被 interface 去虚化等优化破坏。
 -keep class org.scilab.forge.jlatexmath.** { *; }
+
+# ---- 虚拟屏桥接类（app_process 按类名启动）----
+# root 子进程用 `app_process /system/bin com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayBridge`
+# 启动本类，类名与方法名必须以字面形式存在于 dex 中。
+# R8 会重命名类、把 main 方法内联或删除（release 包里 isMinifyEnabled=true），
+# 一旦被改，app_process 报 ClassNotFoundException 或找不到 main，
+# 表现为「虚拟屏一直创建失败」，而 debug 包完全正常——很难定位。
+-keep class com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayBridge {
+    public static void main(java.lang.String[]);
+}
+-keepclassmembers class com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayBridge {
+    public static <methods>;
+}
+# 保留名字以便错误信息里的类名可读
+-keepnames class com.aicode.feature.agent.domain.virtualdisplay.**
+
+# 虚拟屏桥接通过反射访问平台隐藏 API（ActivityThread.systemMain / DisplayManagerGlobal），
+# 这些是 android.jar 里不存在于公开 SDK 的成员，R8 会报 missing class 警告，忽略即可。
+-dontwarn android.app.ActivityThread
+-dontwarn android.hardware.display.DisplayManagerGlobal

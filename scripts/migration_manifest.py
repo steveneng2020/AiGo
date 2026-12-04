@@ -290,6 +290,28 @@ FEATURES: list[Feature] = [
 
     # ══════════════════ P2 专项 ══════════════════
     Feature(
+        name="后台虚拟屏",
+        status="部分移植",
+        detail=(
+            "已做纯 root 路径：app_process 以 root 起 VirtualDisplayBridge，"
+            "反射 ActivityThread.systemMain() 拿系统 Context 创建 TRUSTED 虚拟屏，"
+            "用 input -d 点击/滑动/输入，用 screencap -d 按需截图。"
+            "不依赖无障碍与 LSPosed——Eta 原版靠 LSPosed 把 ContentProvider 注入 system_server "
+            "传递 Surface，本项目改为不传 Surface、靠 screencap 取画面。"
+            "未做：实时画面流、Eta 的空间路由策略（原地延续/台前呈现）、无障碍操作栈"
+        ),
+        source="Eta virtualdisplay/ 6 文件 + ShellProcessSupervisor + BoundedRootCommandExecutor",
+        priority="P1",
+        effort="大",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/domain/virtualdisplay/VirtualDisplayBridge.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/virtualdisplay/VirtualDisplayController.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/virtualdisplay/VirtualDisplayInput.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/virtualdisplay/VirtualDisplayScreenshot.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/tool/virtualdisplay/VirtualDisplayTool.kt",
+        ),
+    ),
+    Feature(
         name="赞助页",
         status="已移除",
         detail="已于 rc-3 移除。它指向上游作者的赞助渠道，对 AiGo 用户无意义",
@@ -530,6 +552,6 @@ CATEGORIES: dict[str, list[Feature]] = {
     ],
     "设备能力（专项）": [
         f for f in FEATURES
-        if f.name in {"手机控制", "Root 权限分级", "无障碍守护", "桌宠"}
+        if f.name in {"手机控制", "Root 权限分级", "无障碍守护", "桌宠", "后台虚拟屏"}
     ],
 }

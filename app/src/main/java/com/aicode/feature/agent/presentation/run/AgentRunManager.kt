@@ -1649,9 +1649,13 @@ class AgentRunManager @Inject constructor(
                 else -> all.filterNot { it.name == AgentDefinition.PARENT_MESSAGE_TOOL }
             }
                 .filterNot { it.name == if (goalActive) "planMode" else "goalStatus" }
-                // Root 总开关关闭时不把工具交给模型：AI 看不到它，自然不会去调，
+                // Root 总开关关闭时不把这些工具交给模型：AI 看不到它们，自然不会去调，
                 // 比让模型调用后再报 "ROOT_DISABLED" 体验好得多（后者会浪费一轮上下文）。
-                .filterNot { it.name == ROOT_TOOL_NAME && !rootEnabledAtTurn() }
+                // 虚拟屏排在后面：它没有 root 就建不出来，跟着 Root 开关一起关。
+                .filterNot {
+                    (it.name == ROOT_TOOL_NAME || it.name == VIRTUAL_DISPLAY_TOOL_NAME) &&
+                        !rootEnabledAtTurn()
+                }
         }
 
     /** 读取 Root 总开关；失败按关闭处理（不能因为读设置失败就放开 root）。 */
@@ -2697,6 +2701,9 @@ class AgentRunManager @Inject constructor(
 
         /** Root 工具名，与 RootTool.name 保持一致。 */
         const val ROOT_TOOL_NAME = "Root"
+
+        /** 虚拟屏工具名，与 VirtualDisplayTool.name 保持一致。没有 root 就建不出屏，故共用 Root 开关。 */
+        const val VIRTUAL_DISPLAY_TOOL_NAME = "VirtualDisplay"
         const val AGENT_COMPLETE_CHANNEL = "agent_complete"
         const val AGENT_COMPLETE_NOTIFICATION_ID = 100
         const val MAX_SUBAGENT_CARDS = 50

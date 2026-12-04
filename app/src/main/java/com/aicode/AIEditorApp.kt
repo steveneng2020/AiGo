@@ -208,6 +208,14 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var pluginHookDispatcher: PluginHookDispatcher
 
+    /** 后台虚拟屏控制器：启动时注入 APK 路径，供 root 子进程作 CLASSPATH。 */
+    @Inject
+    lateinit var virtualDisplayController: com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayController
+
+    /** 虚拟屏截图：启动时注入缓存目录，供把 root 生成的截图搬进 App 可读位置。 */
+    @Inject
+    lateinit var virtualDisplayScreenshot: com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayScreenshot
+
     @Inject
     lateinit var pluginObservations: PluginObservationEvents
 
@@ -339,6 +347,10 @@ class AIEditorApp : Application(), Configuration.Provider {
             return
         }
         super.onCreate()
+        // 虚拟屏桥接进程要拿主进程的 APK 当 CLASSPATH 启动 app_process，
+        // 这里注入一次即可（sourceDir 在进程生命周期内不变）。
+        virtualDisplayController.appApkPath = applicationInfo.sourceDir
+        virtualDisplayScreenshot.appCacheDir = cacheDir.absolutePath
         agentRunManager.start()
         logDeviceInfo()
         // 补记 Java 未捕获异常处理器覆盖不到的异常退出（native 崩溃 / ANR / 低内存被杀 / 被信号杀死）。
