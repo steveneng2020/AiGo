@@ -60,9 +60,16 @@ enum class AppIconOption(
         R.string.app_icon_kun_zishou, R.mipmap.ic_launcher_kun_zishou,
         R.drawable.kun_brand_fg_zishou
     ),
+    /**
+     * 上游原生图标（AiCode 原始的 `<{ }>` 标志）。
+     *
+     * previewRes 用 mipmap.ic_launcher 而不是 app_icon_brand_default：
+     * 后者是我们早期做的金黄鲲单张位图，与「默认图标」这个说法不符——
+     * 用户选「默认」时期望的是回到上游原样，不是换成另一个品牌图。
+     */
     DEFAULT(
         "default", ".MainActivityDefault",
-        R.string.app_icon_default, R.mipmap.ic_launcher, R.drawable.app_icon_brand_default
+        R.string.app_icon_default, R.mipmap.ic_launcher, R.mipmap.ic_launcher
     );
 
     companion object {

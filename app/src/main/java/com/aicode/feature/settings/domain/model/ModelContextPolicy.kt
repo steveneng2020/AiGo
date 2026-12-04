@@ -23,9 +23,13 @@ object ModelContextPolicy {
      * 而这种体积在 token 估算里只记 [IMAGE_TOKEN_ESTIMATE]。于是估算说「才几千 token」，
      * 实际请求体已经十几 MB——压缩永远不会触发，用户只收到一句 413。
      *
-     * 取 8MB：常见网关默认上限在 10MB 量级，留出余量给 system prompt 与工具定义。
+     * 取 4MB：deepseek 官方上限 30MB，但中转站往往小得多（实测有 1MB 级别的），
+     * 而历史图片是主要体积来源。4MB 能装下 3～4 张压缩后的图，
+     * 超出就剥离旧图（[com.aicode.feature.agent.domain.workflow.HistoricalImageStripper]），
+     * 比等到服务端 413 再恢复快一步。
+     * 剥离只影响「发给模型的副本」，磁盘上的图与 UI 显示不受影响。
      */
-    const val MAX_REQUEST_BODY_BYTES = 8L * 1024 * 1024
+    const val MAX_REQUEST_BODY_BYTES = 4L * 1024 * 1024
 
     /**
      * 单张图片在 token 估算里的等价开销。

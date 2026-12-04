@@ -816,6 +816,53 @@ class StatefulAgentWorkflow @Inject constructor(
             }
         }
 
+        // 字节预检（第一道）：请求体超限时**先剥历史图片**，而不是直接压缩。
+        //
+        // 为什么优先剥离：聊天里贴过的图每轮都以 base64 重发，一张 5MB 图 ≈ 6.7MB，
+        // 三五张就顶穿网关上限——用户哪怕只发「好了」两个字也会收到 HTTP 413，
+        // 因为体积全压在历史图片上，与本次输入无关。
+        // 压缩按 token 判断（每张图只记 4096），压完 retained tail 里的图片仍然内联，
+        // 请求体一点没变小，所以压缩救不了这个问题。
+        // 剥离后图仍留在磁盘、UI 照常显示，只是不再重复发给模型。
+        // 只有体积真的超了才剥：没超就保留图片原样，不能白丢视觉上下文。
+        val bytesBeforeStrip = kotlinx.coroutines.withContext(Dispatchers.Default) {
+            ContextTokenEstimator.estimateRequestBytes(systemPrompt, compactedMessages, tools)
+        }
+        if (bytesBeforeStrip > ModelContextPolicy.MAX_REQUEST_BODY_BYTES) {
+            val strippedMessages = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                HistoricalImageStripper.strip(compactedMessages)
+            }
+            val bytesAfter = if (strippedMessages !== compactedMessages) {
+                kotlinx.coroutines.withContext(Dispatchers.Default) {
+                    ContextTokenEstimator.estimateRequestBytes(systemPrompt, strippedMessages, tools)
+                }
+            } else {
+                bytesBeforeStrip
+            }
+            if (strippedMessages !== compactedMessages && bytesAfter < bytesBeforeStrip) {
+                val bytesBefore = bytesBeforeStrip
+                FileLogger.i(
+                    TAG,
+                    "请求体超限：剥离历史图片 base64，${bytesBefore / 1024}KB → ${bytesAfter / 1024}KB（" +
+                        "阈值 ${ModelContextPolicy.MAX_REQUEST_BODY_BYTES / 1024}KB，保留最近 " +
+                        "${HistoricalImageStripper.RETAIN_RECENT_MESSAGES} 条消息的图片）"
+                )
+                currentState = currentState.copy(messages = strippedMessages)
+                compactedMessages = strippedMessages
+                // 剥离改变了发给模型的内容，但没改变 token 意义上的历史，
+                // 因此不重置 baseline：否则下一轮估算会跳变。
+                return LlmCallResult(
+                    currentState,
+                    currentBaselineEstimate,
+                    currentBaselineUsage,
+                    didCompactionAttemptFail,
+                    didAttemptOverflowRecovery,
+                    0,
+                    AgentAction.InitRequest(strippedMessages)
+                )
+            }
+        }
+
         val requestEstimate = kotlinx.coroutines.withContext(Dispatchers.Default) {
             ContextTokenEstimator.estimate(systemPrompt, compactedMessages, tools)
         }
@@ -838,10 +885,7 @@ class StatefulAgentWorkflow @Inject constructor(
             )
         }
 
-        // 字节预检：token 没超但请求体超了，发出去必然被网关拒掉（HTTP 413）。
-        // 常见于带图会话：一张 5MB 图 token 只算 image_token_estimate，
-        // 请求体却是 6.7MB base64。此时不等服务端报错，直接当作上下文超限、
-        // 走同一套压缩恢复流程。
+        // 字节预检（第二道）：剥离图片后仍然超限，才是真的上下文太大，走压缩。
         val requestBytes = kotlinx.coroutines.withContext(Dispatchers.Default) {
             ContextTokenEstimator.estimateRequestBytes(systemPrompt, compactedMessages, tools)
         }
