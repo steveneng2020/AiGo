@@ -83,6 +83,16 @@ def _source_evidence(base: str, target: str) -> tuple[set[str], list[str]]:
         if not path.endswith((".kt", ".java")):
             continue
 
+        # KDoc / 块注释的续行以 `*` 开头。`--unified=0` 的 diff 不含上下文行，
+        # 若注释块的起始 `/**` 不在本次新增里，block_comment 状态就不会被置上，
+        # 于是「* 比让模型去猜 Foo 可靠」这类纯注释会被当成源码证据——
+        # 门禁就变成「在注释里写个类名即可通过」。Kotlin/Java 的有效代码行
+        # 不会以 `*` 或 `*/` 开头，因此这里直接跳过是安全的。
+        # 注意排除 `*/`：它必须留给下面的 block_comment 逻辑处理，
+        # 否则块注释状态永远退不出去，后面所有真实代码行都会被吞掉。
+        stripped_l = line.lstrip()
+        if stripped_l.startswith("*") and not stripped_l.startswith("*/"):
+            continue
         if triple_string:
             if '"""' not in line:
                 continue

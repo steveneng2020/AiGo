@@ -11,6 +11,14 @@
 除 changelog 外的静态资源。先对候选树构建一次，再与归档 APK 逐条比名字与 CRC。
 不构建就无法比对（源码≠APK），所以带 `--no-build` 时退化为只校验包名与版本号。
 
+## versionCode 的能力边界（重要）
+
+`versionCode = git rev-list --count HEAD`，所以它标识的是**提交数**，不是**代码内容**。
+两种偏差它发现不了：
+  1. 带未提交改动构建——提交数不变，内容已变。本脚本默认检查工作区是否干净来挡它。
+  2. 改写历史后提交数碰巧相同（rebase 后补等量提交）——需要人工核对，脚本无能为力。
+如需更强保证，应在 CI 里从 tag 全新 checkout 构建，并把产物与 tag 绑定存档。
+
 注意：CHANGELOG 目前**不打包进 APK**（更新说明是联网从 GitHub Release 读的），
 因此本脚本不比对 changelog。历史上 `check_changelog_ready.py` 文件头曾声称
 「构建时打进 APK」，与实现不符，已一并更正。
@@ -87,6 +95,11 @@ def main() -> int:
     parser.add_argument("apk")
     parser.add_argument("--tree", default="HEAD")
     parser.add_argument("--no-build", action="store_true", help="不重新构建，只校验包名与版本号")
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="允许工作区有未提交改动（默认拒绝，见下方说明）",
+    )
     args = parser.parse_args()
 
     apk = Path(args.apk)
@@ -113,6 +126,25 @@ def main() -> int:
     if code != expected:
         print(f"[FAIL] versionCode 不符：APK={code}，{args.tree} 提交数={expected}")
         return 1
+
+    # versionCode 只等于「提交数」，不等于「代码内容」：
+    # 带未提交改动构建时，提交数不变而 APK 内容已经不同，光比版本号发现不了。
+    # 这是本地出包最常见的偏差来源，因此默认拒绝脏工作区。
+    # CI 的 checkout 是干净的，不受影响；确需带改动出包时显式传 --allow-dirty。
+    if not args.allow_dirty:
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True
+        )
+        rows = [r for r in dirty.stdout.splitlines() if r.strip()]
+        if rows:
+            print(
+                "[FAIL] 工作区有未提交改动，无法证明这个 APK 就是 "
+                f"{args.tree} 构建的（versionCode 相同不代表内容相同）："
+            )
+            for row in rows[:5]:
+                print(f"       {row}")
+            print("       提交后再出包；确需带改动出包时加 --allow-dirty")
+            return 1
 
     if args.no_build:
         print(f"[PASS] {apk.name}: com.aigo / versionCode={code} / {name}（未比对内容）")
