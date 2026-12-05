@@ -72,6 +72,11 @@ class VirtualDisplayController @Inject constructor(
 
         /** 迁回主屏超时：一次 ATM 调用。 */
         const val MOVE_TIMEOUT_MS = 8_000L
+
+        /** `am` 子命令超时：`am stack list` 在本机约 1 秒。 */
+        const val AM_TIMEOUT_MS = 5_000L
+
+        private val DISPLAY_ID_REGEX = Regex("displayId=(-?\\d+)")
     }
 
     /** 虚拟屏状态快照。 */
@@ -456,6 +461,13 @@ class VirtualDisplayController @Inject constructor(
             throw VirtualDisplayUnavailableException("虚拟屏已关闭，请重新创建")
         }
 
+        // 优先由 App 进程用 root 执行 `am` 迁移。反射走 ActivityTaskManager 的 binder
+        // 调用在本机（HyperOS / Android 15）会卡住不返回；`am` 在验收时 1 秒内完成。
+        moveViaRootAm(current.displayId, packageName)?.let { taskId ->
+            FileLogger.d(TAG, "已迁回主屏 taskId=$taskId pkg=${packageName.orEmpty()}")
+            return@withContext
+        }
+
         val wait = MoveWait()
         pendingMove.set(wait)
         try {
@@ -477,6 +489,67 @@ class VirtualDisplayController @Inject constructor(
         if (!done) throw VirtualDisplayUnavailableException("迁移到主屏超时")
         wait.error.get()?.let { throw VirtualDisplayUnavailableException("迁移到主屏失败：$it") }
         FileLogger.d(TAG, "已迁回主屏 taskId=${wait.taskId.get()} pkg=${packageName.orEmpty()}")
+    }
+
+    /**
+     * 用 `am` 子命令找并迁移任务，成功返回 taskId。
+     *
+     * 失败一律返回 null，由调用方退回桥进程的旧实现。
+     */
+    private suspend fun moveViaRootAm(displayId: Int, packageName: String?): Int? {
+        val stackList = runCatching {
+            rootManager.execute(listOf("am", "stack", "list"), AM_TIMEOUT_MS)
+        }.getOrNull()?.takeIf { it.exitCode == 0 }?.output ?: return null
+
+        val taskId = findTaskId(stackList, displayId, packageName).takeIf { it > 0 } ?: return null
+
+        runCatching {
+            rootManager.execute(
+                listOf("am", "display", "move-stack", taskId.toString(), "0"),
+                AM_TIMEOUT_MS,
+            )
+        }.getOrNull()?.takeIf { it.exitCode == 0 } ?: return null
+
+        // 命令是异步生效的，轮询确认真的到了主屏，避免把「还在搬」当成功。
+        repeat(10) {
+            val confirmed = runCatching {
+                rootManager.execute(listOf("am", "stack", "list"), AM_TIMEOUT_MS)
+            }.getOrNull()?.output?.let { taskDisplayId(it, taskId) }
+            if (confirmed == 0) return taskId
+            Thread.sleep(100)
+        }
+        return null
+    }
+
+    /** 从 `am stack list` 的输出找任务：给了包名按包名，否则按显示器匹配。 */
+    private fun findTaskId(stackList: String, displayId: Int, packageName: String?): Int {
+        var currentId = -1
+        var byDisplay = -1
+        var byPackage = -1
+        for (raw in stackList.lineSequence()) {
+            val line = raw.trim()
+            if (line.startsWith("RootTask id=")) {
+                currentId = line.removePrefix("RootTask id=").substringBefore(' ').toIntOrNull() ?: -1
+                val display = DISPLAY_ID_REGEX.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                if (display == displayId) byDisplay = currentId
+            } else if (line.startsWith("taskId=") && currentId > 0 && !packageName.isNullOrEmpty()) {
+                val pkg = line.substringAfter(": ", "").substringBefore('/')
+                if (pkg == packageName) byPackage = currentId
+            }
+        }
+        return if (packageName.isNullOrEmpty()) byDisplay else byPackage
+    }
+
+    private fun taskDisplayId(stackList: String, taskId: Int): Int {
+        for (raw in stackList.lineSequence()) {
+            val line = raw.trim()
+            if (!line.startsWith("RootTask id=")) continue
+            val id = line.removePrefix("RootTask id=").substringBefore(' ').toIntOrNull() ?: continue
+            if (id != taskId) continue
+            return DISPLAY_ID_REGEX.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Int.MIN_VALUE
+        }
+        return Int.MIN_VALUE
     }
 
     /** 释放虚拟屏并置为 Inactive。重复调用安全。 */
