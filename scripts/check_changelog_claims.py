@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION_RE = re.compile(r"^##\s+(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\s*[—–-]\s*(\d{4}-\d{2}-\d{2})\s*$", re.M)
 ITEM_WITH_SYMBOL = re.compile(r"^-\s+\*\*(.+?)\*\*\s*[（(]([A-Za-z_][A-Za-z0-9_.,]*)[）)]\s*[：:]", re.M)
 ITEM_ANY = re.compile(r"^-\s+\*\*(.+?)\*\*\s*(?:[（(][A-Za-z_][A-Za-z0-9_.]*[）)]\s*)?[：:]", re.M)
-SELF_SECTIONS = {"新增", "改进", "优化", "修复"}
+SELF_SECTIONS = {"新增", "改进", "优化", "修复", "变更"}
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:

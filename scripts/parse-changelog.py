@@ -76,6 +76,11 @@ SECTION_KINDS = {
     "修复": "fixed",
     "问题修复": "fixed",
     "fixed": "fixed",
+    # 「变更」是行为/默认值/选项增删，对用户而言同属「改了什么」，
+    # 映射到 improved。不补这一条时它会沿用上一个已知小标题的类型，
+    # 导致这几条在 App 内被归到上一节（例如「优化」）下面。
+    "变更": "improved",
+    "changed": "improved",
     "上游同步": "synced",
     "同步上游": "synced",
     "synced": "synced",

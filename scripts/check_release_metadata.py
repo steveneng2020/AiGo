@@ -42,15 +42,20 @@ def entries(text: str):
     return out
 
 
-def validate_archive(items, archive_dir: Path):
+def validate_archive(items, archive_dir: Path, require: bool = False):
     if not archive_dir.is_dir():
-        return []
+        # require=False（默认不传目录）时只是未开启归档校验，返回空不算问题。
+        # require=True（显式传了目录）时目录不存在必须报错：否则改名/换机器后
+        # 这条检查会变成空集上的 PASS，看起来绿了实际什么都没查。
+        return [f"归档目录不存在：{archive_dir}"] if require else []
     dates = {tag.removeprefix("v"): day.strftime("%Y%m%d") for tag, day in items}
     errors = []
+    matched = 0
     for apk in sorted(archive_dir.glob("*.apk")):
         match = ARCHIVE.match(apk.name)
         if not match:
             continue
+        matched += 1
         version, asset_date = match.groups()
         expected = dates.get(version)
         if expected is None:
@@ -59,12 +64,19 @@ def validate_archive(items, archive_dir: Path):
             errors.append(
                 f"{apk.name} 日期为 {asset_date}，CHANGELOG 对应 {version} 发布日为 {expected}"
             )
+    if require and matched == 0:
+        # 目录在、但没有一个文件名能被 ARCHIVE 识别，说明正则与实际产物名已背离。
+        errors.append(
+            f"{archive_dir} 下有 APK 但无一个匹配归档命名规则，"
+            f"实际文件名与 ARCHIVE 正则已背离，校验形同虚设："
+            + ", ".join(p.name for p in sorted(archive_dir.glob("*.apk"))[:3])
+        )
     return errors
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("archive_dir", nargs="?", default=str(Path.home() / "workspace/build-output"))
+    parser.add_argument("archive_dir", nargs="?", default=None)
     parser.add_argument("--tree", help="validate the exact staged/CI tree")
     args = parser.parse_args()
     try:
@@ -90,8 +102,11 @@ def main() -> int:
         if day > today:
             errors.append(f"{tag} 发布日 {day} 晚于今天 {today}")
 
-    archive_dir = Path(args.archive_dir)
-    errors.extend(validate_archive(items, archive_dir))
+    if args.archive_dir is None:
+        # 未传目录：不开启归档校验，只查发布日期。
+        pass
+    else:
+        errors.extend(validate_archive(items, Path(args.archive_dir), require=True))
     if errors:
         print("[FAIL] 发布日期/归档名不一致：")
         for error in errors:
@@ -99,7 +114,7 @@ def main() -> int:
         print("发布日期以 CHANGELOG 对应版本标题为唯一事实源；修正源后重建并重新归档 APK。")
         return 1
 
-    print(f"[PASS] {len(items)} 个版本发布日期有效；归档 APK 日期与 CHANGELOG 一致")
+    print(f"[PASS] {len(items)} 个版本发布日期有效" + ("；归档 APK 日期与 CHANGELOG 一致" if args.archive_dir else "；未校验归档目录（未传参）"))
     return 0
 
 

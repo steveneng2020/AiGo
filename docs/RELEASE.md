@@ -25,7 +25,7 @@
 tag          v1.0.0-rc1
 versionName  1.0.0-rc1
 CHANGELOG    ## v1.0.0-rc1 — 2026-12-04
-资产名        AiGo-arm64-1.0.0-rc1-vc1391-20261204.apk
+资产名        AiGo-arm64-1.0.0-rc1-vc1403-20261204.apk
 Release 标题  AiGo v1.0.0-rc1 — 2026-12-04
 ```
 
