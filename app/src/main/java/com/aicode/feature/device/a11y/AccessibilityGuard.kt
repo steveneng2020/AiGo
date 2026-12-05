@@ -204,8 +204,11 @@ class AccessibilityGuard @Inject constructor(
             "无障碍设置发生变化（触发=$reason, 连接=$connected, 在列表=$inList, 开关=$switchOn）",
         )
 
-        if (connected) {
-            // 服务仍连着，这次变化与我们无关（可能是别的无障碍服务被改）。
+        // 只看 connected 会漏掉「条目被删但服务还没断开」的窗口：系统随后解绑时
+        // 不会再有一次设置变化事件，修复就永远不触发（2026-12-06 真机验收复现）。
+        // 条目还在、开关还开、服务也连着，才真的是别的无障碍服务被改。
+        if (connected && inList && switchOn) {
+            // 自身状态完全正常，这次变化与我们无关。
             // 不重置失败计数——只有「修复成功」才算赢。
             return
         }
