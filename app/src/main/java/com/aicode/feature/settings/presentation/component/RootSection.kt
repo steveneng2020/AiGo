@@ -47,6 +47,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import com.aicode.core.ui.AppTextField
 import compose.icons.feathericons.Play
+import compose.icons.feathericons.ExternalLink
 
 /** Root 探测状态，供界面展示。 */
 sealed interface RootProbeUi {
@@ -113,6 +114,7 @@ internal fun RootSection(viewModel: RootViewModel = hiltViewModel()) {
         onCaptureDisplay = viewModel::captureDisplay,
         onReleaseDisplay = viewModel::releaseDisplay,
         onLaunchDisplay = viewModel::launchOnDisplay,
+        onPresentToMain = viewModel::presentToMain,
     )
 }
 
@@ -134,6 +136,7 @@ internal fun RootSectionContent(
     onCaptureDisplay: () -> Unit,
     onReleaseDisplay: () -> Unit,
     onLaunchDisplay: (String) -> Unit,
+    onPresentToMain: () -> Unit,
 ) {
     // 关掉总开关时提示用户：真正生效要重开会话。工具表在会话启动时构建。
     var showRestartHint by remember { mutableStateOf(false) }
@@ -218,6 +221,7 @@ internal fun RootSectionContent(
             onCapture = onCaptureDisplay,
             onRelease = onReleaseDisplay,
             onLaunch = onLaunchDisplay,
+            onPresentToMain = onPresentToMain,
         )
 
         RootWarningCard()
@@ -309,6 +313,7 @@ private fun VirtualDisplayGroup(
     onCapture: () -> Unit,
     onRelease: () -> Unit,
     onLaunch: (String) -> Unit,
+    onPresentToMain: () -> Unit,
 ) {
     val active = state as? VirtualDisplayController.Snapshot.Active
     var launchDialog by remember { mutableStateOf(false) }
@@ -371,6 +376,14 @@ private fun VirtualDisplayGroup(
             )
             SettingsDivider()
             SettingsRow(
+                icon = FeatherIcons.ExternalLink,
+                title = stringResource(R.string.settings_root_vd_present),
+                subtitle = stringResource(R.string.settings_root_vd_present_summary),
+                enabled = !busy,
+                onClick = onPresentToMain
+            )
+            SettingsDivider()
+            SettingsRow(
                 icon = FeatherIcons.Camera,
                 title = stringResource(R.string.settings_root_vd_capture),
                 subtitle = stringResource(R.string.settings_root_vd_capture_summary),
@@ -378,6 +391,16 @@ private fun VirtualDisplayGroup(
                 onClick = onCapture
             )
         }
+    }
+
+    if (active != null && !active.imeIsolated) {
+        // 屏能用，但软键盘会串到主屏——属于「后台性」的缺陷，用户该知道
+        Text(
+            text = stringResource(R.string.settings_root_vd_no_ime_isolation),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.semanticColors.subtleText,
+            modifier = Modifier.padding(horizontal = Spacing.sm)
+        )
     }
 
     if (error != null) {

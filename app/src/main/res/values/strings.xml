@@ -2718,6 +2718,9 @@
     <string name="settings_root_vd_launch_body">输入应用包名，例如 com.android.settings。部分应用不允许在副屏运行，会启动失败。</string>
     <string name="settings_root_vd_launch_label">包名</string>
     <string name="settings_root_vd_launch_confirm">启动</string>
+    <string name="settings_root_vd_present">显示到主屏</string>
+    <string name="settings_root_vd_present_summary">把这个屏上的应用搬到主屏，交给你接手</string>
+    <string name="settings_root_vd_no_ime_isolation">当前系统不许隔离软键盘：在这个屏上输入时，键盘会出现在主屏</string>
     <string name="settings_root_vd_capture">截图自测</string>
     <string name="settings_root_vd_capture_summary">截取当前虚拟屏画面，确认链路是否通</string>
     <string name="settings_root_warning_title">风险提示</string>

@@ -69,6 +69,9 @@ class VirtualDisplayController @Inject constructor(
 
         /** 启动应用超时：resolve-activity + am start 两次调用，各给 10 秒。 */
         const val LAUNCH_TIMEOUT_MS = 10_000L
+
+        /** 迁回主屏超时：一次 ATM 调用。 */
+        const val MOVE_TIMEOUT_MS = 8_000L
     }
 
     /** 虚拟屏状态快照。 */
@@ -85,6 +88,13 @@ class VirtualDisplayController @Inject constructor(
             val width: Int,
             val height: Int,
             val densityDpi: Int,
+            /**
+             * IME 隔离是否已生效。
+             *
+             * false 表示屏能用，但在上面弹软键盘会回退到主屏。
+             * 不是致命错误，但用户该知道——所以带到状态里而不是只写日志。
+             */
+            val imeIsolated: Boolean = true,
         ) : Snapshot
 
         /** 创建失败。 */
@@ -122,6 +132,17 @@ class VirtualDisplayController @Inject constructor(
     )
 
     private val pendingCapture = java.util.concurrent.atomic.AtomicReference<CaptureWait?>(null)
+
+    /** 当前在等的迁屏回执。 */
+    private class MoveWait(
+        val latch: CountDownLatch = CountDownLatch(1),
+        val taskId: java.util.concurrent.atomic.AtomicReference<Int?> =
+            java.util.concurrent.atomic.AtomicReference(null),
+        val error: java.util.concurrent.atomic.AtomicReference<String?> =
+            java.util.concurrent.atomic.AtomicReference(null),
+    )
+
+    private val pendingMove = java.util.concurrent.atomic.AtomicReference<MoveWait?>(null)
 
     private class Session(
         val process: Process,
@@ -176,7 +197,8 @@ class VirtualDisplayController @Inject constructor(
                 existing.densityDpi == densityDpi
             ) {
                 return@withContext Snapshot.Active(
-                    existing.displayId, existing.width, existing.height, existing.densityDpi
+                    existing.displayId, existing.width, existing.height, existing.densityDpi,
+                    (_snapshot.value as? Snapshot.Active)?.imeIsolated ?: true,
                 )
             }
             close()
@@ -228,6 +250,7 @@ class VirtualDisplayController @Inject constructor(
         val disconnected = AtomicBoolean(false)
         // 用 AtomicReference 而不是 @Volatile 局部变量：Kotlin 不允许注解局部变量。
         val resolvedId = java.util.concurrent.atomic.AtomicReference<Int?>(null)
+        val imeIsolationMissing = AtomicBoolean(false)
         val failureCode = java.util.concurrent.atomic.AtomicReference<String?>(null)
         val failureReason = java.util.concurrent.atomic.AtomicReference<String?>(null)
 
@@ -238,10 +261,10 @@ class VirtualDisplayController @Inject constructor(
                     val line = r.readLine() ?: break
                     when {
                         line.startsWith(VirtualDisplayBridge.READY_PREFIX) -> {
-                            resolvedId.set(
-                                line.removePrefix(VirtualDisplayBridge.READY_PREFIX)
-                                    .trim().toIntOrNull()
-                            )
+                            val body = line.removePrefix(VirtualDisplayBridge.READY_PREFIX).trim()
+                            // 可能是 "4" 或 "4:NO_IME_ISOLATION"
+                            resolvedId.set(body.substringBefore(':').toIntOrNull())
+                            imeIsolationMissing.set(body.contains(VirtualDisplayBridge.NO_IME_ISOLATION))
                             readyLatch.countDown()
                         }
 
@@ -264,6 +287,18 @@ class VirtualDisplayController @Inject constructor(
                             }
                         }
 
+                        line.startsWith(VirtualDisplayBridge.MOVE_PREFIX) -> {
+                            val body = line.removePrefix(VirtualDisplayBridge.MOVE_PREFIX).trim()
+                            pendingMove.get()?.let { wait ->
+                                if (body.startsWith("OK:")) {
+                                    wait.taskId.set(body.removePrefix("OK:").toIntOrNull())
+                                } else {
+                                    wait.error.set(body.removePrefix("ERR:").ifBlank { "迁移失败" })
+                                }
+                                wait.latch.countDown()
+                            }
+                        }
+
                         else -> FileLogger.v(TAG, "vd: $line")
                     }
                 }
@@ -274,6 +309,7 @@ class VirtualDisplayController @Inject constructor(
                 readyLatch.countDown()
                 // 子进程没了就不能再等截图回执，否则调用方要白等到超时
                 pendingCapture.getAndSet(null)?.latch?.countDown()
+                pendingMove.getAndSet(null)?.latch?.countDown()
             }
         }.apply { isDaemon = true; start() }
 
@@ -306,10 +342,10 @@ class VirtualDisplayController @Inject constructor(
 
         val newSession = Session(process, writer, displayId, width, height, densityDpi, watcher)
         session = newSession
-        _snapshot.value = Snapshot.Active(displayId, width, height, densityDpi)
+        _snapshot.value = Snapshot.Active(displayId, width, height, densityDpi, !imeIsolationMissing.get())
         FileLogger.d(TAG, "虚拟屏已创建 displayId=$displayId ${width}x$height@$densityDpi")
 
-        Snapshot.Active(displayId, width, height, densityDpi)
+        Snapshot.Active(displayId, width, height, densityDpi, !imeIsolationMissing.get())
     }
 
     /** 当前 displayId；未就绪时 null。 */
@@ -400,6 +436,47 @@ class VirtualDisplayController @Inject constructor(
             if (!done) throw VirtualDisplayUnavailableException("截图超时")
             wait.error.get()?.let { throw VirtualDisplayUnavailableException("截图失败：$it") }
         }
+    }
+
+
+    /**
+     * 把虚拟屏上的任务迁回物理主屏。
+     *
+     * 「临门一脚」：AI 在后台跑流程撞到收银台、验证码、FLAG_SECURE 窗口时，
+     * 把任务连同状态原样搬到主屏交还给用户，而不是让用户自己找、或重开一遍。
+     *
+     * [packageName] 为空时按 displayId 匹配整个虚拟屏上的任务。
+     *
+     * @throws VirtualDisplayUnavailableException 未建屏、找不到任务或迁移失败
+     */
+    suspend fun moveToMainDisplay(packageName: String? = null) = withContext(Dispatchers.IO) {
+        val current = session
+            ?: throw VirtualDisplayUnavailableException("虚拟屏未就绪，请先创建")
+        if (current.closed.get()) {
+            throw VirtualDisplayUnavailableException("虚拟屏已关闭，请重新创建")
+        }
+
+        val wait = MoveWait()
+        pendingMove.set(wait)
+        try {
+            current.writer.write("move_to_main ${packageName.orEmpty()}\n")
+            current.writer.flush()
+        } catch (e: Exception) {
+            pendingMove.set(null)
+            throw VirtualDisplayUnavailableException("向虚拟屏进程发送迁移请求失败：${e.message}")
+        }
+
+        val done = try {
+            wait.latch.await(MOVE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        } finally {
+            pendingMove.set(null)
+        }
+        if (!done) throw VirtualDisplayUnavailableException("迁移到主屏超时")
+        wait.error.get()?.let { throw VirtualDisplayUnavailableException("迁移到主屏失败：$it") }
+        FileLogger.d(TAG, "已迁回主屏 taskId=${wait.taskId.get()} pkg=${packageName.orEmpty()}")
     }
 
     /** 释放虚拟屏并置为 Inactive。重复调用安全。 */

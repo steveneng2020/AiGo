@@ -55,6 +55,10 @@ object VirtualDisplayBridge {
     const val READY_PREFIX = "AIGO_VD_READY:"
     const val RESULT_PREFIX = "AIGO_VD_RESULT:"
     const val CAPTURE_PREFIX = "AIGO_VD_CAPTURE:"
+    const val MOVE_PREFIX = "AIGO_VD_MOVE:"
+
+    /** READY 行上附带此标记时表示 IME 隔离没设上。 */
+    const val NO_IME_ISOLATION = "NO_IME_ISOLATION"
 
     /** 取帧重试次数与间隔。刚建屏、刚操作完时合成器还没产出新帧，直接取会拿到 null。 */
     private const val CAPTURE_RETRY = 12
@@ -129,8 +133,16 @@ object VirtualDisplayBridge {
 
         retainedDisplay = display
 
-        // 成功：告诉父进程 displayId
-        println("$READY_PREFIX$displayId")
+        // IME 策略必须在建屏后立刻设：不设的话虚拟屏里的应用弹软键盘会回退到主屏，
+        // 把用户正在用的应用顶起来——那就不是后台屏了。
+        //
+        // 失败不释屏：没 IME 隔离只是体验缺陷，屏本身还能用，
+        // 为这个把屏拆了反而更糟。失败标记随 READY 行回给父进程。
+        val imeOk = applyImePolicyHide(displayId)
+
+        println(
+            if (imeOk) "$READY_PREFIX$displayId" else "$READY_PREFIX$displayId:$NO_IME_ISOLATION"
+        )
         System.out.flush()
 
         // 持续等命令或 stdin 断开。stdin 断开意味着 App 进程没了，
@@ -143,6 +155,10 @@ object VirtualDisplayBridge {
                     line.startsWith(CAPTURE_COMMAND) -> {
                         val path = line.removePrefix(CAPTURE_COMMAND).trim()
                         capture(imageReader, width, height, path)
+                    }
+                    line.startsWith(MOVE_COMMAND) -> {
+                        val target = line.removePrefix(MOVE_COMMAND).trim()
+                        moveToMainDisplay(displayId, target.ifBlank { null })
                     }
                 }
             }
@@ -209,6 +225,140 @@ object VirtualDisplayBridge {
         System.out.flush()
     }
 
+
+    /**
+     * 把虚拟屏的 IME 策略设为 HIDE。
+     *
+     * 不设的话，虚拟屏里的应用要弹软键盘时会回退到主屏，把用户正在用的应用顶起来。
+     * 这是「后台屏」能不能成立的关键一步，不是可选优化。
+     *
+     * `DisplayContent` 与 `mDisplayImePolicyCache` 在刚建屏时存在短暂异步就绪窗口，
+     * 直接读会拿到旧值，所以要短重试。写入 void、读回 int，以读回值为准而不是以没抛异常为准。
+     *
+     * @return true 表示读回值确已为 HIDE
+     */
+    private fun applyImePolicyHide(displayId: Int): Boolean {
+        val wms = resolveWindowManagerService() ?: return false
+        val setPolicy = wms.javaClass.methods.firstOrNull {
+            it.name == "setDisplayImePolicy" && it.parameterCount == 2
+        } ?: return false
+        val getPolicy = wms.javaClass.methods.firstOrNull {
+            it.name == "getDisplayImePolicy" && it.parameterCount == 1
+        } ?: return false
+
+        for (delayMs in longArrayOf(0L, 15L, 30L, 50L)) {
+            if (delayMs > 0) Thread.sleep(delayMs)
+            runCatching {
+                setPolicy.invoke(wms, displayId, VirtualDisplaySupport.DISPLAY_IME_POLICY_HIDE)
+            }
+            val actual = runCatching { getPolicy.invoke(wms, displayId) as? Int }.getOrNull()
+            if (actual == VirtualDisplaySupport.DISPLAY_IME_POLICY_HIDE) return true
+        }
+        return false
+    }
+
+    /**
+     * 取 WindowManagerService。
+     *
+     * 优先直接拿 `IWindowManager` 的 Binder 代理：本进程没经过 Zygote 的 bindApplication，
+     * 新版本上 `WindowManagerGlobal.getWindowManagerService()` 可能因为
+     * ApplicationSharedMemory 未初始化直接抛 IllegalStateException。
+     */
+    private fun resolveWindowManagerService(): Any? {
+        val direct = runCatching {
+            val sm = Class.forName("android.os.ServiceManager")
+            val binder = sm.getMethod("getService", String::class.java)
+                .invoke(null, Context.WINDOW_SERVICE) as? android.os.IBinder ?: return@runCatching null
+            Class.forName("android.view.IWindowManager\$Stub")
+                .getMethod("asInterface", android.os.IBinder::class.java)
+                .invoke(null, binder)
+        }.getOrNull()
+        if (direct != null) return direct
+
+        runCatching {
+            val cls = Class.forName("com.android.internal.os.ApplicationSharedMemory")
+            val initialized = runCatching {
+                cls.getMethod("getInstance").invoke(null) != null
+            }.getOrDefault(false)
+            if (!initialized) {
+                val inst = cls.getMethod("create").invoke(null)
+                cls.getMethod("setInstance", cls).invoke(null, inst)
+            }
+        }
+        return runCatching {
+            Class.forName("android.view.WindowManagerGlobal")
+                .getMethod("getWindowManagerService").invoke(null)
+        }.getOrNull()
+    }
+
+    /**
+     * 把虚拟屏上的任务迁回物理主屏（`DEFAULT_DISPLAY`）。
+     *
+     * 用途是「临门一脚」：AI 在后台跑流程，撞到收银台、验证码、FLAG_SECURE 窗口
+     * 这类必须人看的界面时，把任务连同状态原样搬到主屏交还给用户，而不是重开一个。
+     *
+     * [packageName] 为空时按 displayId 匹配该屏上的任务。
+     */
+    private fun moveToMainDisplay(displayId: Int, packageName: String?) {
+        try {
+            val atmClass = Class.forName("android.app.ActivityTaskManager")
+            val service = atmClass.getMethod("getService").invoke(null)
+                ?: return failMove("ATM_UNAVAILABLE")
+            val serviceClass = service.javaClass
+
+            val getTasks = serviceClass.methods.firstOrNull {
+                it.name == "getTasks" && it.parameterCount >= 1
+            } ?: return failMove("GET_TASKS_METHOD_MISSING")
+            val rawTasks = runCatching {
+                when (getTasks.parameterCount) {
+                    1 -> getTasks.invoke(service, 50)
+                    3 -> getTasks.invoke(service, 50, false, false)
+                    4 -> getTasks.invoke(service, 50, false, false, Display.INVALID_DISPLAY)
+                    else -> null
+                } as? List<*>
+            }.getOrNull().orEmpty()
+
+            var matchedTaskId = -1
+            for (item in rawTasks) {
+                val taskInfo = item as? android.app.TaskInfo ?: continue
+                val taskDisplayId = runCatching {
+                    android.app.TaskInfo::class.java.getField("displayId").getInt(taskInfo)
+                }.getOrDefault(Display.INVALID_DISPLAY)
+                val topPkg = taskInfo.topActivity?.packageName
+                    ?: taskInfo.baseActivity?.packageName
+                    ?: taskInfo.baseIntent.component?.packageName
+                    ?: taskInfo.baseIntent.`package`
+                val displayMatches = taskDisplayId == displayId
+                val pkgMatches = !packageName.isNullOrEmpty() && topPkg == packageName
+                if (displayMatches || pkgMatches) {
+                    matchedTaskId = taskInfo.taskId
+                    if (displayMatches && pkgMatches) break
+                }
+            }
+            if (matchedTaskId <= 0) return failMove("TASK_NOT_FOUND")
+
+            val moveMethod = serviceClass.methods.firstOrNull {
+                it.name == "moveRootTaskToDisplay" && it.parameterCount == 2
+            } ?: return failMove("MOVE_METHOD_MISSING")
+            moveMethod.invoke(service, matchedTaskId, Display.DEFAULT_DISPLAY)
+            // 没给焦点的话任务搬过去了但用户还得自己点一下，等于没交还
+            runCatching {
+                serviceClass.methods.firstOrNull {
+                    it.name == "setFocusedRootTask" && it.parameterCount == 1
+                }?.invoke(service, matchedTaskId)
+            }
+            println("${MOVE_PREFIX}OK:$matchedTaskId")
+        } catch (t: Throwable) {
+            val cause = (t as? java.lang.reflect.InvocationTargetException)?.cause ?: t
+            failMove("${cause.javaClass.simpleName}: ${cause.message}")
+        }
+        System.out.flush()
+    }
+
+    private fun failMove(reason: String) {
+        println("$MOVE_PREFIX" + "ERR:" + reason)
+    }
+
     private fun failCapture(reason: String) {
         println("$CAPTURE_PREFIX" + "ERR:" + reason)
         System.out.flush()
@@ -262,6 +412,7 @@ object VirtualDisplayBridge {
     }.getOrNull()
 
     private const val CAPTURE_COMMAND = "capture "
+    private const val MOVE_COMMAND = "move_to_main "
 
     private fun fail(code: String, reason: String): Nothing {
         println(

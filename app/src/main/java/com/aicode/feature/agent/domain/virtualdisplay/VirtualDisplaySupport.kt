@@ -76,6 +76,10 @@ object VirtualDisplaySupport {
     /** WindowManager IME 显示策略：禁止虚拟屏在主屏回退弹出或抢占软键盘。 */
     const val DISPLAY_IME_POLICY_HIDE = 2
 
+    /** IME 策略的其他取值，用于日志与校验时对照。 */
+    const val DISPLAY_IME_POLICY_LOCAL = 0
+    const val DISPLAY_IME_POLICY_FALLBACK_DISPLAY = 1
+
     /** 校验系统实际给出的屏是否具备隔离能力。 */
     fun hasRequiredDisplayFlags(flags: Int): Boolean {
         val required = DISPLAY_FLAG_TRUSTED or DISPLAY_FLAG_OWN_FOCUS or

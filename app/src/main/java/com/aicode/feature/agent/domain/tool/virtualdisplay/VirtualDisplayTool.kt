@@ -60,6 +60,7 @@ class VirtualDisplayTool @Inject constructor(
         const val ACTION_PRESS_KEY = "press_key"
         const val ACTION_CAPTURE = "capture"
         const val ACTION_LAUNCH = "launch"
+        const val ACTION_PRESENT = "present_to_user"
         const val ACTION_RELEASE = "release"
         const val ACTION_STATUS = "status"
 
@@ -76,7 +77,9 @@ class VirtualDisplayTool @Inject constructor(
             "适合「静默打开某个应用做一件事」的场景。需要设备已 root 且已开启 Root 权限。" +
             "动作：create 创建（可选 word 尺寸）、tap 点击、swipe 滑动、" +
             "input_text 输入文字、press_key 发送按键、launch 在虚拟屏上启动应用、" +
-            "capture 截图、release 释放。建屏后必须先 launch 一个应用，否则屏上是空的。";
+            "capture 截图、present_to_user 把任务迁回主屏交给用户、release 释放。" +
+            "建屏后必须先 launch 一个应用，否则屏上是空的。" +
+            "遇到收银台、验证码、需要用户本人确认的界面时，用 present_to_user 把任务连同状态搬到主屏，不要自己硬猜。";
 
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.EXECUTE_COMMANDS)
@@ -89,7 +92,8 @@ class VirtualDisplayTool @Inject constructor(
             required = true,
             enum = listOf(
                 ACTION_CREATE, ACTION_TAP, ACTION_SWIPE, ACTION_INPUT_TEXT,
-                ACTION_PRESS_KEY, ACTION_LAUNCH, ACTION_CAPTURE, ACTION_RELEASE, ACTION_STATUS,
+                ACTION_PRESS_KEY, ACTION_LAUNCH, ACTION_CAPTURE, ACTION_PRESENT,
+                ACTION_RELEASE, ACTION_STATUS,
             ),
         ),
         "x" to ToolParameter(
@@ -199,6 +203,7 @@ class VirtualDisplayTool @Inject constructor(
                 ACTION_INPUT_TEXT -> inputText(args)
                 ACTION_PRESS_KEY -> pressKey(args)
                 ACTION_LAUNCH -> launch(args)
+                ACTION_PRESENT -> presentToUser(args)
                 ACTION_CAPTURE -> capture()
                 ACTION_RELEASE -> release()
                 ACTION_STATUS -> status()
@@ -294,6 +299,23 @@ class VirtualDisplayTool @Inject constructor(
         val component = controller.launchOnDisplay(pkg)
         return ToolResult.Success(
             JsonPrimitive("已在虚拟屏启动 $component。可用 capture 看画面，用 tap 等操作。")
+        )
+    }
+
+    /**
+     * 把虚拟屏上的任务迁回主屏交还给用户。
+     *
+     * 遇到收银台、验证码、FLAG_SECURE 窗口这类必须人看的界面时用，
+     * 而不是在后台硬试——试不成只会浪费轮次，用户还得自己找回来。
+     */
+    private suspend fun presentToUser(args: Map<String, JsonElement>): ToolResult {
+        val pkg = args["package_name"]?.jsonPrimitive?.contentOrNull?.trim()?.ifBlank { null }
+        controller.moveToMainDisplay(pkg)
+        return ToolResult.Success(
+            JsonPrimitive(
+                if (pkg != null) "$pkg 已迁到主屏，接下来由用户接手。"
+                else "虚拟屏上的任务已迁到主屏，接下来由用户接手。"
+            )
         )
     }
 

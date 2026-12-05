@@ -2721,6 +2721,9 @@
     <string name="settings_root_vd_launch_body">Enter the package name, e.g. com.android.settings. Some apps refuse to run on a secondary display and will fail to start.</string>
     <string name="settings_root_vd_launch_label">Package name</string>
     <string name="settings_root_vd_launch_confirm">Launch</string>
+    <string name="settings_root_vd_present">Show on main screen</string>
+    <string name="settings_root_vd_present_summary">Moves the app on this display to the main screen for you to take over</string>
+    <string name="settings_root_vd_no_ime_isolation">This system refused keyboard isolation: typing on this display will raise the keyboard on the main screen</string>
     <string name="settings_root_vd_capture">Capture test</string>
     <string name="settings_root_vd_capture_summary">Grabs the current virtual screen to confirm the chain works</string>
     <string name="settings_root_warning_title">Risk notice</string>

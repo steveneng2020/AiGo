@@ -165,4 +165,18 @@ class RootViewModel @Inject constructor(
             _displayBusy.value = false
         }
     }
+
+    /** 把虚拟屏上的任务迁回主屏交给用户。遇到验证码、收银台时用。 */
+    fun presentToMain() {
+        viewModelScope.launch {
+            _displayBusy.value = true
+            _displayError.value = null
+            runCatching { virtualDisplay.moveToMainDisplay() }
+                .onFailure {
+                    FileLogger.w(TAG, "迁回主屏失败：${it.message}")
+                    _displayError.value = it.message ?: "迁回主屏失败"
+                }
+            _displayBusy.value = false
+        }
+    }
 }
