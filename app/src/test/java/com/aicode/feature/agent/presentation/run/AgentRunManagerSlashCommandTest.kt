@@ -636,7 +636,7 @@ class AgentRunManagerSlashCommandTest {
      * 好让队列面板展示「正在停止」而不是普通排队；旧 run 一结束就立刻被消费。
      */
     @Test
-    fun stopThenEnqueue_runsAfterPreviousTurnExitsWithoutConcurrentRun() {
+    fun stopThenSend_runsAfterPreviousTurnExitsWithoutConcurrentRun() {
         val firstGate = CompletableDeferred<Unit>()
         val running = AtomicInteger(0)
         val maxRunning = AtomicInteger(0)
