@@ -1159,6 +1159,7 @@ fun AppNavigation(
                                     settingsViewModel = settingsViewModel,
                                     workspaceViewModel = workspaceViewModel,
                                     onOpenDrawer = { scope.launch { drawerState.open() } },
+                                    onOpenFile = { path -> openFile(path, 0, true) },
                                     showMenuButton = !permanentDrawer,
                                     onNavigateToTerminal = { openWorkbench(WorkbenchPaneKind.TERMINAL) },
                                     onNavigateToGit = { openWorkbench(WorkbenchPaneKind.GIT) },
@@ -1442,6 +1443,26 @@ fun AppNavigation(
                 onOpenAllTools = {
                     scope.launch { rightDrawerState.close() }
                     navController.navigate("plugin_all_tools")
+                },
+                onOpenGit = {
+                    scope.launch { rightDrawerState.close() }
+                    openWorkbench(WorkbenchPaneKind.GIT)
+                },
+                // 抽屉里的「立即交接」：有当前会话才给入口。
+                // 交接完会切到新会话，抽屉关掉让用户直接看到新对话。
+                onHandoff = agentViewModel.currentSessionId.value?.let { sid ->
+                    {
+                        scope.launch { rightDrawerState.close() }
+                        agentViewModel.performHandoff(sid) { ok, detail ->
+                            if (!ok) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.handoff_failed, detail.orEmpty()),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
                 }
             )
         }

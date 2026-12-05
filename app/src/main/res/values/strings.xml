@@ -468,6 +468,10 @@
     <string name="common_close">关闭</string>
     <string name="common_clear">清除</string>
     <string name="common_more">更多</string>
+    <string name="workbench_open_git">打开 Git</string>
+    <string name="workbench_open_git_summary">提交、分支、历史与远程同步</string>
+    <string name="workbench_handoff">立即交接</string>
+    <string name="workbench_handoff_summary">写交接文档并新开对话</string>
     <string name="workbench_split_handle">拖动调整分栏宽度</string>
     <string name="common_other">其他</string>
     <string name="common_switch">切换</string>
@@ -2768,6 +2772,9 @@
     <string name="handoff_summary_model_unset">未设置，将使用本地兜底摘要</string>
     <string name="handoff_no_models">暂无可用模型，请先在「提供商」里配置</string>
     <string name="handoff_mechanism_hint">交接文档写到项目目录 handoff/ 下，只记路径与结论；新会话的首条消息会带上文档与最近 3 轮原文。system prompt 与工具定义不变，不会破坏前缀缓存。</string>
+    <string name="handoff_notice">已自动交接至新会话 · %1$s</string>
+    <string name="handoff_notice_no_path">已自动交接至新会话</string>
+    <string name="handoff_notice_open">查看</string>
     <string name="handoff_trigger_title">该交接了</string>
     <string name="handoff_trigger_message">本会话已累计输入 %1$s tokens，超过阈值 %2$s。生成交接文档并切到新会话继续？</string>
     <string name="handoff_trigger_go">生成并交接</string>

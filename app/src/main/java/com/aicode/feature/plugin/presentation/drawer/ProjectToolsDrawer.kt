@@ -54,6 +54,10 @@ import compose.icons.feathericons.Smartphone
 import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.Tool
 import compose.icons.feathericons.Trash2
+import com.aicode.feature.settings.presentation.component.SettingsRow
+import com.aicode.feature.settings.presentation.component.SettingsDivider
+import compose.icons.feathericons.GitBranch
+import compose.icons.feathericons.RefreshCw
 
 /**
  * 界面 ①：右侧抽屉（当前项目已启用的工具列表与快捷操作）。
@@ -67,6 +71,8 @@ fun ProjectToolsDrawer(
     listState: LazyListState = rememberLazyListState(),
     onOpenToolDetail: (PluginWorkspaceTool, ProjectToolItem?) -> Unit,
     onOpenAllTools: () -> Unit,
+    onOpenGit: () -> Unit = {},
+    onHandoff: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -83,6 +89,15 @@ fun ProjectToolsDrawer(
             ProjectHeaderCard(
                 workspacePath = workspacePath,
                 onOpenSettings = onOpenAllTools
+            )
+
+            Spacer(modifier = Modifier.height(Spacing.sm))
+
+            // 快捷动作：Git 与交接都是「离开当前页去做一件整块的事」，
+            // 放抽屉顶部比塞进顶栏的溢出菜单更容易找。
+            WorkbenchQuickActions(
+                onOpenGit = onOpenGit,
+                onHandoff = onHandoff
             )
 
             Spacer(modifier = Modifier.height(Spacing.sm))
@@ -109,6 +124,46 @@ fun ProjectToolsDrawer(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+
+/**
+ * 工作台顶部的快捷动作。
+ *
+ * 「立即交接」只在有当前会话时出现：没有会话就没有可交接的内容，
+ * 摆一个点了没反应的入口比不摆更糟。
+ */
+@Composable
+private fun WorkbenchQuickActions(
+    onOpenGit: () -> Unit,
+    onHandoff: (() -> Unit)?
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.md),
+        shape = RoundedCornerShape(Radius.mdLarge),
+        color = MaterialTheme.semanticColors.cardSurface,
+        tonalElevation = 1.dp
+    ) {
+        Column {
+            SettingsRow(
+                icon = FeatherIcons.GitBranch,
+                title = stringResource(R.string.workbench_open_git),
+                subtitle = stringResource(R.string.workbench_open_git_summary),
+                onClick = onOpenGit
+            )
+            if (onHandoff != null) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = FeatherIcons.RefreshCw,
+                    title = stringResource(R.string.workbench_handoff),
+                    subtitle = stringResource(R.string.workbench_handoff_summary),
+                    onClick = onHandoff
+                )
             }
         }
     }

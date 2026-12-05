@@ -98,6 +98,7 @@ internal fun HandoffSettingsSection(
                 Text(
                     text = stringResource(R.string.handoff_threshold),
                     style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (state.enabled) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )

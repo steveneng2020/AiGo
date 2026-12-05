@@ -4,11 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -33,7 +35,6 @@ import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AppTextField
 import com.aicode.feature.settings.presentation.component.SettingsGroup
-import com.aicode.feature.settings.presentation.component.SettingsRow
 import com.aicode.feature.agent.domain.memory.Standard
 import com.aicode.feature.standards.presentation.StandardsViewModel
 import compose.icons.FeatherIcons
@@ -44,7 +45,12 @@ import compose.icons.feathericons.Trash2
 /**
  * 「AI 规范手册」设置页。
  *
- * 版式对齐截图：顶部说明 → 新建手册 → 条目列表（摘要一行）→ 点击编辑（名称/摘要/正文）。
+ * 版式：顶部说明 → 「+ 新建手册」→ 条目列表（标题加粗 + 摘要一行）→ 点击编辑。
+ *
+ * 列表行不复用 [com.aicode.feature.settings.presentation.component.SettingsRow]：
+ * 那个组件会带右箭头（表示「进入下一页」），但这里的行是「进弹窗编辑」，
+ * 加箭头会让人以为还有一层页面。同理也不加分割线——规范条目正文可能多行，
+ * 密集的分割线会让整片列表显得碎。
  *
  * 页面顶部必须写清「全文发送给 AI」，否则用户会以为这是一份给自己看的笔记，
  * 往里塞大段文档，结果每轮都在烧 token。
@@ -71,11 +77,26 @@ internal fun StandardsSection(viewModel: StandardsViewModel = hiltViewModel()) {
             modifier = Modifier.padding(horizontal = Spacing.sm)
         )
 
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.Plus,
-                title = stringResource(R.string.standards_new),
-                onClick = viewModel::startCreate
+        // 群聊版这里是蓝色文字行，不套卡片：它是一个动作，不是一条数据。
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = viewModel::startCreate)
+                .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = FeatherIcons.Plus,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(Spacing.xs))
+            Text(
+                text = stringResource(R.string.standards_new),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
@@ -99,29 +120,11 @@ internal fun StandardsSection(viewModel: StandardsViewModel = hiltViewModel()) {
                     )
                 }
             } else {
-                items.forEachIndexed { index, item ->
-                    if (index > 0) {
-                        // 列表项之间用留白分隔而不是分割线：规范条目正文可能多行，
-                        // 分割线会让密集的行显得更碎。
-                        androidx.compose.material3.HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-                    }
-                    SettingsRow(
-                        icon = FeatherIcons.FileText,
-                        title = item.name,
-                        subtitle = item.summary.takeIf { it.isNotBlank() },
+                items.forEach { item ->
+                    StandardRow(
+                        item = item,
                         onClick = { viewModel.startEdit(item) },
-                        trailing = {
-                            Icon(
-                                imageVector = FeatherIcons.Trash2,
-                                contentDescription = stringResource(R.string.standards_delete),
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clickable { pendingDelete = item }
-                            )
-                        }
+                        onDelete = { pendingDelete = item }
                     )
                 }
             }
@@ -163,6 +166,59 @@ internal fun StandardsSection(viewModel: StandardsViewModel = hiltViewModel()) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
+        )
+    }
+}
+
+/**
+ * 单个规范条目行。
+ *
+ * 标题 SemiBold + 摘要 bodySmall：摘要只是索引提示，正文在弹窗里看，
+ * 用 bodyMedium 会让每行都显得很重，一屏放不下几条。
+ */
+@Composable
+private fun StandardRow(
+    item: Standard,
+    onClick: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.lg, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = FeatherIcons.FileText,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(Spacing.md))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (item.summary.isNotBlank()) {
+                Text(
+                    text = item.summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        // 删除按钮独立于整行点击：点行是编辑，点图标才是删。
+        Icon(
+            imageVector = FeatherIcons.Trash2,
+            contentDescription = stringResource(R.string.standards_delete),
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier
+                .size(18.dp)
+                .clickable(onClick = onDelete)
         )
     }
 }
@@ -214,10 +270,10 @@ private fun StandardsEditorDialog(
                     placeholder = stringResource(R.string.standards_body_hint),
                     singleLine = false,
                     maxLines = 14,
-                    minLines = 6,
+                    minLines = 8,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 160.dp)
+                        .heightIn(min = 200.dp)
                 )
             }
         },

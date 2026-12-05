@@ -213,9 +213,11 @@ internal fun SettingsRow(
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (subtitle != null) {
+                // 副标题小一号：与标题同为 bodyMedium 时两者只差 2sp，行内显得拥挤、
+                // 看不出层级；settings 页处处是这个组合，所以统一在组件里定。
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

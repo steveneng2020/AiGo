@@ -469,6 +469,10 @@
     <string name="common_close">Close</string>
     <string name="common_clear">Clear</string>
     <string name="common_more">More</string>
+    <string name="workbench_open_git">Open Git</string>
+    <string name="workbench_open_git_summary">Commits, branches, history and remote sync</string>
+    <string name="workbench_handoff">Hand off now</string>
+    <string name="workbench_handoff_summary">Write a handoff document and start a new conversation</string>
     <string name="workbench_split_handle">Drag to resize panes</string>
     <string name="common_other">Other</string>
     <string name="common_switch">Switch</string>
@@ -2771,6 +2775,9 @@
     <string name="handoff_summary_model_unset">Not set; the local fallback summary will be used</string>
     <string name="handoff_no_models">No models available; configure one under Providers first</string>
     <string name="handoff_mechanism_hint">The document is written under the project\'s handoff/ directory and records only paths and conclusions. The first message of the new session carries the document plus the last 3 turns. The system prompt and tool definitions are unchanged, so the prefix cache survives.</string>
+    <string name="handoff_notice">Handed off to a new session · %1$s</string>
+    <string name="handoff_notice_no_path">Handed off to a new session</string>
+    <string name="handoff_notice_open">View</string>
     <string name="handoff_trigger_title">Time to hand off</string>
     <string name="handoff_trigger_message">This session has accumulated %1$s input tokens, above the %2$s threshold. Generate a handoff document and continue in a new session?</string>
     <string name="handoff_trigger_go">Generate and hand off</string>

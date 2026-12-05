@@ -2018,6 +2018,20 @@ class AIAgentViewModel @Inject constructor(
     /** 达到交接阈值的会话集合，供界面决定是否弹提示。 */
     val handoffCandidates: StateFlow<Set<String>> get() = agentRunManager.handoffCandidates
 
+    /**
+     * 刚完成的交接。
+     *
+     * 交接完会切到新会话，用户看到的是一段陌生的历史，很容易以为出了错。
+     * 在新会话顶部标一条「来源」，比在旧会话里弹 Toast 更管用——Toast 一闪就过，
+     * 而这条横幅会一直留在那里直到用户自己关掉。
+     */
+    private val _handoffNotice = MutableStateFlow<HandoffNotice?>(null)
+    val handoffNotice: StateFlow<HandoffNotice?> = _handoffNotice.asStateFlow()
+
+    fun dismissHandoffNotice() {
+        _handoffNotice.value = null
+    }
+
     /** 用户选择「暂不」：本次不再提示。 */
     fun dismissHandoff(sessionId: String) = agentRunManager.dismissHandoffCandidate(sessionId)
 
@@ -2047,6 +2061,7 @@ class AIAgentViewModel @Inject constructor(
                 )
                 agentRunManager.markHandedOff(sessionId)
                 updateSelectedSessionId(newId)
+                _handoffNotice.value = HandoffNotice(newId, doc.relativePath, doc.file.absolutePath)
                 onResult(true, doc.relativePath)
             }.onFailure { e ->
                 com.aicode.core.util.FileLogger.e(TAG, "交接失败", e)
@@ -2097,6 +2112,8 @@ class AIAgentViewModel @Inject constructor(
         leaveExternalSessionForLocalSwitch()
         if (_currentSessionId.value == id) return
         updateSelectedSessionId(id)
+        // 横幅只在它对应的那个新会话里有意义，换走就撤掉。
+        _handoffNotice.value?.let { if (it.sessionId != id) _handoffNotice.value = null }
     }
 
     fun setSessionMode(mode: AgentMode) {
@@ -2841,3 +2858,11 @@ internal fun resolveStartupSessionId(
     emptyRecentSessionId != null -> emptyRecentSessionId
     else -> null
 }
+
+/** 一次刚完成的交接：新会话 id、交接文档的相对与绝对路径。 */
+data class HandoffNotice(
+    val sessionId: String,
+    val relativePath: String,
+    val absolutePath: String,
+)
+

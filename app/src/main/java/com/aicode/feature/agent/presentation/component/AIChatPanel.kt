@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -112,9 +113,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.style.TextOverflow
+import compose.icons.feathericons.X
+import compose.icons.feathericons.RefreshCw
 
 
 /**
@@ -715,6 +721,72 @@ internal fun splitLongContent(text: String): List<String> {
     return chunks
 }
 
+
+/**
+ * 「已自动交接至新会话」横幅。
+ *
+ * 交接完会直接切到新会话，用户看到的第一屏是一段陌生的、由别的会话压缩来的历史，
+ * 很容易以为串了会话或者数据出了问题。这条横幅就是解释这件事的，
+ * 同时给出文档入口——想知道细节就看原文，不关心就关掉。
+ */
+@Composable
+private fun HandoffNoticeBanner(
+    relativePath: String,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        tonalElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = FeatherIcons.RefreshCw,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            Text(
+                text = if (relativePath.isBlank()) {
+                    stringResource(R.string.handoff_notice_no_path)
+                } else {
+                    stringResource(R.string.handoff_notice, relativePath)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (relativePath.isNotBlank()) {
+                TextButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = Spacing.sm)) {
+                    Text(
+                        text = stringResource(R.string.handoff_notice_open),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = FeatherIcons.X,
+                    contentDescription = stringResource(R.string.common_close),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AIChatPanel(
@@ -731,6 +803,8 @@ fun AIChatPanel(
     settingsViewModel: SettingsViewModel? = null,
     workspaceViewModel: WorkspaceViewModel? = null,
     onOpenDrawer: () -> Unit,
+    /** 交接横幅上「查看」用：按绝对路径打开文件。 */
+    onOpenFile: (String) -> Unit = {},
     showMenuButton: Boolean = true,
     /** 大屏右栏当前开的是终端 / Git 时，顶栏对应图标高亮。 */
     terminalActive: Boolean = false,
@@ -766,6 +840,8 @@ fun AIChatPanel(
     val handoffThreshold by viewModel.handoffThreshold.collectAsStateWithLifecycle()
     var handoffBusy by remember { mutableStateOf(false) }
     var handoffResult by remember { mutableStateOf<String?>(null) }
+    val handoffNotice by viewModel.handoffNotice.collectAsStateWithLifecycle()
+    val visibleHandoffNotice = handoffNotice?.takeIf { it.sessionId == currentSessionId }
     val contextUsages by viewModel.contextUsages.collectAsStateWithLifecycle()
     val rewindContextUsages by viewModel.rewindContextUsages.collectAsStateWithLifecycle()
     val rewindContextUsage = rewindContextUsages[currentSessionId]
@@ -1866,6 +1942,19 @@ fun AIChatPanel(
                 )
             }
             } // 内容层结束
+
+            // 交接完成横幅：标出这个会话是刚从哪个会话接过来的。
+            // 放在内容层之后、滚动区之外，滚消息时不会被带走。
+            if (visibleHandoffNotice != null) {
+                HandoffNoticeBanner(
+                    relativePath = visibleHandoffNotice!!.relativePath,
+                    onOpen = { onOpenFile(visibleHandoffNotice!!.absolutePath) },
+                    onDismiss = viewModel::dismissHandoffNotice,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                )
+            }
 
             // 交接提示：阈值在本轮结束时已达，等用户决定。
             // 放在根 Box 内、内容层之后，这样它覆盖在消息之上而不是被滚动区域裁掉。
