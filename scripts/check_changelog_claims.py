@@ -220,6 +220,11 @@ def main() -> int:
             for symbol in symbols:
                 if symbol not in evidence:
                     if _symbol_in_ref(symbol, base):
+                        # 「变更」节里的删除型改动（移除选项、移除入口）按定义在基线里
+                        # 就存在，符号不会出现在增量里。判为合法删除的唯一条件是它
+                        # 在候选树中确实已消失——否则就是拿旧符号冒充本版改动。
+                        if category == "变更" and not _symbol_in_ref(symbol, args.tree):
+                            continue
                         problems.append(f"{category}「{title}」标识符 {symbol} 在 {base} 已存在，不能作为本版改动证明")
                     else:
                         problems.append(f"{category}「{title}」标识符 {symbol} 不在生产源码增量中")
