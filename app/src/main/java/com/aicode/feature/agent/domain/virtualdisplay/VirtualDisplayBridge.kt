@@ -14,6 +14,7 @@ import android.view.Display
 import java.io.BufferedReader
 import java.io.FileOutputStream
 import java.io.InputStreamReader
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 import org.json.JSONObject
 
@@ -42,6 +43,7 @@ import org.json.JSONObject
  *
  * stdin 第一行是 JSON 建屏请求，之后逐行命令：
  * - `capture <绝对路径>` → 取一帧写 PNG 到该路径
+ * - `move_to_main <包名>` → 把该屏上的任务迁回主屏，包名为空时按 displayId 匹配
  * - `release` 或 stdin 关闭 → 释放并退出
  *
  * stdout 输出：
@@ -300,6 +302,14 @@ object VirtualDisplayBridge {
      * [packageName] 为空时按 displayId 匹配该屏上的任务。
      */
     private fun moveToMainDisplay(displayId: Int, packageName: String?) {
+        // 优先走 `am display move-stack`。反射那条路在本机（HyperOS / Android 15）
+        // 实测会卡在 moveRootTaskToDisplay 上不返回，父进程 8 秒超时；
+        // am 子命令走系统的 shell 实现，1 秒内完成且任务状态保留。
+        moveViaShell(displayId, packageName)?.let { taskId ->
+            println("${MOVE_PREFIX}OK:$taskId")
+            System.out.flush()
+            return
+        }
         try {
             val atmClass = Class.forName("android.app.ActivityTaskManager")
             val service = atmClass.getMethod("getService").invoke(null)
@@ -353,6 +363,72 @@ object VirtualDisplayBridge {
             failMove("${cause.javaClass.simpleName}: ${cause.message}")
         }
         System.out.flush()
+    }
+
+    /**
+     * 用 `am` 子命令搬任务：先 `am stack list` 找目标任务，再 `am display move-stack`。
+     *
+     * 返回搬成功的 taskId；任何一步失败都返回 null，由调用方退回反射实现。
+     */
+    private fun moveViaShell(displayId: Int, packageName: String?): Int? {
+        val stackList = amOutput("stack", "list") ?: return null
+        val taskId = findRootTaskId(stackList, displayId, packageName).takeIf { it > 0 } ?: return null
+
+        amOutput("display", "move-stack", taskId.toString(), Display.DEFAULT_DISPLAY.toString())
+            ?: return null
+
+        // 命令是异步生效的，轮询确认任务真的到了主屏，避免把「还在搬」当成功。
+        repeat(10) {
+            val moved = amOutput("stack", "list")?.let { taskDisplayId(it, taskId) }
+            if (moved == Display.DEFAULT_DISPLAY) return taskId
+            Thread.sleep(100)
+        }
+        return null
+    }
+
+    private fun amOutput(vararg args: String): String? = runCatching {
+        val process = ProcessBuilder(listOf("/system/bin/am") + args)
+            .redirectErrorStream(true)
+            .start()
+        if (!process.waitFor(5, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            return@runCatching null
+        }
+        process.inputStream.bufferedReader().use { it.readText() }
+    }.getOrNull()
+
+    /** 从 `am stack list` 的输出里找目标任务：给了包名按包名匹配，否则按显示器匹配。 */
+    private fun findRootTaskId(stackList: String, displayId: Int, packageName: String?): Int {
+        var currentId = -1
+        var byDisplay = -1
+        var byPackage = -1
+        for (raw in stackList.lineSequence()) {
+            val line = raw.trim()
+            if (line.startsWith("RootTask id=")) {
+                currentId = line.removePrefix("RootTask id=").substringBefore(' ').toIntOrNull() ?: -1
+                val display = DISPLAY_ID_REGEX.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                if (display == displayId) byDisplay = currentId
+            } else if (line.startsWith("taskId=") && currentId > 0 && !packageName.isNullOrEmpty()) {
+                val pkg = line.substringAfter(": ", "").substringBefore('/')
+                if (pkg == packageName) byPackage = currentId
+            }
+        }
+        return if (packageName.isNullOrEmpty()) byDisplay else byPackage
+    }
+
+    private fun taskDisplayId(stackList: String, taskId: Int): Int {
+        var currentId = -1
+        for (raw in stackList.lineSequence()) {
+            val line = raw.trim()
+            if (line.startsWith("RootTask id=")) {
+                currentId = line.removePrefix("RootTask id=").substringBefore(' ').toIntOrNull() ?: -1
+                if (currentId == taskId) {
+                    return DISPLAY_ID_REGEX.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                        ?: Display.INVALID_DISPLAY
+                }
+            }
+        }
+        return Display.INVALID_DISPLAY
     }
 
     private fun failMove(reason: String) {
@@ -413,6 +489,8 @@ object VirtualDisplayBridge {
 
     private const val CAPTURE_COMMAND = "capture "
     private const val MOVE_COMMAND = "move_to_main "
+
+    private val DISPLAY_ID_REGEX = Regex("displayId=(-?\\d+)")
 
     private fun fail(code: String, reason: String): Nothing {
         println(
