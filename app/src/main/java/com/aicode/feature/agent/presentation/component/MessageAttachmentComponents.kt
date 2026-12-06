@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.aicode.R
@@ -71,16 +72,24 @@ private val AttachmentThumbSize = 44.dp
 @Composable
 internal fun MessageAttachmentList(
     attachments: List<AgentAttachment>,
-    onClick: ((AgentAttachment) -> Unit)? = null
+    onClick: ((AgentAttachment) -> Unit)? = null,
+    /**
+     * 与上一条内容（正文气泡）的间距。
+     *
+     * 插话消息要「图片紧贴气泡」，传 0；普通消息沿用默认的 [Spacing.xs]。
+     * 之前这里写死 padding(top)，与 [ImageAttachmentBlock] 内部那道 top 叠出双倍空隙，
+     * 气泡和图片之间看起来被硬生生分开。
+     */
+    topPadding: Dp = Spacing.xs
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = Spacing.xs),
+            .padding(top = topPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         attachments.forEach { attachment ->
-            MessageAttachmentRow(attachment = attachment, onClick = onClick)
+            MessageAttachmentRow(attachment = attachment, topPadding = topPadding)
         }
     }
 }
@@ -88,12 +97,13 @@ internal fun MessageAttachmentList(
 @Composable
 private fun MessageAttachmentRow(
     attachment: AgentAttachment,
-    onClick: ((AgentAttachment) -> Unit)? = null
+    onClick: ((AgentAttachment) -> Unit)? = null,
+    topPadding: Dp = Spacing.xs
 ) {
     // 图片单独走大图块：文件名 + 44dp 缩略图那种行式布局认不出图上是什么，
     // 而聊天里的图通常是截图或照片，需要看清内容，还要能存下来/发给别人。
     if (attachment.isImage) {
-        ImageAttachmentBlock(attachment = attachment)
+        ImageAttachmentBlock(attachment = attachment, topPadding = topPadding)
         return
     }
 
@@ -337,7 +347,7 @@ private fun isApk(attachment: AgentAttachment): Boolean {
  * 图片反而显得更小。
  */
 @Composable
-private fun ImageAttachmentBlock(attachment: AgentAttachment) {
+private fun ImageAttachmentBlock(attachment: AgentAttachment, topPadding: Dp = Spacing.xs) {
     val context = LocalContext.current
     val viewer = LocalImageViewer.current
     val scope = rememberCoroutineScope()
@@ -355,7 +365,7 @@ private fun ImageAttachmentBlock(attachment: AgentAttachment) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = Spacing.xs),
+            .padding(top = topPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Surface(

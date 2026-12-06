@@ -364,13 +364,14 @@ internal fun AgentMessageItem(
                         } else if (isUser) {
                             // 用户插话（AI 运行中补充的要求）。
                             //
-                            // 分两层说明：气泡外这行讲「这条是怎么来的」（工作期间插进去的），
-                            // 气泡内首行讲「这是什么内容」（具体的要求）。只有一层时，
-                            // 回看聊天记录分不清哪句是正常提问、哪句是打断运行塞进来的。
+                            // 分两层说明，位置固定：
+                            //   1. 气泡上方：「用户在工作期间插入了一条消息」——讲这条是怎么来的；
+                            //   2. 气泡内首行：「用户中途插话，具体内容如下：」——讲这是什么内容。
+                            //
+                            // 说明行必须 fillMaxWidth：外层 Row 按内容宽度测量子项，
+                            // 不给宽度的 Text 只能拿到极窄可用宽度，中文会被逐字竖排，
+                            // 真机上就表现为右侧一条竖着的「已收到用户新要求…」。
                             if (message.isUserInterjection) {
-                                // fillMaxWidth 不是可选的：外层 Row 按内容宽度测量子项，
-                                // 不给宽度的 Text 只能分到极窄的可用宽度，中文会被逐字
-                                // 竖排下来（截图里「已收到用户新要求…」就是这种情况）。
                                 Text(
                                     text = stringResource(R.string.chat_bg_user_interjection),
                                     style = MaterialTheme.typography.labelSmall,
@@ -387,20 +388,6 @@ internal fun AgentMessageItem(
                                 maxWidth = maxUserBubbleWidth,
                                 interjection = message.isUserInterjection
                             )
-                            // 插话的确认文案排在气泡下方：让用户知道 AI 收到了这条插话，
-                            // 而不是把内容丢进去就没下文。
-                            if (message.isUserInterjection) {
-                                Text(
-                                    text = stringResource(R.string.chat_interjection_ack),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = Spacing.xs)
-                                )
-                            }
                         } else {
                             // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，
                             // 整条消息看起来仍是连续的一段正文。
@@ -423,7 +410,26 @@ internal fun AgentMessageItem(
                     }
                 }
                 if ((isUser || message.role == MessageRole.ASSISTANT) && hasAttachments) {
-                    MessageAttachmentList(attachments = message.attachments)
+                    // 插话的图片/文件紧贴气泡：附件自己那道 top padding 归零。
+                    // 普通消息保持默认间距。
+                    MessageAttachmentList(
+                        attachments = message.attachments,
+                        topPadding = if (message.isUserInterjection) 0.dp else Spacing.xs
+                    )
+                }
+                // 插话的确认文案统一排在最后：带附件时在文件/图片下方，不带的就在气泡下方。
+                // 放在附件之前会让「已收到…并优先执行」卡在气泡与图片中间，把两者拆开。
+                if (isUser && message.isUserInterjection) {
+                    Text(
+                        text = stringResource(R.string.chat_interjection_ack),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = Spacing.xs)
+                    )
                 }
                 // 气泡下方的元信息行（工具消息不显示）：用户消息每条都常驻「时间 + 复制/回退/更多」，
                 // 助手消息只挂整段会话最新的一条，避免每条回复下面都吊一排按钮把聊天记录割碎。
