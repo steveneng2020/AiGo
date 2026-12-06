@@ -2791,6 +2791,7 @@
     <string name="handoff_trigger_never">Don\'t ask again</string>
     <string name="handoff_generating">Generating handoff document…</string>
     <string name="handoff_failed">Handoff failed: %1$s</string>
+    <string name="handoff_now">Hand off now</string>
     <string name="handoff_done">Handed off to a new session (%1$s)</string>
     <string name="handoff_view">View</string>
     <string name="handoff_injected">You are taking over work already in progress. The previous context summary is in the handoff document below; check the current state before continuing and do not redo completed work.</string>

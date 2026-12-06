@@ -37,9 +37,9 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Cpu
 import compose.icons.feathericons.RefreshCw
 
-/** 阈值滑杆的档位：10M 到 200M。 */
+/** 阈值滑杆的档位：50M 到 2000M。 */
 private val THRESHOLD_STEPS_MILLIONS = listOf(
-    10, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200
+    50, 60, 80, 100, 120, 150, 200, 300, 400, 500, 600, 800, 1000, 1500, 2000
 )
 
 /**

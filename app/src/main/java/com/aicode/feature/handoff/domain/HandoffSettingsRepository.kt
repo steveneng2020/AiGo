@@ -16,13 +16,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
- * 自动交接触发阈值的上限。
+ * 自动交接触发阈值的上下限。
  *
- * 60M tokens 是默认值（截图里的值）。上限设到 200M 是为了容纳超长会话，
- * 但真正能撑到这个量级的模型极少，实际用到的大概率是几十 M。
+ * 60M tokens 是默认值。下限 50M：低于这个量级说明会话还早，
+ * 提前交接反而丢掉尚在热乎的上下文；上限 2000M：适应 1M 窗口模型的超长会话。
+ *
+ * 注意 2000M = 2.0e9 已接近 Int 上限（2.147e9）。保持 Int 是为了不动 DataStore
+ * 的 intPreferencesKey 类型（改 Long 需要做数据迁移）；再加档位时先改类型。
  */
-private const val MAX_THRESHOLD = 200_000_000
-private const val MIN_THRESHOLD = 1_000_000
+private const val MAX_THRESHOLD = 2_000_000_000
+private const val MIN_THRESHOLD = 50_000_000
 
 private val Context.handoffDataStore: DataStore<Preferences> by preferencesDataStore("handoff_prefs")
 

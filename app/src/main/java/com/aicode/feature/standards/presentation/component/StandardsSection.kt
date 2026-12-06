@@ -72,7 +72,7 @@ internal fun StandardsSection(viewModel: StandardsViewModel = hiltViewModel()) {
     ) {
         Text(
             text = stringResource(R.string.standards_intro),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.semanticColors.subtleText,
             modifier = Modifier.padding(horizontal = Spacing.sm)
         )
@@ -199,14 +199,18 @@ private fun StandardRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                // titleMedium（16sp + SemiBold）而不是 bodyLarge：
+                // 规范名是这一行的主体，正文 16sp 会让标题与摘要的字号差太小，
+                // 满屏都是一样重的字，扫一眼分不出条目边界。
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (item.summary.isNotBlank()) {
                 Text(
                     text = item.summary,
-                    style = MaterialTheme.typography.bodySmall,
+                    // 摘要用 bodyMedium（14sp）：10 多字的说明在 12sp 下偏小，
+                    // 与参考页的字号比例也对不上。
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

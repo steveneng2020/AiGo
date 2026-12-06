@@ -2788,6 +2788,7 @@
     <string name="handoff_trigger_never">不再提醒</string>
     <string name="handoff_generating">正在生成交接文档…</string>
     <string name="handoff_failed">交接失败：%1$s</string>
+    <string name="handoff_now">立即交接</string>
     <string name="handoff_done">已自动交接至新会话（%1$s）</string>
     <string name="handoff_view">查看</string>
     <string name="handoff_injected">你正在接手一个已有工作的会话。前情摘要见下方的交接文档，请先核对现状再继续，不要重复已完成的工作。</string>

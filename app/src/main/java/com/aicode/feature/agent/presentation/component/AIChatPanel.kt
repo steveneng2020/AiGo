@@ -1855,6 +1855,20 @@ fun AIChatPanel(
                 onNavigateToGit = onNavigateToGit,
                 onEnterTouchLock = onEnterTouchLock,
                 onConfigureTouchLockDuration = onConfigureTouchLockDuration,
+                // 立即交接：与自动交接弹窗走同一个 performHandoff，
+                // 只是不需要等阈值。没有当前会话时传 null，菜单项自动隐藏。
+                onHandoffNow = currentSessionId?.let { sid ->
+                    {
+                        if (!handoffBusy) {
+                            handoffBusy = true
+                            handoffResult = null
+                            viewModel.performHandoff(sid) { ok, detail ->
+                                handoffBusy = false
+                                if (!ok) handoffResult = detail ?: "未知错误"
+                            }
+                        }
+                    }
+                },
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
                 connectionState = connectionState?.takeIf { isRemote && isBuiltinRemoteSsh },

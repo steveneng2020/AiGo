@@ -84,6 +84,7 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.Lock
+import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.Plus
@@ -102,6 +103,8 @@ internal fun ChatHeader(
     onEnterTouchLock: () -> Unit = {},
     /** 长按「防误触」菜单项时弹出解锁时长设置。 */
     onConfigureTouchLockDuration: () -> Unit = {},
+    /** 立即交接：写交接文档并切到新会话。为 null 时不显示该菜单项。 */
+    onHandoffNow: (() -> Unit)? = null,
     currentMode: AgentMode,
     onToggleMode: (AgentMode) -> Unit,
     connectionState: com.aicode.feature.agent.domain.container.ConnectionState? = null,
@@ -186,6 +189,7 @@ internal fun ChatHeader(
                     onNavigateToGit = onNavigateToGit,
                     onEnterTouchLock = onEnterTouchLock,
                     onConfigureTouchLockDuration = onConfigureTouchLockDuration,
+                    onHandoffNow = onHandoffNow,
                     pluginEntries = pluginEntries,
                     pluginLanguageTag = pluginLanguageTag,
                     onPluginEntry = onPluginEntry
@@ -220,6 +224,7 @@ private fun WorkbenchMenuButton(
     onNavigateToGit: () -> Unit,
     onEnterTouchLock: () -> Unit,
     onConfigureTouchLockDuration: () -> Unit = {},
+    onHandoffNow: (() -> Unit)? = null,
     pluginEntries: List<PluginUiEntry>,
     pluginLanguageTag: String,
     onPluginEntry: (PluginUiEntry) -> Unit
@@ -277,6 +282,21 @@ private fun WorkbenchMenuButton(
                     onConfigureTouchLockDuration()
                 }
             )
+            // 「立即交接」只在有当前会话时出现：没有会话就没有可交接的内容。
+            // 放在与终端 / Git 同一个溢出菜单里，三个「对该会话的动作」排在一起，
+            // 不必先去抽屉里找。
+            if (onHandoffNow != null) {
+                WorkbenchMenuItem(
+                    iconKey = "chat.handoff",
+                    icon = FeatherIcons.RefreshCw,
+                    label = stringResource(R.string.handoff_now),
+                    active = false,
+                    onClick = {
+                        expanded = false
+                        onHandoffNow()
+                    }
+                )
+            }
             if (pluginEntries.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.xs))
                 pluginEntries.forEach { entry ->
