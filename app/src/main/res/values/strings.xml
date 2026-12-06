@@ -93,7 +93,7 @@
     <string name="settings_delete_external_workspace_sessions_desc">移除外部本地工作区时，一并删除该工作区的聊天记录</string>
     <string name="settings_general_reply">回复</string>
     <string name="settings_auto_expand_reasoning">思考自动展开</string>
-    <string name="settings_auto_expand_reasoning_desc">思考过程默认展开显示，关闭后保持收起、点击查看</string>
+    <string name="settings_auto_expand_reasoning_desc">思考时展开显示，思考结束后自动收起；关着则全程收起，点击查看</string>
     <string name="settings_general_network">网络</string>
     <string name="settings_first_byte_timeout">首字节超时</string>
     <string name="settings_first_byte_timeout_desc">等待首个响应块的最长时间</string>
@@ -2791,6 +2791,8 @@
     <string name="handoff_generating">正在生成交接文档…</string>
     <string name="handoff_failed">交接失败：%1$s</string>
     <string name="handoff_now">立即交接</string>
+    <string name="handoff_now_confirm">将先生成交接文档，再切到新会话继续。当前对话不会被删除，但会结束在这里。确定现在交接？</string>
+    <string name="handoff_now_confirm_ok">交接</string>
     <string name="handoff_done">已自动交接至新会话（%1$s）</string>
     <string name="handoff_view">查看</string>
     <string name="handoff_injected">你正在接手一个已有工作的会话。前情摘要见下方的交接文档，请先核对现状再继续，不要重复已完成的工作。</string>

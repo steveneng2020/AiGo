@@ -340,74 +340,84 @@ internal fun AgentMessageItem(
                 horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
             ) {
                 if (hasContent || message.role == MessageRole.TOOL) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (message.role == MessageRole.TOOL) {
-                            // 工具行自带 1px 细线与状态图标；这里只负责入场动画（只改 draw 层，不动布局）
-                            Box(
+                    if (isUser && message.isUserInterjection) {
+                        // 插话：说明行、气泡、图片必须垂直堆叠。
+                        //
+                        // 不能把它们放进同一个 Row：说明行用 fillMaxWidth 占满整行宽度
+                        // （不占满的话 Row 按内容测量，中文会被逐字竖排），这会把同级的
+                        // 气泡挤成宽度 0——气泡看不见，但高度仍按内容测量，
+                        // 于是说明行与确认文案之间留下一大片空白。
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            // 第一层：这条是怎么来的。
+                            Text(
+                                text = stringResource(R.string.chat_bg_user_interjection),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .graphicsLayer {
-                                        alpha = entryProgress
-                                        translationY = (1f - entryProgress) * MESSAGE_ENTRY_RISE.toPx()
-                                    }
-                            ) {
-                                ToolMessageBody(
-                                    message = message,
-                                    liveOutput = liveOutput,
-                                    expandedOverride = toolExpandedOverride,
-                                    onExpandedChange = onToolExpandedChange,
-                                    onToggle = onToolToggle
-                                )
-                            }
-                        } else if (isUser) {
-                            // 用户插话（AI 运行中补充的要求）。
-                            //
-                            // 分两层说明，位置固定：
-                            //   1. 气泡上方：「用户在工作期间插入了一条消息」——讲这条是怎么来的；
-                            //   2. 气泡内首行：「用户中途插话，具体内容如下：」——讲这是什么内容。
-                            //
-                            // 说明行必须 fillMaxWidth：外层 Row 按内容宽度测量子项，
-                            // 不给宽度的 Text 只能拿到极窄可用宽度，中文会被逐字竖排，
-                            // 真机上就表现为右侧一条竖着的「已收到用户新要求…」。
-                            if (message.isUserInterjection) {
-                                Text(
-                                    text = stringResource(R.string.chat_bg_user_interjection),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = Spacing.xs)
-                                )
-                            }
-                            // 用户消息：右对齐气泡，外观由「通用设置 → 聊天气泡」所选样式决定。
-                            // 插话且内容为空时不画气泡：只带图/附件的插话没有正文，
-                            // 画一个空气泡会在说明行与图片之间多出一块空白（实测整屏高）。
+                                    .padding(bottom = Spacing.xs)
+                            )
+                            // 只带图片没有正文的插话不画空气泡。
                             if (message.content.hasVisibleContent()) {
                                 UserMessageBubble(
                                     text = message.content,
                                     maxWidth = maxUserBubbleWidth,
-                                    interjection = message.isUserInterjection
+                                    interjection = true
                                 )
                             }
-                        } else {
-                            // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，
-                            // 整条消息看起来仍是连续的一段正文。
-                            SelectionContainer {
-                                CompositionLocalProvider(
-                                    LocalTextSelectionColors provides TextSelectionColors(
-                                        handleColor = MaterialTheme.colorScheme.primary,
-                                        backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                                    )
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (message.role == MessageRole.TOOL) {
+                                // 工具行自带 1px 细线与状态图标；这里只负责入场动画（只改 draw 层，不动布局）
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer {
+                                            alpha = entryProgress
+                                            translationY = (1f - entryProgress) * MESSAGE_ENTRY_RISE.toPx()
+                                        }
                                 ) {
-                                    MarkdownContent(
-                                        text = contentSlice ?: message.content,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        cache = markdownCache,
+                                    ToolMessageBody(
+                                        message = message,
+                                        liveOutput = liveOutput,
+                                        expandedOverride = toolExpandedOverride,
+                                        onExpandedChange = onToolExpandedChange,
+                                        onToggle = onToolToggle
                                     )
+                                }
+                            } else if (isUser) {
+                                // 用户消息：右对齐气泡，外观由「通用设置 → 聊天气泡」所选样式决定。
+                                if (message.content.hasVisibleContent()) {
+                                    UserMessageBubble(
+                                        text = message.content,
+                                        maxWidth = maxUserBubbleWidth,
+                                        interjection = message.isUserInterjection
+                                    )
+                                }
+                            } else {
+                                // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，
+                                // 整条消息看起来仍是连续的一段正文。
+                                SelectionContainer {
+                                    CompositionLocalProvider(
+                                        LocalTextSelectionColors provides TextSelectionColors(
+                                            handleColor = MaterialTheme.colorScheme.primary,
+                                            backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                                        )
+                                    ) {
+                                        MarkdownContent(
+                                            text = contentSlice ?: message.content,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            cache = markdownCache,
+                                        )
+                                    }
                                 }
                             }
                         }

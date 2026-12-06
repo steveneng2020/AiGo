@@ -714,6 +714,18 @@ internal fun ReasoningBubble(
         if (onExpandedChange != null) onExpandedChange(next) else localExpanded = next
     }
     val latestToggleExpanded by rememberUpdatedState(toggleExpanded)
+    // 思考结束后自动收起：只在「思考自动展开」开着时生效。
+    //
+    // 用户开这个开关的目的是「想看着 AI 边想边写」，思考一完就不需要再占屏了——
+    // 一大段推理摆在面前，正文反而要往下滑才能看到。
+    // 手动展开过的也不强行收：那是用户主动要看，与「自动展开」不是一回事。
+    var wasLive by remember { mutableStateOf(live) }
+    LaunchedEffect(live, defaultExpanded) {
+        if (wasLive && !live && defaultExpanded) {
+            latestToggleExpanded(false)
+        }
+        wasLive = live
+    }
     // 存绝对起始时间戳而非累加
     // 毫秒数，切页返回或气泡滚出视口重挂载后显示的仍是真实时长；起始戳连同已见文本的长度与
     // 指纹一起进 saveable，恢复时文本若不是同一轮的延续（期间已换轮）则重新计时。

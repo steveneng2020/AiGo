@@ -124,6 +124,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import compose.icons.feathericons.X
 import compose.icons.feathericons.RefreshCw
@@ -853,6 +854,8 @@ fun AIChatPanel(
     val handoffPending = currentSessionId != null && currentSessionId in handoffCandidates
     val handoffThreshold by viewModel.handoffThreshold.collectAsStateWithLifecycle()
     var handoffBusy by remember { mutableStateOf(false) }
+    // 点「立即交接」后先记下目标会话，由确认弹窗决定是否真的执行。
+    var handoffConfirmSession by remember { mutableStateOf<String?>(null) }
     var handoffResult by remember { mutableStateOf<String?>(null) }
     val handoffNotice by viewModel.handoffNotice.collectAsStateWithLifecycle()
     val visibleHandoffNotice = handoffNotice?.takeIf { it.sessionId == currentSessionId }
@@ -1857,16 +1860,11 @@ fun AIChatPanel(
                 onConfigureTouchLockDuration = onConfigureTouchLockDuration,
                 // 立即交接：与自动交接弹窗走同一个 performHandoff，
                 // 只是不需要等阈值。没有当前会话时传 null，菜单项自动隐藏。
+                // 先弹二次确认：交接会写文档并切到新会话，误触的代价是当前对话被切走，
+                // 而这个入口就在三个点菜单里，很容易点错。
                 onHandoffNow = currentSessionId?.let { sid ->
                     {
-                        if (!handoffBusy) {
-                            handoffBusy = true
-                            handoffResult = null
-                            viewModel.performHandoff(sid) { ok, detail ->
-                                handoffBusy = false
-                                if (!ok) handoffResult = detail ?: "未知错误"
-                            }
-                        }
+                        if (!handoffBusy) handoffConfirmSession = sid
                     }
                 },
                 currentMode = currentMode,
@@ -2064,6 +2062,37 @@ fun AIChatPanel(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                )
+            }
+
+            // 「立即交接」的二次确认。
+            // 交接会写交接文档并切到新会话，不可撤销且会结束当前对话，
+            // 所以不直接执行，先让用户确认一次。
+            handoffConfirmSession?.let { sid ->
+                AlertDialog(
+                    onDismissRequest = { handoffConfirmSession = null },
+                    title = { Text(stringResource(R.string.handoff_now), fontWeight = FontWeight.SemiBold) },
+                    text = { Text(stringResource(R.string.handoff_now_confirm)) },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                handoffConfirmSession = null
+                                handoffBusy = true
+                                handoffResult = null
+                                viewModel.performHandoff(sid) { ok, detail ->
+                                    handoffBusy = false
+                                    if (!ok) handoffResult = detail ?: "未知错误"
+                                }
+                            }
+                        ) {
+                            Text(stringResource(R.string.handoff_now_confirm_ok))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { handoffConfirmSession = null }) {
+                            Text(stringResource(R.string.common_cancel))
+                        }
+                    }
                 )
             }
 
