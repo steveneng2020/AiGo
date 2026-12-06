@@ -323,3 +323,36 @@ internal fun formatBytes(bytes: Long): String {
         else -> "$bytes B"
     }
 }
+
+/**
+ * 剪贴板里是否有图片，用于输入框上方的「可插入截图」提示条。
+ *
+ * 不只看 MIME：部分 ROM（MIUI / HyperOS 的系统截图）只给 `text/uri-list`，
+ * 真正的类型要从 Uri 问 ContentResolver，所以再逐个 item 兜一遍。
+ */
+internal fun clipboardHasImage(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        ?: return false
+    val clip = manager.primaryClip ?: return false
+    if (clip.itemCount == 0) return false
+    if (clip.description.hasMimeType("image/*")) return true
+    for (i in 0 until clip.itemCount) {
+        val uri = clip.getItemAt(i).uri ?: continue
+        val type = context.contentResolver.getType(uri) ?: continue
+        if (type.startsWith("image/")) return true
+    }
+    return false
+}
+
+/** 取出剪贴板里的图片 Uri（取第一张）。没有则返回 null。 */
+internal fun clipboardImageUri(context: Context): Uri? {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+        ?: return null
+    val clip = manager.primaryClip ?: return null
+    for (i in 0 until clip.itemCount) {
+        val uri = clip.getItemAt(i).uri ?: continue
+        val type = context.contentResolver.getType(uri)
+        if (type == null || type.startsWith("image/")) return uri
+    }
+    return null
+}

@@ -180,6 +180,10 @@ internal fun ChatInputBar(
     onFastModeChange: (Boolean) -> Unit,
     pendingAttachments: List<PendingUploadAttachment>,
     onRemoveAttachment: (Int) -> Unit,
+    /** 剪贴板里有图片（系统截图后会进剪贴板），在输入框上方提示一键插入。 */
+    clipboardImageAvailable: Boolean = false,
+    onPasteClipboardImage: () -> Unit = {},
+    onDismissClipboardImage: () -> Unit = {},
     canUploadFiles: Boolean,
     canUploadImages: Boolean,
     onUploadFile: () -> Unit,
@@ -528,6 +532,19 @@ internal fun ChatInputBar(
                     attachments = pendingAttachments,
                     onRemoveAttachment = onRemoveAttachment
                 )
+
+                // 提示条排在输入框正上方、附件预览之下：
+                // 已经挂了附件时先看已选的，再看「还能插一张剪贴板里的图」。
+                AnimatedVisibility(
+                    visible = clipboardImageAvailable,
+                    enter = expandVertically(animationSpec = tween(160)) + fadeIn(),
+                    exit = shrinkVertically(animationSpec = tween(160)) + fadeOut()
+                ) {
+                    ClipboardImageHint(
+                        onClick = onPasteClipboardImage,
+                        onDismiss = onDismissClipboardImage
+                    )
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

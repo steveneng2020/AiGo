@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -74,8 +75,12 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.R
 import com.aicode.core.theme.Spacing
@@ -111,6 +116,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import android.view.View
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1232,6 +1238,55 @@ fun AIChatPanel(
         viewModel.removeAttachmentDraft(index)
     }
 
+    // ── 剪贴板图片提示 ───────────────────────────────────────────
+    //
+    // 系统截图后图片会进剪贴板。这里在输入框上方挂一条提示，点一下直接变成附件，
+    // 省掉「点 + → 选图片 → 在相册里找刚截的图」。
+    //
+    // 三重触发，缺一不可：
+    //   1. ON_RESUME：从后台回来 / 打开应用（应用在后台时截图的场景）；
+    //   2. 窗口重新获焦：系统截图浮层是叠加窗口，收起后应用一直是 resumed，不会再有 ON_RESUME；
+    //   3. 首次进入补查一次：冷启动时 ON_RESUME 可能早于监听注册。
+    //
+    // 不做轮询：Android 10+ 每次读剪贴板都要跨进程请求系统服务，聊天页开着一直在读没必要。
+    var clipboardImageAvailable by remember { mutableStateOf(false) }
+    val clipboardRetryScope = rememberCoroutineScope()
+    val chatLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(chatLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                clipboardImageAvailable = clipboardHasImage(context)
+            }
+        }
+        chatLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { chatLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // 在本应用内截图时不会经历 ON_RESUME（系统截图浮层是叠加窗口），靠窗口焦点事件兜住。
+    val chatRootView = LocalView.current
+    DisposableEffect(chatRootView) {
+        val listener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) return@OnFocusChangeListener
+            // 截图那一刻本应用可能还没拿到焦点（浮层刚收起），立即读会读到 null，补几次延迟重试。
+            clipboardImageAvailable = clipboardHasImage(context)
+            if (!clipboardImageAvailable) {
+                clipboardRetryScope.launch {
+                    repeat(3) {
+                        kotlinx.coroutines.delay(300)
+                        if (clipboardHasImage(context)) {
+                            clipboardImageAvailable = true
+                            return@launch
+                        }
+                    }
+                }
+            }
+        }
+        chatRootView.onFocusChangeListener = listener
+        onDispose { chatRootView.onFocusChangeListener = null }
+    }
+    LaunchedEffect(Unit) {
+        clipboardImageAvailable = clipboardHasImage(context)
+    }
+
     fun handlePickedAttachments(uris: List<Uri>, images: Boolean) {
         if (uris.isEmpty()) return
         if (projectRoot.isBlank()) {
@@ -2125,6 +2180,18 @@ fun AIChatPanel(
                 onFastModeChange = { viewModel.setSessionFastMode(it) },
                 pendingAttachments = pendingAttachments,
                 onRemoveAttachment = ::removePendingAttachment,
+                clipboardImageAvailable = clipboardImageAvailable,
+                onPasteClipboardImage = {
+                    clipboardImageUri(context)?.let { uri ->
+                        handlePickedAttachments(listOf(uri), images = true)
+                        // 插入后立刻隐藏：图已经在附件列表里，提示条继续挂着
+                        // 会让人以为没插进去。剪贴板内容没被清（系统不允许随意清）。
+                        clipboardImageAvailable = false
+                    } ?: run {
+                        clipboardImageAvailable = false
+                    }
+                },
+                onDismissClipboardImage = { clipboardImageAvailable = false },
                 canUploadFiles = canUploadFiles,
                 canUploadImages = canUploadImages,
                 onUploadFile = { filePicker.launch(arrayOf("*/*")) },

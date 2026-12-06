@@ -540,3 +540,54 @@ private fun AttachmentSheetItem(
         )
     }
 }
+
+/**
+ * 输入框上方的「剪贴板里有图片」提示条。
+ *
+ * 系统截图后图片会进剪贴板，这条提示让用户一键把它变成附件，
+ * 省掉「点 + → 选图片 → 翻相册找刚截的图」这一步。
+ *
+ * 整行可点（插入图片），右侧 X 只收起提示不插入。
+ */
+@Composable
+internal fun ClipboardImageHint(
+    onClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.xs)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(start = Spacing.sm, end = 2.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = FeatherIcons.Image,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.chat_clipboard_image_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+        // X 只收起提示、不插入：不想用这张图时不必等它自己消失
+        //（提示条只在回到聊天页/窗口重新获焦时重查，否则会一直挂着）。
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.size(28.dp)
+        ) {
+            Icon(
+                imageVector = FeatherIcons.X,
+                contentDescription = stringResource(R.string.chat_clipboard_image_dismiss),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
