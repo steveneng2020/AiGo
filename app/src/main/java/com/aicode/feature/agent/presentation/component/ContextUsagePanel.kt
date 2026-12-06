@@ -318,10 +318,17 @@ fun ContextUsagePanel(
     canCompact: Boolean,
     onCompact: () -> Unit
 ) {
-    // 展示分母：标称窗口优先（厂商规格，一眼能对上），缺失时回退到真实预算。
-    val displayWindow = contextWindow.takeIf { it > 0 } ?: contextBudget
-    // 百分比必须与**显示出来的分母**同源：此前分子用预算、分母写标称窗口，
-    // 占用落在 [预算, 窗口) 区间时会显示「995.00K / 1M」配「100.0%」，用户算不出来。
+    // 展示分母必须用**真实输入预算**，不能用模型标称窗口。
+    //
+    // 压缩的触发线是 `inputBudget × 阈值百分比`（见 ContextCompactor），而标称窗口
+    // 往往比真实预算大：标称 1M、实际预算 800K 时，占 673K 在面板上是 67%（看着安全），
+    // 但按预算算已经 84%，压缩早已触发。两个分母不一致时用户会问
+    // 「还没到 80% 怎么就压缩了」。
+    //
+    // 预算缺失（为 0 或异常）时才回退到标称窗口。
+    val displayWindow = contextBudget.takeIf { it > 0 } ?: contextWindow
+    // 百分比、进度条、阈值线、分母全部同源（displayWindow），
+    // 保证「滑杆设在 80%」时红线就在 80% 位置，且过了红线就真的会触发。
     val percent = if (displayWindow > 0) {
         contextInputTokens * 100.0 / displayWindow
     } else 0.0

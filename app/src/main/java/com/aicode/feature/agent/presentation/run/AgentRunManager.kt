@@ -779,23 +779,12 @@ class AgentRunManager @Inject constructor(
         // 中止是安全的：stopAgentSession 会把已生成的内容用 settlePartial 落库，
         // 用户不会丢掉 AI 已经写出来的部分，只是不再继续往下写。
         //
-        // 落库必须在起新一轮之前完成，否则新 run 的 buildHistory 读不到这句插话。
-        // 固定 messageId 让 persist 是幂等的：即使重复调用也不会出现两个气泡。
-        val interjectMessageId = "interject_${req.id}"
+        // 不在外面预先落库：buildHistory 在 run 内部、在落库之前执行，
+        // 先落库会让这句话同时出现在历史与本次 request 里，模型会看到两遍。
+        // 交给 executeAgentRequestStream 带着 userMessageIsInterjection 落库，
+        // 顺序就是「历史在前、本条在后」。
         val busy = isSessionBusy(sessionId)
         scope.launch {
-            runCatching {
-                messagePersistenceUseCase.persist(
-                    sessionId = sessionId,
-                    role = MessageRole.USER,
-                    content = req.request,
-                    attachments = req.inputAttachments,
-                    isUserInterjection = true,
-                    id = interjectMessageId
-                )
-            }.onFailure {
-                FileLogger.w(TAG, "interject persist failed: ${it.message}")
-            }
             if (busy) {
                 FileLogger.i(TAG, "interject: 强制插话，中断当前轮 sid=$sessionId")
                 stopAgentSession(sessionId, thenRun = { runAgentTurnFor(sessionId, req) })
@@ -826,9 +815,8 @@ class AgentRunManager @Inject constructor(
                 projectRoot = workspacePath,
                 targetSessionId = sessionId,
                 inputAttachments = req.inputAttachments,
-                // 插话已经自己落库为 USER 消息（上面 persist 那一段），
-                // 这里不能再落一遍，否则同一条插话会出现两个气泡。
-                persistUserMessage = false
+                // 由本函数落库，带插话身份与附件；历史已经在它内部先读完了，不会重复。
+                userMessageIsInterjection = true
             )
             if (started == null) {
                 // 准入被拒（仍被判忙，通常是前面的 join 撞了 5 秒上限）：
@@ -1818,6 +1806,14 @@ class AgentRunManager @Inject constructor(
         isAutoTrigger: Boolean = false,
         persistUserMessage: Boolean = true,
         skipTitleUpdate: Boolean = false,
+        /**
+         * 以「用户中途插话」的身份落库。
+         *
+         * 插话不能在外面先落库再调用：`buildHistory` 在本函数里、在落库**之前**执行，
+         * 预先落库会让这句话同时出现在历史与本次 request 里，模型看到两遍。
+         * 交给这里落库就能保持「历史在前、本条在后」的正常顺序。
+         */
+        userMessageIsInterjection: Boolean = false,
         notificationSeqs: List<Long> = emptyList()
     ): Job? {
         val sessionId = targetSessionId ?: return null
@@ -1891,12 +1887,16 @@ class AgentRunManager @Inject constructor(
             } else if (!isAutoTrigger) {
                 if (notificationSeqs.isEmpty()) {
                     messagePersistenceUseCase.persist(
-                        sessionId, MessageRole.USER, request, id = userMsgId, attachments = inputAttachments
+                        sessionId, MessageRole.USER, request, id = userMsgId,
+                        attachments = inputAttachments,
+                        isUserInterjection = userMessageIsInterjection
                     )
                 } else {
                     withContext(kotlinx.coroutines.NonCancellable) {
                         messagePersistenceUseCase.persist(
-                            sessionId, MessageRole.USER, request, id = userMsgId, attachments = inputAttachments
+                            sessionId, MessageRole.USER, request, id = userMsgId,
+                            attachments = inputAttachments,
+                            isUserInterjection = userMessageIsInterjection
                         )
                         agentNotificationCenter.ack(sessionId, notificationSeqs)
                     }

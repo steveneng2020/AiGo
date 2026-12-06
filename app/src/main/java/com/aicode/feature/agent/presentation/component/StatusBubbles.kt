@@ -673,6 +673,19 @@ private val ReasoningWindowMaxHeight = 300.dp
 internal fun newReasoningScrollState(): LazyListState = LazyListState()
 
 /**
+ * 思考该不该自动收起。
+ *
+ * 只在「思考自动展开」开着、且用户没手动碰过这一条（无持久化覆盖）时成立。
+ * 抽成具名函数是为了让调用处一眼看出这是「自动」行为，
+ * 不与用户的手动选择混在一起。
+ */
+private fun shouldAutoCollapse(
+    live: Boolean,
+    defaultExpanded: Boolean,
+    expandedOverride: Boolean?
+): Boolean = !live && defaultExpanded && expandedOverride == null
+
+/**
  * 思考过程折叠行：左对齐、浅色弱化，与正式回复区分。默认展开态由 [defaultExpanded] 决定
  * （「偏好设置 → 思考自动展开」），点这一行随时展开/收起。
  *
@@ -718,13 +731,20 @@ internal fun ReasoningBubble(
     //
     // 用户开这个开关的目的是「想看着 AI 边想边写」，思考一完就不需要再占屏了——
     // 一大段推理摆在面前，正文反而要往下滑才能看到。
-    // 手动展开过的也不强行收：那是用户主动要看，与「自动展开」不是一回事。
-    var wasLive by remember { mutableStateOf(live) }
-    LaunchedEffect(live, defaultExpanded) {
-        if (wasLive && !live && defaultExpanded) {
-            latestToggleExpanded(false)
+    //
+    // 判定依据必须是「当前状态」而不是「状态变化」：早先写成
+    // `wasLive && !live` 只看得到从跑到停的那一瞬间，而消息落库后列表会把
+    // 整个气泡重建一次，重建时 live 已经是 false，转换永远观察不到——
+    // 于是思考完成后依旧展开着。
+    //
+    // 手动展开过的不强行收：宿主把用户的手动选择存进 expandedOverride，
+    // 它非空就说明用户主动看过这一段，与「自动展开」不是一回事。
+    // 自动收起只改本地状态，不写回持久化覆盖，否则下次拿到的
+    // 「用户偏好」会变成自动逻辑写成的结果，自己把白名单堵死。
+    LaunchedEffect(live, defaultExpanded, expandedOverride) {
+        if (shouldAutoCollapse(live, defaultExpanded, expandedOverride) && localExpanded) {
+            localExpanded = false
         }
-        wasLive = live
     }
     // 存绝对起始时间戳而非累加
     // 毫秒数，切页返回或气泡滚出视口重挂载后显示的仍是真实时长；起始戳连同已见文本的长度与

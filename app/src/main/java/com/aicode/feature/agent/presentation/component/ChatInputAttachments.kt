@@ -226,10 +226,30 @@ internal fun QueuedRequestPanel(
                                 text = req.request,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f, fill = false),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            // 附件数：排队消息的图在发送前不在对话里，
+                            // 不给个计数用户根本看不出自己带的图有没有排上队。
+                            val attachmentCount = req.inputAttachments.size
+                            if (attachmentCount > 0) {
+                                Spacer(Modifier.width(Spacing.xs))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        FeatherIcons.Image,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "$attachmentCount",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
                             IconButton(
                                 onClick = { onInterjectQueued(req.id) },
                                 modifier = Modifier.size(28.dp)
