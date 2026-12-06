@@ -112,6 +112,10 @@ data class SessionStatsUi(
      * 口径：两次调用之间的间隔 = 工具执行 + 等待用户授权 + 网络间隙。这是从调用记录
      * 能反推出的唯一可行口径；比「轮挂钟 − 模型耗时」略小（不含首轮前与末轮后的空档），
      * 但不需要额外埋点，也不会把思考时间误计入工具。
+     *
+     * 数据源是 [LlmCallRecordDao.getSessionToolMillis]。以前这里注释写的是
+     * `tool_execution_records` 表，但那张表从未建过、这个字段也从未被赋值，
+     * 所以面板上恒显示 0 秒。
      */
     val toolMillis: Long = 0L,
     /** 本会话输出中推理（思考）token 的合计，已包含在 [outputTokens] 内。 */
@@ -552,9 +556,8 @@ fun ContextUsagePanel(
             // 直接用 SUM(duration)：AVG × COUNT 在存在 NULL 耗时的调用时会高估。
             formatPanelDuration(stats.totalDurationMillis)
         )
-        // 工具调用用时：工具执行起止的实测累加（tool_execution_records）。
-        // 升级前的老会话没有这份埋点，累计为 0，这里会显示「0秒」而不是隐藏 ——
-        // 隐藏会让用户以为没跑过工具，而 0 秒至少说明「本会话没有可统计的工具耗时」。
+        // 工具调用用时：相邻两次 chat 调用之间的空档之和（见 [SessionStatsUi.toolMillis]）。
+        // 只有一个模型调用、或所有调用首尾相接没有间隙时，累计为 0，这时显示「0秒」是实话。
         PanelValueRow(
             stringResource(R.string.chat_turn_detail_tool_time),
             formatPanelDuration(stats.toolMillis)

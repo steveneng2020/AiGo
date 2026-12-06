@@ -1537,6 +1537,11 @@ class AIAgentViewModel @Inject constructor(
                 val missTokens = runCatching {
                     llmCallRecordDao.getNonIncrementalMissTokens(sessionId).first()
                 }.getOrDefault(0L)
+                // 工具耗时：相邻两次 chat 调用之间的空档之和。
+                // 查询失败按 0 处理，不让附属指标拖垮整块面板。
+                val toolMillis = runCatching {
+                    llmCallRecordDao.getSessionToolMillis(sessionId).first()
+                }.getOrDefault(0L)
                 com.aicode.feature.agent.presentation.component.SessionStatsUi(
                     calls = summary.calls,
                     chatCalls = summary.chatCalls,
@@ -1554,6 +1559,7 @@ class AIAgentViewModel @Inject constructor(
                     avgTtfbWithHeadersMillis = summary.avgTtfbWithHeadersMillis,
                     avgDurationMillis = summary.avgDurationMillis,
                     totalDurationMillis = summary.totalDurationMillis,
+                    toolMillis = toolMillis,
                     retryCount = summary.retryCount,
                     maxContextTokens = summary.maxContextTokens,
                     lastCompactionInputTokens = summary.lastCompactionInputTokens,

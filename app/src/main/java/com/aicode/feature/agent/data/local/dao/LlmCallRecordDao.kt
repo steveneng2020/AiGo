@@ -424,6 +424,38 @@ interface LlmCallRecordDao {
     fun getSessionSummary(sessionId: String): Flow<SessionCallSummary>
 
     /**
+     * 本会话的工具调用耗时（ms）：相邻两次模型调用之间的空档之和。
+     *
+     * 口径：`下一次调用的开始时刻 − 当前调用的结束时刻`，只统计 chat 类调用
+     * （压缩也是模型调用，但它穿插在轮次之间，计入会把压缩耗时算成工具耗时）。
+     *
+     * 这个空档 = 工具执行 + 等用户授权 + 客户端组装下一轮请求，是从调用记录
+     * 能反推出的唯一可行口径；不需要额外埋点，也不会把模型思考时间误计入。
+     *
+     * 负数与异常值一律按 0 计：设备时间被改过、或上一轮被中断留下半个记录时，
+     * 差值会是负数，累加会把总和拉小甚至变成负值。
+     */
+    @Query(
+        """
+        SELECT COALESCE(SUM(
+                   CASE WHEN nxt.gap > 0 THEN nxt.gap ELSE 0 END
+               ), 0)
+        FROM (
+            SELECT (nextStart - (createdAt + COALESCE(durationMillis, 0))) AS gap
+            FROM (
+                SELECT createdAt,
+                       durationMillis,
+                       LEAD(createdAt) OVER (ORDER BY createdAt, id) AS nextStart
+                FROM llm_call_records
+                WHERE sessionId = :sessionId AND kind = 'chat'
+            )
+            WHERE nextStart IS NOT NULL
+        ) AS nxt
+        """
+    )
+    fun getSessionToolMillis(sessionId: String): Flow<Long>
+
+    /**
      * 汇总本会话派生的**所有层级**子代理用量。
      *
      * 用递归 CTE 而不是单层 `parentId = ?`：子代理还能再派生孙代理，
