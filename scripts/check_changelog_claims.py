@@ -15,6 +15,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 VERSION_RE = re.compile(r"^##\s+(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\s*[—–-]\s*(\d{4}-\d{2}-\d{2})\s*$", re.M)
 ITEM_WITH_SYMBOL = re.compile(r"^-\s+\*\*(.+?)\*\*\s*[（(]([A-Za-z_][A-Za-z0-9_.,]*)[）)]\s*[：:]", re.M)
+# 隐藏证据：条目末尾的 `<!-- sym1,sym2 -->`。
+# 更新日记是给用户看的，实现标识符嵌在标题里会把每条都变成半句技术参数；
+# 改成 HTML 注释后，Markdown 渲染与关于页解析器都不会显示它，
+# 而门禁仍能拿到「这条自研声明对应哪段源码」的证据。
+ITEM_HIDDEN_SYMBOL = re.compile(r"<!--\s*([A-Za-z_][A-Za-z0-9_.,]*)\s*-->")
 ITEM_ANY = re.compile(r"^-\s+\*\*(.+?)\*\*\s*(?:[（(][A-Za-z_][A-Za-z0-9_.]*[）)]\s*)?[：:]", re.M)
 SELF_SECTIONS = {"新增", "改进", "优化", "修复", "变更"}
 
@@ -253,10 +258,18 @@ def main() -> int:
         if not any_item:
             continue
         with_symbol = ITEM_WITH_SYMBOL.match(line)
-        if not with_symbol:
-            problems.append(f"自研条目缺实现标识符 `（name）`：{section}: {any_item.group(1)}")
-            continue
-        claims.append((section, with_symbol.group(1), with_symbol.group(2).split(",")))
+        hidden = ITEM_HIDDEN_SYMBOL.search(line)
+        if with_symbol:
+            # 旧写法：标识符嵌在标题后的括号里。
+            claims.append((section, with_symbol.group(1), with_symbol.group(2).split(",")))
+        elif hidden:
+            # 新写法：证据放在行尾 HTML 注释里，不污染正文。
+            claims.append((section, any_item.group(1), hidden.group(1).split(",")))
+        else:
+            problems.append(
+                f"自研条目缺源码证据：{section}: {any_item.group(1)}"
+                "（在行末加 `<!-- 符号名 -->`，或像旧写法那样写在标题后的括号里）"
+            )
 
     if claims:
         try:

@@ -87,6 +87,7 @@ import compose.icons.feathericons.Lock
 import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.MoreVertical
+import compose.icons.feathericons.Package
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Terminal
 
@@ -105,6 +106,8 @@ internal fun ChatHeader(
     onConfigureTouchLockDuration: () -> Unit = {},
     /** 立即交接：写交接文档并切到新会话。为 null 时不显示该菜单项。 */
     onHandoffNow: (() -> Unit)? = null,
+    /** 打开插件商店安装插件。为 null 时不显示该菜单项。 */
+    onInstallPlugin: (() -> Unit)? = null,
     currentMode: AgentMode,
     onToggleMode: (AgentMode) -> Unit,
     connectionState: com.aicode.feature.agent.domain.container.ConnectionState? = null,
@@ -190,6 +193,7 @@ internal fun ChatHeader(
                     onEnterTouchLock = onEnterTouchLock,
                     onConfigureTouchLockDuration = onConfigureTouchLockDuration,
                     onHandoffNow = onHandoffNow,
+                    onInstallPlugin = onInstallPlugin,
                     pluginEntries = pluginEntries,
                     pluginLanguageTag = pluginLanguageTag,
                     onPluginEntry = onPluginEntry
@@ -225,6 +229,7 @@ private fun WorkbenchMenuButton(
     onEnterTouchLock: () -> Unit,
     onConfigureTouchLockDuration: () -> Unit = {},
     onHandoffNow: (() -> Unit)? = null,
+    onInstallPlugin: (() -> Unit)? = null,
     pluginEntries: List<PluginUiEntry>,
     pluginLanguageTag: String,
     onPluginEntry: (PluginUiEntry) -> Unit
@@ -298,6 +303,21 @@ private fun WorkbenchMenuButton(
                     onClick = {
                         expanded = false
                         onHandoffNow()
+                    }
+                )
+            }
+            // 「安装插件」放在立即交接下方：两者都是“让 AI 能多做点事”的入口，
+            // 一件是加能力（插件），一件是把上下文交给下一轮（交接）。
+            if (onInstallPlugin != null) {
+                WorkbenchMenuItem(
+                    iconKey = "chat.installPlugin",
+                    icon = FeatherIcons.Package,
+                    label = stringResource(R.string.workbench_install_plugin),
+                    subtitle = stringResource(R.string.workbench_install_plugin_summary),
+                    active = false,
+                    onClick = {
+                        expanded = false
+                        onInstallPlugin()
                     }
                 )
             }

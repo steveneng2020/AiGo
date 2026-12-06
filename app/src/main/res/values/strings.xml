@@ -473,6 +473,8 @@
     <string name="workbench_handoff">立即交接</string>
     <string name="workbench_git_summary">提交、分支、历史与远程同步</string>
     <string name="workbench_terminal_summary">命令行与容器会话</string>
+    <string name="workbench_install_plugin">安装插件</string>
+    <string name="workbench_install_plugin_summary">选择插件包（zip）安装</string>
     <string name="workbench_handoff_summary">写交接文档并新开对话</string>
     <string name="workbench_split_handle">拖动调整分栏宽度</string>
     <string name="common_other">其他</string>
@@ -2558,6 +2560,7 @@
     <string name="touch_lock_active_title">防误触模式已开启</string>
     <string name="touch_lock_hold_hint">长按 %1$s 秒退出</string>
     <string name="touch_lock_holding_countdown">继续按住（%1$s 秒）</string>
+    <string name="touch_lock_unlocking">正在解锁…</string>
     <string name="touch_lock_unlock_cd">长按 %1$s 秒退出防误触模式</string>
     <string name="touch_lock_hold_title">解锁时长</string>
     <string name="touch_lock_hold_desc">在防误触模式下，需要按住屏幕多久才会退出。时间越短越容易解开，也越容易误触。</string>

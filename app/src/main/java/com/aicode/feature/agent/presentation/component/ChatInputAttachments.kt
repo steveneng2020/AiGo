@@ -284,6 +284,60 @@ internal fun QueuedRequestPanel(
                                 )
                             }
                         }
+                        // 排队消息的图片缩略图：排队期间这条消息还没落库，
+                        // 聊天区里不可能看到它的附件；只给数字角标仍然看不出图长什么样。
+                        // 在队列项下方直接铺一排缩略图，用户能确认自己带的是哪几张。
+                        val queuedImages = req.inputAttachments.filter { it.isImage && it.localPath.isNotBlank() }
+                        if (queuedImages.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 40.dp, end = Spacing.md, bottom = Spacing.xs),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            ) {
+                                queuedImages.take(MAX_QUEUED_THUMBNAILS).forEach { att ->
+                                    val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                                        initialValue = com.aicode.core.ui.ThumbnailCache.peek(att.localPath),
+                                        att.localPath
+                                    ) {
+                                        if (value == null) {
+                                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                                com.aicode.core.ui.ThumbnailCache.load(att.localPath)
+                                            }
+                                        }
+                                    }
+                                    val current = bmp
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    ) {
+                                        if (current != null) {
+                                            androidx.compose.foundation.Image(
+                                                bitmap = current,
+                                                contentDescription = att.fileName,
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    }
+                                }
+                                val hidden = queuedImages.size - MAX_QUEUED_THUMBNAILS
+                                if (hidden > 0) {
+                                    Box(
+                                        modifier = Modifier.size(44.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "+$hidden",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -293,6 +347,9 @@ internal fun QueuedRequestPanel(
 
 /** 队列行拖拽位移换算基准：内容高度（28dp）+ 上下 padding（Spacing.xs×2）。 */
 private val QueueRowHeight = 36.dp
+
+/** 排队项下最多铺几张缩略图，超出用「+N」表示。 */
+private const val MAX_QUEUED_THUMBNAILS = 5
 
 @Composable
 internal fun PendingAttachmentPreviewList(

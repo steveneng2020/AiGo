@@ -47,6 +47,9 @@ VERSION_HEADING = re.compile(r"^##\s+(v[\d.]+(?:-[\w.]+)?)\s*[—–-]\s*(\d{4}-
 SECTION_HEADING = re.compile(r"^###\s+(.+?)\s*$")
 # 条目形如：「- **标题**：说明」或「- **标题**: 说明」
 ITEM = re.compile(r"^-\s+\*\*(.+?)\*\*(?:[（(][A-Za-z_][A-Za-z0-9_.]*[）)])?\s*[：:]\s*(.+)$")
+# 行尾的隐藏源码证据：`<!-- Sym1,Sym2 -->`。门禁读它作为自研声明的依据，
+# 报表里必须剔掉，否则 Release 页会原样显示成一段尖括号。
+HIDDEN_EVIDENCE = re.compile(r"\s*<!--.*?-->\s*")
 # 子条目：缩进的「  - 说明」，是上一条 item 的补充段落。
 # 典型用法是把判据、实现要点这类细节挂在主条目下面，避免主条目过长。
 SUBITEM = re.compile(r"^\s{2,}-\s+(.+)$")
@@ -141,7 +144,10 @@ def parse(md: str):
 
         mi = ITEM.match(line)
         if mi:
-            cur["items"].append({"kind": kind, "title": mi.group(1), "detail": mi.group(2)})
+            # 去掉行尾的隐藏源码证据注释（`<!-- Sym -->`），
+            # 它只给门禁看，不该出现在 Release 页与 App 的更新日记里。
+            detail = HIDDEN_EVIDENCE.sub("", mi.group(2)).strip()
+            cur["items"].append({"kind": kind, "title": mi.group(1), "detail": detail})
             continue
 
         # 子条目并入上一条 item 的 detail。

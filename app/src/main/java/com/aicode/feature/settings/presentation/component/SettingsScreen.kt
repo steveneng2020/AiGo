@@ -288,7 +288,24 @@ fun SettingsScreen(
     onShowStarPrompt: () -> Unit = {},
     onboardingStep: OnboardingStep? = null,
     onOnboardingModelAdded: (() -> Unit)? = null,
-    onOnboardingDismissFetchDialog: (() -> Unit)? = null
+    onOnboardingDismissFetchDialog: (() -> Unit)? = null,
+    /**
+     * 本次进入设置页时直接打开的分区名（枚举名，如 `Plugins`）。null = 首页菜单。
+     *
+     * 用 String 而不是 SettingsSection 枚举：后者是 internal，
+     * 出现在 public 函数签名里会让调用方（MainActivity）看不到类型。
+     * 未知名字一律回退到菜单页，不抛异常。
+     */
+    initialSectionName: String? = null,
+    /**
+     * 进入后自动弹出「选择插件包」的文件选择器。
+     *
+     * 聊天页顶栏的「安装插件」靠它一步到位：插件导入的预览与确认界面只长在
+     * 设置页里，从外面直接调 import 拿不到那套 UI，所以只能先落到插件列表、
+     * 再由设置页自己弹选择器。消费后立即复位，避免用户取消后再次进入又弹一次。
+     */
+    autoPickPlugin: Boolean = false,
+    onAutoPickPluginConsumed: () -> Unit = {}
 ) {
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val logLevel by viewModel.logLevel.collectAsStateWithLifecycle()
@@ -385,7 +402,24 @@ fun SettingsScreen(
     }
 
 
-    var section by remember { mutableStateOf(SettingsSection.Menu) }
+    var section by remember {
+        mutableStateOf(
+            initialSectionName
+                ?.let { name -> SettingsSection.entries.firstOrNull { it.name == name } }
+                ?: SettingsSection.Menu
+        )
+    }
+    // 外部再次要求跳到某个分区时跟着变：
+    // initialSectionName 是「本次进入要打开哪一页」，用户已经在设置页内切到别处后
+    // 不该因为重组就被拉回去，所以只在值真的变化时才跟随。
+    var lastInitialSectionName by remember { mutableStateOf(initialSectionName) }
+    LaunchedEffect(initialSectionName) {
+        if (initialSectionName != null && initialSectionName != lastInitialSectionName) {
+            SettingsSection.entries.firstOrNull { it.name == initialSectionName }
+                ?.let { section = it }
+            lastInitialSectionName = initialSectionName
+        }
+    }
     var logReturnSection by remember { mutableStateOf(SettingsSection.Menu) }
     var showResetAppearance by rememberSaveable { mutableStateOf(false) }
     var appearanceBusy by remember { mutableStateOf(false) }
@@ -533,6 +567,16 @@ fun SettingsScreen(
     var activePluginPage by remember { mutableStateOf<PluginPage?>(null) }
     val pluginZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pluginsViewModel.import(uri)
+    }
+    // 从聊天页「安装插件」进来：先把当前页切到插件列表（导入后的预览/确认界面长在这里），
+    // 再自动拉起文件选择器。两件事都要做——只弹选择器而停在菜单页的话，
+    // 用户选完包会看不到任何导入反馈。
+    LaunchedEffect(autoPickPlugin) {
+        if (autoPickPlugin) {
+            section = SettingsSection.Plugins
+            pluginZipLauncher.launch(PluginPackageMimeTypes)
+            onAutoPickPluginConsumed()
+        }
     }
     // 进入设置后预热最近打开的插件页：提前创建 WebView，打开入口时直接 attach。
     // 设置页首帧之后再执行，避免 Chromium 拉起阻塞进入动画。

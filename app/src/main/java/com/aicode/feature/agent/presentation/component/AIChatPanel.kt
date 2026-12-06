@@ -811,6 +811,8 @@ fun AIChatPanel(
     onEnterTouchLock: () -> Unit = {},
     /** 长按「防误触」时弹出解锁时长设置。 */
     onConfigureTouchLockDuration: () -> Unit = {},
+    /** 顶栏菜单的「安装插件」：跳到设置页的插件商店。 */
+    onInstallPlugin: () -> Unit = {},
     pluginEntries: List<PluginUiEntry> = emptyList(),
     pluginLanguageTag: String = "zh-CN",
     onPluginEntry: (PluginUiEntry) -> Unit = {},
@@ -1858,6 +1860,7 @@ fun AIChatPanel(
                 onNavigateToGit = onNavigateToGit,
                 onEnterTouchLock = onEnterTouchLock,
                 onConfigureTouchLockDuration = onConfigureTouchLockDuration,
+                onInstallPlugin = onInstallPlugin,
                 // 立即交接：与自动交接弹窗走同一个 performHandoff，
                 // 只是不需要等阈值。没有当前会话时传 null，菜单项自动隐藏。
                 // 先弹二次确认：交接会写文档并切到新会话，误触的代价是当前对话被切走，
@@ -2013,7 +2016,12 @@ fun AIChatPanel(
                             else -> TailKind.NONE
                         }
                         // 状态提示单独承载，不与交接前后的思考共用列表锚点。
-                        item(key = "__active__", contentType = "tail") {
+                        // key 必须带 tailKind：固定 key + 固定 contentType 时，Compose 会把这个
+                        // item 当成「没变」而复用旧的测量结果。上下文超限触发自动压缩恢复时，
+                        // 流式思考项的 messageId 会被换新（StreamingAssistantStore 单槽位覆盖），
+                        // 旧思考项消失、新项在它位置插入，此时沿用旧测量会把这条状态提示
+                        // 永久卡在列表底部，后续工具与思考都跑到它上方，直到页面重建才恢复。
+                        item(key = "__active__:$tailKind", contentType = "tail:$tailKind") {
                             Column {
                                 when (tailKind) {
                                     TailKind.THINKING -> ThinkingBubble(label = thinkingLabel)

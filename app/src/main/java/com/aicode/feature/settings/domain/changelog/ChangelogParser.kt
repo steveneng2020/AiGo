@@ -60,6 +60,10 @@ object ChangelogParser {
     private val BOLD_LEAD =
         Regex("^\\*\\*(.+?)\\*\\*\\s*(?:[（(][^）)]*[）)])?\\s*[：:]\\s*(.*)$")
     private val BOLD_ONLY = Regex("^\\*\\*(.+?)\\*\\*\\s*$")
+    // 行尾的隐藏源码证据：`<!-- Sym1,Sym2 -->`。
+    // 更新日记是给用户看的，实现标识符写在标题里会把每条都变成半句技术参数；
+    // 改成 HTML 注释后渲染时不显示，而门禁仍能拿到「这条声明对应哪段源码」的证据。
+    private val HIDDEN_EVIDENCE = Regex("\\s*<!--.*?-->\\s*")
 
     fun parse(markdown: String): List<ChangelogRelease> {
         val releases = mutableListOf<ChangelogRelease>()
@@ -141,13 +145,15 @@ object ChangelogParser {
     }
 
     private fun toEntry(body: String): ChangelogEntry {
-        BOLD_LEAD.matchEntire(body)?.let {
+        // 先把隐藏证据注释去掉，否则它会跟着正文一起显示出来。
+        val cleaned = body.replace(HIDDEN_EVIDENCE, "").trim()
+        BOLD_LEAD.matchEntire(cleaned)?.let {
             return ChangelogEntry(it.groupValues[1].trim(), it.groupValues[2].trim())
         }
-        BOLD_ONLY.matchEntire(body)?.let {
+        BOLD_ONLY.matchEntire(cleaned)?.let {
             return ChangelogEntry(it.groupValues[1].trim(), "")
         }
-        return ChangelogEntry("", body)
+        return ChangelogEntry("", cleaned)
     }
 
     private class MutableSection(val title: String) {

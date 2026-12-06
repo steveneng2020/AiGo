@@ -475,6 +475,8 @@
     <string name="workbench_handoff_summary">Write a handoff document and start a new conversation</string>
     <string name="workbench_git_summary">Commits, branches, history and remote sync</string>
     <string name="workbench_terminal_summary">Command line and container sessions</string>
+    <string name="workbench_install_plugin">Install plugin</string>
+    <string name="workbench_install_plugin_summary">Pick a plugin package (zip) to install</string>
     <string name="workbench_split_handle">Drag to resize panes</string>
     <string name="common_other">Other</string>
     <string name="common_switch">Switch</string>
@@ -2561,6 +2563,7 @@
     <string name="touch_lock_active_title">Touch lock active</string>
     <string name="touch_lock_hold_hint">Hold %1$s s to exit</string>
     <string name="touch_lock_holding_countdown">Keep holding (%1$s s)</string>
+    <string name="touch_lock_unlocking">Unlocking…</string>
     <string name="touch_lock_unlock_cd">Hold for %1$s seconds to exit touch lock</string>
     <string name="touch_lock_hold_title">Unlock duration</string>
     <string name="touch_lock_hold_desc">How long you must hold the screen before touch lock exits. Shorter is easier to unlock, but also easier to trigger by accident.</string>

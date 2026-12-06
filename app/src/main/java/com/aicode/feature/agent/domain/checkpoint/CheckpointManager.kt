@@ -86,6 +86,16 @@ class CheckpointManager @Inject constructor(
     ) = withContext(Dispatchers.IO) {
         val checkpointId = activeCheckpointIds[sessionId] ?: return@withContext
 
+        // 应用自己的数据目录不参与快照：
+        // 聊天附件落在 `<workspace>/.aicode/attachments/`，属于「对话内容」而不是
+        // 「用户代码」。它们一旦被 CREATE 快照记下，回滚时就会按「本会话新建的文件」
+        // 整批删掉——用户看到的就是「恢复代码与对话之后，对话里的图片没了」。
+        // 这类目录无论如何都不应被回滚动到，直接在入口拦掉。
+        if (isAppOwnedPath(filePath)) {
+            FileLogger.d(TAG, "跳过应用数据目录的快照: $filePath")
+            return@withContext
+        }
+
         // 查重：同一个 checkpointId 内对同一文件只保留最原始的一次快照
         if (checkpointDao.countSnapshot(checkpointId, filePath) > 0) {
             return@withContext
@@ -179,6 +189,13 @@ class CheckpointManager @Inject constructor(
                 val snapshotFile = File(baseCheckpointDir, snapshot.snapshotRelativePath)
                 val displayPath = fileAccess.toDisplayPath(snapshot.filePath)
 
+                // 旧版本存下的快照可能已经包含附件目录（那时还没有入口拦截）：
+                // 回滚时再拦一次，否则升级后第一次回滚依旧会把图删掉。
+                if (isAppOwnedPath(snapshot.filePath)) {
+                    FileLogger.d(TAG, "还原跳过（应用数据目录）: $displayPath")
+                    continue
+                }
+
                 if (snapshot.changeType == "MODIFY") {
                     if (!snapshotFile.exists()) continue
 
@@ -247,6 +264,23 @@ class CheckpointManager @Inject constructor(
         if (sessionDir.exists()) {
             sessionDir.deleteRecursively()
         }
+    }
+
+    /**
+     * 是否属于应用自身的数据目录（附件、记忆、规范、角色等）。
+     *
+     * 这些目录存的是「对话与配置」而不是「用户代码」，不应被代码回滚影响：
+     * 回滚它们的 CREATE 快照会直接删文件，而删除附件正是用户看到的
+     * 「恢复后图片丢了」。按路径片段判断：附件在 `<workspace>/.aicode/attachments/`，
+     * 但用户也可能把工作区设到别处，所以路径分隔符两侧都匹配。
+     */
+    private fun isAppOwnedPath(filePath: String): Boolean {
+        val normalized = filePath.replace('\\', '/')
+        return normalized.contains("/.aicode/attachments/") ||
+            normalized.contains("/.aicode/memory/") ||
+            normalized.contains("/.aicode/standards/") ||
+            normalized.contains("/.aicode/roles/") ||
+            normalized.contains("/.aicode/agents/")
     }
 
     private companion object {

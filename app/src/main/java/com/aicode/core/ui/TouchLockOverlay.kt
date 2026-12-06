@@ -311,12 +311,17 @@ fun TouchLockOverlay(
             Spacer(modifier = Modifier.height(Spacing.lg))
             Text(
                 text = if (holding) {
-                    stringResource(
-                        R.string.touch_lock_holding_countdown,
-                        formatTouchLockSeconds(
-                            (holdDurationMs - elapsedMs).coerceAtLeast(0L)
+                    val remaining = (holdDurationMs - elapsedMs).coerceAtLeast(0L)
+                    // 倒计时到底时不再显示「0.0」：那一刻用户已经解开（或即将解开），
+                    // 屏幕上出现「长按 0 秒退出」只会让人以为时长设置被改成了 0。
+                    if (remaining <= 0L) {
+                        stringResource(R.string.touch_lock_unlocking)
+                    } else {
+                        stringResource(
+                            R.string.touch_lock_holding_countdown,
+                            formatTouchLockSeconds(remaining)
                         )
-                    )
+                    }
                 } else {
                     stringResource(R.string.touch_lock_hold_hint, totalSecondsText)
                 },

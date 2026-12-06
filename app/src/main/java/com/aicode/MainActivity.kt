@@ -622,6 +622,12 @@ fun AppNavigation(
 
     // 长按顶栏「防误触」打开的解锁时长弹窗。
     var showTouchLockDurationDialog by rememberSaveable { mutableStateOf(false) }
+    // 从聊天页「安装插件」进入时直接落到的分区；用 rememberSaveable 保证
+    // 转屏/进程恢复后仍在同一页，而不是被拉回设置首页。
+    var settingsInitialSection by rememberSaveable { mutableStateOf<String?>(null) }
+    // 「安装插件」要求进入设置页后自动弹插件包选择器；消费后复位，
+    // 否则用户取消后再进设置页会又弹一次。
+    var settingsAutoPickPlugin by rememberSaveable { mutableStateOf(false) }
 
     // 用于判断当前路由：仅在聊天页允许 Drawer 手势。
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
@@ -1165,6 +1171,14 @@ fun AppNavigation(
                                     onNavigateToGit = { openWorkbench(WorkbenchPaneKind.GIT) },
                                     onEnterTouchLock = onEnterTouchLock,
                                     onConfigureTouchLockDuration = { showTouchLockDurationDialog = true },
+                                    onInstallPlugin = {
+                                        // 选中插件压缩包安装，不是跳到插件商店。
+                                        // 导入后的预览/确认界面长在设置页的插件列表里，
+                                        // 所以先落到那里，再由设置页自己拉起文件选择器。
+                                        settingsInitialSection = "Plugins"
+                                        settingsAutoPickPlugin = true
+                                        navController.navigate("settings")
+                                    },
                                     pluginEntries = headerPluginEntries,
                                     pluginLanguageTag = pluginLanguageTag,
                                     onPluginEntry = { entry -> runPluginEntry(entry, PluginEntryContext()) },
@@ -1237,6 +1251,9 @@ fun AppNavigation(
                 // 这是侧边栏点设置「卡一下」的主因。
                 SettingsScreen(
                     viewModel = settingsViewModel,
+                    initialSectionName = settingsInitialSection,
+                    autoPickPlugin = settingsAutoPickPlugin,
+                    onAutoPickPluginConsumed = { settingsAutoPickPlugin = false },
                     onNavigateBack = {
                         navController.popBackStack()
                         // 大屏返回聊天页后侧栏本就常驻，不再弹 modal 抽屉。
