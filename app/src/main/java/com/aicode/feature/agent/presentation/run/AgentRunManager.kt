@@ -765,9 +765,13 @@ class AgentRunManager @Inject constructor(
             val queue = all[sessionId] ?: return@update all
             all + (sessionId to queue.filterNot { queued -> queued.id == id })
         }
-        // 真正实现「优先执行」：先落库，再停当前轮，然后用插话起新的一轮。
+        // 强制插话（队列项上的 ⚡）：打断当前轮，立刻用这条内容起新一轮。
         //
-        // 旧做法是只投一条 USER_MESSAGE 通知，但 flushPendingNotifications 开头就有
+        // 与「普通排队」严格区分：
+        //   - 不点 ⚡ 的消息走 enqueueAgentRequest，留在队列里，等上一轮自然结束才发；
+        //   - 只有点了 ⚡ 才走这里，才会真正打断。
+        //
+        // 旧实现只投一条 USER_MESSAGE 通知，但 flushPendingNotifications 开头就有
         // 「会话 busy 就直接 return」，通知根本送不进去——它要等本轮彻底结束才发，
         // 那已经不能叫「插话」，只是下一轮普通消息。
         //
@@ -792,9 +796,12 @@ class AgentRunManager @Inject constructor(
                 FileLogger.w(TAG, "interject persist failed: ${it.message}")
             }
             if (busy) {
-                FileLogger.i(TAG, "interject: 中断当前轮并优先执行插话 sid=$sessionId")
+                FileLogger.i(TAG, "interject: 强制插话，中断当前轮 sid=$sessionId")
                 stopAgentSession(sessionId, thenRun = { runAgentTurnFor(sessionId, req) })
             } else {
+                // 极少数情况：用户点 ⚡ 的同一瞬间本轮刚好结束。
+                // 这时没有轮可打断，但仍然要「插队优先」：直接发起，不留在队列里。
+                FileLogger.i(TAG, "interject: 本轮已结束，直接插队优先执行 sid=$sessionId")
                 runAgentTurnFor(sessionId, req)
             }
         }

@@ -983,7 +983,7 @@
     <string name="chat_queue_title_stopping">Stopping previous run, then sending (%1$d)</string>
     <string name="chat_queue_remove">Remove from queue</string>
     <string name="chat_queue_edit">Edit queued message</string>
-    <string name="chat_queue_interject">Insert to AI now</string>
+    <string name="chat_queue_interject">Interrupt current reply and handle this now</string>
     <string name="chat_queue_drag">Drag to reorder</string>
     <string name="chat_upload_file">Upload File</string>
     <string name="chat_upload_image">Upload Image</string>
