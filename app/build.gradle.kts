@@ -106,11 +106,19 @@ val syncAiDocs = tasks.register<Sync>("syncAiDocs") {
 // 显式声明 inputs/outputs：工作区是 FUSE 挂载，改文件时 mtime 不一定变，
 // Gradle 默认按时间戳判定 UP-TO-DATE 会漏掉内容变化（实测改完 CHANGELOG 仍走缓存，
 // 包里还是旧文案）。声明成 input 后改成按内容哈希判定。
+//
+// 复制时剥掉行尾的 `<!-- Sym -->` 隐藏证据注释：那是给门禁校验源码用的，
+// 不该随包发给用户。虽然 App 内解析器也会剥，但包内文件本身带上它就意味着
+// 「谁拆包都能看到一堆内部符号名」，不如在源头就不写进去。
 val syncChangelog = tasks.register<Sync>("syncChangelog") {
     description = "把仓库根 CHANGELOG.md 复制进 assets，供关于页展示更新日记"
     val source = rootProject.layout.projectDirectory.file("CHANGELOG.md")
     inputs.file(source)
-    from(source)
+    from(source) {
+        filter { line: String ->
+            line.replace(Regex("\\s*<!--.*?-->\\s*"), "").trimEnd()
+        }
+    }
     into(layout.buildDirectory.dir("generated/changelog"))
     outputs.upToDateWhen { false }
 }
