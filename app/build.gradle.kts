@@ -102,10 +102,17 @@ val syncAiDocs = tasks.register<Sync>("syncAiDocs") {
 // 更新日记（关于页展示）的数据源就是仓库根 CHANGELOG.md：
 // 与 GitHub Release 页读到的是同一份，避免「发版页写一套、应用内写另一套」。
 // 只复制这一个文件，不进 assets/docs（那是给 AI 读的知识库）。
+//
+// 显式声明 inputs/outputs：工作区是 FUSE 挂载，改文件时 mtime 不一定变，
+// Gradle 默认按时间戳判定 UP-TO-DATE 会漏掉内容变化（实测改完 CHANGELOG 仍走缓存，
+// 包里还是旧文案）。声明成 input 后改成按内容哈希判定。
 val syncChangelog = tasks.register<Sync>("syncChangelog") {
     description = "把仓库根 CHANGELOG.md 复制进 assets，供关于页展示更新日记"
-    from(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+    val source = rootProject.layout.projectDirectory.file("CHANGELOG.md")
+    inputs.file(source)
+    from(source)
     into(layout.buildDirectory.dir("generated/changelog"))
+    outputs.upToDateWhen { false }
 }
 val changelogGeneratedDir = layout.buildDirectory.dir("generated/changelog")
 
