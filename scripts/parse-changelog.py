@@ -106,10 +106,15 @@ def parse(md: str):
 
     for raw in md.splitlines():
         line = raw.rstrip()
-        # Inline source-evidence comments are machine metadata; never show them in the changelog.
-        line = re.sub(r"<!--\s*aigo-evidence:[A-Za-z_][A-Za-z0-9_.]*\s*-->", "", line)
+        # 行尾隐藏证据注释（`<!-- Sym1,Sym2 -->`）是给门禁看的内联元数据，
+        # 必须先整段剔掉再处理行——否则带注释的条目会被下面那段块注释逻辑
+        # 当成「注释开始」而整行连同后续内容一起丢掉。
+        # 它不是真正的块注释（不跨行），不需要也不应该触发 in_comment。
+        line = HIDDEN_EVIDENCE.sub("", line).rstrip()
+        line = re.sub(r"<!--\s*aigo-evidence:[A-Za-z_][A-Za-z0-9_.]*\s*-->", "", line).rstrip()
 
-        if "<!--" in line:
+        # 多行块注释（整行或跨行）仍然跳过。
+        if "<!--" in line and "-->" not in line:
             in_comment = True
         if in_comment:
             if "-->" in line:
