@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +23,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.aicode.R
 import com.aicode.core.theme.Spacing
@@ -35,6 +44,60 @@ import com.aicode.feature.settings.domain.changelog.ChangelogSection
 
 /** 默认完全展开的版本数：与发版说明的习惯一致，最近三个版本最常被回看。 */
 private const val DEFAULT_EXPANDED_RELEASES = 3
+
+/**
+ * 把一行文本里的 `**粗体**` 转成带样式的 [AnnotatedString]。
+ *
+ * 更新日记正文里会写 `**这一点很关键**` 做局部强调，不解析就会在界面上
+ * 原样显示出星号。这里只处理双层星号这一种内联语法——标题的粗体由
+ * 解析器拆成单独字段，不走这里。
+ */
+private fun markdownBold(text: String): AnnotatedString = buildAnnotatedString {
+    var i = 0
+    while (i < text.length) {
+        val start = text.indexOf("**", i)
+        if (start < 0) {
+            append(text.substring(i))
+            break
+        }
+        val end = text.indexOf("**", start + 2)
+        if (end < 0) {
+            // 落单的星号：原样保留，不要吃掉后面的正文。
+            append(text.substring(i))
+            break
+        }
+        append(text.substring(i, start))
+        if (end > start + 2) {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                append(text.substring(start + 2, end))
+            }
+        }
+        i = end + 2
+    }
+}
+
+/** 日期 `2026-12-06` → `2026.12.06`，与版本号点分写法保持一致。 */
+private fun dottedDate(date: String): String = date.replace('-', '.')
+
+/**
+ * 版本卡片的虚线描边。
+ *
+ * 用虚线而不是实线：卡片本身有淡淡的底色，实线描边会把版面切得很碎；
+ * 虚线只暗示边界、不抢正文的注意力。
+ */
+private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, radiusDp: Float) =
+    drawBehind {
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(1f, 1f),
+            size = Size(size.width - 2f, size.height - 2f),
+            cornerRadius = CornerRadius(radiusDp * density, radiusDp * density),
+            style = Stroke(
+                width = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f)
+            )
+        )
+    }
 
 /**
  * 关于页的「更新内容」区块。
@@ -59,13 +122,25 @@ internal fun ChangelogSectionCard(
     val rest = releases.drop(DEFAULT_EXPANDED_RELEASES)
 
     SettingsGroup(modifier = modifier) {
-        SettingsGroupHeader(text = stringResource(R.string.about_changelog_title))
+        // 「更新内容」放在卡片内部顶端加横线，与参考实现的版式一致：
+        // 它本是这一整块内容的标题，跑到卡片外面就成了另一行正文。
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.about_changelog_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = Spacing.md)
+                .padding(top = Spacing.md)
                 .padding(bottom = if (rest.isEmpty()) Spacing.md else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             initial.forEach { release ->
                 ChangelogReleaseBlock(release)
@@ -75,7 +150,7 @@ internal fun ChangelogSectionCard(
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     rest.forEach { release ->
                         ChangelogReleaseBlock(release)
                     }
@@ -95,14 +170,12 @@ internal fun ChangelogSectionCard(
 
 @Composable
 private fun ChangelogReleaseBlock(release: ChangelogRelease) {
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
     Column(
         modifier = Modifier
             .fillMaxWidth()
             // 每个版本一张虚线卡片：版本之间边界清楚，长列表也不会糊成一片。
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f),
-                shape = RoundedCornerShape(12.dp)
-            )
+            .dashedBorder(color = borderColor, radiusDp = 12f)
             .padding(horizontal = Spacing.md, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
@@ -116,7 +189,7 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
             if (release.date.isNotBlank()) {
                 Spacer(Modifier.size(Spacing.sm))
                 Text(
-                    text = release.date,
+                    text = dottedDate(release.date),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -125,7 +198,7 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
 
         release.summary.forEach { paragraph ->
             Text(
-                text = paragraph,
+                text = markdownBold(paragraph),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -135,8 +208,10 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
             if (section.entries.isEmpty()) return@forEach
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (section.title.isNotBlank()) {
+                    // 分类标题带冒号，与参考实现一致：它是一组条目的引导语，
+                    // 不带冒号时读起来像又一条被截断的条目。
                     Text(
-                        text = section.title,
+                        text = section.title.trimEnd('：', ':') + "：",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -144,24 +219,30 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                     )
                 }
                 section.entries.forEach { entry ->
-                    // 上游同步的条目自带「新增 · / 改进 · / 修复 ·」类型前缀，
-                    // 而这一整节又统一归在「上游同步」标题下——前缀保留：
-                    // 它说明的是一条上游改动本身属于哪类，与本节的「来源」是两回事。
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (entry.title.isNotBlank()) {
-                            Text(
-                                text = "· " + entry.title,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        if (entry.detail.isNotBlank()) {
-                            Text(
-                                text = if (entry.title.isBlank()) "· " + entry.detail else entry.detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    // 条目用「· 」开头 + 悬挂缩进：换行后文字对齐到正文起始位，
+                    // 不缩进的话第二行会顶到行首，多个条目糊成一堆。
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "· ",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            if (entry.title.isNotBlank()) {
+                                Text(
+                                    text = markdownBold(entry.title),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (entry.detail.isNotBlank()) {
+                                Text(
+                                    text = markdownBold(entry.detail),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

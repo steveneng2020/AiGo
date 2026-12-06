@@ -40,6 +40,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -979,7 +981,16 @@ fun SettingsScreen(
                             ""
                         } else {
                             stringResource(current.titleRes)
-                        }
+                        },
+                        // 关于页标题放大：这一页的主体是长文更新日记，
+                        // 标题与正文用同一号字时整页没有层次，找「哪版改了什么」很费劲。
+                        // 只给 About 一个例外，其他设置页不动。
+                        style = if (current == SettingsSection.About) {
+                            MaterialTheme.typography.headlineSmall
+                        } else {
+                            LocalTextStyle.current
+                        },
+                        fontWeight = if (current == SettingsSection.About) FontWeight.Bold else null
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

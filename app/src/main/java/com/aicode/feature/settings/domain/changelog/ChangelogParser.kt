@@ -53,7 +53,12 @@ object ChangelogParser {
         Regex("^##\\s+(v[0-9][0-9A-Za-z.\\-]*)\\s*[—-]?\\s*(\\d{4}-\\d{2}-\\d{2})?\\s*$")
     private val SECTION_HEADING = Regex("^###\\s+(.+?)\\s*$")
     private val BULLET = Regex("^-\\s+(.*)$")
-    private val BOLD_LEAD = Regex("^\\*\\*(.+?)\\*\\*\\s*[：:]\\s*(.*)$")
+    // 粗体短语与冒号之间允许一个括注：条目惯例写成「**短语**（标识符）：说明」，
+    // 那个括号里是实现符号，不属于标题也不属于正文。写成 `[：:]` 紧接在后面时，
+    // 这种带括注的条目会整行匹配失败，退化成「标题为空、正文是带星号原文」——
+    // 关于页上就会看到 `· **强制插话：…**（thenRun）：…` 这种没渲染的原始写法。
+    private val BOLD_LEAD =
+        Regex("^\\*\\*(.+?)\\*\\*\\s*(?:[（(][^）)]*[）)])?\\s*[：:]\\s*(.*)$")
     private val BOLD_ONLY = Regex("^\\*\\*(.+?)\\*\\*\\s*$")
 
     fun parse(markdown: String): List<ChangelogRelease> {
