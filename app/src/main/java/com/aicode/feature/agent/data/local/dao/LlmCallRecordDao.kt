@@ -424,33 +424,41 @@ interface LlmCallRecordDao {
     fun getSessionSummary(sessionId: String): Flow<SessionCallSummary>
 
     /**
-     * 本会话的工具调用耗时（ms）：相邻两次模型调用之间的空档之和。
+     * 本会话的工具调用耗时（ms）：相邻两次模型调用之间、**确有工具消息**的空档之和。
      *
-     * 口径：`下一次调用的开始时刻 − 当前调用的结束时刻`，只统计 chat 类调用
-     * （压缩也是模型调用，但它穿插在轮次之间，计入会把压缩耗时算成工具耗时）。
+     * 口径从三项约束叠出来：
+     *  1. 只算 chat 类调用（压缩穿插在轮次之间，计入会把压缩耗时算成工具耗时）；
+     *  2. 空档内必须存在 TOOL 消息（`EXISTS` 子查询）——否则那是用户离开后的闲置，
+     *     实测不加以限制会将几百分钟的隔夜闲置算进工具耗时，总值虚高到十几小时；
+     *  3. 单次空档封顶 5 分钟。等待用户授权、后台任务这类确实能拖很久，
+     *     但它们不是「工具在执行」，封顶后才能得到与用户直觉相符的量级
+     *     （实测主会话：1231 次有工具介入的间隙，均值 8.8 秒）。
      *
-     * 这个空档 = 工具执行 + 等用户授权 + 客户端组装下一轮请求，是从调用记录
-     * 能反推出的唯一可行口径；不需要额外埋点，也不会把模型思考时间误计入。
-     *
-     * 负数与异常值一律按 0 计：设备时间被改过、或上一轮被中断留下半个记录时，
-     * 差值会是负数，累加会把总和拉小甚至变成负值。
+     * 负数与异常值按 0 计：设备时间被改过、或上一轮被中断留下半个记录时差值会为负。
      */
     @Query(
         """
         SELECT COALESCE(SUM(
-                   CASE WHEN nxt.gap > 0 THEN nxt.gap ELSE 0 END
+                   CASE WHEN a.gap > 0 THEN MIN(a.gap, 300000) ELSE 0 END
                ), 0)
         FROM (
-            SELECT (nextStart - (createdAt + COALESCE(durationMillis, 0))) AS gap
+            SELECT x.curStart, x.nextStart, (x.nextStart - x.curEnd) AS gap
             FROM (
-                SELECT createdAt,
-                       durationMillis,
+                SELECT createdAt AS curStart,
+                       (createdAt + COALESCE(durationMillis, 0)) AS curEnd,
                        LEAD(createdAt) OVER (ORDER BY createdAt, id) AS nextStart
                 FROM llm_call_records
                 WHERE sessionId = :sessionId AND kind = 'chat'
-            )
-            WHERE nextStart IS NOT NULL
-        ) AS nxt
+            ) AS x
+            WHERE x.nextStart IS NOT NULL
+        ) AS a
+        WHERE EXISTS (
+            SELECT 1 FROM agent_messages m
+            WHERE m.sessionId = :sessionId
+              AND m.role = 'TOOL'
+              AND m.timestamp > a.curStart
+              AND m.timestamp < a.nextStart
+        )
         """
     )
     fun getSessionToolMillis(sessionId: String): Flow<Long>
