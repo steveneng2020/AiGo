@@ -385,7 +385,11 @@ private fun WorkbenchMenuItem(
                     onClick = onClick,
                     onLongClick = onLongClick
                 )
-                .padding(horizontal = 12.dp),
+                // 水平内边距必须与 DropdownMenuItem 的默认值（16dp）一致。
+                // 这里写 12dp 会让「防误触」这一项的图标与文字比其余四项整体左移 4dp，
+                // 五项并排时开头对不齐。
+                // 顶部/底部仍用 8dp，与 DropdownMenuItem 的垂直内边距对齐。
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ThemeIcon(

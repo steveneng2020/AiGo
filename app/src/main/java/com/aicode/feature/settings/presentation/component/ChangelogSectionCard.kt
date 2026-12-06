@@ -188,9 +188,12 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
             )
             if (release.date.isNotBlank()) {
                 Spacer(Modifier.size(Spacing.sm))
+                // 日期与版本号必须同字号、同字重：它们在同一行上是一个整体标题，
+                // 字号差一级时日期看着像后面附注的小字，与版本号不成比例。
+                // 颜色仍淡一级，用来区分「哪个是版本、哪个是日期」。
                 Text(
                     text = dottedDate(release.date),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
