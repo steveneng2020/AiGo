@@ -144,6 +144,9 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                     )
                 }
                 section.entries.forEach { entry ->
+                    // 上游同步的条目自带「新增 · / 改进 · / 修复 ·」类型前缀，
+                    // 而这一整节又统一归在「上游同步」标题下——前缀保留：
+                    // 它说明的是一条上游改动本身属于哪类，与本节的「来源」是两回事。
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (entry.title.isNotBlank()) {
                             Text(

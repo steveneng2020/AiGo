@@ -180,7 +180,14 @@ def validate_upstream(text: str) -> list[str]:
     upstream_ref = "upstream/main"
     if git("rev-parse", "--verify", "-q", f"{upstream_ref}^{{commit}}").returncode:
         return ["缺少 upstream/main ref；来源无法核验，先 fetch upstream，禁止静默放行。"]
+    # 上游条目必须像自研条目一样先标类型：读者要能一眼看出这一条是新增还是修复，
+    # 不能因为是同步进来的就只给个名字。
+    kind_prefix = re.compile(r"^(新增|改进|优化|修复|变更)\s*·\s+")
     for version, title in upstream_items(text):
+        if not kind_prefix.match(title):
+            problems.append(
+                f"{version} 上游条目缺类型前缀（新增 · / 改进 · / 优化 · / 修复 ·）：{title}"
+            )
         groups = re.findall(r"[（(]([0-9a-f]{7,40}(?:、[0-9a-f]{7,40})*)[）)]", title)
         if not groups:
             problems.append(f"{version} 上游条目缺来源 commit：{title}")
