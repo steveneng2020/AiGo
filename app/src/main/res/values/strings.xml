@@ -472,6 +472,7 @@
     <string name="workbench_open_git_summary">提交、分支、历史与远程同步</string>
     <string name="workbench_handoff">立即交接</string>
     <string name="workbench_git_summary">提交、分支、历史与远程同步</string>
+    <string name="workbench_terminal_summary">命令行与容器会话</string>
     <string name="workbench_handoff_summary">写交接文档并新开对话</string>
     <string name="workbench_split_handle">拖动调整分栏宽度</string>
     <string name="common_other">其他</string>

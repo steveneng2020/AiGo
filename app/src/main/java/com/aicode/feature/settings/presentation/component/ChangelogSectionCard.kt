@@ -191,6 +191,7 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                 Text(
                     text = dottedDate(release.date),
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -210,12 +211,14 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                 if (section.title.isNotBlank()) {
                     // 分类标题带冒号，与参考实现一致：它是一组条目的引导语，
                     // 不带冒号时读起来像又一条被截断的条目。
+                    // 字号比条目标题再大一档（16sp / 14sp / 12sp 三层）：
+                    // 三层字号都相近时，扫一眼分不出「分类、条目、正文」的层级。
                     Text(
                         text = section.title.trimEnd('：', ':') + "：",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = Spacing.xs)
+                        modifier = Modifier.padding(top = Spacing.sm)
                     )
                 }
                 section.entries.forEach { entry ->
@@ -231,8 +234,8 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                             if (entry.title.isNotBlank()) {
                                 Text(
                                     text = markdownBold(entry.title),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }

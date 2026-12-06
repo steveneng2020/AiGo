@@ -249,6 +249,7 @@ private fun WorkbenchMenuButton(
                 iconKey = "navigation.terminal",
                 icon = FeatherIcons.Terminal,
                 label = stringResource(R.string.terminal_title),
+                subtitle = stringResource(R.string.workbench_terminal_summary),
                 active = terminalActive,
                 onClick = {
                     expanded = false

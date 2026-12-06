@@ -109,6 +109,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -820,7 +821,7 @@ class AgentRunManager @Inject constructor(
     private fun runAgentTurnFor(sessionId: String, req: QueuedRequest) {
         scope.launch {
             val workspacePath = sessionUseCase.getSessionById(sessionId)?.workspacePath.orEmpty()
-            executeAgentRequestStream(
+            val started = executeAgentRequestStream(
                 request = req.request,
                 projectRoot = workspacePath,
                 targetSessionId = sessionId,
@@ -829,6 +830,16 @@ class AgentRunManager @Inject constructor(
                 // 这里不能再落一遍，否则同一条插话会出现两个气泡。
                 persistUserMessage = false
             )
+            if (started == null) {
+                // 准入被拒（仍被判忙，通常是前面的 join 撞了 5 秒上限）：
+                // 把请求放回队列，至少不会静默丢掉。
+                // 之前的实现忽略了返回值，插话就变成「气泡显示了但 AI 永远不处理」。
+                FileLogger.w(TAG, "插话启动被拒，退回队列 sid=$sessionId")
+                _queuedRequests.update { all ->
+                    all + (sessionId to ((all[sessionId] ?: emptyList()) + req))
+                }
+                processNextInQueue(sessionId)
+            }
         }
     }
 
@@ -1419,6 +1430,15 @@ class AgentRunManager @Inject constructor(
             // 那会把队列里其他待发消息摃死（插话优先，但不代表其他消息永不执行）。
             // 它们由 beginInterjectionTurn 起的那一轮结束后的 processNextInQueue 消费。
             if (thenRun != null) {
+                // 必须等旧 job 真正退出再起新一轮。
+                //
+                // cancel() 只是发信号，job 的 finally（含 sessionJobs.remove）还没跑到；
+                // 这段时间 isSessionBusy 仍为 true，紧接着的 executeAgentRequestStream
+                // 会被准入检查直接拒掉并返回 null——表现就是插话气泡出来了、
+                // 「已打断当前回复」也标了，但 AI 一声不吭，原来的任务还继续跑。
+                //
+                // 封顶 5 秒：万一旧 job 卡在不可取消的段里，不能把插话一起拖死。
+                withTimeoutOrNull(5_000) { job.join() }
                 thenRun()
             } else {
                 processNextInQueue(sessionId)
