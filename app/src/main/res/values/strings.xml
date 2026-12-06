@@ -583,6 +583,8 @@
 
     <!-- AI Chat Panel -->
     <string name="chat_attachment_prefix">附件：</string>
+    <string name="chat_clipboard_image_hint">剪贴板有图片，点此作为附件插入</string>
+    <string name="chat_clipboard_image_dismiss">不插入这张图</string>
     <string name="chat_attachment_max">最多可同时发送 %1$s 个附件</string>
     <string name="chat_attachment_uploaded">已上传 %1$s 个附件</string>
     <string name="chat_attachment_uploaded_partial">已上传 %1$s 个附件，部分附件未加入</string>
@@ -652,6 +654,10 @@
     <string name="agent_model_not_selected">未选择</string>
     <!-- About -->
     <string name="about_version">版本</string>
+    <string name="about_changelog_title">更新内容</string>
+    <string name="about_changelog_more">更多更新日记</string>
+    <string name="about_changelog_more_with_count">更多更新日记（共 %1$d 个版本）</string>
+    <string name="about_changelog_collapse">收起</string>
     <!-- 应用图标切换（关于页点图标可换） -->
     <string name="app_icon_sheet_title">应用图标</string>
     <string name="app_icon_sheet_hint">切换后自动回到桌面；部分启动器需要几秒刷新图标</string>

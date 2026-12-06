@@ -584,6 +584,8 @@
 
     <!-- AI Chat Panel -->
     <string name="chat_attachment_prefix">Attachments:</string>
+    <string name="chat_clipboard_image_hint">An image is in your clipboard. Tap to attach it.</string>
+    <string name="chat_clipboard_image_dismiss">Do not attach this image</string>
     <string name="chat_attachment_max">Up to %1$s attachments at once</string>
     <string name="chat_attachment_uploaded">%1$s attachments uploaded</string>
     <string name="chat_attachment_uploaded_partial">%1$s attachments uploaded, some were not added</string>
@@ -653,6 +655,10 @@
     <string name="agent_model_not_selected">Not selected</string>
     <!-- About -->
     <string name="about_version">Version</string>
+    <string name="about_changelog_title">What\'s new</string>
+    <string name="about_changelog_more">More release notes</string>
+    <string name="about_changelog_more_with_count">More release notes (%1$d versions)</string>
+    <string name="about_changelog_collapse">Collapse</string>
     <!-- App icon switcher (tap the icon on the About page) -->
     <string name="app_icon_sheet_title">App icon</string>
     <string name="app_icon_sheet_hint">The app returns to the home screen after switching; some launchers take a few seconds to refresh.</string>

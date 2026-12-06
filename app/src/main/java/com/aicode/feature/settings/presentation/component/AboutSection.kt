@@ -32,6 +32,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,8 @@ import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.DEFAULT_DOWNLOAD_MIRROR
 import com.aicode.feature.settings.data.repository.UpdateChannel
 import com.aicode.feature.settings.data.repository.isValidDownloadMirror
+import com.aicode.feature.settings.domain.changelog.ChangelogRelease
+import com.aicode.feature.settings.domain.changelog.ChangelogRepository
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.Book
@@ -111,6 +114,12 @@ internal fun AboutSection(
     val appIcon = remember(iconRevision) { loadAppIconBitmap(context) }
     var showIconSheet by remember { mutableStateOf(false) }
 
+    // 更新日记：数据来自 APK 内置的 CHANGELOG.md（构建期从仓库根复制）。
+    // 异步读，避免在首选帧里做磁盘 IO + 文本解析；没有数据时整块不渲染。
+    val changelog by produceState<List<ChangelogRelease>>(initialValue = emptyList()) {
+        value = ChangelogRepository.load(context)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -124,6 +133,9 @@ internal fun AboutSection(
             appIcon = appIcon,
             onIconClick = { showIconSheet = true }
         )
+
+        // 更新内容排在应用信息卡下面：用户来关于页，除了看版本号就是想看这版改了什么。
+        ChangelogSectionCard(releases = changelog)
 
         SettingsGroup {
             // 版本：点击手动检查更新

@@ -99,6 +99,16 @@ val syncAiDocs = tasks.register<Sync>("syncAiDocs") {
     into(layout.buildDirectory.dir("generated/aiDocs/docs"))
 }
 
+// 更新日记（关于页展示）的数据源就是仓库根 CHANGELOG.md：
+// 与 GitHub Release 页读到的是同一份，避免「发版页写一套、应用内写另一套」。
+// 只复制这一个文件，不进 assets/docs（那是给 AI 读的知识库）。
+val syncChangelog = tasks.register<Sync>("syncChangelog") {
+    description = "把仓库根 CHANGELOG.md 复制进 assets，供关于页展示更新日记"
+    from(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+    into(layout.buildDirectory.dir("generated/changelog"))
+}
+val changelogGeneratedDir = layout.buildDirectory.dir("generated/changelog")
+
 android {
     // namespace 保持 com.aicode 不变：它是源码包名（package/import 的前缀），
     // 改了等于全仓 609 个 Kotlin 文件逐个改包名，与上游 AiCode 产生不可合入的巨量差异，
@@ -192,7 +202,10 @@ android {
         getByName("armsolo") { jniLibs.srcDir("src/_armJniLibs") }
         getByName("x86solo") { jniLibs.srcDir("src/_x86JniLibs") }
         // 文档不放在 app/src/main/assets 下，改由 syncAiDocs 从 docs-site/docs 生成后并入
-        getByName("main") { assets.srcDir(aiDocsGeneratedDir) }
+        getByName("main") {
+            assets.srcDir(aiDocsGeneratedDir)
+            assets.srcDir(changelogGeneratedDir)
+        }
     }
 
     buildTypes {
@@ -455,4 +468,4 @@ tasks.register<Exec>("checkMigrations") {
 }
 
 // assets 合并前必须先生成文档，否则首次构建（或 clean 后）APK 里会没有 docs/。
-tasks.named("preBuild") { dependsOn(syncAiDocs) }
+tasks.named("preBuild") { dependsOn(syncAiDocs, syncChangelog) }

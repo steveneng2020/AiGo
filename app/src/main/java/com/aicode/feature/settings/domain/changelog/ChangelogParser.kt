@@ -1,0 +1,147 @@
+package com.aicode.feature.settings.domain.changelog
+
+/** 更新日记里的一小节，如「新增」「优化」「修复」「上游同步」。 */
+data class ChangelogSection(
+    val title: String,
+    val entries: List<ChangelogEntry>
+)
+
+/**
+ * 一条改动。
+ *
+ * [title] 是粗体短语（如「后台虚拟屏」），[detail] 是冒号后的说明；
+ * 原文没有粗体短语时 [title] 为空，整行都是 [detail]。
+ */
+data class ChangelogEntry(
+    val title: String,
+    val detail: String
+)
+
+/** 一个版本的更新日记。 */
+data class ChangelogRelease(
+    /** 版本名，如 `v1.0.0-rc2`。 */
+    val version: String,
+    /** 发布日期，原文形如 `2026-12-05`，缺失时为空串。 */
+    val date: String,
+    /** 版本标题下的一句话概括正文。 */
+    val summary: List<String>,
+    val sections: List<ChangelogSection>
+) {
+    /** 粗略条目数：概括段 + 各小节条目，用于「共 N 个版本」以外的辅助展示。 */
+    val entryCount: Int
+        get() = sections.sumOf { it.entries.size }
+}
+
+/**
+ * `CHANGELOG.md` 解析器。
+ *
+ * 只认本项目约定的格式（见 CHANGELOG.md 顶部「格式」一节）：
+ * - 版本标题：`## vX.Y.Z — YYYY-MM-DD`
+ * - 小节标题：`### 新增`
+ * - 条目：`- **短语**：说明` 或 `- 纯文本`
+ *
+ * 「撰写规则」「格式」这类说明性二级标题不是版本，直接跳过；
+ * `#` 一级标题（文档总标题）也跳过。遇到不认识的写法不抛异常，
+ * 当正文段落处理，宁可多显示一行也不整份解析失败。
+ */
+object ChangelogParser {
+
+    private val VERSION_HEADING = Regex("^##\\s+(v\\S+)\\s*[—-]?\\s*(\\d{4}-\\d{2}-\\d{2})?\\s*$")
+    private val SECTION_HEADING = Regex("^###\\s+(.+?)\\s*$")
+    private val BULLET = Regex("^-\\s+(.*)$")
+    private val BOLD_LEAD = Regex("^\\*\\*(.+?)\\*\\*\\s*[：:]\\s*(.*)$")
+    private val BOLD_ONLY = Regex("^\\*\\*(.+?)\\*\\*\\s*$")
+
+    fun parse(markdown: String): List<ChangelogRelease> {
+        val releases = mutableListOf<ChangelogRelease>()
+        var version: String? = null
+        var date: String = ""
+        val summary = mutableListOf<String>()
+        val sections = mutableListOf<MutableSection>()
+        // 代码块里的示例不能被当成真实内容（文档顶部就有格式样例）
+        var inFence = false
+
+        fun flush() {
+            val v = version ?: return
+            releases += ChangelogRelease(
+                version = v,
+                date = date,
+                summary = summary.toList(),
+                sections = sections.map { ChangelogSection(it.title, it.entries.toList()) }
+            )
+            summary.clear()
+            sections.clear()
+        }
+
+        markdown.lineSequence().forEach { rawLine ->
+            val line = rawLine.trimEnd()
+            if (line.trimStart().startsWith("```")) {
+                inFence = !inFence
+                return@forEach
+            }
+            if (inFence) return@forEach
+
+            val versionMatch = VERSION_HEADING.matchEntire(line)
+            if (versionMatch != null) {
+                flush()
+                version = versionMatch.groupValues[1]
+                date = versionMatch.groupValues[2]
+                return@forEach
+            }
+
+            if (version == null) return@forEach
+
+            val sectionMatch = SECTION_HEADING.matchEntire(line)
+            if (sectionMatch != null) {
+                sections += MutableSection(sectionMatch.groupValues[1])
+                return@forEach
+            }
+
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) return@forEach
+
+            val bullet = BULLET.matchEntire(trimmed)
+            if (bullet != null) {
+                val body = bullet.groupValues[1].trim()
+                if (sections.isNotEmpty()) {
+                    sections.last().entries += toEntry(body)
+                } else {
+                    // 版本标题后、首个小节前的列表，归入无标题小节
+                    sections += MutableSection("")
+                    sections.last().entries += toEntry(body)
+                }
+                return@forEach
+            }
+
+            if (sections.isNotEmpty()) {
+                // 小节的续行（长条目折行）
+                val last = sections.last()
+                if (last.entries.isNotEmpty()) {
+                    val prev = last.entries.removeAt(last.entries.lastIndex)
+                    last.entries += prev.copy(detail = (prev.detail + " " + trimmed).trim())
+                    return@forEach
+                }
+                last.entries += toEntry(trimmed)
+                return@forEach
+            }
+
+            summary += trimmed
+        }
+        flush()
+        return releases
+    }
+
+    private fun toEntry(body: String): ChangelogEntry {
+        BOLD_LEAD.matchEntire(body)?.let {
+            return ChangelogEntry(it.groupValues[1].trim(), it.groupValues[2].trim())
+        }
+        BOLD_ONLY.matchEntire(body)?.let {
+            return ChangelogEntry(it.groupValues[1].trim(), "")
+        }
+        return ChangelogEntry("", body)
+    }
+
+    private class MutableSection(val title: String) {
+        val entries = mutableListOf<ChangelogEntry>()
+    }
+}
