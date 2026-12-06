@@ -259,6 +259,7 @@ private fun WorkbenchMenuButton(
                 iconKey = "navigation.git",
                 icon = FeatherIcons.GitBranch,
                 label = stringResource(R.string.git_title),
+                subtitle = stringResource(R.string.workbench_git_summary),
                 active = gitActive,
                 onClick = {
                     expanded = false
@@ -269,6 +270,7 @@ private fun WorkbenchMenuButton(
                 iconKey = "chat.touchLock",
                 icon = FeatherIcons.Lock,
                 label = stringResource(R.string.chat_touch_lock),
+                subtitle = stringResource(R.string.chat_touch_lock_long_press_hint),
                 active = false,
                 onClick = {
                     expanded = false
@@ -290,6 +292,7 @@ private fun WorkbenchMenuButton(
                     iconKey = "chat.handoff",
                     icon = FeatherIcons.RefreshCw,
                     label = stringResource(R.string.handoff_now),
+                    subtitle = stringResource(R.string.workbench_handoff_summary),
                     active = false,
                     onClick = {
                         expanded = false
@@ -329,6 +332,8 @@ private fun WorkbenchMenuItem(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
+    /** 副标题：一句话说明这一项做什么，与参考实现的菜单一致。 */
+    subtitle: String? = null,
     /** 传入时支持长按 —— 用于「防误触」的隐藏配置入口（解锁时长）。 */
     onLongClick: (() -> Unit)? = null
 ) {
@@ -338,6 +343,7 @@ private fun WorkbenchMenuItem(
             iconKey = iconKey,
             icon = icon,
             label = label,
+            subtitle = subtitle,
             active = active,
             onClick = onClick
         )
@@ -369,26 +375,29 @@ private fun WorkbenchMenuItem(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
+            // 主标题 + 副标题两行排版，与其余菜单项（DropdownMenuItem 分支）一致。
+            // 副标题原来放在行尾（右侧小字），与「立即交接」那种下方说明不统一，
+            // 且「长按可调解锁时长」六个字挤在右边会撑窄主标题。
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             if (active) {
                 Icon(
                     FeatherIcons.Check,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.primary
-                )
-            } else if (onLongClick != null) {
-                // 长按入口必须给视觉线索。原先这里什么都不画，用户根本不知道
-                // 「防误触」还能长按——功能其实早就存在，却反复被当成缺失。
-                Text(
-                    text = stringResource(R.string.chat_touch_lock_long_press_hint),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
             }
         }
@@ -402,10 +411,26 @@ private fun MenuItemRow(
     icon: ImageVector,
     label: String,
     active: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    subtitle: String? = null
 ) {
     DropdownMenuItem(
-        text = { Text(label) },
+        text = {
+            if (subtitle == null) {
+                Text(label)
+            } else {
+                // 有副标题时两行排版：主标题 bodyLarge、副标题 bodySmall 淡色，
+                // 菜单项高度靠 contentPadding 自然撞开，不另设固定高度。
+                Column {
+                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
         leadingIcon = {
             ThemeIcon(
                 key = iconKey,

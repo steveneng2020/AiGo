@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +39,7 @@ import com.aicode.feature.settings.presentation.component.SettingsGroup
 import com.aicode.feature.agent.domain.memory.Standard
 import com.aicode.feature.standards.presentation.StandardsViewModel
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Trash2
@@ -208,10 +210,15 @@ private fun StandardRow(
             if (item.summary.isNotBlank()) {
                 Text(
                     text = item.summary,
-                    // 摘要用 bodyMedium（14sp）：10 多字的说明在 12sp 下偏小，
-                    // 与参考页的字号比例也对不上。
+                    // 摘要 14sp 单行截断，对齐参考页：
+                    // 参考页同一句「Compose 界面改动的工作流程与统一尺寸约定，做任何 UI 任务前遵守」
+                    // 在 1080 宽屏上刚好一行放下；AiGo 原来折成两行，条目标高翻倍。
+                    // 两处差异都要改：字号 12sp→14sp 反而更大，真正的原因是
+                    // 行内可用宽度——见下面列内边距与图标间距的收缩。
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -223,6 +230,15 @@ private fun StandardRow(
             modifier = Modifier
                 .size(18.dp)
                 .clickable(onClick = onDelete)
+        )
+        // 最右侧的向右箭头：与设置页其余可点行一致，暗示「点这行能进去」。
+        // 没有它时，图标 + 文字看起来像一条静态说明，用户不会去点。
+        Spacer(Modifier.width(Spacing.xs))
+        Icon(
+            imageVector = FeatherIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
         )
     }
 }
@@ -273,11 +289,13 @@ private fun StandardsEditorDialog(
                     label = stringResource(R.string.standards_body),
                     placeholder = stringResource(R.string.standards_body_hint),
                     singleLine = false,
-                    maxLines = 14,
+                    // 正文不限行数：规范正文动辄十几行，封顶后写到一半就看不到下文，
+                    // 看起来像「显示不全」。弹窗整体已可滚动，外壳高度交给它算。
+                    maxLines = Int.MAX_VALUE,
                     minLines = 8,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 200.dp)
+                        .heightIn(min = 160.dp, max = 360.dp)
                 )
             }
         },
