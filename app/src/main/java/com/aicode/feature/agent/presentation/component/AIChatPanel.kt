@@ -165,6 +165,14 @@ private const val MESSAGE_ENTRY_MAX_STAGGER_MS = 360L
 private const val MESSAGES_LOADING_HINT_DELAY_MS = 220L
 
 /**
+ * 剪贴板图片提示条自动关闭的超时（ms）。
+ *
+ * 3 分钟：足够用户看到并决定插不插，又不至于一直占着输入框上方。
+ * 超时后同一张图不再提示（指纹已记为已处理），新截图照常提示。
+ */
+private const val CLIPBOARD_HINT_TIMEOUT_MS = 3 * 60 * 1000L
+
+/**
  * 长消息拆块渲染：
  *
  * 超长助手正文（长文档复述）如果塞成单条 LazyColumn item，撑到几屏深时手势命中区
@@ -1249,14 +1257,44 @@ fun AIChatPanel(
     //   3. 首次进入补查一次：冷启动时 ON_RESUME 可能早于监听注册。
     //
     // 不做轮询：Android 10+ 每次读剪贴板都要跨进程请求系统服务，聊天页开着一直在读没必要。
+    //
+    // 关键：不能只用布尔量。插入图片或点 X 之后剪贴板里还是同一张图，
+    // 下次 ON_RESUME / 获焦再查一次就会又把提示拉起来——用户删了它，切个后台又回来。
+    // 所以记录「已处理过的剪贴板指纹」：同一份内容只在首次出现时提示，
+    // 用户重新截图（内容变了）才再次提示。
     var clipboardImageAvailable by remember { mutableStateOf(false) }
+    // 用户已经处理过（插入 / 点 X / 超时）的剪贴板指纹。
+    var handledClipboardSignature by remember { mutableStateOf<String?>(null) }
     val clipboardRetryScope = rememberCoroutineScope()
+
+    /** 剪贴板内容变了才允许提示。 */
+    fun refreshClipboardHint() {
+        val signature = clipboardImageSignature(context)
+        // 剪贴板为空（或不是图片）时不动 handledClipboardSignature：
+        // 先清空再截图是常见操作，把记录抹了会让刚点 X 的那张图又弹一次。
+        if (signature == null) {
+            clipboardImageAvailable = false
+            return
+        }
+        val show = signature != handledClipboardSignature
+        clipboardImageAvailable = show
+    }
+
+    fun dismissClipboardHint() {
+        handledClipboardSignature = clipboardImageSignature(context)
+        clipboardImageAvailable = false
+    }
+
+    /** 插入成功后调用：把当前指纹标为已处理，并收掉提示。 */
+    fun consumeClipboardHint(signature: String?) {
+        if (signature != null) handledClipboardSignature = signature
+        clipboardImageAvailable = false
+    }
+
     val chatLifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(chatLifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                clipboardImageAvailable = clipboardHasImage(context)
-            }
+            if (event == Lifecycle.Event.ON_RESUME) refreshClipboardHint()
         }
         chatLifecycleOwner.lifecycle.addObserver(observer)
         onDispose { chatLifecycleOwner.lifecycle.removeObserver(observer) }
@@ -1267,15 +1305,13 @@ fun AIChatPanel(
         val listener = View.OnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) return@OnFocusChangeListener
             // 截图那一刻本应用可能还没拿到焦点（浮层刚收起），立即读会读到 null，补几次延迟重试。
-            clipboardImageAvailable = clipboardHasImage(context)
+            refreshClipboardHint()
             if (!clipboardImageAvailable) {
                 clipboardRetryScope.launch {
                     repeat(3) {
                         kotlinx.coroutines.delay(300)
-                        if (clipboardHasImage(context)) {
-                            clipboardImageAvailable = true
-                            return@launch
-                        }
+                        refreshClipboardHint()
+                        if (clipboardImageAvailable) return@launch
                     }
                 }
             }
@@ -1283,8 +1319,14 @@ fun AIChatPanel(
         chatRootView.onFocusChangeListener = listener
         onDispose { chatRootView.onFocusChangeListener = null }
     }
-    LaunchedEffect(Unit) {
-        clipboardImageAvailable = clipboardHasImage(context)
+    LaunchedEffect(Unit) { refreshClipboardHint() }
+
+    // 提示条挂了 3 分钟无人理就自己收掉，避免一直占着输入框上方；
+    // 之后同一张图不再提示（已在 handledClipboardSignature 里），新截图照常提示。
+    LaunchedEffect(clipboardImageAvailable) {
+        if (!clipboardImageAvailable) return@LaunchedEffect
+        kotlinx.coroutines.delay(CLIPBOARD_HINT_TIMEOUT_MS)
+        dismissClipboardHint()
     }
 
     fun handlePickedAttachments(uris: List<Uri>, images: Boolean) {
@@ -2182,16 +2224,19 @@ fun AIChatPanel(
                 onRemoveAttachment = ::removePendingAttachment,
                 clipboardImageAvailable = clipboardImageAvailable,
                 onPasteClipboardImage = {
-                    clipboardImageUri(context)?.let { uri ->
+                    val signature = clipboardImageSignature(context)
+                    val uri = clipboardImageUri(context)
+                    if (uri == null) {
+                        // 剪贴板已失效：直接收掉，不留下一个点了没反应的提示。
+                        consumeClipboardHint(signature)
+                    } else {
+                        // 先收提示、再插附件：插附件要复制文件、可能弹出「超过上限」，
+                        // 流程走完才收会明显辉一下；而指纹先标上，插入失败也不会再重复弹。
+                        consumeClipboardHint(signature)
                         handlePickedAttachments(listOf(uri), images = true)
-                        // 插入后立刻隐藏：图已经在附件列表里，提示条继续挂着
-                        // 会让人以为没插进去。剪贴板内容没被清（系统不允许随意清）。
-                        clipboardImageAvailable = false
-                    } ?: run {
-                        clipboardImageAvailable = false
                     }
                 },
-                onDismissClipboardImage = { clipboardImageAvailable = false },
+                onDismissClipboardImage = { dismissClipboardHint() },
                 canUploadFiles = canUploadFiles,
                 canUploadImages = canUploadImages,
                 onUploadFile = { filePicker.launch(arrayOf("*/*")) },

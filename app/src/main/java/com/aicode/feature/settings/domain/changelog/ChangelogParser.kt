@@ -46,7 +46,11 @@ data class ChangelogRelease(
  */
 object ChangelogParser {
 
-    private val VERSION_HEADING = Regex("^##\\s+(v\\S+)\\s*[—-]?\\s*(\\d{4}-\\d{2}-\\d{2})?\\s*$")
+    // 版本号必须是真实的数字版本（v1.0.0、v1.0.0-rc2 这类），排除 `vX.Y.Z` 这种占位标题。
+    // 与 scripts/parse-changelog.py 的 VERSION_HEADING 保持同一条约束：
+    // 那份用 `v[\d.]+` 作门槛，两处必须一致，否则会出现「Release 页不显示的版本在应用内显示」。
+    private val VERSION_HEADING =
+        Regex("^##\\s+(v[0-9][0-9A-Za-z.\\-]*)\\s*[—-]?\\s*(\\d{4}-\\d{2}-\\d{2})?\\s*$")
     private val SECTION_HEADING = Regex("^###\\s+(.+?)\\s*$")
     private val BULLET = Regex("^-\\s+(.*)$")
     private val BOLD_LEAD = Regex("^\\*\\*(.+?)\\*\\*\\s*[：:]\\s*(.*)$")
