@@ -146,6 +146,35 @@ def upstream_items(text: str):
                     yield header.group(1), item.group(1)
 
 
+def misplaced_upstream_items(text: str) -> list[str]:
+    """非「上游同步」段落里出现提交哈希的条目。
+
+    上游内容只能写在版本末尾的「上游同步」段：前面几段讲的是本项目自研与
+    移植其他开源项目的内容，把上游改动混进去会让读者分不清哪些是自研成果。
+    这里只按「标题里括注了十六进制哈希」判定——那是声明来源的固定写法。
+    """
+    problems = []
+    for header, body in versions(text):
+        section = None
+        for line in body.splitlines():
+            heading = re.match(r"^###\s+(.+?)\s*$", line)
+            if heading:
+                section = heading.group(1).strip()
+                continue
+            if section in (None, "上游同步"):
+                continue
+            item = ITEM_ANY.match(line)
+            if not item:
+                continue
+            title = item.group(1)
+            if re.search(r"[（(][0-9a-f]{7,40}(?:、[0-9a-f]{7,40})*[）)]", title):
+                problems.append(
+                    f"{header.group(1)} 的「{section}」段出现上游内容：{title}"
+                    "（上游改动只能写在版本末尾的「上游同步」段落）"
+                )
+    return problems
+
+
 def validate_upstream(text: str) -> list[str]:
     problems = []
     upstream_ref = "upstream/main"
@@ -202,6 +231,8 @@ def main() -> int:
         return 1
 
     problems = validate_upstream(text)
+    # 上游内容不得混进前面几段（自研 / 移植其他项目）。
+    problems.extend(misplaced_upstream_items(text))
     section = None
     claims = []
     for line in latest_body.splitlines():
