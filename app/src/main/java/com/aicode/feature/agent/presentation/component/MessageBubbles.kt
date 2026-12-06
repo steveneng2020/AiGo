@@ -383,11 +383,15 @@ internal fun AgentMessageItem(
                                 )
                             }
                             // 用户消息：右对齐气泡，外观由「通用设置 → 聊天气泡」所选样式决定。
-                            UserMessageBubble(
-                                text = message.content,
-                                maxWidth = maxUserBubbleWidth,
-                                interjection = message.isUserInterjection
-                            )
+                            // 插话且内容为空时不画气泡：只带图/附件的插话没有正文，
+                            // 画一个空气泡会在说明行与图片之间多出一块空白（实测整屏高）。
+                            if (message.content.hasVisibleContent()) {
+                                UserMessageBubble(
+                                    text = message.content,
+                                    maxWidth = maxUserBubbleWidth,
+                                    interjection = message.isUserInterjection
+                                )
+                            }
                         } else {
                             // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，
                             // 整条消息看起来仍是连续的一段正文。

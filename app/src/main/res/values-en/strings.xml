@@ -649,6 +649,7 @@
 
     <!-- Agent Status -->
     <string name="agent_stopped_by_user">Stopped by user</string>
+    <string name="agent_interrupted_by_interjection">Interrupted by a new request</string>
     <string name="agent_tool_executing">%1$s running…</string>
     <string name="agent_stop_refusal">The model declined to answer under its content safety policy.</string>
     <string name="agent_stop_context_exceeded">This request exceeds the model\'s context window. Compact the context or start a new session.</string>    <string name="agent_context_no_compaction">No compaction needed (too few messages)</string>
@@ -2664,7 +2665,7 @@
     <!-- 插话气泡标识 -->
     <string name="chat_interjection_header">You interjected mid-run. Your message:</string>
     <string name="chat_bg_user_interjection">You inserted a message while the agent was working</string>
-    <string name="chat_interjection_ack">New request received and prioritized.</string>
+    <string name="chat_interjection_ack">Reply interrupted. Handling this new request first.</string>
 
     <!-- 头像裁剪 -->
     <string name="roles_avatar_decode_failed_title">Cannot read image</string>

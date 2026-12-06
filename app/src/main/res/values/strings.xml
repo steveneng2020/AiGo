@@ -648,6 +648,7 @@
 
     <!-- Agent Status -->
     <string name="agent_stopped_by_user">已被用户停止</string>
+    <string name="agent_interrupted_by_interjection">已被新要求打断</string>
     <string name="agent_tool_executing">%1$s 执行中…</string>
     <string name="agent_stop_refusal">模型基于内容安全策略拒绝了本次回答。</string>
     <string name="agent_stop_context_exceeded">本次输入超出模型上下文窗口，请先压缩上下文或新建会话。</string>    <string name="agent_context_no_compaction">当前上下文无需压缩（消息过少）</string>
@@ -2661,7 +2662,7 @@
     <!-- 插话气泡标识 -->
     <string name="chat_interjection_header">用户中途插话，具体内容如下：</string>
     <string name="chat_bg_user_interjection">用户在工作期间插入了一条消息</string>
-    <string name="chat_interjection_ack">已收到用户新要求，并优先执行。</string>
+    <string name="chat_interjection_ack">已打断当前回复，正在优先处理这条新要求。</string>
 
     <!-- 头像裁剪 -->
     <string name="roles_avatar_decode_failed_title">无法读取图片</string>

@@ -765,10 +765,19 @@ class AgentRunManager @Inject constructor(
             val queue = all[sessionId] ?: return@update all
             all + (sessionId to queue.filterNot { queued -> queued.id == id })
         }
-        // 立刻把用户原话落库成一条 user 消息：本轮还在跑，通知要等下一批工具结果才搭车送达，
-        // 只靠通知的话用户说完这句后界面上长时间什么都没有，无法确认自己插的话是否被听见。
-        // 落库后由消息流渲染成正常用户气泡（带「用户中途插话」标识与附件）；
-        // 通知侧对用户插话关闭 persistUserMessage，避免同一个状态再落一遍造成重复气泡。
+        // 真正实现「优先执行」：先落库，再停当前轮，然后用插话起新的一轮。
+        //
+        // 旧做法是只投一条 USER_MESSAGE 通知，但 flushPendingNotifications 开头就有
+        // 「会话 busy 就直接 return」，通知根本送不进去——它要等本轮彻底结束才发，
+        // 那已经不能叫「插话」，只是下一轮普通消息。
+        //
+        // 中止是安全的：stopAgentSession 会把已生成的内容用 settlePartial 落库，
+        // 用户不会丢掉 AI 已经写出来的部分，只是不再继续往下写。
+        //
+        // 落库必须在起新一轮之前完成，否则新 run 的 buildHistory 读不到这句插话。
+        // 固定 messageId 让 persist 是幂等的：即使重复调用也不会出现两个气泡。
+        val interjectMessageId = "interject_${req.id}"
+        val busy = isSessionBusy(sessionId)
         scope.launch {
             runCatching {
                 messagePersistenceUseCase.persist(
@@ -776,24 +785,44 @@ class AgentRunManager @Inject constructor(
                     role = MessageRole.USER,
                     content = req.request,
                     attachments = req.inputAttachments,
-                    isUserInterjection = true
+                    isUserInterjection = true,
+                    id = interjectMessageId
                 )
             }.onFailure {
                 FileLogger.w(TAG, "interject persist failed: ${it.message}")
             }
+            if (busy) {
+                FileLogger.i(TAG, "interject: 中断当前轮并优先执行插话 sid=$sessionId")
+                stopAgentSession(sessionId, thenRun = { runAgentTurnFor(sessionId, req) })
+            } else {
+                runAgentTurnFor(sessionId, req)
+            }
         }
-        deliverSystemEvent(
-            sessionId,
-            PendingNotification(
-                kind = AgentNotificationKind.USER_MESSAGE,
-                sourceId = sessionId,
-                title = "",
-                outcome = NotificationOutcome.COMPLETED,
-                message = req.request,
-                // 图片随插话一起带上，否则通知文本里只有文字，用户插的话里的图在聊天窗口看不到。
-                images = req.inputImages
+    }
+
+    /**
+     * 用插话内容开一轮新的 run。
+     *
+     * 不走队列：队列会在旧 run 的 settlement 里被 processNextInQueue 当普通消息消费，
+     * 那样插话就退化成「排队等待」，与普通消息没有区别。这里直接发起。
+     * 附件随插话一起带上：不带的话用户插话里的图就丢了。
+     *
+     * 名字里的 launch 是有意的：它只是「起一轮」这个动作的包装，不是新的插话机制。
+     * 插话的完整链路只有 interjectQueuedRequest 一处入口，这里是被它调用的执行段。
+     */
+    private fun runAgentTurnFor(sessionId: String, req: QueuedRequest) {
+        scope.launch {
+            val workspacePath = sessionUseCase.getSessionById(sessionId)?.workspacePath.orEmpty()
+            executeAgentRequestStream(
+                request = req.request,
+                projectRoot = workspacePath,
+                targetSessionId = sessionId,
+                inputAttachments = req.inputAttachments,
+                // 插话已经自己落库为 USER 消息（上面 persist 那一段），
+                // 这里不能再落一遍，否则同一条插话会出现两个气泡。
+                persistUserMessage = false
             )
-        )
+        }
     }
 
     private fun processNextInQueue(sessionId: String) = synchronized(sessionJobs) {
@@ -1281,7 +1310,13 @@ class AgentRunManager @Inject constructor(
         return job.takeIf { startCommand(sessionId, it) }
     }
 
-    fun stopAgentSession(sessionId: String) {
+    /**
+     * 停止当前会话正在跑的轮次。
+     *
+     * @param thenRun 停止并完成收尾后要执行的动作（插话用它接上新一轮）。
+     *   默认 null 走原来的「消费队列」路径，界面上点停止时的行为不变。
+     */
+    fun stopAgentSession(sessionId: String, thenRun: (() -> Unit)? = null) {
         if (sessionId in rewindingSessions.value) return
         val job = sessionJobs[sessionId] ?: return
         if (!job.isActive) return
@@ -1303,7 +1338,12 @@ class AgentRunManager @Inject constructor(
         }
         val runningTools = _runningTools.value[sessionId]?.values?.toList() ?: emptyList()
         val pendingPermission = if (isExternal) null else toolPermissionManager.pendingChatForSession(sessionId)
-        val stoppedText = context.getString(R.string.agent_stopped_by_user)
+        // 插话导致的中断不能写成「已被用户停止」：用户没点停止，只是提了新要求，
+        // 写成停止会让人以为任务被放弃了。
+        val stoppedText = context.getString(
+            if (thenRun != null) R.string.agent_interrupted_by_interjection
+            else R.string.agent_stopped_by_user
+        )
         val pendingNotifs = agentNotificationCenter.pendingCount(sessionId)
         FileLogger.d(
             TAG,
@@ -1364,7 +1404,18 @@ class AgentRunManager @Inject constructor(
             }
             setCompacting(sessionId, false)
             setRetryState(sessionId, null)
-            processNextInQueue(sessionId)
+            // 插话路径：先保证上面这些落库动作已完成，再开新一轮。
+            // 顺序不能反——反了的话新 run 的 buildHistory 可能读不到刚写入的插话消息，
+            // 模型就看不到用户刚插的那句话。
+            //
+            // 注意不能写成 `thenRun?.invoke() ?: processNextInQueue()`：
+            // 那会把队列里其他待发消息摃死（插话优先，但不代表其他消息永不执行）。
+            // 它们由 beginInterjectionTurn 起的那一轮结束后的 processNextInQueue 消费。
+            if (thenRun != null) {
+                thenRun()
+            } else {
+                processNextInQueue(sessionId)
+            }
         }
         synchronized(sessionJobs) {
             if (sessionId in rewindingSessions.value || sessionJobs[sessionId] !== job) {

@@ -136,11 +136,17 @@ object ThumbnailCache {
     /** 命中则同步返回（可作 produceState 初值，避免闪占位图）。 */
     fun peek(path: String): ImageBitmap? = synchronized(cache) { cache[path] }
 
-    /** 取缓存，未命中则解码并写入；解码失败不缓存。应在后台线程调用。 */
-    fun load(path: String): ImageBitmap? {
-        peek(path)?.let { return it }
-        val decoded = decodeSampledBitmap(path, THUMBNAIL_MAX_EDGE) ?: return null
-        synchronized(cache) { cache[path] = decoded }
+    /** 取缓存，未命中则解码并写入；解码失败不缓存。应在后台线程调用。
+     *
+     * @param maxEdge 解码后的最大边长。默认 [THUMBNAIL_MAX_EDGE]（180px）只适合
+     *   小图标；聊天里的图片块会铺成整行 4:3（约 1080px），必须传更大的值，
+     *   否则 180px 的图被放大 6 倍，看起来既糊又不饱满。
+     */
+    fun load(path: String, maxEdge: Int = THUMBNAIL_MAX_EDGE): ImageBitmap? {
+        val key = if (maxEdge == THUMBNAIL_MAX_EDGE) path else "$path@$maxEdge"
+        synchronized(cache) { cache[key] }?.let { return it }
+        val decoded = decodeSampledBitmap(path, maxEdge) ?: return null
+        synchronized(cache) { cache[key] = decoded }
         return decoded
     }
 

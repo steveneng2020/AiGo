@@ -30,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -355,11 +357,20 @@ private fun ImageAttachmentBlock(attachment: AgentAttachment, topPadding: Dp = S
         attachment.localPath.takeIf { it.isNotBlank() }?.let { File(it) }
     }
 
+    // 按实际显示宽度解码，不拿 180px 缩略图去铺 4:3 大图。
+    // 图片块宽度 = 屏幕宽减两侧内边距，高度按 4:3 算；取长边（宽度）作为解码上限，
+    // 夹在 320..1440：下限保证小屏也够清楚，上限防止大屏/横屏把原图整张解进内存。
+    val density = LocalDensity.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val maxEdgePx = remember(screenWidthDp, density) {
+        with(density) { screenWidthDp.dp.toPx() }.toInt().coerceIn(320, 1440)
+    }
+
     val bitmap by produceState<ImageBitmap?>(initialValue = null, attachment.localPath) {
         val path = attachment.localPath
         if (path.isBlank()) return@produceState
         value = ThumbnailCache.peek(path)
-            ?: withContext(Dispatchers.IO) { ThumbnailCache.load(path) }
+            ?: withContext(Dispatchers.IO) { ThumbnailCache.load(path, maxEdgePx) }
     }
 
     Column(
