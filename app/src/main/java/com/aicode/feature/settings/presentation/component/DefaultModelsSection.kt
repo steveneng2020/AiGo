@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -563,16 +564,16 @@ internal fun ModelSelectionSheet(
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                     contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.sm)
                 ) {
-                    items(
+                    itemsIndexed(
                         items = entries,
-                        key = { it.key },
-                        contentType = {
+                        key = { _, it -> it.key },
+                        contentType = { _, it ->
                             when (it) {
                                 is ModelSheetEntry.Header -> "header"
                                 is ModelSheetEntry.Model -> "model"
                             }
                         }
-                    ) { entry ->
+                    ) { index, entry ->
                         when (entry) {
                             is ModelSheetEntry.Header -> CollapsibleGroupHeader(
                                 text = "${entry.provider.name} (${entry.modelCount})",
@@ -601,7 +602,11 @@ internal fun ModelSelectionSheet(
                             )
                             is ModelSheetEntry.Model -> {
                                 val testKey = modelMetadataKey(entry.provider.id, entry.model)
-                                LazyGroupItem {
+                                // LazyGroupItem 的 index/lastIndex 决定圆角只在整组首尾出现。
+                                // 上游 8f4a17c5 给它加这两个参数时漏改了本调用点，
+                                // 导致整仓在包含该文件的构建下无法编译（upstream/main 也一样），
+                                // 这里就地补上。
+                                LazyGroupItem(index = index, lastIndex = entries.lastIndex) {
                                     ModelSelectionRow(
                                         model = entry.model,
                                         selected = entry.provider.id == currentProviderId && entry.model == currentModel,
