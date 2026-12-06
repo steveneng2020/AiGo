@@ -312,7 +312,8 @@ private val SUPPORTED_IMAGE_MIME_TYPES = setOf(
 
 private const val MAX_IMAGE_UPLOAD_BYTES = 5L * 1024 * 1024
 private const val MAX_IMAGE_SOURCE_BYTES = 40L * 1024 * 1024
-internal const val MAX_PENDING_ATTACHMENTS = 8
+/** 单条消息可挂的附件数量上限。与图片选择器、粘贴、拖入共用同一个值。 */
+internal const val MAX_PENDING_ATTACHMENTS = 15
 
 internal fun formatBytes(bytes: Long): String {
     val kb = 1024.0
