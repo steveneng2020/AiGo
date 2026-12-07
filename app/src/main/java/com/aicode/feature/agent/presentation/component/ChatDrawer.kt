@@ -136,6 +136,8 @@ import compose.icons.feathericons.Folder
 import compose.icons.feathericons.FolderPlus
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.HardDrive
+import compose.icons.feathericons.MessageSquare
+import compose.icons.feathericons.MoreHorizontal
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.Server
@@ -776,7 +778,7 @@ private fun SessionListContent(
             val groupKey = "external:${extGroup.pluginId}"
             val expanded = groupKey !in collapsedGroupKeys
             item(key = "group-$groupKey", contentType = "group-header") {
-                CollapsibleSessionGroupHeader(
+                ExternalSessionGroupHeader(
                     text = extGroup.pluginName.ifBlank { extGroup.pluginId },
                     count = extGroup.sessions.size,
                     expanded = expanded,
@@ -790,7 +792,7 @@ private fun SessionListContent(
                     key = { _, extSession -> "ext-${extSession.id}" },
                     contentType = { _, _ -> "session" }
                 ) { index, extSession ->
-                    Column {
+                    Column(modifier = Modifier.padding(start = Spacing.md)) {
                         if (index > 0) SettingsDivider()
                         val extState = agentStates[extSession.id]
                         val isExecuting = extSession.running ||
@@ -922,6 +924,69 @@ private fun SessionListContent(
     }
 }
 
+@Composable
+private fun ExternalSessionGroupHeader(
+    text: String,
+    count: Int,
+    expanded: Boolean,
+    loading: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .padding(end = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = Spacing.xs, top = Spacing.md, bottom = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ExpandableChevronIcon(
+                expanded = expanded,
+                style = ChevronRotationStyle.RIGHT_DOWN,
+                size = 16.dp,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(Spacing.xs))
+            Icon(
+                FeatherIcons.MessageSquare,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(Spacing.sm))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier.size(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (loading) {
+                DrawerProgressIndicator(
+                    modifier = Modifier.size(12.dp),
+                    strokeWidth = 1.5.dp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            } else {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            }
+        }
+    }
+}
 /** 可点击折叠的分组头：标题 + 数量/加载转圈 + 展开箭头。 */
 @Composable
 private fun CollapsibleSessionGroupHeader(
