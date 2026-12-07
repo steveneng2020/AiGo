@@ -134,6 +134,7 @@ class ContextTokenEstimatorTest {
         val single = ContextTokenEstimator.estimateMessageBytes(one)
         val triple = ContextTokenEstimator.estimateMessageBytes(three)
         assertTrue("三张图应约为单张的三倍：single=$single triple=$triple", triple >= single * 2.9)
+    }
 
     @Test
     fun completeUsageSkipsEstimationAndLambdas() {
