@@ -79,6 +79,11 @@ def main() -> int:
     for path, lines in files.items():
         if not path.endswith(".kt"):
             continue
+        # 测试文件里的方法名（enqueueXxx / inFlightAndQueuedYyy）天然会撞语义词表，
+        # 但它们不是「机制重复」——同一个行为的正反用例本就该写在一起。
+        # 只看实现文件，避免每次新增测试都被误判。
+        if "/src/test/" in path or "/src/androidTest/" in path:
+            continue
         previous = run("show", f"{base}:{path}")
         old = previous.stdout if previous.returncode == 0 else ""
         new_containers = []
