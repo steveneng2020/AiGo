@@ -48,7 +48,6 @@ object ContextTokenEstimator {
     }
 
     /**
-<<<<<<< HEAD
      * 估算一次请求的**实际请求体字节数**（base64 内嵌后的体积）。
      *
      * 与 [estimate] 是两回事，必须分开：[estimate] 算 token（模型能否理解），
