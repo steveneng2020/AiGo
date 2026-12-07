@@ -37,7 +37,9 @@ abstract class AgentDatabase : RoomDatabase() {
     abstract fun backupTargetDao(): BackupTargetDao
 
     companion object {
-        const val SCHEMA_VERSION = 72
+        // 上游 bb119b84 的 tokensEstimated 迁移原本编号 70，但 70 已被
+        // 70_add_user_interjection_flag 占用，且 71/72 也已存在，故顺延为 73。
+        const val SCHEMA_VERSION = 73
 
         /** 数据库文件名（落在 `databases/` 下，另有 Room 默认 WAL 模式产生的 `-wal`/`-shm`）。 */
         const val DATABASE_NAME = "aicode_agent_db"

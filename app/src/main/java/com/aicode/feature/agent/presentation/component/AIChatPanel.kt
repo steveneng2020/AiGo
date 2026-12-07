@@ -997,7 +997,11 @@ fun AIChatPanel(
         it.workspaceRef == currentSession?.workspaceRef && it.workspacePath == currentSession?.workspacePath &&
             activeProvider != null && it.estimate.providerId == activeProvider.id && it.estimate.model == activeProvider.effectiveModel
     }?.estimate?.usage
-    val contextUsage = rewindUsage ?: contextUsages[currentSessionId]?.takeIf { sessionLastInputTokens > 0 || isBusy }
+    // 上游 bb119b84：上游未返回 usage 时本地会估算，输入 token 因此可能非零而
+    // sessionLastInputTokens 仍为 0，判断条件补上 it.inputTokens > 0。
+    val contextUsage = rewindUsage ?: contextUsages[currentSessionId]?.takeIf {
+        it.inputTokens > 0 || sessionLastInputTokens > 0 || isBusy
+    }
     // 会话累计用量（缓存命中 / TTFB / 重试 / 压缩代价 / 子代理），面板打开时用。
     val sessionStats = viewModel.sessionStats.collectAsStateWithLifecycle().value
     // 压缩触发阈值：上下文入口的蓝/琥珀/红切换与用量弧都用它，保证两处判断同源。

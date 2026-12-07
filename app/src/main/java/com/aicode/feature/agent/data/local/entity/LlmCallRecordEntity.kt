@@ -1,5 +1,6 @@
 package com.aicode.feature.agent.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -68,5 +69,8 @@ data class LlmCallRecordEntity(
      */
     val reasoningTokens: Int = 0,
     /** 请求发出时间（epoch 毫秒）。 */
-    val createdAt: Long
+    val createdAt: Long,
+    /** 至少一项 token（输入或输出）来自本地估算而非上游实测。 */
+    @ColumnInfo(defaultValue = "0")
+    val tokensEstimated: Boolean = false
 )
