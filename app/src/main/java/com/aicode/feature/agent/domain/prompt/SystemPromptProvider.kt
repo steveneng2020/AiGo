@@ -2,7 +2,9 @@ package com.aicode.feature.agent.domain.prompt
 
 import android.content.Context
 import com.aicode.core.util.FileLogger
+import com.aicode.feature.agent.domain.container.BackendExecutionContext
 import com.aicode.feature.agent.domain.container.ContainerInstaller
+import com.aicode.feature.agent.domain.container.ExecutionBackendRegistry
 import com.aicode.feature.agent.domain.memory.MemoryRepository
 import com.aicode.feature.agent.domain.memory.MemoryScope
 import com.aicode.feature.agent.domain.model.AgentContext
@@ -193,13 +195,22 @@ class SystemPromptProvider @Inject constructor(
     }
 
     private inner class WorkspaceSource : PromptSource {
-        override fun build(ctx: AgentContext): String =
-            if (ctx.projectRoot.isNotBlank()) "~/workspace" else "（未选择工作区）"
+        override fun build(ctx: AgentContext): String {
+            if (ctx.projectRoot.isBlank()) return "（未选择工作区）"
+            val backend = BackendExecutionContext.binding()?.backend ?: executionModeHolder.currentBackend()
+            return when {
+                backend.id == ExecutionBackendRegistry.BUILTIN_REMOTE_SSH_ID -> ctx.projectRoot
+                backend.capabilities.isRemoteEnvironment ->
+                    backend.workspaceRootDisplay(ctx.projectRoot).ifBlank { ctx.projectRoot }
+                else -> "~/workspace"
+            }
+        }
     }
 
     private inner class EnvironmentSource : PromptSource {
         override fun build(ctx: AgentContext): String =
-            executionModeHolder.currentBackend().environmentDescription()
+            (BackendExecutionContext.binding()?.backend ?: executionModeHolder.currentBackend())
+                .environmentDescription()
     }
 
     /** 记忆清单拆分为全局/项目两组纯列表，供 `{{AICODE_MEMORY_GLOBAL}}` / `{{AICODE_MEMORY_PROJECT}}` 变量使用。 */
@@ -251,7 +262,8 @@ class SystemPromptProvider @Inject constructor(
     )
 
     private fun cacheEnvironment(): String =
-        executionModeHolder.currentBackend().environmentCacheKey()
+        BackendExecutionContext.binding()?.environmentCacheKey
+            ?: executionModeHolder.currentBackend().environmentCacheKey()
 
     /**
      * 规范手册：**全文**注入，且**不做会话级缓存**。

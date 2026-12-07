@@ -2,8 +2,7 @@ package com.aicode.feature.agent.domain.memory
 
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.container.ContainerInstaller
-import com.aicode.feature.settings.data.repository.ExecutionMode
-import com.aicode.feature.settings.data.repository.ExecutionModeHolder
+import com.aicode.feature.workspace.domain.ProjectAicodeRoot
 import java.io.File
 import java.math.BigInteger
 import java.security.MessageDigest
@@ -13,8 +12,8 @@ import java.security.MessageDigest
  */
 class ProjectMemorySource(
     private val projectRoot: String,
-    private val executionModeHolder: ExecutionModeHolder,
-    private val containerInstaller: ContainerInstaller
+    private val containerInstaller: ContainerInstaller,
+    private val projectAicodeRoot: ProjectAicodeRoot
 ) : MemorySource {
 
     /**
@@ -29,8 +28,8 @@ class ProjectMemorySource(
      *   会落到不同目录，不会互相覆盖。
      */
     private val memoryRoot: File by lazy {
-        if (executionModeHolder.currentMode() == ExecutionMode.REMOTE_SSH) {
-            File(File(containerInstaller.aicodeDir, "memory/projects"), projectKey(projectRoot))
+        if (projectAicodeRoot.usesAppPrivateStorage()) {
+            File(File(containerInstaller.aicodeDir, "memory/projects"), projectAicodeRoot.projectKey(projectRoot))
         } else {
             File(projectRoot, ".aicode/memory")
         }

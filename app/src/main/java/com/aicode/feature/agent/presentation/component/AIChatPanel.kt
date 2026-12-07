@@ -920,6 +920,7 @@ fun AIChatPanel(
         }
     }
     val currentWorkspace = workspaceViewModel?.current?.collectAsStateWithLifecycle()?.value
+    val workspaceInitError = workspaceViewModel?.initError?.collectAsStateWithLifecycle()?.value
     val projectRoot = currentWorkspace?.path ?: ""
     val currentMode by viewModel.currentSessionMode.collectAsStateWithLifecycle()
     val currentGoal by viewModel.currentSessionGoal.collectAsStateWithLifecycle()
@@ -974,6 +975,13 @@ fun AIChatPanel(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(workspaceInitError) {
+        if (workspaceInitError != null) {
+            Toast.makeText(context, workspaceInitError, Toast.LENGTH_LONG).show()
+            workspaceViewModel?.consumeInitError()
+        }
+    }
 
     // 回滚代码时若有文件因「快照后被改过」被跳过，必须告知用户——静默跳过等于把数据丢失
     // 换成了无声的失败。展示后立即清空状态，避免重组时重复弹。
@@ -2262,9 +2270,6 @@ fun AIChatPanel(
                 enterToSend = settingsViewModel?.enterToSend?.collectAsStateWithLifecycle()?.value ?: false,
                 onStop = { viewModel.stopAgent() },
                 isBusy = isBusy,
-                workspaceViewModel = workspaceViewModel,
-                hasRunningSessions = { viewModel.hasRunningSessionsInCurrentWorkspace() },
-                onSwitchWorkspaceConfirmed = { viewModel.stopAllAndCloseTerminal() },
                 activeProvider = activeProvider,
                 providers = providers,
                 modelMetadata = modelMetadata,
