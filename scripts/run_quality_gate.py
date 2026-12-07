@@ -59,6 +59,7 @@ REQUIRED = [
     "scripts/check_upstream_links.py",
     "scripts/check_stale_build_artifacts.py",
     "scripts/check_merge_residue.py",
+    "scripts/check_manifest_staleness.py",
     "scripts/parse-changelog.py",
     "scripts/snapshot_tree.py",
 ]
@@ -120,6 +121,7 @@ def main() -> int:
         ("plugin contracts", [sys.executable, "scripts/check_plugin_contracts.py"]),
         ("build artifacts freshness", [sys.executable, "scripts/check_stale_build_artifacts.py"]),
         ("merge conflict residue", [sys.executable, "scripts/check_merge_residue.py"]),
+        ("migration manifest staleness", [sys.executable, "scripts/check_manifest_staleness.py"]),
         ("upstream links", [sys.executable, "scripts/check_upstream_links.py", "--tree", tree]),
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),

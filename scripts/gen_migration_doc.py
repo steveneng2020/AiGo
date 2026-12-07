@@ -49,6 +49,68 @@ STATUS_COLOR = {
 }
 
 
+MD_OUT = Path(__file__).resolve().parent.parent.parent / "文档" / "AiGo功能移植清单.md"
+STATUS_ICON = {"已移植": "✅", "部分移植": "🟡", "未移植": "❌", "已移除": "➖"}
+
+
+def _git(*args: str) -> str:
+    """取 git 信息；失败返回空串，不让文档生成因为 git 不可用而整体失败。"""
+    import subprocess
+    try:
+        r = subprocess.run(["git", *args], cwd=str(Path(__file__).resolve().parent.parent),
+                           capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def build_md() -> Path:
+    """生成 Markdown 版清单。
+
+    提交号与时间每次都从仓库实时取——原来是写死的，结果文档停在 vc1436
+    而代码已经到 1474，读者拿到的进度是假的。
+    """
+    commit = _git("rev-parse", "--short", "HEAD") or "unknown"
+    vcode = _git("rev-list", "--count", "HEAD") or "?"
+    now = datetime.now(CN_TZ).strftime("%Y-%m-%d %H:%M")
+    counts = status_counts()
+    total = sum(counts.values())
+
+    lines: list[str] = [
+        "# AiGo 功能移植清单",
+        "",
+        "相对上游 AiCode / AiMax 的功能对照与移植进度。",
+        "",
+        f"- 仓库：{REPO_URL}",
+        f"- 文档站：{DOC_URL}",
+        f"- 当前提交：`{commit}`（versionCode {vcode}）",
+        f"- 生成时间：{now}",
+        f"- 总体进度：已移植 **{counts['已移植']}** / 部分移植 **{counts['部分移植']}** / "
+        f"未移植 **{counts['未移植']}**，共 {total} 项",
+        "",
+        "> 本清单由 `scripts/gen_migration_doc.py` 从 `scripts/migration_manifest.py` 生成，"
+        "并与源码对账（`scripts/verify_manifest.py`）。状态含义：✅ 完整可用；🟡 有基础实现但缺关键能力；❌ 完全没有。",
+        "",
+        "## 一、功能明细",
+        "",
+    ]
+
+    for cat_name, items in CATEGORIES.items():
+        done = sum(1 for f in items if f.status in ("已移植", "已移除"))
+        lines.append(f"### {cat_name}（{done}/{len(items)} 完成）")
+        lines.append("")
+        lines.append("| 状态 | 功能 | 说明 | 上游出处 |")
+        lines.append("|:--|:--|:--|:--|")
+        for f in items:
+            icon = STATUS_ICON.get(f.status, "❓")
+            lines.append(f"| {icon} | **{f.name}** | {f.detail} | `{f.source}` |")
+        lines.append("")
+
+    MD_OUT.parent.mkdir(parents=True, exist_ok=True)
+    MD_OUT.write_text("\n".join(lines), encoding="utf-8")
+    return MD_OUT
+
+
 def _set_cn_font(run, name: str = "微软雅黑", size: int | None = None) -> None:
     """python-docx 默认字体不支持中文，需同时设 ascii/eastAsia。"""
     run.font.name = name
@@ -251,6 +313,8 @@ def main() -> int:
         f"统计：已移植 {counts['已移植']} / 部分移植 {counts['部分移植']} / "
         f"未移植 {counts['未移植']}，共 {sum(counts.values())} 项"
     )
+    md = build_md()
+    print(f"已生成：{md}")
     return 0
 
 
