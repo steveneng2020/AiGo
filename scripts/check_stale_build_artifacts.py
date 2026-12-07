@@ -55,22 +55,21 @@ def newest_source_mtime(skip_dirs: set[str]) -> tuple[float, str] | None:
 
 
 def oldest_artifact_mtime(rel_dir: str) -> tuple[float, int] | None:
-    """返回 (最旧文件 mtime, 文件数)。目录不存在返回 None。"""
+    """返回 (目录 mtime, 文件数)。目录不存在返回 None。
+
+    用**目录自身的 mtime**，而不是目录内最旧的那个文件：
+    增量构建只重写发生变化的文件，未变文件的时间戳会保留成很久以前——
+    KSP 生成的 DAO Impl 就是这样，内容没变就一直是上周的时间。
+    拿「最旧文件」去比会永远误报，真正能说明「这批产物是刚跑过的」
+    是目录条目被写过的时刻。
+    """
     root = ROOT / rel_dir
     if not root.is_dir():
         return None
-    oldest: float | None = None
-    count = 0
-    for path in root.rglob("*"):
-        if not path.is_file():
-            continue
-        count += 1
-        mtime = path.stat().st_mtime
-        if oldest is None or mtime < oldest:
-            oldest = mtime
-    if oldest is None:
+    count = sum(1 for p in root.rglob("*") if p.is_file())
+    if count == 0:
         return None
-    return oldest, count
+    return root.stat().st_mtime, count
 
 
 def main() -> int:
@@ -111,12 +110,12 @@ def main() -> int:
                 print(f"-- {rel}: 不存在（该变体尚未编译过）")
             continue
         checked += 1
-        oldest, count = artifact
-        if newest_src[0] > oldest:
-            delta = newest_src[0] - oldest
+        dir_mtime, count = artifact
+        if newest_src[0] > dir_mtime:
+            delta = newest_src[0] - dir_mtime
             problems.append(
                 f"{rel} 比源码旧 {delta/60:.1f} 分钟"
-                f"（最旧产物 {count} 个文件中最旧的一个，最新源码 {newest_src[1]}）"
+                f"（{count} 个文件，最新源码 {newest_src[1]}）"
             )
 
     if problems:
