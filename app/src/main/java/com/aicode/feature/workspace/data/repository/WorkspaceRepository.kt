@@ -149,6 +149,15 @@ class WorkspaceRepository internal constructor(
         browserWorkspace.token.value?.takeIf { it.workspaceRef == expectedRef && _current.value?.ref == expectedRef }
     }
 
+    /**
+     * 在「当前工作区仍未切换」的前提下执行 action，否则直接返回 false。
+     *
+     * 注（2026-12-07 审计）：自上游 `e2a3cff4` 起，`AgentRunManager` 改用
+     * `RunContext`（按会话固定的 backend + workspace）绑定运行上下文，不再依赖
+     * 这个全局当前工作区守卫，于是本方法已无调用方。保留而非删除的理由：
+     * 上游 main 也保留了它，删掉会违背「优先复用上游代码」的约定，也会让下次
+     * 同步多一处冲突。若后续上游删除，可一并移除。
+     */
     internal suspend fun withCurrentWorkspace(expectedRef: WorkspaceRef?, action: suspend () -> Boolean): Boolean =
         currentTransition.withLock {
             if (_current.value?.ref != expectedRef) return@withLock false

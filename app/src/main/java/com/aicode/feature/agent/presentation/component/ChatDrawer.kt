@@ -2273,6 +2273,12 @@ internal data class SessionGroup(
 
 /**
  * 按最后回复时间（updatedAt）降序的会话列表分组：今天 / 昨天 / 7天内 / 30天内 / 更早按月。
+ *
+ * 注（2026-12-07 审计）：自上游 `e2a3cff4` 起，抽屉的实际渲染改用「按工作区分组」
+ * （WorkspaceSessionGroup），本函数与 [sessionGroupLabel] 已无生产调用方，仅
+ * `SessionGroupKeyTest` 在用。保留而非删除的理由：上游 main 也保留了它们，
+ * 删掉会违背「优先复用上游代码」的约定，也会让下次同步多一处冲突。
+ * 若后续上游删除，可一并移除。
  */
 internal fun buildSessionGroups(sessions: List<ChatSession>, now: Long): List<SessionGroup> {
     val groups = mutableListOf<SessionGroup>()
@@ -2304,8 +2310,7 @@ internal fun sessionGroupKey(updatedAt: Long, now: Long): String {
 }
 
 @Composable
-private fun sessionGroupLabel(groupKey: String, anchorSession: ChatSession): String = when (groupKey) {
-    "pinned" -> stringResource(R.string.session_group_pinned)
+private fun sessionGroupLabel(groupKey: String, anchorSession: ChatSession): String = when (groupKey) {    "pinned" -> stringResource(R.string.session_group_pinned)
     "today" -> stringResource(R.string.session_group_today)
     "yesterday" -> stringResource(R.string.session_group_yesterday)
     "7d" -> stringResource(R.string.session_group_last_7_days)

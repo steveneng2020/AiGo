@@ -22,9 +22,16 @@
 
 | 用途 | 命令 |
 | --- | --- |
-| 一次性：启用钩子与门禁依赖 | `sh scripts/install-hooks.sh` |
+| 启用钩子与门禁依赖（**会校验、可能失败**） | `sh scripts/install-hooks.sh` |
+| 门禁自检（不确定某命令该不该派监督者） | `python3 scripts/long_task_begin.py --check "<命令>"` |
 | 静态门禁全套（快） | `PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py` |
 | 完整门禁（静态 + 编译 + 单测） | `PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --compile --tests` |
+
+> **钩子在本机不生效**（2026-12-07 审计实测）：`.githooks/*` 权限被 workspace 挂载层锁死
+> 在 660，`chmod +x` 返回 0 但 mode 不变，git 打印 `hook was ignored` 并跳过。
+> 所以 `git commit` / `git push` **不会自动跑任何检查**。
+> `install-hooks.sh` 现在会实测可执行位，加不上就退出 1 并说明原因，不再谎报成功。
+> 门禁必须**手动执行**。
 | 冒烟编译（单独跑） | `./gradlew :app:compileUniversalDebugKotlin` |
 | 单测（单独跑） | `./gradlew :app:testUniversalDebugUnitTest` |
 | 插件契约对账（三项） | `python3 scripts/check_plugin_contracts.py` |

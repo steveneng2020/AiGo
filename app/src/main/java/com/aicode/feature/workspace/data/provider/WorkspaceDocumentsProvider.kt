@@ -70,6 +70,31 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         )
     }
 
+    /**
+     * `aicode/` 下**不对外暴露**的条目。
+     *
+     * 这些是凭据文件（混淆存储、非加密），必须能被容器内 git / MCP 客户端以明文读，
+     * 所以不能简单加密完事；但它们没有任何理由给用户通过 SAF 看到。
+     * 2026-12-07 审计发现：`aicode` 原先整树暴露，`MANAGE_DOCUMENTS` 权限的系统组件
+     * （部分定制 ROM 文件管理器、系统备份）可直接读到并一行代码解混淆。
+     * 这里按名字封死，而不是把整个 `aicode` 干掉——skills/、mcp.json、memory/ 对用户有展示价值。
+     */
+    private val aicodeHiddenEntries = setOf(
+        "git-credentials",
+        "mcp-oauth.json",
+        "provision.sh",
+        "provision.log",
+    )
+
+    private fun isHiddenCredential(file: File): Boolean {
+        val base = runCatching { File(baseDir(), "aicode").canonicalPath }.getOrNull() ?: return true
+        val path = runCatching { file.canonicalPath }.getOrNull() ?: return true
+        if (!path.startsWith("$base/")) return false
+        val rel = path.removePrefix("$base/").trimEnd('/')
+        // 只拦直接位于 aicode/ 下的凭据条目；子目录不受影响
+        return rel in aicodeHiddenEntries
+    }
+
     /** minSdk 26 上基类无 requireContext()，这里自取非空 context。 */
     private fun ctx() =
         context ?: throw IllegalStateException("Provider context unavailable")
@@ -119,7 +144,8 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         } else {
             parent.listFiles()?.toList() ?: emptyList()
         }
-        children.filter { isWithinExposedRoots(it) }.forEach { child -> includeFile(result, null, child) }
+        children.filter { isWithinExposedRoots(it) && !isHiddenCredential(it) }
+            .forEach { child -> includeFile(result, null, child) }
         return result
     }
 
@@ -226,6 +252,7 @@ class WorkspaceDocumentsProvider : DocumentsProvider() {
         val f = File(docId)
         if (!f.exists()) throw FileNotFoundException("${f.absolutePath} not found")
         if (!isWithinExposedRoots(f)) throw FileNotFoundException("$docId is outside exposed roots")
+        if (isHiddenCredential(f)) throw FileNotFoundException("$docId is not exposed")
         return f
     }
 

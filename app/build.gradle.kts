@@ -71,8 +71,13 @@ val versionNameOverride: String? = (findProperty("versionNameOverride") as Strin
 
 // versionCode 从 git 提交数自动生成：随每次提交单调递增，无需手动维护，
 // 杜绝"升 versionName 忘升 versionCode"导致升级判定失效。
-// 工作目录用 rootProject.projectDir（仓库根），无 git 环境（如下载 zip 构建）时 fallback 到 1。
+// 工作目录用 rootProject.projectDir（仓库根）。
 // CI 额外校验 versionCode 单调（见 .github/workflows/android-release.yml），防 rebase/squash 改写历史导致回退。
+//
+// 为什么 git 不可用时直接让构建失败：以前的写法是 `?: 1` + catch 返回 1，
+// 于是一旦在没有 .git 的环境（下载 zip 构建、容器里丢了仓库元数据）打包，
+// versionCode 会静默变成 1 而构建照常成功——产物看起来正常，实则版本号远低于
+// 已发布版本，用户装机时会被系统拒装或覆盖不了。宁可当场报错，也不要安静地造废包。
 val gitCommitCountOutput = providers.exec {
     workingDir = rootProject.projectDir
     commandLine("git", "rev-list", "--count", "HEAD")
@@ -80,9 +85,19 @@ val gitCommitCountOutput = providers.exec {
 }.standardOutput.asText
 
 fun gitCommitCount(): Int = try {
-    gitCommitCountOutput.get().trim().toIntOrNull() ?: 1
+    val raw = gitCommitCountOutput.get().trim()
+    raw.toIntOrNull() ?: error(
+        "无法从 git 读取提交数（输出为空或非数字：'$raw'）。versionCode 由提交数生成，" +
+            "没有 git 元数据就不能构建——请确认仓库根有 .git，或用 git clone 重新获取源码。"
+    )
+} catch (e: IllegalStateException) {
+    throw e
 } catch (e: Exception) {
-    1
+    throw GradleException(
+        "无法执行 git rev-list --count HEAD 生成 versionCode：${e.message}。" +
+            "versionCode 由提交数生成，没有 git 元数据就不能构建；" +
+            "请确认仓库根有 .git，或用 git clone 重新获取源码。", e
+    )
 }
 
 // AI 内置文档（~/.aicode/docs）的源在仓库根的 docs-site/docs：同一份 Markdown 既构建 VitePress

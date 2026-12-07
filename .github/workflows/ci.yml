@@ -56,6 +56,17 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
+      # 统一门禁：一次性跑完 17 项静态检查（密钥扫描、变更日期、CHANGELOG 口径、
+      # 发布元数据、重复机制、迁移对账、插件契约、产物新鲜度、冲突标记残留、
+      # 清单过期、上游复用、文档交叉引用、README 对齐、workflow 语法、CHANGELOG 解析等）。
+      #
+      # 为什么单独加这一步：审计（2026-12-07）发现 ci.yml 原本有 6 个零散检查步骤，
+      # 但**完全不调用** run_quality_gate.py，于是冲突标记残留、移植清单过期、
+      # 上游复用合规等项目在 CI 上从未被检查过，只在「人手动发版」那一刻才跑。
+      # --ci 表示不要求本地 git 钩子存在（CI 环境本来就不装钩子）。
+      - name: Quality gate (unified)
+        run: python3 scripts/run_quality_gate.py --ci
+
       # 迁移版本号对账：编号连续、SCHEMA_VERSION 一致、已发布迁移未被篡改/复用
       # （hotfix 合流后 main 未把未发布迁移后移会在这里被拦）。
       - name: Check migration versions

@@ -76,17 +76,100 @@ object SkillParser {
 
         val block = normalized.substring(4, end)
         val rest = normalized.substring(end + 4).removePrefix("\n")
-        
+
         val map = try {
             val yaml = Yaml()
             val loaded = yaml.load<Map<String, Any>>(block)
             loaded ?: emptyMap()
         } catch (e: Exception) {
-            FileLogger.w(TAG, "解析 YAML 失败", e)
-            emptyMap()
+            // 第三方技能包里大量 frontmatter 不合规：值里直接写冒号（如
+            // `description: ... 触发词: xxx`）或首字符是 & / * / @ 等 YAML 保留符，
+            // SnakeYAML 会抛 ScannerError。2026-12-07 实测一个 28 类技能包，
+            // 217 个 SKILL.md 里有 198 个（91%）整块解析失败，退化成
+            // 「名称 = 中文目录名 + 描述为空」，设置页显示 `���` 与「无描述」。
+            //
+            // 不能因为一个字段不合规就把整个技能丢掉——name 与 description 是
+            // 最关键的元数据。先重试一次：只给「含未引号冒号 / 以保留符开头」的
+            // 行的值加双引号，再解析；仍失败才单行提取这两个键兜底。
+            FileLogger.w(TAG, "frontmatter YAML 解析失败，尝试容错修复", e)
+            val repaired = tryRepairYaml(block)
+            if (repaired != null) {
+                repaired
+            } else {
+                extractNameAndDescription(block)
+            }
         }
-        
+
         return map to rest
+    }
+
+    /**
+     * 尝试把不合规的 frontmatter 修成可解析：对每个 `key: value` 行，若值未加引号
+     * 且内部含 `: `（冒号+空格）或以 YAML 保留符开头，就把整段值包成双引号。
+     *
+     * 只处理扁平的 `key: value`，嵌套结构（缩进行）原样保留——技能包的
+     * metadata 块即使丢了也不影响 name/description。
+     */
+    private fun tryRepairYaml(block: String): Map<String, Any>? {
+        val repaired = block.lines().joinToString("\n") { line ->
+            // 只修顶格行（不缩进），缩进行属于嵌套结构，不动
+            if (line.isEmpty() || line.first().isWhitespace()) return@joinToString line
+            val idx = line.indexOf(": ")
+            if (idx <= 0) return@joinToString line
+            val key = line.substring(0, idx)
+            val value = line.substring(idx + 2)
+            if (value.isEmpty()) return@joinToString line
+            // 已加引号的不重复处理
+            if (value.startsWith("\"") || value.startsWith("'")) return@joinToString line
+            val needsQuote = value.contains(": ")
+                || value.contains(" #")
+                || value.first() in listOf('&', '*', '@', '`', '!', '|', '>', '%', '[', ']', '{', '}', ',')
+            if (!needsQuote) return@joinToString line
+            val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
+            "$key: \"$escaped\""
+        }
+        return try {
+            Yaml().load<Map<String, Any>>(repaired)
+        } catch (e: Exception) {
+            FileLogger.w(TAG, "容错修复后仍无法解析", e)
+            null
+        }
+    }
+
+    /**
+     * 最后的兜底：不依赖 YAML，逐行提取 name 与 description。
+     *
+     * 仅覆盖这两个键（它们决定设置页展示与模型选择），值取冒号后的整行，
+     * 去掉可能的首尾引号。其余字段（metadata、keywords）丢失可接受。
+     */
+    private fun extractNameAndDescription(block: String): Map<String, Any> {
+        val out = mutableMapOf<String, Any>()
+        var pendingKey: String? = null
+        val buf = StringBuilder()
+        fun flush() {
+            val k = pendingKey ?: return
+            val v = buf.toString().trim().trim('"', '\'')
+            if (v.isNotEmpty()) out[k] = v
+            pendingKey = null
+            buf.clear()
+        }
+        for (line in block.lines()) {
+            when {
+                line.startsWith("name:") || line.startsWith("description:") -> {
+                    flush()
+                    val idx = line.indexOf(':')
+                    pendingKey = line.substring(0, idx).trim()
+                    buf.append(line.substring(idx + 1).trim())
+                }
+                // YAML 多行值的续行：缩进且上一行是我们要的键
+                pendingKey != null && line.isNotBlank() && line.first().isWhitespace() -> {
+                    buf.append(' ').append(line.trim())
+                }
+                else -> flush()
+            }
+        }
+        flush()
+        return out
     }
 
     /**

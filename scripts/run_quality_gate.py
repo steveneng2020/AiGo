@@ -61,6 +61,8 @@ REQUIRED = [
     "scripts/check_merge_residue.py",
     "scripts/check_manifest_staleness.py",
     "scripts/check_upstream_reuse.py",
+    "scripts/check_long_task_supervision.py",
+    "scripts/check_doc_apk_refs.py",
     "scripts/parse-changelog.py",
     "scripts/snapshot_tree.py",
 ]
@@ -124,12 +126,18 @@ def main() -> int:
         ("merge conflict residue", [sys.executable, "scripts/check_merge_residue.py"]),
         ("migration manifest staleness", [sys.executable, "scripts/check_manifest_staleness.py"]),
         ("upstream reuse minimal-diff", [sys.executable, "scripts/check_upstream_reuse.py", "--limit", "20"]),
+        ("long task supervision", [sys.executable, "scripts/check_long_task_supervision.py", "--quiet"]),
+        ("doc apk references", [sys.executable, "scripts/check_doc_apk_refs.py", "--quiet"]),
         ("upstream links", [sys.executable, "scripts/check_upstream_links.py", "--tree", tree]),
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),
         ("workflow YAML", [sys.executable, "scripts/check_workflows.py"]),
         ("changelog parse", [sys.executable, "scripts/parse-changelog.py", "--tree", tree]),
     ]
+    # 打印实际检查项数，避免文档里写「17 项」而代码里已是 18 项这种脱节。
+    # 2026-12-07 审计发现：多处文档写 17 项，实际 18 项。
+    print(f"\n[info] 本次共执行 {len(checks)} 项检查", flush=True)
+
     if args.artifact:
         checks.append((
             "candidate APK identity",

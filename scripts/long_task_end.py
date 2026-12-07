@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""登记耗时任务的结束，让 check_long_task_supervision.py 能判定闭环。
+
+用法：
+    python3 scripts/long_task_end.py --id <登记id> --status success --vc 1490
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STATE_DIR = ROOT / ".aicode" / "long-tasks"
+CN = timezone(timedelta(hours=8))
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--id", required=True, help="long_task_begin.py 输出的登记 id")
+    ap.add_argument("--status", required=True, choices=["success", "failed", "cancelled"])
+    ap.add_argument("--vc", help="产物的 versionCode（可选，便于日后追溯）")
+    ap.add_argument("--sha256", help="产物 SHA-256（可选）")
+    ap.add_argument("--note", default="")
+    args = ap.parse_args()
+
+    path = STATE_DIR / f"{args.id}.json"
+    if not path.is_file():
+        print(f"[失败] 找不到登记文件：{path}", file=sys.stderr)
+        print("  可用登记 id 列表：", file=sys.stderr)
+        for p in sorted(STATE_DIR.glob("*.json"))[-10:]:
+            print(f"    {p.stem}", file=sys.stderr)
+        return 1
+
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    now = time.time()
+    rec.update({
+        "status": args.status,
+        "end_at": now,
+        "end_human": datetime.fromtimestamp(now, CN).strftime("%Y-%m-%d %H:%M:%S"),
+        "duration_seconds": round(now - rec.get("begin_at", now), 1),
+    })
+    if args.vc:
+        rec["versionCode"] = args.vc
+    if args.sha256:
+        rec["sha256"] = args.sha256
+    if args.note:
+        rec["note"] = (rec.get("note") or "") + ("\n" if rec.get("note") else "") + args.note
+
+    path.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[已闭环] {args.id} -> {args.status}，耗时 {rec['duration_seconds']}s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

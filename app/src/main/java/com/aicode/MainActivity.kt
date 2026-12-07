@@ -1173,7 +1173,7 @@ fun AppNavigation(
                 requestWorkspaceNavigation(
                     WorkspaceNavigation(group.ref, group.path, newSession = true)
                 )
-                if (!permanentDrawer) scope.launch { drawerState.close() }
+                if (modalDrawerOpen) scope.launch { drawerState.close() }
             },
             onWorkspaceDialog = { workspaceSidebarDialog = it },
             onWorkspacesCollapsedChange = { refs, collapsed -> workspaceViewModel.setWorkspacesCollapsed(refs, collapsed) },

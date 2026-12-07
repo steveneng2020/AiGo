@@ -20,10 +20,11 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 HEADER = re.compile(r"^## (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) — (\d{4}-\d{2}-\d{2})\s*$", re.M)
 # 与实际产物名对齐：AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>.apk
 # CI 的命名见 .github/workflows/android-release.yml:376。
-# 旧正则要求一个 `-release-` 段，与 CI 产物名永久背离——一旦有人按 SOP 真传
-# 归档目录，必然 FAIL；不传目录时又是空集 PASS，两头都不对。
+# abi 的取值就是 workflow 矩阵里的 `abi` 字段：universal / arm64 / x86_64
+# （见 android-release.yml:205-207，armsolo 的 abi 是 `arm64` 而不是 `arm64-v8a`）。
+# 旧正则写 `arm64-v8a`，与 CI 产物永久背离，那一分支永远不会命中。
 ARCHIVE = re.compile(
-    r"^AiGo-(?:arm64-v8a|universal|x86_64)(?:\+[a-z0-9_-]+)*-"
+    r"^AiGo-(?:arm64-v8a|arm64|universal|x86_64)(?:\+[a-z0-9_-]+)*-"
     r"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-vc\d+-(\d{8})\.apk$"
 )
 
