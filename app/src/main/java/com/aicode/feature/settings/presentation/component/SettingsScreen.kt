@@ -537,6 +537,7 @@ fun SettingsScreen(
     val pluginDevRefreshing by pluginsViewModel.devRefreshing.collectAsStateWithLifecycle()
     val pluginIndexSourceText by pluginsViewModel.indexSourceText.collectAsStateWithLifecycle()
     val pluginDownloadMirror by pluginsViewModel.downloadMirror.collectAsStateWithLifecycle()
+    val pluginImportState by pluginsViewModel.importState.collectAsStateWithLifecycle()
     val pluginRuntimeStatus by pluginsViewModel.runtimeStatus.collectAsStateWithLifecycle()
     var selectedPluginId by remember { mutableStateOf<String?>(null) }
     var selectedStoreItem by remember { mutableStateOf<PluginStoreItem?>(null) }
@@ -1925,6 +1926,7 @@ fun SettingsScreen(
                 SettingsSection.PluginStoreDetail -> selectedStoreItem?.let { item ->
                     PluginStoreDetailSection(
                         item = item,
+                        installState = pluginImportState,
                         onShowPreview = pluginsViewModel::showPreview
                     )
                 }
