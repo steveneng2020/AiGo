@@ -63,6 +63,7 @@ REQUIRED = [
     "scripts/check_upstream_reuse.py",
     "scripts/check_long_task_supervision.py",
     "scripts/check_doc_apk_refs.py",
+    "scripts/check_orphan_symbols.py",
     "scripts/parse-changelog.py",
     "scripts/snapshot_tree.py",
 ]
@@ -128,6 +129,7 @@ def main() -> int:
         ("upstream reuse minimal-diff", [sys.executable, "scripts/check_upstream_reuse.py", "--limit", "20"]),
         ("long task supervision", [sys.executable, "scripts/check_long_task_supervision.py", "--quiet"]),
         ("doc apk references", [sys.executable, "scripts/check_doc_apk_refs.py", "--quiet"]),
+        ("orphan self-developed symbols", [sys.executable, "scripts/check_orphan_symbols.py", "--quiet"]),
         ("upstream links", [sys.executable, "scripts/check_upstream_links.py", "--tree", tree]),
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),

@@ -1,0 +1,234 @@
+# 上游锚点清单
+
+> **用途**：每次合并上游后，按本清单逐项核对自研功能是否还在。
+> 2026-12-08 合并 46 个上游提交时，5 个功能静默失效——编译通过、门禁通过、单测通过，
+> 但功能死了。本清单就是为了不再重复这个错误。
+
+## 为什么需要它
+
+这次失效的共同模式：
+
+| 现象 | 根因 |
+|:--|:--|
+| 气泡样式选了不生效 | `LocalChatBubbleStyle` 有定义，但没人 `provide` 它 |
+| 用量面板全是 0 | `ChatInputBar` 有 10 个参数，`AIChatPanel` 用上游版时不传，参数有默认值→编译不报错 |
+| 交接「查看」点了没反应 | `onOpenFile` 没传给 `AIChatPanel`，取默认空实现 |
+| 413 后反复重试 | 两道字节预检被整体删除，`HistoricalImageStripper` 变成死代码 |
+
+**共同点：编译器和类型系统都不会报错。** 只能靠人工核对或专门的检查。
+
+## 嵌入式 vs 插件式
+
+实测（2026-12-08）：9 个自研功能中 **5 个是零独有文件**，全部嵌在上游也有的文件里：
+
+| 功能 | 共享文件 | 独有文件 | 类型 |
+|:--|--:|--:|:--|
+| 交接 handoff | 7 | 5 | 混合 |
+| 触摸锁 | 7 | 2 | 混合 |
+| **会话统计 sessionStats** | **3** | **0** | **纯嵌入** |
+| 气泡样式 | 3 | 2 | 混合 |
+| **413 预检** | **3** | **1** | **纯嵌入** |
+| 虚拟屏 | 3 | 8 | 插件为主 |
+| **记忆迁移** | **1** | **0** | **纯嵌入** |
+| **技能 YAML 容错** | **1** | **0** | **纯嵌入** |
+| **剪贴板图片** | **2** | **0** | **纯嵌入** |
+
+**纯嵌入的功能合并风险最高**——上游改那个文件时，自研代码可能被整段覆盖。
+
+---
+
+## 清单
+
+### 1. 交接 Handoff
+
+**锚点位置**
+
+| 文件 | 锚点 |
+|:--|:--|
+| `feature/agent/presentation/AIAgentViewModel.kt` | 构造器：`private val handoffSettings: HandoffSettingsRepository` |
+| 同上 | `init { ... }` 里：`handoffSettings.thresholdFlow.collect { _handoffThreshold.value = it.toLong() }` |
+| 同上 | 属性：`val handoffThreshold: StateFlow<Long>`、`val handoffCandidates: StateFlow<Set<String>>` |
+| 同上 | 方法：`performHandoff` / `dismissHandoffNotice` / `snoozeHandoff` / `refreshSessionStats` |
+| 同上 | 顶层类：`data class HandoffNotice` |
+| 同上 | companion：`const val INJECTED_PREAMBLE` |
+| `feature/agent/presentation/component/AIChatPanel.kt` | `CompositionLocalProvider` 所在块内的 handoff 状态收集 |
+| 同上 | `HandoffNoticeBanner(...)` 调用点（内容层结束之后、悬浮层之前） |
+| 同上 | `handoffConfirmSession?.let { ... AlertDialog ... }` 二次确认 |
+| 同上 | 阈值提示弹窗 `if (handoffPending && currentSessionId != null)` |
+| 同上 | `onHandoffNow = currentSessionId?.let { sid -> { ... } }` 传给 `ChatHeader` |
+| `AppNavigation.kt` | `AIChatPanel(...)` 调用点传 `onOpenFile`（横幅「查看」用） |
+
+**合并后自检**
+```bash
+grep -c "handoffThreshold\|handoffCandidates\|HandoffNoticeBanner\|onHandoffNow" \
+  app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt
+# 期望 >= 8
+```
+
+---
+
+### 2. 触摸锁
+
+**锚点位置**
+
+| 文件 | 锚点 |
+|:--|:--|
+| `MainActivity.kt` | `@Inject lateinit var touchLockSettings: TouchLockSettingsRepository` |
+| 同上 | `val touchLockHoldMs by touchLockSettings.holdDurationMs.collectAsStateWithLifecycle(...)` |
+| 同上 | `touchLockActive` 分支里的 `TouchLockOverlay(onUnlock=..., holdDurationMs = touchLockHoldMs)` |
+| 同上 | `AppNavigation(...)` 传 `touchLockHoldMs` / `onTouchLockHoldMsChange` |
+| `AppNavigation.kt` | 函数签名有这两个参数，并透传给 `AIChatPanel` |
+| 同上 | `showTouchLockDurationDialog` 状态 + `TouchLockDurationDialog(...)` 渲染 |
+| `AIChatPanel.kt` | 签名：`onConfigureTouchLockDuration: () -> Unit = {}` |
+| 同上 | 传给 `ChatHeader(onConfigureTouchLockDuration = ...)` |
+| `ChatHeaderComponents.kt` | `MenuItemRow` 支持 `onLongClick`（长按「防误触」弹时长设置） |
+
+**合并后自检**
+```bash
+grep -c "touchLockHoldMs\|onTouchLockHoldMsChange\|onConfigureTouchLockDuration" \
+  app/src/main/java/com/aicode/AppNavigation.kt app/src/main/java/com/aicode/MainActivity.kt
+# 每个文件期望 >= 2
+```
+
+---
+
+### 3. 会话用量统计 sessionStats（纯嵌入，风险最高）
+
+**锚点位置**
+
+| 文件 | 锚点 |
+|:--|:--|
+| `feature/agent/presentation/AIAgentViewModel.kt` | `private val _sessionStats` + `val sessionStats: StateFlow<Map<String, SessionStatsUi>>` |
+| 同上 | `fun refreshSessionStats(sessionId: String)` |
+| `feature/agent/presentation/component/AIChatPanel.kt` | `val sessionStats = viewModel.sessionStats.collectAsStateWithLifecycle().value` |
+| 同上 | `val compactionThresholdPercent = settingsViewModel?.compactionThresholdPercent...` |
+| 同上 | `ChatInputBar(...)` 调用里传 9 个参数：`sessionStats` / `onRefreshSessionStats` / `contextUsageEnabled` / `contextTokens` / `contextInputBudget` / `contextWindowSize` / `onCompactionThresholdChange` / `isCompacting` / `onCompactContext` |
+| `feature/agent/presentation/component/ChatInputBar.kt` | 这 9 个参数的定义（上游没有，是本方加的） |
+
+**合并后自检**
+```bash
+grep -c "sessionStats\|onRefreshSessionStats\|contextUsageEnabled\|compactionThresholdPercent" \
+  app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt
+# 期望 >= 6
+```
+
+**为什么特别标注**：`ChatInputBar.kt` 是本地版本（1570 行，带这 9 个参数），
+而 `AIChatPanel.kt` 若采用上游版（1400 行，无这些参数），**参数有默认值所以编译不报错**，
+面板能打开但全是 0。
+
+---
+
+### 4. 聊天气泡样式
+
+**锚点位置**
+
+| 文件 | 锚点 |
+|:--|:--|
+| `feature/agent/presentation/component/ChatMessageStyle.kt` | `val LocalChatBubbleStyle = staticCompositionLocalOf { ChatBubbleStyle.CLASSIC }` |
+| `feature/agent/presentation/component/AIChatPanel.kt` | **`CompositionLocalProvider(... LocalChatBubbleStyle provides bubbleStyle ...)`** ← 关键 |
+| 同上 | `val bubbleStyle by settingsViewModel?.chatBubbleStyle.collectAsStateWithLifecycle(...)` |
+| `feature/settings/presentation/component/SettingsScreen.kt` | 设置页预览（`ChatBubbleStyleSheet`） |
+
+**合并后自检**
+```bash
+grep -c "LocalChatBubbleStyle provides" \
+  app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt
+# 期望 = 1，若是 0 则气泡样式全部失效
+```
+
+**失效表现**：设置页预览正常变色，聊天页永远白色。最容易漏掉的一种。
+
+---
+
+### 5. 413 字节预检（纯嵌入，风险最高）
+
+**锚点位置**
+
+| 文件 | 锚点 |
+|:--|:--|
+| `feature/agent/domain/workflow/StatefulAgentWorkflow.kt` | **第一道**：`val bytesBeforeStrip = ... estimateRequestBytes(...)` + `if (bytesBeforeStrip > MAX_REQUEST_BODY_BYTES) { ... HistoricalImageStripper.strip ... }` |
+| 同上 | **第二道**：`val requestBytes = ... estimateRequestBytes(...)` + `if (requestBytes > MAX_REQUEST_BODY_BYTES && !didAttemptOverflowRecovery) { ... compactIfNeeded ... }` |
+| 同上 | `private fun isContextOverflow(...)` 里调用 `isRequestTooLarge(error)` |
+| 同上 | `private fun isRequestTooLarge(error: Throwable): Boolean` |
+| `feature/agent/domain/workflow/HistoricalImageStripper.kt` | 整个文件（本方独有） |
+| `ModelContextPolicy.kt` | `const val MAX_REQUEST_BODY_BYTES` |
+
+**合并后自检**
+```bash
+grep -c "字节预检\|HistoricalImageStripper\.\|isRequestTooLarge(" \
+  app/src/main/java/com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt
+# 期望 >= 4（两道预检 + 413 判定 + 调用）
+```
+
+**失效表现**：带图会话发纯文字就 413，压缩后还是 413，形成死循环。
+
+---
+
+### 6. 记忆目录迁移（纯嵌入）
+
+| 文件 | 锚点 |
+|:--|:--|
+| `feature/agent/domain/memory/ProjectMemorySource.kt` | `private fun migrateLegacyMemoryDir(base, target)` + 其调用点 |
+
+**自检**：`grep -c migrateLegacyMemoryDir ...` 期望 = 2（定义 + 调用）
+
+---
+
+### 7. 技能 YAML 容错（纯嵌入）
+
+| 文件 | 锚点 |
+|:--|:--|
+| `feature/agent/domain/skill/SkillParser.kt` | `private fun tryRepairYaml(block: String)` + `val repaired = tryRepairYaml(block)` |
+
+**自检**：`grep -c tryRepairYaml ...` 期望 = 2
+
+**历史**：修前 217 个技能里 198 个（91%）解析失败，修后全通过。
+
+---
+
+### 8. 虚拟屏（插件为主，风险低）
+
+独有文件 8 个，主要是 `feature/agent/domain/virtualdisplay/` 整个包。
+共享文件只有 3 处引用（`AIEditorApp.kt`、`di/AgentModule.kt`、`AgentRunManager.kt`）。
+
+---
+
+### 9. 剪贴板图片提示条（纯嵌入，**当前已知未接线**）
+
+| 文件 | 锚点 |
+|:--|:--|
+| `ChatInputBar.kt` | 参数 `clipboardImageAvailable` / `onPasteClipboardImage` / `onDismissClipboardImage` |
+| `ChatAttachmentUtils.kt` | `clipboardImageUri()` / `clipboardImageSignature()` |
+| **`AIChatPanel.kt`** | **缺失：从未传这三个参数** |
+
+**状态**：`ddacdeba` 引入时就没接线，是历史遗留，已登记待修。
+当前 `AIChatPanel` 调 `ChatInputBar` 时只漏传这 2 个（`onPasteClipboardImage` / `onDismissClipboardImage`）。
+
+---
+
+## 使用方式
+
+### 合并上游后
+
+```bash
+# 1. 跑各功能的「合并后自检」grep
+# 2. 跑孤儿符号门禁
+python3 scripts/check_orphan_symbols.py
+
+# 3. 跑完整门禁
+PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
+```
+
+### 新增自研功能时
+
+1. 在这里登记锚点位置
+2. 把标志性符号加进 `scripts/check_orphan_symbols.py` 的 `SYMBOLS`
+3. 尽量做成「插件式」（独立文件），而不是改上游文件内部
+
+---
+
+## 维护记录
+
+| 日期 | 变更 |
+|:--|:--|
+| 2026-12-08 | 建立。源于 46 提交合并后 5 个功能静默失效的复盘 |

@@ -1,0 +1,350 @@
+package com.aicode
+
+import com.aicode.testutil.WiringAssertions.assertCallPasses
+import com.aicode.testutil.WiringAssertions.assertContains
+import com.aicode.testutil.WiringAssertions.assertCount
+import com.aicode.testutil.WiringAssertions.assertNotContains
+import com.aicode.testutil.WiringAssertions.readSource
+import org.junit.Test
+
+/**
+ * 自研功能接线存活测试。
+ *
+ * 【定位】
+ *
+ * 这批测试**不验证行为**，只验证「接线还在不在」。
+ * 它们挡的是 2026-12-08 合并上游后暴露的那类问题：编译通过、单测通过、门禁通过，
+ * 但功能静默失效。
+ *
+ * 【为什么用源码静态分析】
+ *
+ * 要验证「LocalChatBubbleStyle 有没有被 provide」，运行时测试要启动整棵 Compose 树；
+ * 而问题的本质是「那一行代码不在了」，直接查源码文本即可，快且稳定。
+ *
+ * 【维护】
+ *
+ * 新增自研功能时，在这里加一个 @Test 方法。
+ * 配套的锚点位置记录在 `文档/upstream-anchors.md`。
+ */
+class SelfDevelopedWiringTest {
+
+    private val chatPanel =
+        "com/aicode/feature/agent/presentation/component/AIChatPanel.kt"
+    private val chatInputBar =
+        "com/aicode/feature/agent/presentation/component/ChatInputBar.kt"
+    private val chatHeader =
+        "com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt"
+    private val agentViewModel =
+        "com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
+    private val appNav = "com/aicode/AppNavigation.kt"
+    private val mainActivity = "com/aicode/MainActivity.kt"
+    private val workflow =
+        "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt"
+
+    // ── 1. 聊天气泡样式 ──────────────────────────────────────────
+
+    /**
+     * 8 套气泡样式全靠这个 CompositionLocal 传递。
+     *
+     * 失效表现：设置页预览正常变色，聊天页永远白色 CLASSIC。
+     * 这是 2026-12-08 最隐蔽的一个 bug——设置页看起来是好的。
+     */
+    @Test
+    fun `气泡样式必须被 provide 到 CompositionLocal`() {
+        assertContains(
+            chatPanel,
+            "LocalChatBubbleStyle provides bubbleStyle",
+            "AIChatPanel 必须 provide LocalChatBubbleStyle，否则 8 套气泡样式全部失效"
+        )
+    }
+
+    @Test
+    fun `气泡样式必须从 settingsViewModel 收集`() {
+        assertContains(
+            chatPanel,
+            "settingsViewModel?.chatBubbleStyle",
+            "bubbleStyle 的来源必须是设置页的那份 StateFlow，否则切换样式不生效"
+        )
+    }
+
+    // ── 2. 会话用量面板 ──────────────────────────────────────────
+
+    /**
+     * ChatInputBar 有 9 个用量面板参数（上游没有），AIChatPanel 必须全传。
+     *
+     * 失效表现：面板能打开但全是 0（比打不开更糟，看起来像数据丢了）。
+     * 根因：参数有默认值，漏传编译不报错。
+     */
+    @Test
+    fun `用量面板的九参数必须全部传给 ChatInputBar`() {
+        assertCallPasses(
+            callerPath = chatPanel,
+            calleeName = "ChatInputBar",
+            requiredParams = listOf(
+                "sessionStats",
+                "onRefreshSessionStats",
+                "contextUsageEnabled",
+                "contextTokens",
+                "contextInputBudget",
+                "contextWindowSize",
+                "onCompactionThresholdChange",
+                "isCompacting",
+                "onCompactContext",
+            ),
+            why = "用量面板的数据与回调必须从 AIChatPanel 传下去，否则面板打开全是 0"
+        )
+    }
+
+    @Test
+    fun `会话统计必须在 ViewModel 里存在且有刷新实现`() {
+        assertContains(agentViewModel, "val sessionStats",
+            "ViewModel 必须暴露 sessionStats")
+        assertContains(agentViewModel, "fun refreshSessionStats",
+            "ViewModel 必须有 refreshSessionStats 实现")
+    }
+
+    // ── 3. 交接 Handoff ─────────────────────────────────────────
+
+    @Test
+    fun `交接阈值必须订阅设置变化`() {
+        assertContains(
+            agentViewModel,
+            "handoffSettings.thresholdFlow.collect",
+            "必须订阅 thresholdFlow，否则弹窗永远显示默认 60M 而非用户设置"
+        )
+    }
+
+    @Test
+    fun `交接阈值与候选集合必须存在`() {
+        assertContains(agentViewModel, "val handoffThreshold", "必须有 handoffThreshold")
+        assertContains(agentViewModel, "val handoffCandidates", "必须有 handoffCandidates")
+    }
+
+    @Test
+    fun `交接横幅组件与调用点必须存在`() {
+        assertContains(chatPanel, "private fun HandoffNoticeBanner",
+            "必须有横幅组件定义")
+        assertContains(chatPanel, "HandoffNoticeBanner(",
+            "必须有横幅的调用点")
+        assertCount(chatPanel, "HandoffNoticeBanner", 2,
+            "横幅应有且仅有一处定义 + 一处调用")
+    }
+
+    /**
+     * 横幅的「查看文档」按钮靠 onOpenFile 回调跳转。
+     *
+     * 失效表现：按钮存在但点了没反应（回调取默认空实现）。
+     */
+    @Test
+    fun `交接横幅的查看按钮必须有 onOpenFile 回调`() {
+        assertContains(chatPanel, "onOpenFile: (String) -> Unit",
+            "AIChatPanel 必须有 onOpenFile 参数")
+        assertContains(
+            appNav, "onOpenFile = { path -> openFile(path, 0) }",
+            "AppNavigation 调用 AIChatPanel 时必须传 onOpenFile，否则「查看」点了没反应"
+        )
+    }
+
+    @Test
+    fun `交接二次确认弹窗必须存在`() {
+        assertContains(chatPanel, "handoffConfirmSession",
+            "必须有二次确认状态——交接不可撤销且会结束当前对话")
+    }
+
+    // ── 4. 413 字节预检 ─────────────────────────────────────────
+
+    /**
+     * 两道字节预检是 413 的唯一防线。
+     *
+     * 失效表现：带图会话发纯文字就 413，压缩后还是 413，死循环。
+     * 原因：聊天里贴过的图每轮以 base64 重发，压缩按 token 算（每图仅记 4096），
+     * 压完图片仍内联，请求体一点没变小。
+     */
+    @Test
+    fun `两道字节预检必须都存在`() {
+        assertCount(
+            workflow, "字节预检", 2,
+            "必须保留两道预检：第一道剥历史图片，第二道剥离后仍超限才压缩"
+        )
+    }
+
+    @Test
+    fun `历史图片剥离必须有生产调用`() {
+        assertContains(
+            workflow, "HistoricalImageStripper.strip",
+            "HistoricalImageStripper 必须有生产调用，否则就是死代码"
+        )
+    }
+
+    @Test
+    fun `413 判定必须被上下文超限判定调用`() {
+        assertContains(
+            workflow, "isRequestTooLarge(error)",
+            "isContextOverflow 里必须调用 isRequestTooLarge，否则 413 不会触发压缩"
+        )
+    }
+
+    // ── 5. 触摸锁 ───────────────────────────────────────────────
+
+    @Test
+    fun `触摸锁时长必须从设置读取并向下传递`() {
+        assertContains(
+            mainActivity, "touchLockSettings.holdDurationMs",
+            "MainActivity 必须从设置读解锁时长"
+        )
+        assertContains(
+            mainActivity, "touchLockHoldMs = touchLockHoldMs",
+            "MainActivity 必须把时长传给 AppNavigation"
+        )
+        assertContains(
+            appNav, "onTouchLockHoldMsChange",
+            "AppNavigation 必须有变更回调"
+        )
+    }
+
+    @Test
+    fun `触摸锁遮罩必须使用用户设定的时长`() {
+        assertContains(
+            mainActivity, "holdDurationMs = touchLockHoldMs",
+            "TouchLockOverlay 必须用用户设定的时长，否则永远是默认 3 秒"
+        )
+    }
+
+    @Test
+    fun `防误触时长设置弹窗必须存在`() {
+        assertContains(appNav, "showTouchLockDurationDialog",
+            "必须有弹窗状态")
+        assertContains(appNav, "TouchLockDurationDialog(",
+            "必须有弹窗渲染")
+    }
+
+    @Test
+    fun `长按防误触入口必须接到弹窗`() {
+        assertCallPasses(
+            callerPath = appNav,
+            calleeName = "AIChatPanel",
+            requiredParams = listOf("onConfigureTouchLockDuration"),
+            why = "必须把长按回调接给 AIChatPanel，否则长按菜单项无反应"
+        )
+    }
+
+    // ── 6. 记忆与技能（纯嵌入，合并风险最高） ────────────────────
+
+    @Test
+    fun `记忆目录迁移逻辑必须保留`() {
+        assertContains(
+            "com/aicode/feature/agent/domain/memory/ProjectMemorySource.kt",
+            "migrateLegacyMemoryDir",
+            "远端记忆目录迁移必须保留，否则升级后远端项目记忆读不到"
+        )
+    }
+
+    @Test
+    fun `技能 YAML 容错逻辑必须保留`() {
+        assertContains(
+            "com/aicode/feature/agent/domain/skill/SkillParser.kt",
+            "tryRepairYaml",
+            "YAML 容错必须保留，否则含冒号的 description 会让技能解析失败"
+        )
+    }
+
+    // ── 7. 合并残留结构检查 ─────────────────────────────────────
+
+    /**
+     * 合并时若采用上游版 MainActivity，旧的自研内容应已被删除。
+     * 若两者共存会导致重复定义、编译失败或行为不确定。
+     */
+    @Test
+    fun `MainActivity 不应保留已被 AppNavigation 接管的旧结构`() {
+        assertNotContains(
+            mainActivity,
+            "private data class WorkspaceNavigation(",
+            "WorkspaceNavigation 已迁到 AppNavigation，MainActivity 不应再有（会造成重复定义）"
+        )
+    }
+
+    @Test
+    fun `编辑器离开确认守卫必须存在`() {
+        assertContains(
+            "com/aicode/feature/editor/presentation/EditorLeaveGuard.kt",
+            "class EditorLeaveGuard",
+            "EditorLeaveGuard 是自研的未保存修改确认，必须保留"
+        )
+    }
+
+    // ── 8. 构建配置 ─────────────────────────────────────────────
+
+    /**
+     * 容器环境只装得起 build-tools 35.0.0，靠这个属性覆盖。
+     * 若被上游版覆盖成硬编码，本机构建会失败。
+     */
+    @Test
+    fun `buildToolsVersion 必须支持属性覆盖`() {
+        val gradle = readSource("../../../build.gradle.kts")
+        if (!gradle.contains("aigoBuildTools")) {
+            throw AssertionError(
+                "build.gradle.kts 丢失了 aigoBuildTools 属性覆盖。\n" +
+                    "容器环境只装了 build-tools 35.0.0，硬编码 35.0.1 会导致构建失败。"
+            )
+        }
+    }
+
+    // ── 9. 插话标识与安装插件入口（合并曾丢失） ──────────────────
+
+    /**
+     * 插话是用户在 Agent 运行时打断塞进来的消息。
+     *
+     * 失效表现：事后回看分不清哪句是正常提问、哪句是打断运行说的。
+     * 数据层一直有标记（AgentUiModels 的 isUserInterjection），但 UI 曾整段丢失。
+     */
+    @Test
+    fun `插话消息必须有视觉标识`() {
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+            "message.isUserInterjection",
+            "MessageBubbles 必须判断 isUserInterjection，否则插话和普通提问长得一样"
+        )
+    }
+
+    /**
+     * 顶栏「安装插件」是本方自研入口（上游没有）。
+     *
+     * 失效表现：菜单项直接消失——`ChatHeaderComponents` 里 `if (onInstallPlugin != null)` 恒为假。
+     * 完整的链路是三段：AIChatPanel 签名 → AppNavigation 传回调 → SettingsScreen 接收。
+     */
+    @Test
+    fun `安装插件入口必须三段接通`() {
+        assertContains(chatPanel, "onInstallPlugin: (() -> Unit)?",
+            "AIChatPanel 必须有 onInstallPlugin 参数")
+        assertCallPasses(
+            callerPath = appNav,
+            calleeName = "AIChatPanel",
+            requiredParams = listOf("onInstallPlugin"),
+            why = "AppNavigation 必须传 onInstallPlugin，否则顶栏菜单项不渲染"
+        )
+        assertContains(appNav, "settingsAutoPickPlugin = true",
+            "必须置位自动拉起插件包选择器的标志")
+        assertCallPasses(
+            callerPath = appNav,
+            calleeName = "SettingsScreen",
+            requiredParams = listOf("autoPickPlugin", "onAutoPickPluginConsumed"),
+            why = "必须把自动选择标志传给 SettingsScreen，否则落不到导入界面"
+        )
+    }
+
+    // ── 10. 剪贴板图片提示条（合并前就未接线，已补） ──────────────
+
+    @Test
+    fun `剪贴板图片提示条必须接线`() {
+        assertCallPasses(
+            callerPath = chatPanel,
+            calleeName = "ChatInputBar",
+            requiredParams = listOf(
+                "clipboardImageAvailable",
+                "onPasteClipboardImage",
+                "onDismissClipboardImage",
+            ),
+            why = "剪贴板提示条的三个参数必须传，否则截图后提示条永远不出现"
+        )
+    }
+}

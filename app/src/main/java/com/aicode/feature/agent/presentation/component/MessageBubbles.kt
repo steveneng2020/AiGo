@@ -77,6 +77,7 @@ import compose.icons.feathericons.RotateCcw
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.ui.text.style.TextAlign
 
 /** 工具卡片入场时长（ms）与上浮起点：略微下移再淡入到位，只走 draw 层不影响布局。 */
 private const val MESSAGE_ENTRY_ANIM_MS = 260
@@ -366,6 +367,19 @@ internal fun AgentMessageItem(
                                 )
                             }
                         } else if (isUser) {
+                            // 插话（运行中打断塞进来的消息）要给个视觉标识，
+                            // 否则事后回看分不清哪句是正常提问、哪句是打断运行说的。
+                            if (message.isUserInterjection) {
+                                Text(
+                                    text = stringResource(R.string.chat_bg_user_interjection),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = Spacing.xs)
+                                )
+                            }
                             // 用户消息：右对齐浅色药丸 + 深色文字（不再整块主题色反白）。
                             Surface(
                                 shape = RoundedCornerShape(ChatStyle.bubbleCorner),

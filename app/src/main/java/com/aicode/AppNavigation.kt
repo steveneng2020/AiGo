@@ -169,6 +169,10 @@ fun AppNavigation(
 ) {
     // 防误触解锁时长弹窗：从聊天页「防误触」菜单项的长按入口打开。
     var showTouchLockDurationDialog by rememberSaveable { mutableStateOf(false) }
+    // 聊天页顶栏「安装插件」：插件导入的预览/确认界面只长在设置页里，
+    // 所以先落到设置的插件列表，再由设置页自己弹文件选择器。消费后立即复位。
+    var settingsInitialSection by rememberSaveable { mutableStateOf<String?>(null) }
+    var settingsAutoPickPlugin by rememberSaveable { mutableStateOf(false) }
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val expanded = isExpandedWidth()
@@ -843,6 +847,12 @@ fun AppNavigation(
                             onConfigureTouchLockDuration = { showTouchLockDurationDialog = true },
                             // 交接横幅的「查看文档」：把容器内绝对路径交给编辑器打开。
                             onOpenFile = { path -> openFile(path, 0) },
+                            // 顶栏「安装插件」：一步到位拉起设置页的插件包选择器。
+                            onInstallPlugin = {
+                                settingsInitialSection = "Plugins"
+                                settingsAutoPickPlugin = true
+                                navController.navigate("settings")
+                            },
                             pluginEntries = headerPluginEntries,
                             pluginLanguageTag = pluginLanguageTag,
                             onPluginEntry = { entry -> runPluginEntry(entry, PluginEntryContext()) },
@@ -972,6 +982,9 @@ fun AppNavigation(
                 // 这是侧边栏点设置「卡一下」的主因。
                 SettingsScreen(
                     viewModel = settingsViewModel,
+                    initialSectionName = settingsInitialSection,
+                    autoPickPlugin = settingsAutoPickPlugin,
+                    onAutoPickPluginConsumed = { settingsAutoPickPlugin = false },
                     onNavigateBack = {
                         navController.popBackStack()
                         // 大屏返回聊天页后侧栏本就常驻，不再弹 modal 抽屉。

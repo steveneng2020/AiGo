@@ -123,6 +123,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
 import com.aicode.feature.settings.data.repository.ChatBubbleStyle
+import android.view.View
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.runtime.DisposableEffect
 
 /**
  * 流式尾部状态，用于 [when] 分支分发。
@@ -230,6 +236,8 @@ fun AIChatPanel(
     onEnterTouchLock: () -> Unit = {},
     /** 打开「防误触解锁时长」设置弹窗（长按聊天页「防误触」菜单项触发）。 */
     onConfigureTouchLockDuration: () -> Unit = {},
+    /** 顶栏「安装插件」：拉到设置页插件列表并自动弹包选择器。null 时菜单项隐藏。 */
+    onInstallPlugin: (() -> Unit)? = null,
     /** 打开交接文档等宿主文件（容器内绝对路径）。 */
     onOpenFile: (String) -> Unit = {},
     pluginEntries: List<PluginUiEntry> = emptyList(),
@@ -406,6 +414,55 @@ fun AIChatPanel(
     val runningToolIds by remember { derivedStateOf { runningTool.mapTo(HashSet()) { it.messageId } } }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    // ── 剪贴板图片提示 ───────────────────────────────────────────
+    //
+    // 系统截图后图片会进剪贴板。这里在输入框上方挂一条提示，点一下直接变成附件，
+    // 省掉「点 + → 选图片 → 在相册里找刚截的图」。
+    //
+    // 三重触发，缺一不可：
+    //   1. ON_RESUME：从后台回来 / 打开应用（应用在后台时截图的场景）；
+    //   2. 窗口重新获焦：系统截图浮层是叠加窗口，收起后应用一直是 resumed，不会再有 ON_RESUME；
+    //   3. 首次进入补查一次：冷启动时 ON_RESUME 可能早于监听注册。
+    //
+    // 不做轮询：Android 10+ 每次读剪贴板都要跨进程请求系统服务，聊天页开着一直在读没必要。
+    var clipboardImageAvailable by remember { mutableStateOf(false) }
+    val clipboardRetryScope = rememberCoroutineScope()
+    val chatLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(chatLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                clipboardImageAvailable = clipboardHasImage(context)
+            }
+        }
+        chatLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { chatLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // 在本应用内截图时不会经历 ON_RESUME（系统截图浮层是叠加窗口），靠窗口焦点事件兜住。
+    val chatRootView = LocalView.current
+    DisposableEffect(chatRootView) {
+        val listener = View.OnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) return@OnFocusChangeListener
+            // 截图那一刻本应用可能还没拿到焦点（浮层刚收起），立即读会读到 null，补几次延迟重试。
+            clipboardImageAvailable = clipboardHasImage(context)
+            if (!clipboardImageAvailable) {
+                clipboardRetryScope.launch {
+                    repeat(3) {
+                        kotlinx.coroutines.delay(300)
+                        if (clipboardHasImage(context)) {
+                            clipboardImageAvailable = true
+                            return@launch
+                        }
+                    }
+                }
+            }
+        }
+        chatRootView.onFocusChangeListener = listener
+        onDispose { chatRootView.onFocusChangeListener = null }
+    }
+    LaunchedEffect(Unit) {
+        clipboardImageAvailable = clipboardHasImage(context)
+    }
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
     LaunchedEffect(workspaceInitError) {
@@ -1291,6 +1348,7 @@ fun AIChatPanel(
                 onNavigateToGit = onNavigateToGit,
                 onEnterTouchLock = onEnterTouchLock,
                 onConfigureTouchLockDuration = onConfigureTouchLockDuration,
+                onInstallPlugin = onInstallPlugin,
                 // 立即交接：与自动交接弹窗走同一个 performHandoff，
                 // 只是不需要等阈值。没有当前会话时传 null，菜单项自动隐藏。
                 // 先弹二次确认：交接会写文档并切到新会话，误触的代价是当前对话被切走，
@@ -1775,6 +1833,15 @@ fun AIChatPanel(
                     currentSessionId?.let { viewModel.refreshSessionStats(it) }
                 },
                 contextUsageEnabled = true,
+                // 剪贴板图片提示条：截图后图片进剪贴板，输入框上方出现一键插入提示。
+                clipboardImageAvailable = clipboardImageAvailable,
+                onPasteClipboardImage = {
+                    clipboardImageUri(context)?.let { uri ->
+                        handlePickedAttachments(listOf(uri), images = true)
+                    }
+                    clipboardImageAvailable = false
+                },
+                onDismissClipboardImage = { clipboardImageAvailable = false },
                 contextTokens = contextUsage?.inputTokens ?: sessionLastInputTokens,
                 contextInputBudget = contextUsage?.inputBudget?.takeIf { it > 0 }
                     ?: activeModelMetadata?.let {

@@ -133,6 +133,31 @@ git merge upstream/main --no-ff
 2. **绝不 merge 其它 fork 的提交**（AiMax、Nox 等）：它们与 AiCode 没有共同祖先，merge 会把两套不相关的历史缝在一起。要移植只能「抄内容」再提交，Commit message 里注明来源。
 3. **合并后必须重跑门禁**：`check_upstream_links.py` 会拦截指向上游的用户可见链接。上游改动常带回 `jieapi/aicode` 的下载页、Issue 入口、插件商店地址，合并时这些会被一并带进来，把用户导向别人的仓库。
 
+**合并前先读 [`文档/upstream-anchors.md`](文档/upstream-anchors.md)**，按里面的锚点清单逐项核对自研功能。
+
+### 为什么需要锚点清单
+
+2026-12-08 合并 46 个上游提交（195 文件，+33019/-9289）后，5 个自研功能静默失效：
+
+| 症状 | 根因 |
+|:--|:--|
+| 气泡样式选了不生效（设置页预览却正常） | `LocalChatBubbleStyle` 有定义，但没人 `provide` |
+| 用量面板打开全是 0 | `ChatInputBar` 的 9 个参数有默认值，`AIChatPanel` 用上游版时不传 |
+| 交接「查看」点了没反应 | `onOpenFile` 没传，取默认空实现 |
+| 带图会话 413 后死循环 | 两道字节预检被整段删除，`HistoricalImageStripper` 成死代码 |
+
+**共同点：编译通过、门禁通过、单测通过，但功能死了。** 类型系统抓不到这类问题。
+
+### 三道防线
+
+| 防线 | 命令 | 挡什么 |
+|:--|:--|:--|
+| 接线存活测试 | `./gradlew :app:testUniversalDebugUnitTest --tests "com.aicode.SelfDevelopedWiringTest"` | 自研功能的接线被删/漏传 |
+| 孤儿符号门禁 | `python3 scripts/check_orphan_symbols.py` | 符号「有定义无使用」（已在主门禁内） |
+| 锚点清单人工核对 | 读 `文档/upstream-anchors.md` | 结构性替换（如整块 UI 被上游版覆盖） |
+
+新增自研功能时三处都要登记：锚点清单、`SelfDevelopedWiringTest`、`check_orphan_symbols.py` 的 `SYMBOLS`。
+
 **上游痕迹的正确处理**：
 
 | 位置 | 处理 |
