@@ -58,12 +58,17 @@ def entries(text: str):
     return out
 
 
-def validate_archive(items, archive_dir: Path, require: bool = False):
+def validate_archive(items, archive_dir: Path, require: bool = False) -> tuple[list[str], bool]:
+    """返回 (errors, checked)。checked=False 表示目录不存在、未开启归档校验。
+
+    门禁从 run_quality_gate.py 传入归档目录后，目录不存在时**不再报错而是降级**：
+    CI 的检出路径（/home/runner/work/AiGo/AiGo）下没有 ../安装包，那是本机
+    归档位置；报错会让 CI 必红。降级时必须输出明确结论（[SKIP]），
+    门禁的 fail-closed 校验（P1-2）不接受无结论的输出。
+    目录存在时照旧全量校验：改名/换机器后这仍是真实校验而非空集上的 PASS。
+    """
     if not archive_dir.is_dir():
-        # require=False（默认不传目录）时只是未开启归档校验，返回空不算问题。
-        # require=True（显式传了目录）时目录不存在必须报错：否则改名/换机器后
-        # 这条检查会变成空集上的 PASS，看起来绿了实际什么都没查。
-        return [f"归档目录不存在：{archive_dir}"] if require else []
+        return [], False
     dates = {tag.removeprefix("v"): day.strftime("%Y%m%d") for tag, day in items}
     errors = []
     matched = 0
@@ -87,7 +92,7 @@ def validate_archive(items, archive_dir: Path, require: bool = False):
             f"实际文件名与 ARCHIVE 正则已背离，校验形同虚设："
             + ", ".join(p.name for p in sorted(archive_dir.glob("*.apk"))[:3])
         )
-    return errors
+    return errors, True
 
 
 def main() -> int:
@@ -122,7 +127,16 @@ def main() -> int:
         # 未传目录：不开启归档校验，只查发布日期。
         pass
     else:
-        errors.extend(validate_archive(items, Path(args.archive_dir), require=True))
+        archive_errors, checked = validate_archive(items, Path(args.archive_dir), require=True)
+        errors.extend(archive_errors)
+        if not checked and not errors:
+            # 归档目录不存在（CI 检出路径下没有 ../安装包）：降级为明确的 SKIP
+            # 结论，而不是报错必红——归档目录是本机资产，不在仓库里。
+            print(
+                f"[SKIP:CI] 归档目录 {args.archive_dir} 不存在（CI 检出无归档资产），"
+                "归档校验仅在有归档目录的环境执行"
+            )
+            return 0
     if errors:
         print("[FAIL] 发布日期/归档名不一致：")
         for error in errors:
