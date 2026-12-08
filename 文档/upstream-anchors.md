@@ -264,3 +264,66 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 # 3. 修完再跑单测确认语义层没坏
 ./gradlew :app:testUniversalDebugUnitTest --tests "com.aicode.SelfDevelopedWiringTest"
 ```
+
+---
+
+## 已修的并发缺陷（2026-12-08）
+
+审计 C 报的 4 个确定 bug，已修 3 个。这些点合并时容易被上游版本覆盖回去，记录在此。
+
+### VirtualDisplayController.close() 竞态（审计 C S1）
+
+**修法**：`pendingClose` 标志 + 延迟释放协程双保险。
+
+`close()` 拿不到 `sessionLock` 时：
+1. 置 `pendingClose = true`，由 `ensureDisplayLocked()` 结尾自查并释放（主路径）
+2. 同时启动一个协程 `sessionLock.withLock { releaseLocked() }` 兜底
+   （覆盖建屏线程抛异常、没走到自查点的情况）
+
+**为什么两条路**：只有 pendingClose 时，若建屏线程异常退出（spawn 失败、超时），
+自查点永远到不了，close 意图丢失。延迟协程不依赖建屏成功与否。
+
+**安全性**：`releaseLocked()` 和 `Session.release()` 都幂等
+（后者有 `closed.compareAndSet`），双击 release 是空操作。
+
+**锚点**（合并后自检）：
+```bash
+grep -c "pendingClose\|releaseLocked" \
+  app/src/main/java/com/aicode/feature/agent/domain/virtualdisplay/VirtualDisplayController.kt
+# 期望 >= 6（声明 + 判断 + 置位 + 调用）
+```
+
+### LspDocumentSession client* 字段可见性（审计 C S5）
+
+**修法**：`clientText` / `clientRevision` / `clientVersion` / `clientOpen`
+四个字段加 `@Volatile`。
+
+**为什么**：它们由 `syncMutex` 临界区写入、由 `snapshotFullySynced()` 在
+`snapshotLock` 临界区读取——**两把锁不交叉**，`snapshotLock` 无法建立 happens-before。
+`scheduleDiagnostics()` 派发的新协程可能在另一线程读到陈旧或半更新的值。
+
+**锚点**：
+```bash
+grep -B1 "private var client\(Text\|Revision\|Version\|Open\)" \
+  app/src/main/java/com/aicode/feature/editor/domain/lsp/LspDocumentSession.kt | grep -c "@Volatile"
+# 期望 = 4
+```
+
+### MarkdownPreviewViewModel 的 runBlocking（审计 C S4）
+
+**部分修复**：加 `ConcurrentHashMap` 缓存 + `withTimeoutOrNull(8s)`。
+
+**为什么没根治**：`WebViewAssetLoader.PathHandler.handle()` 是同步接口
+（返回 `WebResourceResponse?`），无法改成 suspend。完整修法需要自定义
+SchemeHandler + 异步预取，属独立排期。
+
+### FileCredentialRepository 混淆存储（审计 C S3）
+
+**只加说明，未改机制**。
+
+容器内 `assets/aicode/git-credential-aicode` 是 shell 脚本，git 通过
+`credential.helper` 调它拿明文；shell 无法访问 Android Keystore。
+落盘加密必须配套改造凭据交接方式（tmpfs 一次性文件 / App 注入点）。
+
+已在 `encode()` 的 KDoc 写清安全边界：这是混淆不是加密、其余 6 类凭据都走
+KeystoreCipher、任何能读到文件的路径都能一行还原、SAF 封堵只是「堵了一个入口没换锁」。

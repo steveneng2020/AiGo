@@ -369,9 +369,19 @@ internal class LspDocumentSessionImpl(
     private var latestRevision: Long = Long.MIN_VALUE
     private var latestTextRevision: Long = Long.MIN_VALUE
 
+    // 这四个字段由 syncMutex 临界区写入、由 snapshotFullySynced() 在 snapshotLock
+    // 临界区读取——两把锁不交叉，snapshotLock 无法为它们建立 happens-before。
+    // 2026-12-08 审计 C 的 S5 指出这是真实的数据竞争：
+    // scheduleDiagnostics() 派发的新协程可能在另一线程读到陈旧或半更新的值，
+    // 导致 snapshotFullySynced() 误判为 false、本次诊断被静默跳过。
+    // 与相邻的 currentClient / currentKey / selected 保持一致，统一标注 @Volatile。
+    @Volatile
     private var clientText: String = initialText
+    @Volatile
     private var clientRevision: Long = Long.MIN_VALUE
+    @Volatile
     private var clientVersion: Int = -1
+    @Volatile
     private var clientOpen: Boolean = false
 
     @Volatile private var currentClient: LspClient? = null

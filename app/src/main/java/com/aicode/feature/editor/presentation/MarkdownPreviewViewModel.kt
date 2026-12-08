@@ -67,6 +67,14 @@ class MarkdownPreviewViewModel @Inject constructor(
 
     /** 把 markdown 原文注入模板生成预览 HTML；[dark] 决定套用明/暗两套 GitHub 样式。 */
     suspend fun buildHtml(text: String, dark: Boolean): String = withContext(Dispatchers.IO) {
+        // 每次预览新文档时清空资源缓存：用户可能刚改过图片/样式，
+        // 沿用旧缓存会让预览显示过期内容。
+        // 注意不能放在 buildHtmlInternal 里——那个函数也被 LocalAssetPathHandler
+        // 用于渲染 Markdown 链接跳转，在那种场景下清缓存会把刚加载的资源全丢掉。
+        if (assetCache.isNotEmpty()) {
+            assetCache.clear()
+            assetCacheBytes = 0L
+        }
         buildHtmlInternal(text, dark)
     }
 
@@ -127,6 +135,50 @@ class MarkdownPreviewViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 预览资源的读取缓存：path → 字节。
+     *
+     * 为什么需要：`WebViewAssetLoader.PathHandler.handle()` 是**同步**接口，
+     * 返回 `WebResourceResponse?`，无法改成 suspend。远程 SFTP 模式下，
+     * 一次 Markdown 渲染可能触发几十个图片/样式请求，每个都走一次网络往返，
+     * 会把 WebView 的资源加载线程长时间占住（页面白屏、滑不动）。
+     *
+     * 有缓存后：同一资源只读一次；配合下面的超时，单次最坏等待有上界。
+     *
+     * 2026-12-08 审计 C 的 S4 指出这个 `runBlocking` 是真实的主线程阻塞。
+     * 完整修法需要改 WebView 资源加载方式（自定义 SchemeHandler + 异步预取），
+     * 属独立排期；这里先把「同资源重复读」和「无限等待」两个最痛的点消掉。
+     */
+    private val assetCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+
+    /**
+     * 缓存容量上限（字节）。超限即整体清空。
+     *
+     * 为什么需要：Markdown 里的图片可能很大（截图、设计稿），无上限的
+     * ConcurrentHashMap 会随预览过的文档无限增长，最终 OOM。
+     * 不清单个 key 而是整体清空：实现简单，且清空后重建的代价可接受
+     * （下一次预览本来就会重新读）。
+     */
+    private val assetCacheLimitBytes = 32L * 1024 * 1024
+
+    @Volatile
+    private var assetCacheBytes = 0L
+
+    /** 缓存条目数与体积的粗略计数，超限时整体清空。 */
+    private fun putAsset(path: String, bytes: ByteArray) {
+        assetCache[path]?.let { assetCacheBytes -= it.size }
+        assetCache[path] = bytes
+        assetCacheBytes += bytes.size
+        if (assetCacheBytes > assetCacheLimitBytes) {
+            FileLogger.d(TAG, "预览资源缓存 ${assetCacheBytes / 1024}KB 超限，整体清空")
+            assetCache.clear()
+            assetCacheBytes = 0L
+        }
+    }
+
+    /** 单次读取的超时上界。超时返回 null，由调用方渲染 404 而不是让 WebView 线程一直挂着。 */
+    private val assetReadTimeoutMs = 8_000L
+
     private inner class LocalAssetPathHandler(private val execution: CoroutineContext) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
             val containerPath = containerPathOf(path)
@@ -135,10 +187,25 @@ class MarkdownPreviewViewModel @Inject constructor(
                 FileLogger.w(TAG, "预览资源路径无法解析: $path")
                 return notFound()
             }
-            val bytes = runCatching { runBlocking(execution) { fileAccess.readBytes(containerPath) } }
+            // 1) 命中缓存直接返回，不再走网络/磁盘
+            val cached = assetCache[containerPath]
+            val bytes = cached ?: runCatching {
+                // 2) 未命中：带超时读。runBlocking 无法避免（PathHandler 是同步接口），
+                //    但用 withTimeoutOrNull 给等待设上界，避免 SFTP 卡死拖住 WebView 线程。
+                runBlocking(execution) {
+                    kotlinx.coroutines.withTimeoutOrNull(assetReadTimeoutMs) {
+                        fileAccess.readBytes(containerPath)
+                    }
+                }
+            }
                 .onFailure { FileLogger.w(TAG, "读取预览资源失败: $containerPath", it) }
                 .getOrNull()
-            if (bytes == null) return notFound()
+                ?.also { putAsset(containerPath, it) }
+
+            if (bytes == null) {
+                FileLogger.w(TAG, "预览资源读取超时或失败（${assetReadTimeoutMs}ms）: $containerPath")
+                return notFound()
+            }
             // 预览页里点击本地 Markdown 链接时，直接把目标文件渲染成预览页（浏览器式导航）
             if (isMarkdown(containerPath)) {
                 val html = buildHtmlInternal(bytes.toString(Charsets.UTF_8), currentDark)

@@ -115,7 +115,38 @@ class FileCredentialRepository @Inject constructor(
 
     private fun enc(part: String): String = URLEncoder.encode(part, "UTF-8")
 
-    /** 编码：base64 后整体反转，使文件不是可直接回显的明文（属混淆，非加密）。 */
+    /**
+     * 编码：base64 后整体反转，使文件不是可直接回显的明文。
+     *
+     * ## 这是混淆，不是加密——安全边界必须写清楚
+     *
+     * 2026-12-08 审计 C 的 S3 指出：本仓库其余 6 类凭据（provider API Key、SSH 私钥、
+     * SSH passphrase、remote 密码、WebDAV/S3 密钥、MCP token）**全部走 `KeystoreCipher`**
+     * （AES-256-GCM + Android Keystore），唯独 git 凭据用 base64+reverse。
+     * 而 git 凭据里的 GitHub PAT / GitLab token 往往是 repo 全读写权限，
+     * 价值不低于甚至高于单个 provider key。
+     *
+     * 任何能读到 `filesDir/aicode/git-credentials` 的路径（root、adb backup、
+     * 定制 ROM 的 MANAGE_DOCUMENTS 组件、设备取证）都能一行还原：
+     * ```
+     * base64 -d < <(rev git-credentials)
+     * ```
+     *
+     * `WorkspaceDocumentsProvider.aicodeHiddenEntries` 只是把该文件从 SAF 暴露面摘掉，
+     * **堵了一个入口，没换锁**。
+     *
+     * ## 为什么暂时不改成 Keystore 加密
+     *
+     * 容器内的 `assets/aicode/git-credential-aicode` 是个 shell 脚本，
+     * git 通过 `credential.helper` 调它拿明文。shell 无法访问 Android Keystore，
+     * 所以「落盘加密」必须配套改造凭据交接方式：
+     *   - 方案 A：会话开始时解密写入 tmpfs 一次性文件，会话结束即删（压缩明文窗口）
+     *   - 方案 B：credential.helper 换成 App 提供的注入点（改动最大，最彻底）
+     * 两条都需要动容器初始化与 git 配置，属独立排期任务。
+     *
+     * 在那之前，本函数的行为与限制必须在代码与文档里同时标明，
+     * 避免后来人误以为「已经加密了」。
+     */
     private fun encode(plain: String): String =
         Base64.encodeToString(plain.toByteArray(Charsets.UTF_8), Base64.NO_WRAP).reversed()
 

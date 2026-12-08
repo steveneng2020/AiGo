@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +115,20 @@ class VirtualDisplayController @Inject constructor(
     private var session: Session? = null
 
     /**
+     * 建屏进行中收到 close() 时的待办标记。
+     *
+     * 为什么需要它：`close()` 不是 suspend，用 `tryLock` 避免阻塞调用方。
+     * 但拿不到锁时**不能直接改 `session`**——那时建屏线程还没执行到
+     * `session = newSession`，直接置 null 是空操作，随后建屏线程照旧赋值，
+     * close 的意图完全丢失，root 进程和虚拟屏都留在系统里（只能重启手机清除）。
+     *
+     * 正确做法：只在锁内置标志，由 `ensureDisplayLocked()` 结束时自查并释放。
+     * 2026-12-08 审计 C 的 S1 指出这是「无人管理的孤儿进程」路径。
+     */
+    @Volatile
+    private var pendingClose: Boolean = false
+
+    /**
      * 建屏/删屏互斥锁。
      *
      * 多个会话可能同时调 `ensureDisplay`（比如用户在两个会话里都让 AI 操作手机）。
@@ -125,6 +140,17 @@ class VirtualDisplayController @Inject constructor(
      * 持锁期间会让出，用 synchronized 会把线程一起挂住。
      */
     private val sessionLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * close() 的延迟释放协程用。
+     *
+     * close() 不是 suspend，拿不到锁时不能阻塞调用方，也不能在锁外动 session。
+     * 折中：用这个 scope 启动一个协程，等锁释放后再释放资源。
+     * 进程级单例，随进程存活，不需要在别处 cancel。
+     */
+    private val closeScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
+    )
 
     /** 截图串行化：子进程一次只处理一条 capture，并发发会拿错回执。 */
     private val captureLock = kotlinx.coroutines.sync.Mutex()
@@ -350,6 +376,22 @@ class VirtualDisplayController @Inject constructor(
         _snapshot.value = Snapshot.Active(displayId, width, height, densityDpi, !imeIsolationMissing.get())
         FileLogger.d(TAG, "虚拟屏已创建 displayId=$displayId ${width}x$height@$densityDpi")
 
+        // 建屏期间若收到过 close()，在这里收尾——把刚建好的资源立刻释放掉，
+        // 而不是留成孤儿进程。见 close() 的注释与审计 C 的 S1。
+        //
+        // 注意：本函数返回 Snapshot.Active（调用方要用 displayId 等字段），
+        // 所以这里不能 return Inactive。释放后仍返回描述本次创建的 Active 对象，
+        // 但 _snapshot 已置 Inactive —— 调用方拿到的 displayId 对应的屏已被销毁，
+        // 后续 capture/input 会走 VirtualDisplayUnavailableException，语义正确。
+        val justClosed = pendingClose
+        if (justClosed) {
+            pendingClose = false
+            FileLogger.d(TAG, "建屏期间收到过 close()，立即释放刚创建的 displayId=$displayId")
+            newSession.release()
+            session = null
+            _snapshot.value = Snapshot.Inactive
+        }
+
         Snapshot.Active(displayId, width, height, densityDpi, !imeIsolationMissing.get())
     }
 
@@ -552,23 +594,50 @@ class VirtualDisplayController @Inject constructor(
         return Int.MIN_VALUE
     }
 
-    /** 释放虚拟屏并置为 Inactive。重复调用安全。 */
+    /**
+     * 释放虚拟屏并置为 Inactive。重复调用安全。
+     *
+     * 竞态处理（2026-12-08 审计 C 的 S1 修复）：
+     * - 拿到锁：直接释放。此时不可能有建屏在进行。
+     * - 拿不到锁：**不碰 `session`**，只置 `pendingClose`。
+     *   建屏线程在 `ensureDisplayLocked()` 结尾会自查该标志，
+     *   发现被要求关闭就当场释放刚建好的进程与虚拟屏。
+     *
+     * 旧实现在拿不到锁时直接 `session?.release(); session = null`，
+     * 但那一刻建屏线程往往还没执行到 `session = newSession`——
+     * 置空是空操作，随后建屏线程照旧赋值，close 意图丢失，
+     * root 子进程与虚拟屏永久存活（用户只能重启手机）。
+     */
     fun close() {
-        // close 不是 suspend，用 tryLock 避免阻塞调用方；
-        // 拿不到锁说明有建屏正在进行，它结束时会看到 session 被置空。
         if (sessionLock.tryLock()) {
             try {
-                session?.release()
-                session = null
-                if (_snapshot.value !is Snapshot.Failed) {
-                    _snapshot.value = Snapshot.Inactive
-                }
+                releaseLocked()
             } finally {
                 sessionLock.unlock()
             }
-        } else {
-            session?.release()
-            session = null
+            return
+        }
+
+        // 建屏进行中。两条路一起走，保证最终一定释放：
+        //
+        // 1) 置 pendingClose，让建屏线程结束时自查并释放（主要路径，无延迟）；
+        // 2) 同时启一个协程等锁释放后再释放一次（兜底，覆盖「建屏线程抛异常退出、
+        //    没走到自查点」的情况）。releaseLocked() 幂等，重复调用安全。
+        pendingClose = true
+        FileLogger.d(TAG, "close() 遇到建屏进行中：置 pendingClose 并启动延迟释放协程")
+        closeScope.launch {
+            sessionLock.withLock { releaseLocked() }
+            FileLogger.d(TAG, "延迟释放协程完成")
+        }
+    }
+
+    /** 释放资源并把状态置 Inactive。调用方必须持有 sessionLock。幂等。 */
+    private fun releaseLocked() {
+        pendingClose = false
+        session?.release()
+        session = null
+        if (_snapshot.value !is Snapshot.Failed) {
+            _snapshot.value = Snapshot.Inactive
         }
     }
 
