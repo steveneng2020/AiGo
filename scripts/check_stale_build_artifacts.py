@@ -18,6 +18,7 @@ mtime：产物比源码旧，说明上次编译没有覆盖当前源码，此时
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -83,6 +84,14 @@ def main() -> int:
         "--quiet", action="store_true", help="通过时不打印详情"
     )
     args = parser.parse_args()
+
+    # CI 恒无信息量，直接跳过（2026-12-08 审计 D 的 P1-3）：
+    # 干净检出时产物目录不存在，这项检查永远 PASS；而门禁的每一项
+    # 都应有「可构造的失败输入」与「 CI 上可能失败」两个属性，它两个都不满足。
+    # 本地开发时它是有价值的（防止增量编译假通过），所以只在本地跑。
+    if os.environ.get("CI") in ("true", "1"):
+        print("[SKIP] CI 环境：干净检出无历史产物，本项无信息量（本地开发时才生效）")
+        return 0
 
     # 两个变体都要查：只编译 debug 验证过不代表 release 产物是新的，
     # 反之亦然。出包用的是 release，验证用的是 debug，任一陈旧都可能藏住

@@ -1,6 +1,6 @@
 package com.aicode.feature.plugin.domain
 
-import com.aicode.feature.editor.domain.lsp.LspServerSpec
+import com.aicode.core.lsp.LspServerSpec
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton

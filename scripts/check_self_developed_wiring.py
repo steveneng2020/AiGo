@@ -222,9 +222,9 @@ def main() -> int:
         print('  修法：从 文档/upstream-anchors.md 找到该功能的锚点位置，按上游新结构重新接回。')
         return 1
 
-    if not args.quiet:
-        files = len({a[0] for a in ANCHORS})
-        print(f'[PASS] {len(ANCHORS)} 处关键接线完好（覆盖 {files} 个文件）')
+    # 结论行始终输出（--quiet 只压制明细）：门禁要能区分「通过」与「没跑」。
+    files = len({a[0] for a in ANCHORS})
+    print(f'[PASS] {len(ANCHORS)} 处关键接线完好（覆盖 {files} 个文件）')
     return 0
 
 

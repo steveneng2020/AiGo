@@ -247,7 +247,13 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 
 ## 质量门禁
 
-统一入口：`PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py`。首次克隆后跑一次 `sh scripts/install-hooks.sh` 启用钩子。
+统一入口：`PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py`。
+
+首次克隆后跑一次 `sh scripts/install-hooks.sh` 启用钩子。**注意它可能以退出码 1 结束**：
+脚本会实测钩子的可执行位，加不上就明确失败并给出三条对策（换文件系统 / 不用钩子改手动跑 /
+`AIGO_ALLOW_NO_HOOKS=1` 豁免）。这是有意设计——本机 workspace 挂载层锁死 660 权限，
+旧版曾用 `|| true` 吞掉失败还谎报「已启用」，导致钩子全部静默失效（2026-12-07 审计）。
+看不到 `.githooks/*` 生效时，用 `python3 scripts/check_git_hooks.py` 查具体状态。
 
 | 时机 | 跑什么 | 耗时 |
 | --- | --- | --- |

@@ -8,7 +8,8 @@ import com.aicode.feature.agent.domain.container.ContainerProfile
 import com.aicode.feature.agent.domain.container.ContainerRuntime
 import com.aicode.feature.agent.domain.container.LinuxContainerEngine
 import com.aicode.feature.agent.domain.container.RootfsSource
-import com.aicode.feature.editor.domain.lsp.LspServerSpec
+import com.aicode.core.lsp.LspServerSpec
+import com.aicode.feature.editor.domain.lsp.LspRuntimePort
 import com.aicode.feature.settings.data.repository.ExecutionMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -76,7 +77,7 @@ class LspLocalRuntime @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val containerInstaller: ContainerInstaller,
     private val engine: LinuxContainerEngine
-) {
+) : LspRuntimePort {
     private companion object {
         const val TAG = "LspLocalRuntime"
         const val BUILTIN_SERVER_ID = "builtin:ty"
@@ -93,7 +94,7 @@ class LspLocalRuntime @Inject constructor(
 
     /** 需要维护时递增；编辑器 coordinator 用它丢弃旧 workspace 的 LSP 会话。 */
     private val _maintenanceGeneration = MutableStateFlow(0L)
-    val maintenanceGeneration: StateFlow<Long> = _maintenanceGeneration.asStateFlow()
+    override val maintenanceGeneration: StateFlow<Long> = _maintenanceGeneration.asStateFlow()
 
     private var maintenanceDepth = 0
 
@@ -117,7 +118,7 @@ class LspLocalRuntime @Inject constructor(
     }
 
     /** ARM64 设备且 APK 内带 ty 资产时返回内置 server；x86solo/损坏资产返回 null。 */
-    fun builtinServer(): LspServerSpec? {
+    override fun builtinServer(): LspServerSpec? {
         if (!hostHasArm64 || !armAssetPresent) return null
         return buildBuiltinTySpec()
     }
@@ -129,7 +130,7 @@ class LspLocalRuntime @Inject constructor(
      * 终端），因此不要因为 needs container 就误判为 unsupported。已安装的自定义容器会读取
      * rootfs 内 ELF 的 e_machine，x86 guest 明确拒绝。
      */
-    fun supports(profile: ContainerProfile): Boolean {
+    override fun supports(profile: ContainerProfile): Boolean {
         if (!hostHasArm64) return false
         if (profile.mode != ExecutionMode.LOCAL_PROOT) return false
         if (profile.rootfsSource is RootfsSource.RemoteSsh) return false
@@ -146,7 +147,7 @@ class LspLocalRuntime @Inject constructor(
      * 内置全新 rootfs（不存在或空目录）可准备；已有内容但未安装的 rootfs 不可准备，避免
      * [ContainerInstaller] 的版本不匹配 purge 掉用户环境；自定义容器必须先由终端完成安装。
      */
-    fun canPrepare(profile: ContainerProfile): Boolean {
+    override fun canPrepare(profile: ContainerProfile): Boolean {
         if (!supports(profile) || !armAssetPresent) return false
         if (containerInstaller.isInstalledFor(profile)) return true
         if (!profile.isBuiltin) return false
@@ -157,7 +158,7 @@ class LspLocalRuntime @Inject constructor(
      * 容器是否已就绪到可以启动本地 LSP。这里刻意不要求 ty 已解包：内置 ty 由 [start] 首次按需
      * 原子安装；插件服务也不依赖内置资产。未安装/不支持的 profile 才返回 false。
      */
-    fun isReady(profile: ContainerProfile): Boolean =
+    override fun isReady(profile: ContainerProfile): Boolean =
         supports(profile) && containerInstaller.isInstalledFor(profile)
 
     /**
@@ -168,7 +169,7 @@ class LspLocalRuntime @Inject constructor(
      * 并发；不自动安装任何系统包，不对已有但未安装的 rootfs 做 reset。ty 安装失败发生在初始化
      * 之前，因此不会触碰 rootfs。
      */
-    suspend fun prepareBuiltinContainer(profile: ContainerProfile) {
+    override suspend fun prepareBuiltinContainer(profile: ContainerProfile) {
         lifecycleMutex.withLock {
             if (maintenanceDepth > 0) throw LspRuntimeException(LspRuntimeFailure.FAILED)
             if (cleanupBlocked) stopActiveProcesses()
@@ -215,7 +216,7 @@ class LspLocalRuntime @Inject constructor(
      * 维护期间或服务端命令缺失时分别抛 [LspRuntimeFailure.FAILED] / [LspRuntimeFailure.MISSING_COMMAND]，
      * 不会把 stderr/启动参数放进异常。
      */
-    suspend fun start(
+    override suspend fun start(
         profile: ContainerProfile,
         projectPath: String,
         spec: LspServerSpec

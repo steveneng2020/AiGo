@@ -38,7 +38,7 @@ import com.aicode.core.theme.Spacing
 import com.aicode.feature.editor.domain.lsp.LspDiagnostic
 import com.aicode.feature.editor.domain.lsp.LspDocumentState
 import com.aicode.feature.editor.domain.lsp.LspNavigationTarget
-import com.aicode.feature.editor.domain.lsp.LspServerSpec
+import com.aicode.core.lsp.LspServerSpec
 import com.aicode.feature.editor.domain.lsp.LspStatus
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle

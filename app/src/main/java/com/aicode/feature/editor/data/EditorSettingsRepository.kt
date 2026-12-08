@@ -1,5 +1,6 @@
 package com.aicode.feature.editor.data
 
+import com.aicode.feature.editor.domain.lsp.EditorSettingsPort
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -52,7 +53,7 @@ data class EditorSettings(
 class EditorSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val themePacks: ThemePackRepository
-) {
+) : EditorSettingsPort {
     private companion object {
         val FONT_SIZE_KEY = intPreferencesKey("font_size_sp")
         val WORD_WRAP_KEY = booleanPreferencesKey("word_wrap")
@@ -64,7 +65,7 @@ class EditorSettingsRepository @Inject constructor(
         val THEME_ID_KEY = stringPreferencesKey("theme_id")
     }
 
-    val settingsFlow: Flow<EditorSettings> =
+    override val settingsFlow: Flow<EditorSettings> =
         combine(context.editorSettingsDataStore.data, themePacks.preferences) { prefs, appearance ->
             val pack = themePacks.editorPack(appearance)
             EditorSettings(

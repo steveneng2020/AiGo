@@ -11,7 +11,6 @@
     python3 scripts/run_quality_gate.py --tests         # 追加单元测试
     python3 scripts/run_quality_gate.py --artifact      # 要求已归档与本 tree 匹配的 APK
     python3 scripts/run_quality_gate.py --tree <sha>    # 校验指定快照而非工作区
-    python3 scripts/run_quality_gate.py --ci            # CI 模式（不要求本地钩子）
 
 退出码：0 全通过；1 有失败项。
 
@@ -36,6 +35,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import os
 import subprocess
 import sys
@@ -88,11 +88,15 @@ def _run(command: list[str]) -> tuple[bool, str]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tree", help="要校验的 git 快照；缺省时先对工作区做快照")
-    parser.add_argument("--ci", action="store_true", help="CI 模式：不要求本地钩子存在")
     parser.add_argument("--compile", action="store_true", help="追加冒烟编译")
     parser.add_argument("--tests", action="store_true", help="追加单元测试")
     parser.add_argument("--artifact", action="store_true", help="要求归档中有匹配本 tree 的 APK")
     parser.add_argument("--archive", help="APK 归档目录，默认 ~/workspace/build-output")
+    parser.add_argument(
+        "--list", action="store_true",
+        help="列出全部门禁检查项（Markdown 表格）后退出。文档应引用本开关而非手写清单，"
+             "避免「文档写 12 项、代码实际 20 项」这种双写脱节（审计 D 的 P2-4）。",
+    )
     args = parser.parse_args()
 
     missing = [p for p in REQUIRED if not (ROOT / p).is_file()]
@@ -136,8 +140,21 @@ def main() -> int:
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),
         ("workflow YAML", [sys.executable, "scripts/check_workflows.py"]),
-        ("changelog parse", [sys.executable, "scripts/parse-changelog.py", "--tree", tree]),
+        # 刻意不收 parse-changelog.py：它是数据输出工具（打 JSON 给别处消费），
+        # 不产生判定结论，当门禁项本身就不对（2026-12-08 审计 D 的 P1-2）。
+        # CHANGELOG 格式坏了会先被 check_changelog_ready / claims 拦住。
     ]
+
+    if args.list:
+        # 单一来源：文档引用本开关，不手写清单（审计 D 的 P2-4）。
+        print(f"| # | 检查项 |")
+        print(f"|:--|:--|")
+        for i, (label, _) in enumerate(checks, 1):
+            print(f"| {i} | {label} |")
+        print()
+        print(f"共 {len(checks)} 项。")
+        return 0
+
     # 打印实际检查项数，避免文档里写「17 项」而代码里已是 18 项这种脱节。
     # 2026-12-07 审计发现：多处文档写 17 项，实际 18 项。
     print(f"\n[info] 本次共执行 {len(checks)} 项检查", flush=True)
@@ -161,6 +178,15 @@ def main() -> int:
             print(output)
         if not ok:
             failures.append(label)
+            continue
+        # fail-closed：通过时也必须留下明确结论（2026-12-08 审计 D 的 P1-2）。
+        # 没有这条时，checker 在 --quiet 下什么都不打印，读者无法区分
+        # 「真的检查过且通过」与「脚本崩了但退出码侥幸是 0」。
+        last = output.splitlines()[-1].strip() if output.strip() else ""
+        if not re.match(r'^\[(PASS|SKIP[:：])', last):
+            print(f"[FAIL] {label} 未输出明确结论（最后一行：{last or '空'}）")
+            print("       按 fail-closed 处理：无法确认它检查过。")
+            failures.append(f"{label}（无明确结论）")
 
     if args.compile:
         print("\n== smoke compile ==", flush=True)

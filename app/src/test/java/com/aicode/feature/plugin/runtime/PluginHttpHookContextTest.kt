@@ -13,7 +13,7 @@ import com.aicode.feature.plugin.domain.PluginManager
 import com.aicode.feature.plugin.domain.PluginManifest
 import com.aicode.feature.plugin.domain.PluginRuntime
 import com.aicode.feature.plugin.domain.PluginStatus
-import com.aicode.feature.plugin.overlay.AppForegroundMonitor
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify

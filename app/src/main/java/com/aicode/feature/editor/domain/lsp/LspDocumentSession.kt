@@ -1,17 +1,14 @@
 package com.aicode.feature.editor.domain.lsp
 
+import com.aicode.core.lsp.LspServerSpec
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.container.BackendExecutionBinding
 import com.aicode.feature.agent.domain.container.ContainerProfile
 import com.aicode.feature.agent.domain.container.ExecutionBackendRegistry
-import com.aicode.feature.editor.data.EditorSettingsRepository
-import com.aicode.feature.editor.data.lsp.LspChoiceRepository
-import com.aicode.feature.editor.data.lsp.LspLocalRuntime
 import com.aicode.feature.editor.data.lsp.LspRuntimeException
 import com.aicode.feature.editor.data.lsp.LspRuntimeFailure
 import com.aicode.feature.plugin.domain.LspPluginRegistry
-import com.aicode.feature.plugin.overlay.AppForegroundMonitor
-import com.aicode.feature.settings.data.repository.ContainerSettingsRepository
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import com.aicode.feature.workspace.data.repository.WorkspaceRepository
 import com.aicode.feature.workspace.domain.model.Workspace
 import java.util.Collections
@@ -136,6 +133,7 @@ internal class LspProcessHost(
     private val scope: CoroutineScope
 ) {
     companion object {
+        private const val TAG = "LspProcessHost"
         private const val IDLE_STOP_MS = 15_000L
         private const val NO_OWNER = 0L
     }
@@ -165,6 +163,12 @@ internal class LspProcessHost(
         if (existing != null && existing.key == key && !existing.client.terminated.isCompleted) {
             if (existing.ownerId != ownerId && existing.openUri != null) {
                 runCatching { existing.client.closeDocument(requireNotNull(existing.openUri)) }
+                    .onFailure {
+                        // didClose 发不出去时 server 侧文档状态会错位：
+                        // LSP 允许重复 didOpen，但部分 server 会认为文档已打开而忽略新的全文，
+                        // 该 uri 的语义补全在本次进程生命周期内可能永久失效。必须留痕。
+                        FileLogger.w(TAG, "切换 owner 时 didClose 失败 uri=${existing.openUri}", it)
+                    }
                 existing.openUri = null
             }
             existing.ownerId = ownerId
@@ -185,6 +189,7 @@ internal class LspProcessHost(
             }
             running.openUri?.let { previous ->
                 runCatching { running.client.closeDocument(previous) }
+                    .onFailure { FileLogger.w(TAG, "didClose 失败（重建前）uri=$previous", it) }
             }
             running.openUri = null
             val version = running.client.open(uri, languageId, text)
@@ -209,6 +214,7 @@ internal class LspProcessHost(
         if (running.ownerId != ownerId || running.openUri != uri) return@withLock
         running.openUri = null
         runCatching { running.client.closeDocument(uri) }
+            .onFailure { FileLogger.w(TAG, "didClose 失败 uri=$uri", it) }
     }
 
     suspend fun currentClient(ownerId: Long): LspClient? = mutex.withLock {
@@ -228,6 +234,7 @@ internal class LspProcessHost(
                 if (running.ownerId != ownerId) return@withLock
                 running.openUri?.let { uri ->
                     runCatching { running.client.closeDocument(uri) }
+                        .onFailure { FileLogger.w(TAG, "didClose 失败（切换 owner）uri=$uri", it) }
                 }
                 running.openUri = null
                 running.ownerId = NO_OWNER
@@ -297,9 +304,11 @@ internal class LspProcessHost(
         withContext(NonCancellable) {
             running.openUri?.let { uri ->
                 runCatching { running.client.closeDocument(uri) }
+                    .onFailure { FileLogger.w(TAG, "didClose 失败（释放前）uri=$uri", it) }
             }
             running.openUri = null
             runCatching { running.client.stop() }
+                .onFailure { FileLogger.w(TAG, "停止 LSP client 失败", it) }
         }
         // 会话的 terminated 监听通常立刻取走 expected；兜底防泄漏，不影响错误判定。
         scope.launch {
@@ -314,11 +323,11 @@ internal class LspSessionContext(
     val workspace: Workspace?,
     val backends: ExecutionBackendRegistry,
     val workspaces: WorkspaceRepository,
-    val runtime: LspLocalRuntime,
+    val runtime: LspRuntimePort,
     val plugins: LspPluginRegistry,
-    val choices: LspChoiceRepository,
-    val editorSettings: EditorSettingsRepository,
-    val containerSettings: ContainerSettingsRepository,
+    val choices: LspChoiceStore,
+    val editorSettings: EditorSettingsPort,
+    val containerSettings: ContainerSettingsPort,
     val foreground: AppForegroundMonitor,
     val processHost: LspProcessHost,
     val startClient: suspend (LspServerSpec, ContainerProfile, String) -> LspClient,

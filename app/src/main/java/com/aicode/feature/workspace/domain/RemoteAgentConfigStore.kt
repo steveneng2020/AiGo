@@ -1,5 +1,7 @@
 package com.aicode.feature.workspace.domain
 
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -61,6 +63,14 @@ internal data class RemoteAgentConfigState(
     val fingerprints: Map<String, RemoteAgentConfigFingerprint>,
     val contents: Map<String, String>
 )
+
+/**
+ * 等待其他线程完成远程配置拉取的上界（2026-12-08 审计 C 的 G6）。
+ *
+ * 超过即放弃等待。不设这个值时，owner 的 transport.manifest() 一旦卡住，
+ * 所有等待线程会无限期阻塞在 Dispatchers.IO 上，超过 64 个就把全局 IO 池吸干。
+ */
+private const val AWAIT_TIMEOUT_MS = 30_000L
 
 internal class RemoteAgentConfigStore(private val cacheRoot: File) {
     private val json = Json { ignoreUnknownKeys = false }
@@ -331,11 +341,19 @@ internal class RemoteAgentConfigCacheEngine(
     }
 
     private fun await(flight: CompletableFuture<AgentConfigSnapshot>): AgentConfigSnapshot = try {
-        flight.get()
+        // 必须有超时（2026-12-08 审计 C 的 G6）：directory() 的并发模型是
+        // 「第一个进入者成为 owner 执行真实拉取，其余线程 await(flight)」，
+        // 而 transport.manifest() 没有超时契约。owner 卡住时，
+        // 所有等待线程会无限期阻塞在 Dispatchers.IO 上，超过 64 个就把全局 IO 池吸干。
+        flight.get(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     } catch (e: InterruptedException) {
         Thread.currentThread().interrupt()
         throw java.io.InterruptedIOException("Remote configuration wait interrupted").apply { initCause(e) }
     } catch (e: ExecutionException) {
         throw (e.cause ?: e)
+    } catch (e: TimeoutException) {
+        throw java.io.InterruptedIOException(
+            "Remote configuration wait timed out after ${AWAIT_TIMEOUT_MS}ms"
+        ).apply { initCause(e) }
     }
 }

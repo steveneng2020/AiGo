@@ -157,26 +157,32 @@ class RemoteRepository @Inject constructor(
         val authType = if (auth is RemoteAuth.Password) "PASSWORD" else "PRIVATE_KEY"
         val authData = if (auth is RemoteAuth.Password) auth.password else (auth as RemoteAuth.PrivateKey).privateKeyPath
         val passphrase = if (auth is RemoteAuth.PrivateKey) auth.passphrase else null
-        // 编辑（updateConnection 复用本方法）时保留原创建时间与排序位置，避免刷新列表顺序
-        val existing = dao.getConnectionById(conn.id)
-        val entity = RemoteConnectionEntity(
-            id = conn.id,
-            name = conn.name,
-            protocol = conn.protocol,
-            host = conn.host,
-            port = conn.port,
-            username = conn.username,
-            authType = authType,
-            authData = if (authType == "PASSWORD") KeystoreCipher.encryptString(authData) else authData,
-            // 口令以密钥条目为准。这里只在密钥口令有值时镜像到连接；密钥未设置口令时保留连接上的
-            // 存量口令（升级前用户在连接里填的），避免编辑连接把它抹掉。
-            passphrase = passphrase?.let { KeystoreCipher.encryptString(it) }
-                ?: existing?.takeIf { authType == "PRIVATE_KEY" }?.passphrase,
-            createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-            // 排序值以数据库当前值为准（重排异步落库，UI 传入的快照可能陈旧）；新建取最大排序 +1。
-            sortOrder = existing?.sortOrder ?: (dao.getMaxSortOrder() + 1)
-        )
-        dao.insertConnection(entity)
+        // 读-改-写必须在一个事务里（2026-12-08 审计 C 的 G3）：
+        // 两个并发 addConnection（用户快速连点「添加连接」）会读到相同的 maxSortOrder，
+        // 写入两条 sortOrder 相同的记录，列表顺序随后不稳定。
+        // 同文件的 reorderConnections() 本来就用事务，这里属于遗漏。
+        agentDatabase.withTransaction {
+            // 编辑（updateConnection 复用本方法）时保留原创建时间与排序位置，避免刷新列表顺序
+            val existing = dao.getConnectionById(conn.id)
+            val entity = RemoteConnectionEntity(
+                id = conn.id,
+                name = conn.name,
+                protocol = conn.protocol,
+                host = conn.host,
+                port = conn.port,
+                username = conn.username,
+                authType = authType,
+                authData = if (authType == "PASSWORD") KeystoreCipher.encryptString(authData) else authData,
+                // 口令以密钥条目为准。这里只在密钥口令有值时镜像到连接；密钥未设置口令时保留连接上的
+                // 存量口令（升级前用户在连接里填的），避免编辑连接把它抹掉。
+                passphrase = passphrase?.let { KeystoreCipher.encryptString(it) }
+                    ?: existing?.takeIf { authType == "PRIVATE_KEY" }?.passphrase,
+                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                // 排序值以数据库当前值为准（重排异步落库，UI 传入的快照可能陈旧）；新建取最大排序 +1。
+                sortOrder = existing?.sortOrder ?: (dao.getMaxSortOrder() + 1)
+            )
+            dao.insertConnection(entity)
+        }
     }
 
     /**

@@ -1,14 +1,11 @@
 package com.aicode.feature.editor.domain.lsp
 
+import com.aicode.core.lsp.LspServerSpec
 import com.aicode.feature.agent.domain.container.BackendExecutionBinding
 import com.aicode.feature.agent.domain.container.ContainerProfile
 import com.aicode.feature.agent.domain.container.ExecutionBackendRegistry
-import com.aicode.feature.editor.data.EditorSettingsRepository
-import com.aicode.feature.editor.data.lsp.LspChoiceRepository
-import com.aicode.feature.editor.data.lsp.LspLocalRuntime
 import com.aicode.feature.plugin.domain.LspPluginRegistry
-import com.aicode.feature.plugin.overlay.AppForegroundMonitor
-import com.aicode.feature.settings.data.repository.ContainerSettingsRepository
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import com.aicode.feature.workspace.data.repository.WorkspaceRepository
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -33,11 +30,11 @@ import kotlinx.coroutines.launch
 class LspCoordinator @Inject constructor(
     private val workspaces: WorkspaceRepository,
     private val backends: ExecutionBackendRegistry,
-    private val runtime: LspLocalRuntime,
+    private val runtime: LspRuntimePort,
     private val pluginRegistry: LspPluginRegistry,
-    private val choices: LspChoiceRepository,
-    private val editorSettings: EditorSettingsRepository,
-    private val containerSettings: ContainerSettingsRepository,
+    private val choices: LspChoiceStore,
+    private val editorSettings: EditorSettingsPort,
+    private val containerSettings: ContainerSettingsPort,
     private val foreground: AppForegroundMonitor
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

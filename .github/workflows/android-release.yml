@@ -162,7 +162,7 @@ jobs:
       - name: Run unified fail-closed quality gate
         run: |
           set -euo pipefail
-          PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --ci --tree HEAD
+          PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --tree HEAD
           # CHANGELOG 必须能为本版本解析出正文与发布日期，否则 Release 会空着。
           PYTHONPATH=.venv-gate/lib python3 scripts/parse-changelog.py --date-for "${{ steps.tag.outputs.tag }}" >/dev/null
 

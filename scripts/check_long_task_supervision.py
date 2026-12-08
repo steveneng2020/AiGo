@@ -169,13 +169,13 @@ def main() -> int:
         print("  3. 在 long_task_begin.py 登记里写明 supervise_task_id")
         return 1
 
-    if not args.quiet:
-        running = sum(1 for _, r in records if r.get("status") == "running")
-        done = len(records) - running
-        print(
-            f"[PASS] {len(records)} 条长任务登记：{running} 条运行中（均有监督者且未超时），"
-            f"{done} 条已闭环"
-        )
+    # 结论行始终输出（--quiet 只压制明细）：门禁要能区分「通过」与「没跑」。
+    running = sum(1 for _, r in records if r.get("status") == "running")
+    done = len(records) - running
+    print(
+        f"[PASS] {len(records)} 条长任务登记：{running} 条运行中（均有监督者且未超时），"
+        f"{done} 条已闭环"
+    )
     return 0
 
 

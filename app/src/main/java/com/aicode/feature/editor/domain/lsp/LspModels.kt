@@ -2,35 +2,6 @@ package com.aicode.feature.editor.domain.lsp
 
 import kotlinx.serialization.json.JsonObject
 
-/**
- * 一个本地 LSP server 的静态描述。
- *
- * 插件贡献的全局 id 为 `<pluginId>:<id>`，内置 server 为 `builtin:<id>`；
- * [extensions] 为不带点的小写扩展名，[filenames] 按文件名精确匹配。
- */
-data class LspServerSpec(
-    val id: String,
-    val name: String,
-    val languageId: String,
-    val extensions: Set<String>,
-    val filenames: Set<String> = emptySet(),
-    val command: List<String>,
-    val initializationOptions: JsonObject? = null,
-    val settings: JsonObject = JsonObject(emptyMap()),
-    val pluginRevision: String? = null
-) {
-
-    fun matches(path: String): Boolean {
-        val fileName = path.substringAfterLast('/').substringAfterLast('\\')
-        if (fileName.isEmpty()) return false
-        if (fileName in filenames) return true
-        val dot = fileName.lastIndexOf('.')
-        if (dot <= 0 || dot == fileName.lastIndex) return false
-        val extension = fileName.substring(dot + 1)
-        return extensions.any { it.trimStart('.').equals(extension, ignoreCase = true) }
-    }
-}
-
 data class LspPosition(val line: Int, val character: Int)
 
 data class LspRange(val start: LspPosition, val end: LspPosition)

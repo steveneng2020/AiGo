@@ -1,5 +1,6 @@
 package com.aicode.feature.plugin.overlay
 
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import android.content.Context
 import android.os.Build
 import android.os.Looper

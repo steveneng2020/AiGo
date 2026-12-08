@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.plugin.data.PluginOverlayPermissionRepository
 import com.aicode.feature.plugin.data.PluginOverlayPosition

@@ -298,23 +298,28 @@ CI 的 `Remove existing release and tag for explicit replacement` 步骤会处�
 - 卸载会清掉本地数据（会话、供应商配置、已下载的容器镜像）。
 - 若将来再用别的包名，同样需要在 CHANGELOG 的「优化」类里明确写出来，并考虑加数据迁移。
 
-## 十、门禁清单（与本仓库的对应关系）
+## 十、门禁清单
 
-`scripts/run_quality_gate.py` 是统一入口，检查项：
+`scripts/run_quality_gate.py` 是统一入口。**检查项以代码为单一来源**，不在此手写：
 
-| 检查 | 脚本 | 何时会红 |
-| --- | --- | --- |
-| 敏感文件与密钥泄露 | `check_secrets.py` | 提交了 `*.jks` / `.env` / 私钥 / token |
-| 版本日期合法且倒序 | `check_changelog_date.py` | 日期格式错、未来日期、版本顺序乱 |
-| CHANGELOG 就绪 | `check_changelog_ready.py` | 最新版本不是今天/昨天、没有合规条目 |
-| 条目声明与上游来源 | `check_changelog_claims.py` | 自研条目缺实现标识符、来源 commit 不属于 upstream |
-| 资产名与日期 | `check_release_metadata.py` | 归档 APK 名与 CHANGELOG 日期不一致 |
-| 重复机制 | `check_duplicate_mechanism.py` | 新写的机制与既有能力重复（首版无基线时跳过） |
-| 数据库迁移 | `check_migrations.py` | 编号不连续、SCHEMA_VERSION 不一致、改了已发布迁移 |
-| 插件契约 | `check_plugin_contracts.py` | 宿主方法表 / 页面桥 / 清单 schema 三处不同步 |
-| 文档交叉引用 | `check_doc_xref.py` | CLAUDE.md 用了 `N.M` 编号但「见 3.5」指向不存在的条目 |
-| README 双语一致 | `check_readme_parity.py` | 中英章节数量不一致、英文缺 CHANGELOG 链接 |
-| workflow YAML | `check_workflows.py` | YAML 语法错、同 job 内 step id 重复 |
-| CHANGELOG 可解析 | `parse-changelog.py` | 解析不出本版本（发版必红） |
+```bash
+PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --list
+```
+
+输出当前实际执行的检查项（Markdown 表格）。
+
+> 为什么不在文档里逐项列举：2026-12-08 审计 D 的 P2-4 发现此处写 12 项，
+> 而代码里已是 20 项（缺产物新鲜度、冲突标记、清单过期、上游复用、长任务监督、
+> 文档 APK 引用、自研接线、默认值参数契约等 8 项）。
+> 更早也曾写「17 项」而代码是 18 项。手写清单必然滞后，改为引用命令。
+
+几项容易被问到具体行为的：
+
+| 检查 | 何时会红 |
+| --- | --- |
+| 自研接线 | 自研功能的 CompositionLocal / 回调片段从关键文件里消失 |
+| 默认值参数契约 | 新增「行为关闭型」默认参数的漏传（编译不报错但功能静默失效） |
+| 文档交叉引用 | 文档相对链接指向不存在的文件（含仓库根 README 的 `](LICENSE)` 等） |
+| 产物新鲜度 | 编译产物旧于源码；CI 环境自动跳过（干净检出无历史产物） |
 
 未移植的三项及原因见 `scripts/run_quality_gate.py` 文件头注释。

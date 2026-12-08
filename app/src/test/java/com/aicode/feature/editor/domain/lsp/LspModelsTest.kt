@@ -1,5 +1,6 @@
 package com.aicode.feature.editor.domain.lsp
 
+import com.aicode.core.lsp.LspServerSpec
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

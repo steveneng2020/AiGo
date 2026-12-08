@@ -44,6 +44,15 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      # beta 包用正式签名（见下方 Restore release keystore），是能直接装到用户机上的产物，
+      # 却曾零检查（2026-12-08 审计 D 的 P1-5）：既不跑 run_quality_gate.py 也不跑单测。
+      # 这里补上静态门禁（约 1 分钟）；单测成本高且 beta 定位是快速验证，暂不纳入。
+      - name: Install gate dependencies
+        run: sh scripts/install-gate-deps.sh
+
+      - name: Quality gate (static)
+        run: PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
+
       # beta 用正式签名：从 Secret 还原 keystore 到 app/aicode.jks，并生成 keystore.properties，
       # 与 android-release.yml 完全一致；缺任一步 beta 包会变成 unsigned。
       - name: Restore release keystore

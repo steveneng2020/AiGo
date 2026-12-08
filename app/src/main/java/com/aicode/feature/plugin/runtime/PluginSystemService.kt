@@ -11,7 +11,7 @@ import android.os.Build
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.plugin.domain.PluginHostException
 import com.aicode.feature.plugin.domain.PluginManager
-import com.aicode.feature.plugin.overlay.AppForegroundMonitor
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.URI
 import java.net.URISyntaxException

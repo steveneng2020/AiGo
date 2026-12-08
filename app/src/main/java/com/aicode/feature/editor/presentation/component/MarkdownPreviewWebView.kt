@@ -95,6 +95,12 @@ internal fun MarkdownPreviewWebView(
                 ): Boolean {
                     FileLogger.e(TAG, "Markdown 预览渲染进程退出: didCrash=${detail?.didCrash()}")
                     (view?.parent as? ViewGroup)?.removeView(view)
+                    // 先解除 client 引用再 destroy（2026-12-08 审计 C 的 G5）：
+                    // 这个匿名 WebViewClient 持有 viewModel / assetLoader，而
+                    // remember(webViewEpoch, execution) 会新建 WebView，
+                    // AndroidView(factory={webView}) 在新旧交替的一帧里仍可能持有旧实例。
+                    // destroy() 后通常不会再回调，但显式清掉引用更干净。
+                    runCatching { view?.webViewClient = WebViewClient() }
                     runCatching { view?.destroy() }
                     if (webViewEpoch < 1) {
                         webViewEpoch += 1

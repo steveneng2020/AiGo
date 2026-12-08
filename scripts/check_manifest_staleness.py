@@ -121,7 +121,15 @@ def main() -> int:
         if unprobed:
             print(f"\n  另有 {len(unprobed)} 项未配探针（无法自动检测，需人工判断）：")
             print("    " + "、".join(unprobed))
-        return 1 if args.strict else 0
+        if args.strict:
+            return 1
+        # 非 strict 下这是提醒而非判决，但必须留明确结论行：
+        # 门禁按 fail-closed 校验最后一行（审计 D 的 P1-2）。
+        print(
+            f"\n[PASS] 检查已执行；{len(stale)} 项标「未移植」的条目命中源码符号，"
+            "见上方提醒（非 strict 模式不判失败）"
+        )
+        return 0
 
     print(f"[PASS] 未移植项与源码状态一致（{len(unprobed)} 项无探针，未覆盖）")
     return 0

@@ -138,6 +138,7 @@ if errors:
     for e in errors:
         print("  - %s" % e)
     sys.exit(1)
-print("[OK] 迁移版本号对账通过")
 for n in notes:
     print("  - %s" % n)
+# 结论行必须是最后一行：门禁按 fail-closed 校验它（审计 D 的 P1-2）。
+print("[PASS] 迁移版本号对账通过")

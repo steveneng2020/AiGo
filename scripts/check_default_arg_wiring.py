@@ -217,10 +217,10 @@ def main() -> int:
         print('    2. 确属有意省略的，跑 --update-baseline 并把理由写进提交信息。')
         return 1
 
-    if not args.quiet:
-        print(f'[PASS] {len(cur)} 处默认值参数省略均在基线内（解析函数 {len(decl)} 个）')
-        if improved:
-            print(f'  （{len(improved)} 处省略已减少，可跑 --update-baseline 收紧基线）')
+    # 结论行始终输出（--quiet 只压制明细）：门禁要能区分「通过」与「没跑」。
+    print(f'[PASS] {len(cur)} 处默认值参数省略均在基线内（解析函数 {len(decl)} 个）')
+    if improved and not args.quiet:
+        print(f'  （{len(improved)} 处省略已减少，可跑 --update-baseline 收紧基线）')
     return 0
 
 

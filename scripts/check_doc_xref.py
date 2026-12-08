@@ -45,7 +45,82 @@ def collect_refs(text: str) -> list[tuple[int, str]]:
     return out
 
 
+# Markdown 链接：[文本](目标) 或 [文本](目标 "标题")
+LINK = re.compile(r'\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+
+
+def check_relative_links() -> tuple[list[str], int]:
+    """校验 文档/ 与 docs/ 下 .md 的相对链接是否可解析。
+
+    为什么加这一层（2026-12-08 审计 D 的 P1-1）：
+    原实现只查 CLAUDE.md 的「见 N.M」编号引用，而 CLAUDE.md 已改用
+    「## 章节名」体系（实测 `^### N.M` 标题 0 个），检查永远走「不适用」分支
+    直接放行——这是恒 PASS 的假门禁，占着「全绿」配额却不产生任何判定。
+
+    文档间的相对链接才是真实会坏的东西：文件改名/移动/删除后引用就悬空了，
+    而没人会主动逐条点开验证。
+
+    返回 (问题列表, 检查过的链接数)。
+    """
+    problems: list[str] = []
+    checked = 0
+    root_resolved = ROOT.resolve()
+
+    # 扫描范围：仓库根的 md（README/CLAUDE/CHANGELOG）+ docs/ + 文档/
+    # 仓库根的 md 里 `](LICENSE)` `](CHANGELOG.md)` 这类引用最容易在
+    # 文件改名后悬空，且没人会逐条点。
+    targets: list[pathlib.Path] = list(ROOT.glob('*.md'))
+    for base_rel in ('文档', 'docs'):
+        base = ROOT / base_rel
+        if base.is_dir():
+            targets.extend(sorted(base.rglob('*.md')))
+
+    for md in targets:
+        try:
+            text = md.read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            continue
+        in_fence = False
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if line.lstrip().startswith('```'):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            for m in LINK.finditer(line):
+                target = m.group(2).strip()
+                if not target:
+                    continue
+                if '://' in target or target.startswith(('#', 'mailto:', 'tel:')):
+                    continue
+                path_part = target.split('#')[0].split('?')[0]
+                if not path_part:
+                    continue
+                checked += 1
+                resolved = (md.parent / path_part).resolve()
+                try:
+                    resolved.relative_to(root_resolved)
+                except ValueError:
+                    problems.append(
+                        f'{md.relative_to(ROOT)}:{lineno}  指向仓库外：{target}')
+                    continue
+                if not resolved.exists():
+                    problems.append(
+                        f'{md.relative_to(ROOT)}:{lineno}  目标不存在：{target}')
+    return problems, checked
+
+
 def main() -> int:
+    # 先查文档相对链接（真实会坏的东西）。
+    link_problems, link_count = check_relative_links()
+    if link_problems:
+        print(f"[FAIL] 文档内有 {len(link_problems)} 处相对链接指向不存在的文件：")
+        for p in link_problems:
+            print(f"  {p}")
+        print()
+        print("  改法：改对路径，或删掉失效链接。文档改名/移动后最容易漏改。")
+        return 1
+
     if not CLAUDE.is_file():
         print("找不到 CLAUDE.md", file=sys.stderr)
         return 1
@@ -56,9 +131,12 @@ def main() -> int:
 
     if not heads:
         # 本项目 CLAUDE.md 用「## 章节名」而非「### N.M」编号体系，
-        # 此时不存在「见 3.5」这类交叉引用，检查不适用，应放行而非报错。
-        # 一旦 CLAUDE.md 引入 N.M 编号，本分支自动失效并退回常规校验。
-        print("[PASS] CLAUDE.md 未使用 `### N.M` 编号体系，交叉引用检查不适用")
+        # 此时不存在「见 3.5」这类交叉引用，编号检查不适用。
+        # 但相对链接检查已经跑过（见 main 开头）——它是真实有效的判定。
+        print(
+            f"[PASS] 文档相对链接全部可解析（{link_count} 处）；"
+            "CLAUDE.md 未用 `### N.M` 编号体系，编号引用检查不适用"
+        )
         return 0
 
     bad = [(ln, n) for ln, n in refs if n not in heads]
@@ -109,7 +187,10 @@ def main() -> int:
             print(f"  {name}:{ln}  「见 {n}」但 CLAUDE.md 无此条")
         print()
 
-    print(f"交叉引用检查通过（{len(refs)} 处引用，{len(heads)} 个条目）")
+    print(
+        f"[PASS] 文档相对链接全部可解析（{link_count} 处）；"
+        f"交叉引用检查通过（{len(refs)} 处引用，{len(heads)} 个条目）"
+    )
     return 0
 
 

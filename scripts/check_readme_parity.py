@@ -94,7 +94,7 @@ def main() -> int:
         print("  英文不镜像更新日志，只留概述 + 指向 CHANGELOG.md 的链接。")
         return 1
 
-    print(f"中英 README 结构一致（各 {len(zh)} 节，英文含 CHANGELOG 链接）")
+    print(f"[PASS] 中英 README 结构一致（各 {len(zh)} 节，英文含 CHANGELOG 链接）")
     return 0
 
 

@@ -604,7 +604,11 @@ private fun ImageDetailSheet(
                             Text(stringResource(R.string.container_download_redownload))
                         }
                         Button(
-                            onClick = { onImport(record!!.fileUri) },
+                            // 不用 record!!：isDownloaded 建立在「文件系统瞬时状态」上
+                            // （2026-12-08 审计 C 的 G11）。求值与点击之间用户可能停留几分钟，
+                            // 期间缓存文件被系统回收或用户删除，record 也可能因 downloadedImages
+                            // 更新而变 null。安全调用后点击无效果，好过崩溃。
+                            onClick = { record?.let { onImport(it.fileUri) } },
                             modifier = Modifier.weight(1f).height(44.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {

@@ -1,5 +1,6 @@
 package com.aicode.feature.settings.data.repository
 
+import com.aicode.feature.editor.domain.lsp.ContainerSettingsPort
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -55,7 +56,7 @@ fun DownloadedImageRecord.effectiveVersion(): String =
 @Singleton
 class ContainerSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
-) {
+) : ContainerSettingsPort {
     private companion object {
         val ACTIVE_PROFILE_ID_KEY = stringPreferencesKey("active_profile_id")
         val CUSTOM_PROFILES_KEY = stringPreferencesKey("custom_profiles_json")
@@ -95,7 +96,7 @@ class ContainerSettingsRepository @Inject constructor(
      * 当前选中的 profile。id 在列表中已不存在（被删除）时回退列表首项，列表为空回退内置 Alpine，
      * 保证调用方总能拿到一个可用 profile。
      */
-    val activeProfileFlow: Flow<ContainerProfile> = combine(activeProfileIdFlow, customProfilesFlow) { id, profiles ->
+    override val activeProfileFlow: Flow<ContainerProfile> = combine(activeProfileIdFlow, customProfilesFlow) { id, profiles ->
         profiles.firstOrNull { it.id == id }
             ?: profiles.firstOrNull()
             ?: ContainerProfile.BUILTIN_ALPINE

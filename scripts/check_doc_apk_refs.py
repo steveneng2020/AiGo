@@ -84,8 +84,6 @@ def main() -> int:
     have = archived_vcs()
     missing: list[tuple[str, int]] = []
 
-    # 示意性语境的标记词
-    ILLUSTRATIVE = ("示例", "格式", "命名", "形如", "例如", "比如", "├──", "└──", "├", "└")
     in_fence = False
 
     for doc in sorted(DOCS.glob("*.md")):
@@ -109,10 +107,13 @@ def main() -> int:
             if line.strip().startswith("```"):
                 in_fence = not in_fence
                 continue
-            # 收集该行 + 前两行作为语境
-            ctx_start = max(0, idx - 2)
-            ctx = "\n".join(lines[ctx_start:idx + 1])
-            if in_fence or any(k in ctx for k in ILLUSTRATIVE):
+            # 豁免只在两种可审计的情形下生效（2026-12-08 审计 D 的 P1-6）：
+            #   1. 代码围栏内（目录树 / 命令示例）
+            #   2. 行尾显式标记 <!-- apk-ref:ignore -->
+            # 原先还有「本行或前两行出现『示例』『格式』『命名』等词」的豁免，
+            # 但正常叙述句极易命中，导致历史 vc 全被跳过、检查恒 PASS。
+            ctx = lines[idx]
+            if in_fence or "apk-ref:ignore" in line:
                 continue
             for m in VC_RE.finditer(line):
                 vc = int(m.group(1))
@@ -140,8 +141,8 @@ def main() -> int:
         print("  （例如只写「当时验过」而不给具体 vc，或者附上归档目录截图/md5）。")
         return 1
 
-    if not args.quiet:
-        print(f"[PASS] 文档引用的 APK 版本号均有归档（当前 {current}，归档 {len(have)} 个）")
+    # 结论行始终输出（--quiet 只压制明细）：门禁要能区分「通过」与「没跑」。
+    print(f"[PASS] 文档引用的 APK 版本号均有归档（当前 {current}，归档 {len(have)} 个）")
     return 0
 
 
