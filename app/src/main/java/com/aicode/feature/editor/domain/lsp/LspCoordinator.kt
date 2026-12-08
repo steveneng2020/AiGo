@@ -176,12 +176,23 @@ class LspCoordinator @Inject constructor(
                 preferPullDiagnostics = true
             )
         } catch (t: Throwable) {
+            // 四步齐全才不泄漏 fd（2026-12-08 审计 C 的 G4）：
+            // destroy → waitFor → destroyForcibly → waitFor → 关流。
+            // 原实现少了最后一步 waitFor 与关流：destroyForcibly 只发 SIGKILL，
+            // 进程资源回收（含 JDK 侧的 ProcessPipe pump 线程）依赖 Process 被 GC，
+            // 而这里 process 是局部变量、throw 后即不可达，形成窄窗口 fd 泄漏。
+            // 对照同项目的 LspLocalRuntime.stopOneProcess()，那个实现是完整的。
             runCatching { process.destroy() }
             runCatching {
                 if (!process.waitFor(PROCESS_DESTROY_GRACE_MS, TimeUnit.MILLISECONDS)) {
                     process.destroyForcibly()
+                    // 强杀后再等一次，让内核回收并唤醒 pump 线程
+                    process.waitFor(PROCESS_DESTROY_GRACE_MS, TimeUnit.MILLISECONDS)
                 }
             }
+            runCatching { process.inputStream.close() }
+            runCatching { process.errorStream.close() }
+            runCatching { process.outputStream.close() }
             throw t
         }
     }

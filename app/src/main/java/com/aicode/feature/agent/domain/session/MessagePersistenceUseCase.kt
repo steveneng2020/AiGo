@@ -205,7 +205,22 @@ class MessagePersistenceUseCase @Inject constructor(
             if (definitelyFits(raw, MAX_CONTENT_BYTES) && !raw.contains("data:image/", ignoreCase = true)) {
                 return raw
             }
-            val stripped = INLINE_BASE64_IMAGE.replace(raw, IMAGE_OMITTED_MARKER)
+            // 先给正则一个长度上界（2026-12-08 审计 C 的 G10）。
+            //
+            // INLINE_BASE64_IMAGE 是纯字符类（`[a-zA-Z0-9+/=\r\n]+`），
+            // **没有灾难性回溯风险**——审计担心的是「带 + 的贪婪模式」，
+            // 但字符类后面没有再跟需要回溯匹配的模式，所以只是线性扫描。
+            //
+            // 真实开销在内存：5MB 串上跑 replace 会同时持有原串、替换结果、
+            // 可能还有正则引擎的中间缓冲，而这条路径正是「处理最大输入」的分支。
+            // 截到 2×MAX 后再剥离即可——超出部分本来就会被 capBytes 截掉，
+            // 结果不会更长，语义不变。
+            val bounded = if (raw.length > MAX_CONTENT_BYTES * 2) {
+                raw.substring(0, MAX_CONTENT_BYTES * 2)
+            } else {
+                raw
+            }
+            val stripped = INLINE_BASE64_IMAGE.replace(bounded, IMAGE_OMITTED_MARKER)
             val capped = capBytes(stripped, MAX_CONTENT_BYTES)
             return if (capped.length < stripped.length) capped + CONTENT_TRUNCATED_MARKER else capped
         }

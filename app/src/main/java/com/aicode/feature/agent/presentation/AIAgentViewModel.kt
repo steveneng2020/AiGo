@@ -22,6 +22,7 @@ import com.aicode.feature.agent.data.local.dao.AgentMessageDao
 import com.aicode.feature.agent.domain.checkpoint.CheckpointManager
 import com.aicode.feature.agent.data.local.dao.CheckpointDao
 import com.aicode.feature.agent.data.local.dao.ChatSessionDao
+import com.aicode.feature.agent.data.local.database.AgentDatabase
 import com.aicode.feature.agent.data.local.dao.TodoItemDao
 import com.aicode.feature.agent.data.local.dao.UserMessageAnchor
 import com.aicode.feature.agent.domain.model.TodoItem
@@ -193,6 +194,7 @@ class AIAgentViewModel @Inject constructor(
     private val handoffSettings: com.aicode.feature.handoff.domain.HandoffSettingsRepository,
     private val handoffDocumentGenerator: com.aicode.feature.handoff.domain.HandoffDocumentGenerator,
     private val chatSessionDao: ChatSessionDao,
+    private val agentDatabase: AgentDatabase,
     private val defaultModelSettingsRepository: DefaultModelSettingsRepository,
     private val modelReasoningEffortRepository: ModelReasoningEffortRepository,
     private val toolPermissionManager: ToolPermissionManager,
@@ -3500,10 +3502,21 @@ class AIAgentViewModel @Inject constructor(
                 parentId = null,
                 subagentType = null
             )
-            chatSessionDao.upsert(fork)
-            agentMessageDao.insertAll(
-                copied.map { it.copy(id = UUID.randomUUID().toString(), sessionId = fork.id) }
-            )
+            // 副本消息必须重置 compactedBySummaryId（2026-12-08 审计 C 的 G2）：
+            // 该字段指向**源会话**的摘要消息 id，副本里查不到对应行。
+            // buildHistory 会 filter { !it.isCompacted }，所以被压缩标记吞掉的历史
+            // 在副本里永远不参与回放——表现为「分叉后丢了一段对话」。
+            // 重置为 null 让这些消息在副本里正常回放；isCompacted 保持原值即可，
+            // 因为没有摘要指向它时 restoreCompactedByMissingSummary 才会清标记。
+            val forkMessages = copied.map {
+                it.copy(
+                    id = UUID.randomUUID().toString(),
+                    sessionId = fork.id,
+                    compactedBySummaryId = null
+                )
+            }
+            // 会话行与消息行必须原子写入：中间失败会留下点不开的空壳会话。
+            agentDatabase.forkSessionWithMessages(fork, forkMessages)
             selectSession(fork.id)
         } catch (e: Exception) {
             FileLogger.e(TAG, "分叉会话失败", e)

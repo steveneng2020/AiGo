@@ -1348,108 +1348,64 @@ fun AppNavigation(
 
     // 首次启动引导覆层（覆盖所有路由之上，全程常驻顶层，页面切换平滑过渡绝不闪烁）。
     if (agreementAccepted && onboardingUiState.active && !touchLockActive) {
+        // 引导推进：onNextStep 与 onTargetClick 的语义与实现完全相同。
+        // 两者原先各自持有逐字相同的 98 行 when(step)（2026-12-08 审计 B 的问题 3），
+        // 两处各自演化后会行为分叉——改一处忘另一处，用户点按钮和点高亮目标会走不同逻辑。
+        val onboardingAdvance: () -> Unit = {
+            val step = onboardingStateHolder.state.value.step
+            when (step) {
+                OnboardingStep.OPEN_SIDEBAR -> {
+                    // 大屏侧栏本来就常驻，这里相当于「确保它展开」，不能再往 modal 抽屉里叠一层；
+                    // 窄窗才真正拉开抽屉。
+                    if (expanded) sidebarCollapsed = false else scope.launch { drawerState.open() }
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.ENTER_SETTINGS -> {
+                    navController.navigate("settings")
+                    scope.launch { drawerState.snapTo(DrawerValue.Closed) }
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.CONFIG_PROVIDER -> {
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.PROVIDER_ADD -> {
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.PROVIDER_CONFIG_INFO -> {
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.PROVIDER_FETCH_MODELS -> {
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.SIMULATE_FETCH_DIALOG -> {
+                    val current = settingsViewModel.providers.value.firstOrNull()
+                    if (current != null && current.models.isEmpty()) {
+                        settingsViewModel.saveProvider(current.copy(models = listOf("deepseek-v4-flash")))
+                    }
+                    navController.popBackStack()
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.OPEN_MODEL_PICKER -> {
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.SIMULATE_CHOOSE_MODEL -> {
+                    val current = settingsViewModel.providers.value.firstOrNull()
+                    if (current != null && current.models.isNotEmpty()) {
+                        agentViewModel.setSessionProviderModel(current.id, current.effectiveModel.ifEmpty { current.models.first() })
+                    }
+                    onboardingCoordinator.nextStep()
+                }
+                OnboardingStep.SEND_MESSAGE -> {
+                    onboardingCoordinator.complete()
+                }
+            }
+        }
         OnboardingOverlay(
             stateHolder = onboardingStateHolder,
             coordinator = onboardingCoordinator,
             registry = onboardingRegistry,
-            onNextStep = {
-                val step = onboardingStateHolder.state.value.step
-                when (step) {
-                    OnboardingStep.OPEN_SIDEBAR -> {
-                        // 大屏侧栏本来就常驻，这里相当于「确保它展开」，不能再往 modal 抽屉里叠一层；
-                        // 窄窗才真正拉开抽屉。
-                        if (expanded) sidebarCollapsed = false else scope.launch { drawerState.open() }
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.ENTER_SETTINGS -> {
-                        navController.navigate("settings")
-                        scope.launch { drawerState.snapTo(DrawerValue.Closed) }
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.CONFIG_PROVIDER -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.PROVIDER_ADD -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.PROVIDER_CONFIG_INFO -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.PROVIDER_FETCH_MODELS -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.SIMULATE_FETCH_DIALOG -> {
-                        val current = settingsViewModel.providers.value.firstOrNull()
-                        if (current != null && current.models.isEmpty()) {
-                            settingsViewModel.saveProvider(current.copy(models = listOf("deepseek-v4-flash")))
-                        }
-                        navController.popBackStack()
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.OPEN_MODEL_PICKER -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.SIMULATE_CHOOSE_MODEL -> {
-                        val current = settingsViewModel.providers.value.firstOrNull()
-                        if (current != null && current.models.isNotEmpty()) {
-                            agentViewModel.setSessionProviderModel(current.id, current.effectiveModel.ifEmpty { current.models.first() })
-                        }
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.SEND_MESSAGE -> {
-                        onboardingCoordinator.complete()
-                    }
-                }
-            },
-            onTargetClick = {
-                val step = onboardingStateHolder.state.value.step
-                when (step) {
-                    OnboardingStep.OPEN_SIDEBAR -> {
-                        // 大屏侧栏本来就常驻，这里相当于「确保它展开」，不能再往 modal 抽屉里叠一层；
-                        // 窄窗才真正拉开抽屉。
-                        if (expanded) sidebarCollapsed = false else scope.launch { drawerState.open() }
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.ENTER_SETTINGS -> {
-                        navController.navigate("settings")
-                        scope.launch { drawerState.snapTo(DrawerValue.Closed) }
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.CONFIG_PROVIDER -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.PROVIDER_ADD -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.PROVIDER_CONFIG_INFO -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.PROVIDER_FETCH_MODELS -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.SIMULATE_FETCH_DIALOG -> {
-                        val current = settingsViewModel.providers.value.firstOrNull()
-                        if (current != null && current.models.isEmpty()) {
-                            settingsViewModel.saveProvider(current.copy(models = listOf("deepseek-v4-flash")))
-                        }
-                        navController.popBackStack()
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.OPEN_MODEL_PICKER -> {
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.SIMULATE_CHOOSE_MODEL -> {
-                        val current = settingsViewModel.providers.value.firstOrNull()
-                        if (current != null && current.models.isNotEmpty()) {
-                            agentViewModel.setSessionProviderModel(current.id, current.effectiveModel.ifEmpty { current.models.first() })
-                        }
-                        onboardingCoordinator.nextStep()
-                    }
-                    OnboardingStep.SEND_MESSAGE -> {
-                        onboardingCoordinator.complete()
-                    }
-                }
-            }
+            onNextStep = onboardingAdvance,
+            onTargetClick = onboardingAdvance
         )
     }
     }

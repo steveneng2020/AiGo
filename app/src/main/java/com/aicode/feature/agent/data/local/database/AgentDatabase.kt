@@ -2,6 +2,7 @@ package com.aicode.feature.agent.data.local.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
 import com.aicode.feature.agent.data.local.dao.ChatSessionDao
 import com.aicode.feature.agent.data.local.dao.CheckpointDao
@@ -35,6 +36,25 @@ abstract class AgentDatabase : RoomDatabase() {
     abstract fun checkpointDao(): CheckpointDao
     abstract fun llmCallRecordDao(): LlmCallRecordDao
     abstract fun backupTargetDao(): BackupTargetDao
+
+    /**
+     * 分叉会话：会话行与消息行必须原子写入。
+     *
+     * 2026-12-08 审计 C 的 G2：`forkFromMessage` 原先先 `chatSessionDao.upsert(fork)`
+     * 再 `agentMessageDao.insertAll(...)`，中间失败（磁盘满 / 数据库锁超时 / 进程被杀）
+     * 会留下「有会话无消息」的空壳，用户看到侧边栏多一个点不开的会话。
+     *
+     * 放在 Database 上而不是某个 DAO 里：两个 DAO 属于同一数据库，
+     * Room 的 @Transaction 在 Database 层可以跨 DAO 组合，且不需要 DAO 相互引用。
+     */
+    @Transaction
+    open suspend fun forkSessionWithMessages(
+        fork: ChatSessionEntity,
+        messages: List<AgentMessageEntity>
+    ) {
+        chatSessionDao().upsert(fork)
+        agentMessageDao().insertAll(messages)
+    }
 
     companion object {
         // 上游 bb119b84 的 tokensEstimated 迁移原本编号 70，但 70 已被
