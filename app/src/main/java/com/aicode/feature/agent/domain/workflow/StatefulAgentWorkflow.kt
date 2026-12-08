@@ -29,10 +29,10 @@ import com.aicode.feature.agent.domain.permission.ToolPermissionPolicyEngine
 import com.aicode.feature.agent.domain.prompt.SystemPromptProvider
 import com.aicode.feature.agent.domain.model.id
 import com.aicode.feature.agent.domain.provider.AIProvider
+import com.aicode.feature.agent.domain.provider.EnrichedHttpException
 import com.aicode.feature.agent.domain.provider.AIResponse
 import com.aicode.feature.agent.domain.provider.AgentHttpRequestContext
 import com.aicode.feature.agent.domain.provider.AIStreamChunk
-import com.aicode.feature.agent.domain.provider.EnrichedHttpException
 import com.aicode.feature.agent.domain.provider.ThinkingSignatureInvalidException
 import com.aicode.feature.agent.domain.tool.AgentTool
 import com.aicode.feature.agent.domain.tool.StreamingAgentTool
@@ -818,53 +818,6 @@ class StatefulAgentWorkflow @Inject constructor(
             }
         }
 
-        // 字节预检（第一道）：请求体超限时**先剥历史图片**，而不是直接压缩。
-        //
-        // 为什么优先剥离：聊天里贴过的图每轮都以 base64 重发，一张 5MB 图 ≈ 6.7MB，
-        // 三五张就顶穿网关上限——用户哪怕只发「好了」两个字也会收到 HTTP 413，
-        // 因为体积全压在历史图片上，与本次输入无关。
-        // 压缩按 token 判断（每张图只记 4096），压完 retained tail 里的图片仍然内联，
-        // 请求体一点没变小，所以压缩救不了这个问题。
-        // 剥离后图仍留在磁盘、UI 照常显示，只是不再重复发给模型。
-        // 只有体积真的超了才剥：没超就保留图片原样，不能白丢视觉上下文。
-        val bytesBeforeStrip = kotlinx.coroutines.withContext(Dispatchers.Default) {
-            ContextTokenEstimator.estimateRequestBytes(systemPrompt, compactedMessages, tools)
-        }
-        if (bytesBeforeStrip > ModelContextPolicy.MAX_REQUEST_BODY_BYTES) {
-            val strippedMessages = kotlinx.coroutines.withContext(Dispatchers.Default) {
-                HistoricalImageStripper.strip(compactedMessages)
-            }
-            val bytesAfter = if (strippedMessages !== compactedMessages) {
-                kotlinx.coroutines.withContext(Dispatchers.Default) {
-                    ContextTokenEstimator.estimateRequestBytes(systemPrompt, strippedMessages, tools)
-                }
-            } else {
-                bytesBeforeStrip
-            }
-            if (strippedMessages !== compactedMessages && bytesAfter < bytesBeforeStrip) {
-                val bytesBefore = bytesBeforeStrip
-                FileLogger.i(
-                    TAG,
-                    "请求体超限：剥离历史图片 base64，${bytesBefore / 1024}KB → ${bytesAfter / 1024}KB（" +
-                        "阈值 ${ModelContextPolicy.MAX_REQUEST_BODY_BYTES / 1024}KB，保留最近 " +
-                        "${HistoricalImageStripper.RETAIN_RECENT_MESSAGES} 条消息的图片）"
-                )
-                currentState = currentState.copy(messages = strippedMessages)
-                compactedMessages = strippedMessages
-                // 剥离改变了发给模型的内容，但没改变 token 意义上的历史，
-                // 因此不重置 baseline：否则下一轮估算会跳变。
-                return LlmCallResult(
-                    currentState,
-                    currentBaselineEstimate,
-                    currentBaselineUsage,
-                    didCompactionAttemptFail,
-                    didAttemptOverflowRecovery,
-                    0,
-                    AgentAction.InitRequest(strippedMessages)
-                )
-            }
-        }
-
         val requestEstimate = kotlinx.coroutines.withContext(Dispatchers.Default) {
             ContextTokenEstimator.estimate(systemPrompt, compactedMessages, tools)
         }
@@ -885,41 +838,6 @@ class StatefulAgentWorkflow @Inject constructor(
                 0,
                 AgentAction.LlmError("", "input_budget_exceeded")
             )
-        }
-
-        // 字节预检（第二道）：剥离图片后仍然超限，才是真的上下文太大，走压缩。
-        val requestBytes = kotlinx.coroutines.withContext(Dispatchers.Default) {
-            ContextTokenEstimator.estimateRequestBytes(systemPrompt, compactedMessages, tools)
-        }
-        if (requestBytes > ModelContextPolicy.MAX_REQUEST_BODY_BYTES && !didAttemptOverflowRecovery) {
-            didAttemptOverflowRecovery = true
-            val recovery = contextCompactor.compactIfNeeded(
-                compactedMessages,
-                compactionProvider,
-                roomSessionId,
-                force = true,
-                windowProvider = provider,
-                systemPrompt = systemPrompt,
-                tools = tools,
-                currentInputTokens = predictedInput,
-                onEvent = sendEvent,
-                persistence = context.turn?.persistence
-            )
-            if (recovery.compacted) {
-                currentState = currentState.copy(messages = recovery.messages)
-                compactedMessages = recovery.messages
-                currentBaselineUsage = 0
-                currentBaselineEstimate = 0
-                return LlmCallResult(
-                    currentState,
-                    currentBaselineEstimate,
-                    currentBaselineUsage,
-                    didCompactionAttemptFail,
-                    didAttemptOverflowRecovery,
-                    0,
-                    AgentAction.InitRequest(recovery.messages)
-                )
-            }
         }
 
         val requestId = UUID.randomUUID().toString()
@@ -957,24 +875,6 @@ class StatefulAgentWorkflow @Inject constructor(
         var nextAction: AgentAction? = null
         var messageUsageForEvent: ContextTokenEstimator.TokenUsageResolution? = null
         var messageUsageStatus: String? = null
-
-        fun resolveUsageForMessage(
-            reported: AIResponse?,
-            status: String,
-            content: String,
-            reasoning: String,
-            toolCalls: List<ToolCall>
-        ): ContextTokenEstimator.TokenUsageResolution = ContextTokenEstimator.resolveUsage(
-            reported = reported,
-            status = status,
-            hasOutputContent = content.isNotEmpty() || reasoning.isNotEmpty() || toolCalls.isNotEmpty(),
-            estimateInput = {
-                ContextTokenEstimator.estimateRequest(systemPrompt, compactedMessages, tools, provider.model)
-            },
-            estimateOutput = {
-                ContextTokenEstimator.estimateAssistantOutput(content, reasoning, toolCalls, provider.model)
-            }
-        )
 
         try {
             val supportsVision = activeModelSupportsVision(context)
@@ -1038,7 +938,11 @@ class StatefulAgentWorkflow @Inject constructor(
                     status = "success",
                     content = aiResponse.content,
                     reasoning = stream.reasoning.toString(),
-                    toolCalls = aiResponse.toolCalls
+                    toolCalls = aiResponse.toolCalls,
+                    systemPrompt = systemPrompt,
+                    messages = compactedMessages,
+                    tools = tools,
+                    provider = provider
                 )
                 messageUsageForEvent = messageUsage
                 messageUsageStatus = "success"
@@ -1131,7 +1035,11 @@ class StatefulAgentWorkflow @Inject constructor(
                         status = "error",
                         content = partial,
                         reasoning = reasoning,
-                        toolCalls = emptyList()
+                        toolCalls = emptyList(),
+                        systemPrompt = systemPrompt,
+                        messages = compactedMessages,
+                        tools = tools,
+                        provider = provider
                     )
                     messageUsageForEvent = messageUsage
                     messageUsageStatus = "error"
@@ -1148,92 +1056,26 @@ class StatefulAgentWorkflow @Inject constructor(
                 callError = error.message ?: error.javaClass.simpleName
             }
         } finally {
-            val durationMillis = callDurationMillis ?: (SystemClock.elapsedRealtime() - callStartElapsed).toInt()
-            val usage = stream.finalResponse
-            val outputContent = usage?.content?.takeIf { it.isNotEmpty() } ?: stream.text.toString()
-            val outputReasoning = usage?.reasoning?.takeIf { it.isNotEmpty() } ?: stream.reasoning.toString()
-            val outputToolCalls = usage?.toolCalls.orEmpty()
-            val status = when {
-                callCompleted -> "success"
-                callError != null -> "error"
-                else -> "cancelled"
-            }
-            val resolvedUsage = messageUsageForEvent?.takeIf { messageUsageStatus == status }
-                ?: resolveUsageForMessage(
-                    reported = usage,
-                    status = status,
-                    content = outputContent,
-                    reasoning = outputReasoning,
-                    toolCalls = outputToolCalls
-                )
-            pluginHookDispatcher.dispatchRequestFinished(
-                sessionId = hookSessionId,
-                runId = hookRunId,
+            recordRequestFinished(
+                stream = stream,
+                context = context,
+                provider = provider,
+                callStartElapsed = callStartElapsed,
+                callStartWall = callStartWall,
+                callDurationMillis = callDurationMillis,
+                callCompleted = callCompleted,
+                callError = callError,
+                messageUsageForEvent = messageUsageForEvent,
+                messageUsageStatus = messageUsageStatus,
                 requestId = requestId,
-                mode = context.mode.name,
-                scope = hookScope,
-                agentName = hookAgentName,
-                status = status,
-                inputTokens = usage?.inputTokens ?: 0,
-                outputTokens = usage?.outputTokens ?: 0,
-                toolCalls = usage?.toolCalls?.size ?: 0,
-                durationMs = durationMillis,
-                stopReason = usage?.stopReason,
-                errorCode = callError
+                hookSessionId = hookSessionId,
+                hookRunId = hookRunId,
+                hookScope = hookScope,
+                hookAgentName = hookAgentName,
+                systemPrompt = systemPrompt,
+                messages = compactedMessages,
+                tools = tools
             )
-            withContext(NonCancellable) {
-                runCatching {
-                    val reasoningPlan = reasoningPlanFor(provider, context.reasoningEffort)
-                    if (context.turn != null) {
-                        context.turn.persistence.recordLlmCall(
-                            LlmCallStats(
-                                providerId = provider.providerId.ifBlank { null },
-                                model = provider.model,
-                                kind = "chat",
-                                inputTokens = resolvedUsage.inputTokens,
-                                outputTokens = resolvedUsage.outputTokens,
-                                cachedInputTokens = usage?.cachedInputTokens ?: 0,
-                                durationMillis = durationMillis,
-                                status = status,
-                                errorMessage = callError,
-                                stopReason = usage?.stopReason,
-                                createdAt = callStartWall,
-                                cacheCreationTokens = usage?.cacheCreationTokens ?: 0,
-                                reasoningEffort = context.reasoningEffort,
-                                reasoningWire = reasoningPlan.wireSummary(),
-                                reasoningClampedFrom = reasoningPlan.clampedFrom(context.reasoningEffort),
-                                ttfbMillis = stream.ttfbElapsed?.toInt(),
-                                retryCount = stream.retryAttempts,
-                                tokensEstimated = resolvedUsage.estimated
-                            )
-                        )
-                    } else {
-                        llmCallRecordDao.insert(
-                            LlmCallRecordEntity(
-                                sessionId = context.sessionId,
-                                providerId = provider.providerId.ifBlank { null },
-                                model = provider.model,
-                                reasoningEffort = context.reasoningEffort,
-                                reasoningWire = reasoningPlan.wireSummary(),
-                                reasoningClampedFrom = reasoningPlan.clampedFrom(context.reasoningEffort),
-                                kind = "chat",
-                                inputTokens = resolvedUsage.inputTokens,
-                                outputTokens = resolvedUsage.outputTokens,
-                                cachedInputTokens = usage?.cachedInputTokens ?: 0,
-                                cacheCreationTokens = usage?.cacheCreationTokens ?: 0,
-                                ttfbMillis = stream.ttfbElapsed?.toInt(),
-                                durationMillis = durationMillis,
-                                status = status,
-                                errorMessage = callError,
-                                stopReason = usage?.stopReason,
-                                retryCount = stream.retryAttempts,
-                                tokensEstimated = resolvedUsage.estimated,
-                                createdAt = callStartWall
-                            )
-                        )
-                    }
-                }
-            }
         }
 
         return LlmCallResult(
@@ -1245,6 +1087,140 @@ class StatefulAgentWorkflow @Inject constructor(
             hookToolCalls,
             checkNotNull(nextAction)
         )
+    }
+
+    private fun resolveUsageForMessage(
+        reported: AIResponse?,
+        status: String,
+        content: String,
+        reasoning: String,
+        toolCalls: List<ToolCall>,
+        systemPrompt: String,
+        messages: List<AgentMessage>,
+        tools: List<AgentTool>,
+        provider: AIProvider
+    ): ContextTokenEstimator.TokenUsageResolution = ContextTokenEstimator.resolveUsage(
+        reported = reported,
+        status = status,
+        hasOutputContent = content.isNotEmpty() || reasoning.isNotEmpty() || toolCalls.isNotEmpty(),
+        estimateInput = {
+            ContextTokenEstimator.estimateRequest(systemPrompt, messages, tools, provider.model)
+        },
+        estimateOutput = {
+            ContextTokenEstimator.estimateAssistantOutput(content, reasoning, toolCalls, provider.model)
+        }
+    )
+
+    private suspend fun recordRequestFinished(
+        stream: StreamAccumulator,
+        context: AgentContext,
+        provider: AIProvider,
+        callStartElapsed: Long,
+        callStartWall: Long,
+        callDurationMillis: Int?,
+        callCompleted: Boolean,
+        callError: String?,
+        messageUsageForEvent: ContextTokenEstimator.TokenUsageResolution?,
+        messageUsageStatus: String?,
+        requestId: String,
+        hookSessionId: String?,
+        hookRunId: String,
+        hookScope: String,
+        hookAgentName: String?,
+        systemPrompt: String,
+        messages: List<AgentMessage>,
+        tools: List<AgentTool>
+    ) {
+        val durationMillis = callDurationMillis ?: (SystemClock.elapsedRealtime() - callStartElapsed).toInt()
+        val usage = stream.finalResponse
+        val outputContent = usage?.content?.takeIf { it.isNotEmpty() } ?: stream.text.toString()
+        val outputReasoning = usage?.reasoning?.takeIf { it.isNotEmpty() } ?: stream.reasoning.toString()
+        val outputToolCalls = usage?.toolCalls.orEmpty()
+        val status = when {
+            callCompleted -> "success"
+            callError != null -> "error"
+            else -> "cancelled"
+        }
+        val resolvedUsage = messageUsageForEvent?.takeIf { messageUsageStatus == status }
+            ?: resolveUsageForMessage(
+                reported = usage,
+                status = status,
+                content = outputContent,
+                reasoning = outputReasoning,
+                toolCalls = outputToolCalls,
+                systemPrompt = systemPrompt,
+                messages = messages,
+                tools = tools,
+                provider = provider
+            )
+        pluginHookDispatcher.dispatchRequestFinished(
+            sessionId = hookSessionId,
+            runId = hookRunId,
+            requestId = requestId,
+            mode = context.mode.name,
+            scope = hookScope,
+            agentName = hookAgentName,
+            status = status,
+            inputTokens = usage?.inputTokens ?: 0,
+            outputTokens = usage?.outputTokens ?: 0,
+            toolCalls = usage?.toolCalls?.size ?: 0,
+            durationMs = durationMillis,
+            stopReason = usage?.stopReason,
+            errorCode = callError
+        )
+        withContext(NonCancellable) {
+            runCatching {
+                val reasoningPlan = reasoningPlanFor(provider, context.reasoningEffort)
+                if (context.turn != null) {
+                    context.turn.persistence.recordLlmCall(
+                        LlmCallStats(
+                            providerId = provider.providerId.ifBlank { null },
+                            model = provider.model,
+                            kind = "chat",
+                            inputTokens = resolvedUsage.inputTokens,
+                            outputTokens = resolvedUsage.outputTokens,
+                            cachedInputTokens = usage?.cachedInputTokens ?: 0,
+                            durationMillis = durationMillis,
+                            status = status,
+                            errorMessage = callError,
+                            stopReason = usage?.stopReason,
+                            createdAt = callStartWall,
+                            cacheCreationTokens = usage?.cacheCreationTokens ?: 0,
+                            reasoningEffort = context.reasoningEffort,
+                            reasoningWire = reasoningPlan.wireSummary(),
+                            reasoningClampedFrom = reasoningPlan.clampedFrom(context.reasoningEffort),
+                            ttfbMillis = stream.ttfbElapsed?.toInt(),
+                            retryCount = stream.retryAttempts,
+                            tokensEstimated = resolvedUsage.estimated
+                        )
+                    )
+                } else {
+                    llmCallRecordDao.insert(
+                        LlmCallRecordEntity(
+                            sessionId = context.sessionId,
+                            providerId = provider.providerId.ifBlank { null },
+                            model = provider.model,
+                            reasoningEffort = context.reasoningEffort,
+                            reasoningWire = reasoningPlan.wireSummary(),
+                            reasoningClampedFrom = reasoningPlan.clampedFrom(context.reasoningEffort),
+                            kind = "chat",
+                            inputTokens = resolvedUsage.inputTokens,
+                            outputTokens = resolvedUsage.outputTokens,
+                            cachedInputTokens = usage?.cachedInputTokens ?: 0,
+                            cacheCreationTokens = usage?.cacheCreationTokens ?: 0,
+                            ttfbMillis = stream.ttfbElapsed?.toInt(),
+                            durationMillis = durationMillis,
+                            status = status,
+                            errorMessage = callError,
+                            stopReason = usage?.stopReason,
+                            retryCount = stream.retryAttempts,
+                            tokensEstimated = resolvedUsage.estimated,
+                            createdAt = callStartWall
+                        )
+                    )
+                }
+            }
+        }
     }
 
     // Keep batch orchestration outside channelFlow so its suspend state machine stays bounded.

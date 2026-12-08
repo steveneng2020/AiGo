@@ -18,6 +18,7 @@ import com.aicode.core.util.AILogger
 import com.aicode.core.util.FileLogger
 import com.aicode.core.util.TombstoneParser
 import com.aicode.feature.agent.presentation.component.trimLatexBitmapMemoryCache
+import com.aicode.feature.editor.domain.lsp.LspCoordinator
 import com.aicode.feature.plugin.presentation.PluginWebViewCache
 import com.aicode.feature.plugin.presentation.PluginWebViewFactory
 import net.schmizz.sshj.common.SecurityUtils
@@ -314,6 +315,10 @@ class AIEditorApp : Application(), Configuration.Provider {
     /** 插件管理器：用于监听插件启停、安装与卸载变化并同步执行后端。 */
     @Inject
     lateinit var pluginManager: PluginManager
+
+    /** 本地 LSP 会话编排：低内存时才解析；正常会话生命周期由编辑器持有。 */
+    @Inject
+    lateinit var lspCoordinator: dagger.Lazy<LspCoordinator>
 
     /** 远程 SSH 连接管理器：远程模式下启动即用配置建立连接。 */
     @Inject
@@ -640,6 +645,7 @@ class AIEditorApp : Application(), Configuration.Provider {
         ThumbnailCache.trim(clearAll = lowMemoryPressure)
         trimLatexBitmapMemoryCache(clearAll = lowMemoryPressure)
         if (lowMemoryPressure) {
+            lspCoordinator.get().onLowMemory()
             FileLogger.i(TAG, "onTrimMemory level=$level, mem=${collectMemorySummary(this)}")
         }
     }
@@ -651,6 +657,7 @@ class AIEditorApp : Application(), Configuration.Provider {
         PluginWebViewFactory.clearResourceCache()
         ThumbnailCache.trim(clearAll = true)
         trimLatexBitmapMemoryCache(clearAll = true)
+        lspCoordinator.get().onLowMemory()
         FileLogger.i(TAG, "onLowMemory, mem=${collectMemorySummary(this)}")
     }
 

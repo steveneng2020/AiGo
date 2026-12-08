@@ -219,7 +219,7 @@ internal fun ChatHeader(
     }
 }
 
-/** 顶栏工作台菜单：终端 / Git 与插件槽位共用同一个溢出入口，避免顶栏继续挤图标。 */
+/** 顶栏工作台菜单：编辑器 / 终端 / Git 与插件槽位共用同一个溢出入口，避免顶栏继续挤图标。 */
 @Composable
 private fun WorkbenchMenuButton(
     terminalActive: Boolean,
@@ -246,7 +246,11 @@ private fun WorkbenchMenuButton(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                role = if (terminalActive || gitActive) ThemeIconRole.SELECTED else ThemeIconRole.NORMAL
+                role = if (terminalActive || gitActive) {
+                    ThemeIconRole.SELECTED
+                } else {
+                    ThemeIconRole.NORMAL
+                }
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -352,6 +356,7 @@ private fun WorkbenchMenuItem(
     icon: ImageVector,
     label: String,
     active: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     /** 副标题：一句话说明这一项做什么，与参考实现的菜单一致。 */
     subtitle: String? = null,
@@ -437,7 +442,8 @@ private fun MenuItemRow(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
-    subtitle: String? = null
+    subtitle: String? = null,
+    enabled: Boolean = true
 ) {
     DropdownMenuItem(
         text = {
@@ -477,6 +483,7 @@ private fun MenuItemRow(
         } else {
             null
         },
+        enabled = enabled,
         onClick = onClick
     )
 }

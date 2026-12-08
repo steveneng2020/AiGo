@@ -86,10 +86,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          # 发版只在 tag ref 上跑，而 GitHub 缓存按 ref 隔离：
-          # tag 作用域写入的条目除同 tag 重跑外永远无人读取。
-          # 缓存由 ci.yml（push main）播种，这里只读。
-          cache-read-only: true
+          # 复用 Gradle 构建缓存，加速后续构建。只对 PR 只读（避免 PR 污染共享缓存）；
+          # tag 发版与 main 一样可写回，否则每次发版都只能读旧缓存、接近全量重建。
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Resolve release tag
         id: tag
@@ -331,6 +330,11 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
+
+      # 迁移版本号对账（发版前最后一道闸）：编号连续、SCHEMA_VERSION 一致、
+      # 已发布迁移未被篡改/复用。tag 是迁移版本号的分界线，发版前必须通过。
+      - name: Check migration versions
+        run: python3 scripts/check_migrations.py
 
       # 只编这一个 flavor。三个 job 并行，各自跑自己的 KSP + Kotlin + R8。
       #

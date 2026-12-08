@@ -3,6 +3,9 @@ import type {
   AgentHttpBeforePayload,
   AicodeErrorCode,
   AppInfo,
+  ChatMessageDisplayHookPayload,
+  ChatMessageDisplayHookResult,
+  ChatMessageDisplayReplacement,
   ExecutionBackendExecParams,
   ExecutionBackendFsOp,
   ExecutionBackendFsParams,
@@ -17,6 +20,7 @@ import type {
   HostResultOf,
   ObservedChatMode,
   OkResult,
+  PluginLanguageServerRef,
   ThemePackSpec,
   ThemePackTerminal,
   ThemePluginManifest,
@@ -43,6 +47,18 @@ export const iconTheme = {
   name: '纸庭',
   iconColors: { light: { selected: '#9A5038' } }
 } satisfies ThemePackSpec;
+
+/** `contributes.languageServers`：命令从容器 PATH 解析，JSON 参数为普通对象。 */
+export const goplsServer = {
+  id: 'gopls',
+  name: { default: 'Gopls', 'zh-CN': 'Gopls' },
+  languageId: 'go',
+  extensions: ['go'],
+  filenames: ['go.work'],
+  command: ['gopls', 'serve'],
+  initializationOptions: { usePlaceholders: true },
+  settings: { gopls: { staticcheck: true } }
+} satisfies PluginLanguageServerRef;
 
 /** `agent.http.before`：仅内置对话生成请求带完整关联字段。 */
 export const httpBeforeMainPayload = {
@@ -100,6 +116,33 @@ export type AgentHttpBeforeWireFields = Assert<
     Pick<AgentHttpBeforePayload, 'url' | 'method' | 'headers' | 'body'>,
     { url: string; method: string; headers: Record<string, string>; body: string }
   >
+>;
+
+/** `chat.message.display`：只接受结构化还原。 */
+export const chatDisplayPayload = {
+  sessionId: 'session-1',
+  messageId: 'message-1',
+  text: 'call {{AICODE_REDACT:demo.hooks:phone_1}}'
+} satisfies ChatMessageDisplayHookPayload;
+
+export type ChatDisplayPayloadFields = Assert<
+  Equal<keyof ChatMessageDisplayHookPayload, 'sessionId' | 'messageId' | 'text'>
+>;
+
+export const chatDisplayMultiResult = {
+  replacements: [
+    {
+      token: '{{AICODE_REDACT:demo.hooks:phone_1}}',
+      text: '13800138000'
+    } satisfies ChatMessageDisplayReplacement
+  ]
+} satisfies ChatMessageDisplayHookResult;
+
+export type ChatDisplayResultFields = Assert<
+  Equal<keyof ChatMessageDisplayHookResult, 'replacements' | 'logs'>
+>;
+export type ChatDisplayReplacementWire = Assert<
+  Equal<ChatMessageDisplayReplacement, { token: string; text: string }>
 >;
 
 // ---------------------------------------------------------------------------

@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -74,7 +73,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.core.theme.AppThemePreset
 import com.aicode.core.theme.ThemePackSlot
 import com.aicode.core.theme.Spacing
-import com.aicode.core.theme.isDynamicColorSupported
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.ListSelectionState
 import com.aicode.core.ui.SelectionToggleAction
@@ -119,7 +117,6 @@ import com.aicode.feature.plugin.presentation.PluginStoreItem
 import com.aicode.feature.plugin.presentation.PluginThemeTokens
 import com.aicode.feature.plugin.presentation.PluginPageHost
 import com.aicode.feature.plugin.presentation.PluginRuntimeStatusAction
-import com.aicode.feature.plugin.presentation.pluginPageIcon
 import com.aicode.feature.plugin.presentation.PluginWebBridgeInstaller
 import com.aicode.feature.plugin.presentation.PluginWebViewCache
 import com.aicode.feature.plugin.presentation.PluginWebViewFactory
@@ -133,37 +130,20 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Activity
 import compose.icons.feathericons.Archive
 import compose.icons.feathericons.ArrowLeft
-import compose.icons.feathericons.BarChart2
-import compose.icons.feathericons.Book
-import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.Box
-import compose.icons.feathericons.Cloud
-import compose.icons.feathericons.Cpu
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Globe
-import compose.icons.feathericons.HardDrive
-import compose.icons.feathericons.Heart
-import compose.icons.feathericons.Image
 import compose.icons.feathericons.Info
-import compose.icons.feathericons.Lock
-import compose.icons.feathericons.Moon
-import compose.icons.feathericons.MessageSquare
 import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Edit2
-import compose.icons.feathericons.PieChart
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.Repeat
 import compose.icons.feathericons.RotateCcw
-import compose.icons.feathericons.Save
-import compose.icons.feathericons.Server
 import compose.icons.feathericons.Settings
 import compose.icons.feathericons.Share2
-import compose.icons.feathericons.Shield
-import compose.icons.feathericons.Sliders
-import compose.icons.feathericons.Terminal
 import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Users
@@ -171,8 +151,27 @@ import compose.icons.feathericons.Zap
 import com.aicode.feature.onboarding.domain.OnboardingStep
 import com.aicode.feature.onboarding.presentation.onboardingTarget
 import com.aicode.feature.settings.data.local.ProviderPreset
-import com.aicode.feature.terminal.data.repository.TerminalSettings
 import com.aicode.feature.terminal.presentation.component.TerminalSettingsSheet
+import compose.icons.feathericons.Book
+import compose.icons.feathericons.Cpu
+import compose.icons.feathericons.Cloud
+import compose.icons.feathericons.Image
+import compose.icons.feathericons.MessageSquare
+import compose.icons.feathericons.Terminal
+import compose.icons.feathericons.Moon
+import compose.icons.feathericons.Sliders
+import com.aicode.core.theme.isDynamicColorSupported
+import com.aicode.feature.terminal.data.repository.TerminalSettings
+import androidx.compose.foundation.ScrollState
+import compose.icons.feathericons.BookOpen
+import compose.icons.feathericons.Save
+import compose.icons.feathericons.PieChart
+import compose.icons.feathericons.BarChart2
+import compose.icons.feathericons.Shield
+import compose.icons.feathericons.Lock
+import compose.icons.feathericons.Server
+import compose.icons.feathericons.HardDrive
+import com.aicode.feature.plugin.presentation.pluginPageIcon
 
 /**
  * 使用手册地址。
@@ -309,7 +308,8 @@ fun SettingsScreen(
 ) {
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val logLevel by viewModel.logLevel.collectAsStateWithLifecycle()
-    val logViewerState by viewModel.logViewerState.collectAsStateWithLifecycle()
+    val logViewer = viewModel.logViewer
+    val logViewerState by logViewer.state.collectAsStateWithLifecycle()
     val mcpAuthState by viewModel.mcpAuthState.collectAsStateWithLifecycle()
     val mcpImportState by viewModel.mcpImportState.collectAsStateWithLifecycle()
     val mcpEntries by viewModel.mcpEntries.collectAsStateWithLifecycle()
@@ -531,6 +531,7 @@ fun SettingsScreen(
     val shizukuGrantedPluginIds by pluginsViewModel.shizukuGrantedPluginIds.collectAsStateWithLifecycle()
     val overlayGrantedPluginIds by pluginsViewModel.overlayGrantedPluginIds.collectAsStateWithLifecycle()
     val backupGrantedPluginIds by pluginsViewModel.backupGrantedPluginIds.collectAsStateWithLifecycle()
+    val chatDisplayGrants by pluginsViewModel.chatDisplayGrants.collectAsStateWithLifecycle()
     val shizukuState by pluginsViewModel.shizukuState.collectAsStateWithLifecycle()
     val pluginDevMode by pluginsViewModel.devMode.collectAsStateWithLifecycle()
     val pluginDevProjects by pluginsViewModel.devProjects.collectAsStateWithLifecycle()
@@ -805,7 +806,7 @@ fun SettingsScreen(
                 if (appearanceBusy) return@open
                 if (it == SettingsSection.Log) {
                     logReturnSection = SettingsSection.Menu
-                    viewModel.refreshLogs(filterServerName = null)
+                    logViewer.refreshLogs(filterServerName = null)
                 }
                 section = it
             }
@@ -1259,7 +1260,7 @@ fun SettingsScreen(
                                         enabled = logViewerState.selectedFileName != null,
                                         onClick = {
                                             showLogShareMenu = false
-                                            viewModel.prepareShareCurrentLog(
+                                            logViewer.prepareShareCurrentLog(
                                                 onReady = { intent ->
                                                     context.startActivity(
                                                         Intent.createChooser(intent, context.getString(R.string.log_share_chooser))
@@ -1278,7 +1279,7 @@ fun SettingsScreen(
                                         },
                                         onClick = {
                                             showLogShareMenu = false
-                                            viewModel.prepareShareAllLogs(
+                                            logViewer.prepareShareAllLogs(
                                                 onReady = { intent ->
                                                     context.startActivity(
                                                         Intent.createChooser(intent, context.getString(R.string.log_share_chooser))
@@ -1292,7 +1293,7 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            IconButton(onClick = { viewModel.refreshLogs() }) {
+                            IconButton(onClick = { logViewer.refreshLogs() }) {
                                 Icon(
                                     FeatherIcons.RefreshCw,
                                     contentDescription = stringResource(R.string.settings_refresh_logs),
@@ -1483,6 +1484,7 @@ fun SettingsScreen(
                         onUseDynamicColor = { updateAppearance { viewModel.selectDynamicAppearance() } },
                         onUseBuiltInIcons = { updateAppearance { viewModel.useBuiltInIcons() } },
                         onSelectTerminalPreset = { id -> updateAppearance { viewModel.selectTerminalAppearance(id) } },
+                        onUseBuiltInEditorTheme = { updateAppearance { viewModel.useBuiltInEditorTheme() } },
                         onSelectBackground = { usePersonal -> updateAppearance { viewModel.selectAppearanceBackground(usePersonal) } }
                     )
                 }
@@ -1758,15 +1760,15 @@ fun SettingsScreen(
                     current = logLevel,
                     onOpenLevelSheet = { showLogLevelSheet = true },
                     state = logViewerState,
-                    onSelectSource = { viewModel.selectLogSource(it) },
-                    onSelectFile = { viewModel.selectLogFile(it) },
-                    onDeleteFile = { viewModel.deleteLogFile(it) },
-                    onSelectLevelFilter = { viewModel.setLogLevelFilter(it) },
-                    onSelectTagFilter = { viewModel.setLogTagFilter(it) },
-                    onClearMcpFilter = { viewModel.refreshLogs(filterServerName = null) },
-                    onLoadEarlier = { viewModel.loadEarlierLogs() },
-                    onLoadAiDetail = { viewModel.loadAiBlockDetail(it) },
-                    onRefresh = { viewModel.refreshLogs(silent = true) }
+                    onSelectSource = { logViewer.selectLogSource(it) },
+                    onSelectFile = { logViewer.selectLogFile(it) },
+                    onDeleteFile = { logViewer.deleteLogFile(it) },
+                    onSelectLevelFilter = { logViewer.setLogLevelFilter(it) },
+                    onSelectTagFilter = { logViewer.setLogTagFilter(it) },
+                    onClearMcpFilter = { logViewer.refreshLogs(filterServerName = null) },
+                    onLoadEarlier = { logViewer.loadEarlierLogs() },
+                    onLoadAiDetail = { logViewer.loadAiBlockDetail(it) },
+                    onRefresh = { logViewer.refreshLogs(silent = true) }
                 )
                 SettingsSection.Permissions -> PermissionsSection(
                     projectName = currentProjectName,
@@ -1920,7 +1922,9 @@ fun SettingsScreen(
                         overlayGranted = plugin.id in overlayGrantedPluginIds,
                         onSetOverlayGranted = { pluginsViewModel.setOverlayGranted(plugin, it) },
                         backupGranted = plugin.id in backupGrantedPluginIds,
-                        onSetBackupGranted = { pluginsViewModel.setBackupGranted(plugin, it) }
+                        onSetBackupGranted = { pluginsViewModel.setBackupGranted(plugin, it) },
+                        chatDisplayGrants = chatDisplayGrants,
+                        onSetChatDisplayGranted = { pluginsViewModel.setChatDisplayGranted(plugin, it) }
                     )
                 }
                 SettingsSection.PluginStoreDetail -> selectedStoreItem?.let { item ->
@@ -2009,7 +2013,7 @@ fun SettingsScreen(
                 {
                     showMcpDialog = false
                     logReturnSection = SettingsSection.Mcp
-                    viewModel.refreshLogs(filterServerName = existing.server.name)
+                    logViewer.refreshLogs(filterServerName = existing.server.name)
                     section = SettingsSection.Log
                 }
             },
@@ -2197,7 +2201,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.clearLogs(currentSourceOnly = currentOnly)
+                    logViewer.clearLogs(currentSourceOnly = currentOnly)
                     clearLogsConfirmCurrentOnly = null
                     Toast.makeText(context, R.string.log_cleared, Toast.LENGTH_SHORT).show()
                 }) {

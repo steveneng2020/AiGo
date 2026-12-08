@@ -51,7 +51,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -241,6 +240,11 @@ internal fun AgentMessageItem(
     /** 长消息分块渲染：非 null 时正文 MarkdownContent 只渲染该片段。
      *  分块之间气泡无缝衔接（首块带思考、末块带操作行与底部圆角），复制按钮仍复制整条 message.content。 */
     contentSlice: String? = null,
+    /**
+     * 插件聊天显示转化后的纯文本投影。仅助手正文、非分块消息使用；不写入 message.content、
+     * Markdown 解析缓存或复制/更多等操作入口，原文仍按 Markdown 渲染。
+     */
+    displayText: String? = null,
     /** 是否为分块的首块（渲染思考块、顶部圆角）；非分块消息恒为 true。 */
     isChunkHeader: Boolean = true,
     /** 是否渲染本条消息自带的思考块。默认 true；整轮折叠把思考抽出为独立过程项时传 false，避免重复。 */
@@ -340,70 +344,63 @@ internal fun AgentMessageItem(
                 horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
             ) {
                 if (hasContent || message.role == MessageRole.TOOL) {
-                    if (isUser && message.isUserInterjection) {
-                        // 插话：说明行、气泡、图片必须垂直堆叠。
-                        //
-                        // 不能把它们放进同一个 Row：说明行用 fillMaxWidth 占满整行宽度
-                        // （不占满的话 Row 按内容测量，中文会被逐字竖排），这会把同级的
-                        // 气泡挤成宽度 0——气泡看不见，但高度仍按内容测量，
-                        // 于是说明行与确认文案之间留下一大片空白。
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            // 第一层：这条是怎么来的。
-                            Text(
-                                text = stringResource(R.string.chat_bg_user_interjection),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.End,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (message.role == MessageRole.TOOL) {
+                            // 工具行自带 1px 细线与状态图标；这里只负责入场动画（只改 draw 层，不动布局）
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = Spacing.xs)
-                            )
-                            // 只带图片没有正文的插话不画空气泡。
-                            if (message.content.hasVisibleContent()) {
-                                UserMessageBubble(
-                                    text = message.content,
-                                    maxWidth = maxUserBubbleWidth,
-                                    interjection = true
+                                    .graphicsLayer {
+                                        alpha = entryProgress
+                                        translationY = (1f - entryProgress) * MESSAGE_ENTRY_RISE.toPx()
+                                    }
+                            ) {
+                                ToolMessageBody(
+                                    message = message,
+                                    liveOutput = liveOutput,
+                                    expandedOverride = toolExpandedOverride,
+                                    onExpandedChange = onToolExpandedChange,
+                                    onToggle = onToolToggle
                                 )
                             }
-                        }
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (message.role == MessageRole.TOOL) {
-                                // 工具行自带 1px 细线与状态图标；这里只负责入场动画（只改 draw 层，不动布局）
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            alpha = entryProgress
-                                            translationY = (1f - entryProgress) * MESSAGE_ENTRY_RISE.toPx()
-                                        }
-                                ) {
-                                    ToolMessageBody(
-                                        message = message,
-                                        liveOutput = liveOutput,
-                                        expandedOverride = toolExpandedOverride,
-                                        onExpandedChange = onToolExpandedChange,
-                                        onToggle = onToolToggle
-                                    )
+                        } else if (isUser) {
+                            // 用户消息：右对齐浅色药丸 + 深色文字（不再整块主题色反白）。
+                            Surface(
+                                shape = RoundedCornerShape(ChatStyle.bubbleCorner),
+                                color = chatUserBubbleColor(),
+                                modifier = Modifier.widthIn(max = maxUserBubbleWidth)
+                            ) {
+                                SelectionContainer {
+                                    CompositionLocalProvider(
+                                        LocalTextSelectionColors provides TextSelectionColors(
+                                            handleColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            backgroundColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.24f),
+                                        )
+                                    ) {
+                                        Text(
+                                            text = message.content,
+                                            color = chatUserBubbleTextColor(),
+                                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
+                                        )
+                                    }
                                 }
-                            } else if (isUser) {
-                                // 用户消息：右对齐气泡，外观由「通用设置 → 聊天气泡」所选样式决定。
-                                if (message.content.hasVisibleContent()) {
-                                    UserMessageBubble(
-                                        text = message.content,
-                                        maxWidth = maxUserBubbleWidth,
-                                        interjection = message.isUserInterjection
-                                    )
-                                }
+                            }
+                        } else {
+                            // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，
+                            // 整条消息看起来仍是连续的一段正文。
+                            val transformed = displayText?.takeIf { contentSlice == null }
+                            if (transformed != null) {
+                                // 插件还原的可能含敏感明文：不复用可长按选区的 Markdown 容器，
+                                // 避免用户经系统选区复制绕过原有“复制原文”动作。
+                                ChatDisplayPlainText(
+                                    text = transformed,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             } else {
-                                // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，
-                                // 整条消息看起来仍是连续的一段正文。
                                 SelectionContainer {
                                     CompositionLocalProvider(
                                         LocalTextSelectionColors provides TextSelectionColors(
@@ -424,26 +421,7 @@ internal fun AgentMessageItem(
                     }
                 }
                 if ((isUser || message.role == MessageRole.ASSISTANT) && hasAttachments) {
-                    // 插话的图片/文件紧贴气泡：附件自己那道 top padding 归零。
-                    // 普通消息保持默认间距。
-                    MessageAttachmentList(
-                        attachments = message.attachments,
-                        topPadding = if (message.isUserInterjection) 0.dp else Spacing.xs
-                    )
-                }
-                // 插话的确认文案统一排在最后：带附件时在文件/图片下方，不带的就在气泡下方。
-                // 放在附件之前会让「已收到…并优先执行」卡在气泡与图片中间，把两者拆开。
-                if (isUser && message.isUserInterjection) {
-                    Text(
-                        text = stringResource(R.string.chat_interjection_ack),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = Spacing.xs)
-                    )
+                    MessageAttachmentList(attachments = message.attachments)
                 }
                 // 气泡下方的元信息行（工具消息不显示）：用户消息每条都常驻「时间 + 复制/回退/更多」，
                 // 助手消息只挂整段会话最新的一条，避免每条回复下面都吊一排按钮把聊天记录割碎。

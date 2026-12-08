@@ -602,11 +602,7 @@ internal fun ModelSelectionSheet(
                             )
                             is ModelSheetEntry.Model -> {
                                 val testKey = modelMetadataKey(entry.provider.id, entry.model)
-                                // LazyGroupItem 的 index/lastIndex 决定圆角只在整组首尾出现。
-                                // 上游 8f4a17c5 给它加这两个参数时漏改了本调用点，
-                                // 导致整仓在包含该文件的构建下无法编译（upstream/main 也一样），
-                                // 这里就地补上。
-                                LazyGroupItem(index = index, lastIndex = entries.lastIndex) {
+                                LazyGroupItem {
                                     ModelSelectionRow(
                                         model = entry.model,
                                         selected = entry.provider.id == currentProviderId && entry.model == currentModel,
