@@ -36,8 +36,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KT = 'app/src/main/java/com/aicode/'
 
-# (相对路径, 必需片段, 说明)
-ANCHORS: list[tuple[str, str, str]] = [
+# (相对路径, 必需片段, 说明) 或 (相对路径, 必需片段, 说明, scope)
+# scope 非空时，片段必须出现在「scope(...) 的调用块内」，而不只是文件里。
+ANCHORS: list[tuple] = [
     # ── 聊天气泡样式：8 套样式全靠这一行 provide ──
     ('feature/agent/presentation/component/AIChatPanel.kt',
      'LocalChatBubbleStyle provides bubbleStyle',
@@ -69,13 +70,16 @@ ANCHORS: list[tuple[str, str, str]] = [
      '交接候选会话集合'),
     ('feature/agent/presentation/component/AIChatPanel.kt',
      'HandoffNoticeBanner(',
-     '交接横幅调用点'),
+     '交接横幅调用点（定义 + 调用共 2 处，缺调用即为未接线）'),
     ('feature/agent/presentation/component/AIChatPanel.kt',
      'handoffConfirmSession',
      '交接二次确认（交接不可撤销，必须确认）'),
+    # scope='AIChatPanel'：这串在 AppNavigation 的其他组件里也有（2026-12-08 实测
+    # 有 3 处），不限定位置会假阳性。审计 E 指出过这一点。
     ('AppNavigation.kt',
      'onOpenFile = { path -> openFile(path, 0) }',
-     '交接横幅「查看文档」的跳转回调（缺失则点了没反应）'),
+     '交接横幅「查看文档」的跳转回调（缺失则点了没反应）',
+     'AIChatPanel'),
 
     # ── 413 字节预检：带图会话的唯一防线 ──
     ('feature/agent/domain/workflow/StatefulAgentWorkflow.kt',
@@ -93,8 +97,8 @@ ANCHORS: list[tuple[str, str, str]] = [
      'holdDurationMs = touchLockHoldMs',
      '遮罩使用用户设定的时长（缺失则永远默认 3 秒）'),
     ('AppNavigation.kt',
-     'onTouchLockHoldMsChange',
-     '时长变更回调'),
+     'onTouchLockHoldMsChange(value)',
+     '时长变更回调（必须被真正调用，只有参数声明不算）'),
     ('AppNavigation.kt',
      'TouchLockDurationDialog(',
      '解锁时长设置弹窗'),
@@ -122,11 +126,11 @@ ANCHORS: list[tuple[str, str, str]] = [
 
     # ── 纯嵌入功能（零独有文件，合并风险最高） ──
     ('feature/agent/domain/memory/ProjectMemorySource.kt',
-     'migrateLegacyMemoryDir',
-     '远端记忆目录迁移（缺失则升级后远端项目记忆读不到）'),
+     'migrateLegacyMemoryDir(base, target)',
+     '远端记忆目录迁移（必须被调用，只有定义不算）'),
     ('feature/agent/domain/skill/SkillParser.kt',
-     'tryRepairYaml',
-     '技能 YAML 容错（缺失则含冒号的 description 解析失败）'),
+     'tryRepairYaml(block)',
+     '技能 YAML 容错（必须被调用，只有定义不算）'),
     ('feature/editor/presentation/EditorLeaveGuard.kt',
      'class EditorLeaveGuard',
      '编辑器离开确认守卫'),
@@ -137,12 +141,45 @@ def exists(path: str) -> bool:
     return (ROOT / KT / path).is_file()
 
 
-def contains(path: str, snippet: str) -> bool:
-    p = ROOT / KT / path
+def read_src(path: str) -> str:
     try:
-        return snippet in p.read_text(encoding='utf-8', errors='replace')
+        return (ROOT / KT / path).read_text(encoding='utf-8', errors='replace')
     except Exception:
-        return False
+        return ''
+
+
+def contains(path: str, snippet: str) -> bool:
+    return snippet in read_src(path)
+
+
+def call_block(src: str, callee: str) -> str:
+    """返回 callee(...) 的实参区间文本（括号配平）。
+
+    用于把「片段必须在这个调用块里」落到实处——同一串在文件别处出现不算数。
+    找不到 callee 调用返回空串。
+    """
+    import re as _re
+    for m in _re.finditer(r'(?<![\w.])' + _re.escape(callee) + r'\s*\(', src):
+        # 跳过定义行
+        ls = src.rfind('\n', 0, m.start()) + 1
+        if _re.search(r'fun\s+' + _re.escape(callee) + r'\s*\(', src[ls:m.end()]):
+            continue
+        open_idx = src.index('(', m.start())
+        d, k = 1, open_idx + 1
+        while k < len(src) and d > 0:
+            if src[k] == '(':
+                d += 1
+            elif src[k] == ')':
+                d -= 1
+            k += 1
+        return src[open_idx:k]
+    return ''
+
+
+def contains_in_scope(path: str, snippet: str, scope: str) -> bool:
+    """片段必须出现在 scope 调用块内。"""
+    block = call_block(read_src(path), scope)
+    return bool(block) and snippet in block
 
 
 def main() -> int:
@@ -159,11 +196,17 @@ def main() -> int:
         return 1
 
     broken = []
-    for path, snippet, desc in ANCHORS:
+    for anchor in ANCHORS:
+        path, snippet, desc = anchor[0], anchor[1], anchor[2]
+        scope = anchor[3] if len(anchor) > 3 else None
         if not exists(path):
             broken.append((path, snippet, desc, '文件不存在'))
             continue
-        if not contains(path, snippet):
+        if scope:
+            if not contains_in_scope(path, snippet, scope):
+                broken.append((path, snippet, desc,
+                               f'片段不在 {scope}() 调用块内（文件别处有同名片段不算）'))
+        elif not contains(path, snippet):
             broken.append((path, snippet, desc, '片段缺失'))
 
     if broken:
@@ -180,7 +223,7 @@ def main() -> int:
         return 1
 
     if not args.quiet:
-        files = len({p for p, _, _ in ANCHORS})
+        files = len({a[0] for a in ANCHORS})
         print(f'[PASS] {len(ANCHORS)} 处关键接线完好（覆盖 {files} 个文件）')
     return 0
 

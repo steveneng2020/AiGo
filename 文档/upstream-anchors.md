@@ -232,3 +232,35 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 | 日期 | 变更 |
 |:--|:--|
 | 2026-12-08 | 建立。源于 46 提交合并后 5 个功能静默失效的复盘 |
+
+---
+
+## 防线的分工（2026-12-08 补）
+
+三道防线不是互相替代，各有侧重。实测两边覆盖面：
+
+| 防线 | 覆盖 | 强项 | 弱点 |
+|:--|--:|:--|:--|
+| `check_self_developed_wiring.py`（门禁，21 项之一） | 25 锚点 | 精确字面量，如 `sessionStats = sessionStats[currentSessionId]` | 只查字面量存在，不查语义 |
+| `SelfDevelopedWiringTest`（单测） | 25 个 @Test / 28 字面量断言 | 语义断言，如「`refreshSessionStats` 函数必须存在」「`字节预检` 必须出现 2 次」 | 要跑 Gradle，较慢 |
+| 本清单（人工） | 9 个功能 | 能表达「为什么这样接」和结构意图 | 靠人记得看 |
+
+**两者内容并非完全重合**：实测 Python 门禁有 6 个 Kotlin 测试没有的精确锚点
+（用量面板的 6 个参数传递），Kotlin 测试有 9 个 Python 门禁没有的语义断言
+（函数存在性、出现次数）。互补，不是冗余。
+
+**为什么两个都要**：
+- 门禁不依赖构建，秒级，永远会跑（除非有人删了它）；
+- 单测随 `./gradlew test` 跑，适合开发时快速反馈，但可能被跳过。
+
+## 合并时的检查顺序
+
+```bash
+# 1. 先跑门禁（最快，25 个锚点 + 20 项其他检查）
+PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
+
+# 2. 门禁 FAIL 时，按报错里给的文件和片段去修
+
+# 3. 修完再跑单测确认语义层没坏
+./gradlew :app:testUniversalDebugUnitTest --tests "com.aicode.SelfDevelopedWiringTest"
+```

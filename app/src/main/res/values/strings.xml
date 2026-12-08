@@ -1,4 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  上游合并提示（2026-12-08 审计 E）
+  ─────────────────────────────────────────────
+  本文件与上游 AiCode 的 values/strings.xml 有 +291/-30 行差异，是合并冲突大户。
+
+  其中品牌替换（AiCode→AiGo）只占约 15 个 key、26 行（4%）。
+  剩余 96% 是本项目新增的字符串（用量面板、交接、触摸锁等自研功能的文案）。
+
+  合并时的处理顺序：
+    1. 全部接受上游新增（新功能的 key 必须保留，否则运行时找不到资源）
+    2. 对 15 个品牌 key 重新做 AiCode→AiGo 替换：
+       app_name / about_star_prompt / accessibility_service_label /
+       agreement_privacy_url / agreement_terms_url / agreement_title /
+       crash_report_title / credential_auto_inject_prompt_body /
+       credential_device_install_required / plugins_error_api_incompatible /
+       plugins_hint_incompatible / plugins_unofficial_risk_execution /
+       settings_permission_storage_granted_hint / star_prompt_message /
+       star_prompt_title
+    3. 保留本项目的自研 key
+
+  为什么不抽到独立文件：实测品牌 key 只占差异的 4%，
+  抽离需改 15 处引用，而剩余 276 行差异仍会冲突，收益不划算。
+-->
+
 <resources>
     <string name="chat_perm_plugin_source">插件请求：%1$s（%2$s）</string>
     <string name="app_name">AiGo</string>

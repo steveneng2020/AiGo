@@ -42,3 +42,39 @@
 *.ttf    binary
 *.otf    binary
 *.ttc    binary
+
+# ── 上游合并策略：这些路径永远保留本地版本，不产生冲突 ──
+#
+# 原理：merge=ours 让 git 在「双方都改」时直接取本地，不报冲突。
+# 需要每个开发者执行一次：git config merge.ours.driver true
+# （已写入 CLAUDE.md 的「与上游同步」章节）
+#
+# 为什么这些路径适合：
+#   它们要么是全自研文件（上游没有），要么是本项目必须覆盖上游的配置。
+# 为什么不包括 strings.xml：
+#   上游会新增 key，取 ours 会丢掉它们。品牌名改走独立文件（见 aigo_strings.xml）。
+
+# Room 数据库 schema 快照：迁移号编排是本地决定的，上游那份编号不同
+app/schemas/**                          merge=ours
+
+# 迁移 SQL：上游与本地迁移号会撞车（本次就有两个 70）
+app/src/main/assets/migrations/*.sql    merge=ours
+
+# 构建配置：本项目的 aigoBuildTools / versionNameOverride 等覆盖
+app/build.gradle.kts                    merge=ours
+build.gradle.kts                        merge=ours
+gradle.properties                       merge=ours
+
+# CI 流水线：本项目是 verify/prepare/build/release 四段式，上游是单 job
+.github/workflows/**                    merge=ours
+
+# 对外文案：赞助已被本项目清空，上游那份含上游作者收款链接
+data/sponsors.json                      merge=ours
+
+# docs-site/ 刻意【不】加 merge=ours：
+#   .github/workflows/docs-deploy.yml 会把这份站点构建并部署到 GitHub Pages，
+#   设 ours 会让上游的文档更新永远进不了站点。
+#   代价是这 10 个文件仍会冲突，属于可接受——文档冲突好解，功能冲突难解。
+
+# 技能/提示词：本项目的品牌与规则已改
+app/src/main/assets/prompts/**           merge=ours
