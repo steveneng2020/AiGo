@@ -74,6 +74,15 @@ echo "安装门禁 Python 依赖..."
 sh scripts/install-gate-deps.sh
 
 echo
+echo "复核钩子与 core.filemode 状态..."
+python3 scripts/check_git_hooks.py || {
+    echo >&2
+    echo >&2 "[注意] 钩子仍不可用（见上方说明）。门禁必须手动执行：" >&2
+    echo >&2 "       PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py" >&2
+    exit 1
+}
+
+echo
 echo "完成。现在："
 echo "  - 提交时自动校验 commit 信息格式（Conventional Commits）与快速静态门禁"
 echo "  - 推送时自动跑完整门禁（静态 + 编译 + 单测）"

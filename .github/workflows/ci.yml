@@ -6,12 +6,13 @@ name: CI
 on:
   push:
     branches: [ main ]
-    # 纯文档/资源改动不影响构建产物，跳过 CI 省时间（public 仓库虽不扣额度，但省 11 分钟等待）。
-    # 注意：只要本次 push 含任一非忽略路径的改动，CI 仍会触发。
+    # 只忽略不影响任何门禁的路径。
+    # 不能忽略 .md 与 docs-site/**：check_changelog_*、check_doc_* 、check_readme_parity、
+    # check_upstream_links 等 10 项检查的对象就是这些文件，忽略它们等于让检查永不运行。
+    # 2026-12-08 审计 D 实证：0223aed1 的提交信息写着「门禁强制校验」，
+    # 但那次纯文档提交因 paths-ignore 根本没触发 CI。
     paths-ignore:
-      - '**.md'
       - 'docs/**'
-      - 'docs-site/**'
       - 'LICENSE'
       - '.gitignore'
   pull_request:

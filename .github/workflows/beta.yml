@@ -7,11 +7,9 @@ name: Beta Build
 on:
   push:
     branches: [ main ]
-    # 纯文档/资源改动不影响 APK，跳过省时间（与 ci.yml 保持一致）。
+    # 只忽略不影响任何门禁的路径（与 ci.yml 保持一致，详见 ci.yml 的说明）。
     paths-ignore:
-      - '**.md'
       - 'docs/**'
-      - 'docs-site/**'
       - 'LICENSE'
       - '.gitignore'
   # 允许在 Actions 页面手动触发，便于验证链路。
