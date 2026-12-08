@@ -1,0 +1,4322 @@
+{
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|AIChatPanel": [
+  "currentFile",
+  "modifier",
+  "onInstallPlugin",
+  "onOpenFile",
+  "selectedCode"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|BrowserScreen": [
+  "embedded"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|ChatDrawerContent": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|CodeEditorScreen": [
+  "backHandlerEnabled"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|EndModalDrawer": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|GitScreen": [
+  "embedded"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|OnboardingOverlay": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|PluginPageHost": [
+  "applySystemBarInsets"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|ProjectToolsDrawer": [
+  "modifier",
+  "onHandoff",
+  "onOpenGit"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|TerminalScreen": [
+  "embedded"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:0|VerticalSplitHandle": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/AppNavigation.kt:1|EndModalDrawer": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/MainActivity.kt:0|TouchLockOverlay": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/WorkbenchPane.kt:0|PluginPageHost": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/core/ui/ImageViewer.kt:0|AppNavigation": [
+  "onEnterTouchLock",
+  "onTouchLockHoldMsChange",
+  "touchLockActive",
+  "touchLockHoldMs"
+ ],
+ "app/src/main/java/com/aicode/core/ui/ListSelection.kt:0|SelectionActionButton": [
+  "enabled",
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt:0|buildResponsesInput": [
+  "includeReasoningItems"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/domain/provider/ThinkingSignatureError.kt:0|thinkingSignatureError": [
+  "cause"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ChatHeader": [
+  "onHandoffNow"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ChatInputBar": [
+  "clipboardImageAvailable",
+  "contextWindowSize",
+  "forceOpenModelSheet",
+  "isCompacting",
+  "isScrolling",
+  "modifier",
+  "onCompactContext",
+  "onCompactionThresholdChange",
+  "onModelSheetDismiss",
+  "onRunModelTest",
+  "onSelectModelInOnboarding",
+  "sessionStats",
+  "tokenProgress"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ReasoningBubble": [
+  "live",
+  "preRendered",
+  "sessionKey",
+  "showTimer",
+  "streamingCacheKey",
+  "timerStartMs"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ScrollToBottomButton": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ToolCallGroupHeader": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ToolPermissionPanel": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|TurnCollapseHeader": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardFormRenderer.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardFormRenderer.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardFormRenderer.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|MarkdownContent": [
+  "cache",
+  "compact",
+  "lazyListState",
+  "lazyScroll",
+  "loading",
+  "modifier",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderActionButton": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderActionSubmit": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderBadge": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderCard": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderCodeBlock": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderColumn": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderColumnSet": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderContainer": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderDivider": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderFactSet": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderFlowRow": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderGrid": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderImage": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderInputList": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderInputSelect": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderInputText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderInputToggle": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderMarkdownBlock": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderMetric": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderProgressBar": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderRow": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderScrollRow": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderSpacer": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderStatusDot": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderTabSet": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderTextBlock": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:10|RenderElement": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:11|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:12|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:1|RenderColumn": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:1|RenderElement": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:1|RenderProgressBar": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:2|RenderElement": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:2|RenderProgressBar": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:3|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:4|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:5|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:6|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:7|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:8|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:9|RenderElement": [
+  "modifier",
+  "onRefresh"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AskUserQuestionPanel.kt:0|AgentActionButton": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AskUserQuestionPanel.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AskUserQuestionPanel.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/AskUserQuestionPanel.kt:1|AgentActionButton": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|ChatSessionRow": [
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|CollapsibleSessionGroupHeader": [
+  "loading"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|ExpandableChevronIcon": [
+  "contentDescription",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|FloatingSelectionBar": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|SelectionActionDangerButton": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|SessionActionSheet": [
+  "isExternal"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:1|ExpandableChevronIcon": [
+  "contentDescription",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:1|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:2|ChatSessionRow": [
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:2|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt:2|SettingsRow": [
+  "enabled",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|MenuItemRow": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|ModelLogoIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|WorkbenchMenuItem": [
+  "enabled",
+  "onLongClick"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:1|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:1|WorkbenchMenuItem": [
+  "enabled",
+  "onLongClick"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:2|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:2|WorkbenchMenuItem": [
+  "enabled",
+  "onLongClick"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:3|WorkbenchMenuItem": [
+  "enabled",
+  "onLongClick"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:4|WorkbenchMenuItem": [
+  "enabled",
+  "onLongClick"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputAttachments.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputAttachments.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:0|AgentActionButton": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:0|ProviderDashboardBar": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:0|TodoDashboardBar": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:1|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:1|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:2|AgentActionButton": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:2|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:3|AgentActionButton": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt:4|AgentActionButton": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatMessageStyle.kt:0|ChatCopyAction": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatModelSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatModelSheet.kt:0|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatModelSheet.kt:0|ModelLogoIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatModelSheet.kt:1|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatSessionPicker.kt:0|rememberChatInfiniteFloat": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:0|PanelSection": [
+  "modifier",
+  "trailingEmphasis"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:0|PanelValueRow": [
+  "emphasize",
+  "note",
+  "suffix"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:10|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:11|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:12|PanelValueRow": [
+  "emphasize",
+  "note",
+  "suffix"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:13|PanelValueRow": [
+  "emphasize",
+  "note",
+  "suffix"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:14|PanelValueRow": [
+  "emphasize",
+  "note",
+  "suffix"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:15|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:16|PanelValueRow": [
+  "emphasize",
+  "note",
+  "suffix"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:1|PanelSection": [
+  "modifier",
+  "trailing",
+  "trailingEmphasis"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:1|PanelValueRow": [
+  "note",
+  "suffix"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:2|PanelSection": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:2|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:3|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:4|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:5|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:6|PanelValueRow": [
+  "emphasize",
+  "note",
+  "suffix"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:7|PanelValueRow": [
+  "emphasize"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:8|PanelValueRow": [
+  "emphasize",
+  "note"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:9|PanelValueRow": [
+  "emphasize"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/EditMessageDialog.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/FileBrowserTab.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/FileBrowserTab.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/FileBrowserTab.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageActionsBottomSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageActionsBottomSheet.kt:0|MessageActionItem": [
+  "isDestructive"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageActionsBottomSheet.kt:1|MessageActionItem": [
+  "isDestructive"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageActionsBottomSheet.kt:2|MessageActionItem": [
+  "isDestructive"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageAttachmentComponents.kt:0|MessageAttachmentRow": [
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:0|ChatMetaText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:0|MarkdownContent": [
+  "compact",
+  "lazyListState",
+  "lazyScroll",
+  "loading",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:0|MessageAttachmentList": [
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:0|ReasoningBubble": [
+  "live",
+  "preRendered",
+  "sessionKey",
+  "showTimer",
+  "streamingCacheKey",
+  "timerStartMs"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:1|ChatMetaText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:1|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:1|MarkdownContent": [
+  "compact",
+  "lazyListState",
+  "lazyScroll",
+  "loading",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:2|ChatMetaText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:2|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:3|ChatMetaText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:4|ChatMetaText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ProviderDashboardBar.kt:0|AdaptiveCardView": [
+  "formState",
+  "modifier",
+  "onSubmit"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ProviderDashboardBar.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ProviderDashboardBar.kt:1|AdaptiveCardView": [
+  "formState",
+  "modifier",
+  "onSubmit"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/RewindOptionsBottomSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:0|MarkdownContent": [
+  "compact",
+  "lazyListState",
+  "lazyScroll",
+  "loading"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:0|RippleText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:0|ThinkingGlyph": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:1|MarkdownContent": [
+  "loading"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:1|TypingDots": [
+  "announce"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:2|TypingDots": [
+  "announce"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt:3|TypingDots": [
+  "announce"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/TodoCardComponents.kt:0|rememberChatInfiniteFloat": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/TodoDashboardBar.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ToolMessageComponents.kt:0|ChatCodeCard": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ToolMessageComponents.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ToolMessageComponents.kt:0|RippleText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ToolMessageComponents.kt:1|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ToolMessageComponents.kt:1|RippleText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/ToolMessageComponents.kt:2|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:0|PasswordDialog": [
+  "confirmEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:0|SettingsEmptyState": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:0|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:10|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:10|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:11|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:12|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:1|PasswordDialog": [
+  "confirmEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:1|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:2|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:2|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:3|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:3|PasswordDialog": [
+  "confirmEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:3|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:4|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:4|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:5|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:5|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:6|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:6|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:7|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:7|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:8|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:8|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:9|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupScreen.kt:9|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:3|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:4|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:5|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:6|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:7|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:8|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/backup/presentation/BackupTargetSheet.kt:9|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserScreen.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialAddSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialAddSheet.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialAddSheet.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialEditorScreen.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialEditorScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialEditorScreen.kt:0|CredentialField": [
+  "modifier",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialEditorScreen.kt:1|CredentialField": [
+  "modifier",
+  "placeholder",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialEditorScreen.kt:2|CredentialField": [
+  "modifier",
+  "placeholder"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialPromptDialog.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialPromptDialog.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialPromptDialog.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialScreen.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialScreen.kt:0|SettingsEmptyState": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialScreen.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/CredentialScreen.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/GitHubDeviceFlowSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/GitUserIdentityCard.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/GitUserIdentityCard.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/GitUserIdentityCard.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/GlobalCredentialDialogHost.kt:0|CredentialPromptDialog": [
+  "usernameHint"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/QuickLoginSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/credentials/presentation/component/QuickLoginSheet.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/editor/presentation/EditorSettingsScreen.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/editor/presentation/LspEditorUi.kt:0|StatusText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/editor/presentation/LspEditorUi.kt:1|StatusText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/editor/presentation/LspEditorUi.kt:3|StatusText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/editor/presentation/LspEditorUi.kt:5|StatusText": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:0|RefRow": [
+  "actions",
+  "indent",
+  "isLoading"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:0|RefSectionHeader": [
+  "indent",
+  "onAdd"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "singleLine",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:1|RefRow": [
+  "indent"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:1|RefSectionHeader": [
+  "indent"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:2|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:2|RefSectionHeader": [
+  "indent",
+  "onAdd"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:3|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:3|RefSectionHeader": [
+  "indent"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:4|RefSectionHeader": [
+  "onAdd"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitLogTab.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitLogTab.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitLogTab.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitLogTab.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitScreen.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitScreen.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitStatusTab.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitStatusTab.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitStatusTab.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitStatusTab.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/git/presentation/component/GitStatusTab.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/handoff/presentation/component/HandoffSettingsSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/handoff/presentation/component/HandoffSettingsSection.kt:0|ModelSelectionSheet": [
+  "onTestModel",
+  "testResults",
+  "testingModels"
+ ],
+ "app/src/main/java/com/aicode/feature/handoff/presentation/component/HandoffSettingsSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/handoff/presentation/component/HandoffSettingsSection.kt:1|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginChatDisplayPermission.kt:0|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:0|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:0|ExpandableChevronIcon": [
+  "contentDescription",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:0|PluginChatDisplayPermissionRow": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:0|SegmentedTabs": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:1|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:2|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:2|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:3|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:3|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt:5|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:0|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:0|SettingsEmptyState": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginImport.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginImport.kt:0|AppTextField": [
+  "enabled",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|AppTextField": [
+  "enabled",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|MarkdownContent": [
+  "cache",
+  "lazyListState",
+  "lazyScroll",
+  "loading",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|ModelSearchField": [
+  "iconKey",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|SettingsEmptyState": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:1|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:1|SettingsEmptyState": [
+  "hint"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:2|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:3|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|ContentRow": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|ModelSearchField": [
+  "iconKey",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|SettingsEmptyState": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:1|AppTextField": [
+  "enabled",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/ProjectToolsDrawer.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/ProjectToolsDrawer.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:0|AppTextField": [
+  "enabled",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:0|ChangelogSectionCard": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:5|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:6|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:7|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AboutSection.kt:8|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AccessibilitySection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AccessibilitySection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AccessibilitySection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:0|AppTextField": [
+  "enabled",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:0|ModelSheetTextField": [
+  "isError"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:4|ModelSheetTextField": [
+  "isError"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:5|ModelSheetTextField": [
+  "isError"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:6|ModelSheetTextField": [
+  "isError"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AddModelSheet.kt:7|ModelSheetTextField": [
+  "isError"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AiLogsViewport.kt:0|AiLogSectionBlock": [
+  "accentError"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AiLogsViewport.kt:0|CompactToggleChip": [
+  "dotColor"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppIconSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:10|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:11|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:12|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:2|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:3|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:4|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:5|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:6|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:7|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:8|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppPermissionsSection.kt:9|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppearanceSettingsSection.kt:0|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppearanceSettingsSection.kt:0|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppearanceSettingsSection.kt:1|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppearanceSettingsSection.kt:2|SettingsRow": [
+  "icon",
+  "iconKey",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/AppearanceSettingsSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/BackgroundImageSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ChangelogSectionCard.kt:0|ExpandableChevronIcon": [
+  "contentDescription",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ChatBubbleStyleSheet.kt:0|UserMessageBubble": [
+  "interjection",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerImageDownloadSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerImageDownloadSection.kt:0|BatchDeleteConfirmDialog": [
+  "inProgress",
+  "progressText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerImageDownloadSection.kt:0|FloatingSelectionBar": [
+  "actions",
+  "showCloseButton"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerImageDownloadSection.kt:0|SelectionActionDangerButton": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerImageDownloadSection.kt:0|SwipeToDeleteRow": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|ContainerField": [
+  "modifier",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|ProfileEditSheet": [
+  "onReset"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|SegmentedTabs": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:1|ContainerField": [
+  "modifier",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:2|ContainerField": [
+  "modifier",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:3|ContainerField": [
+  "placeholder",
+  "singleLine"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:4|ContainerField": [
+  "modifier",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:5|ContainerField": [
+  "modifier",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:6|ContainerField": [
+  "modifier",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:7|ContainerField": [
+  "modifier",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:8|ContainerField": [
+  "modifier",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerSettingsSection.kt:9|ContainerField": [
+  "modifier",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|ModelLogoIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|ModelMetadataTags": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|ModelSearchField": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|ModelSelectionRow": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|ModelSelectionSheet": [
+  "onTestModel",
+  "testResults",
+  "testingModels"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|ModelTag": [
+  "icon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:1|ModelSelectionSheet": [
+  "onTestModel",
+  "testResults",
+  "testingModels"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:1|ModelTag": [
+  "icon",
+  "isHighlight"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:2|ModelSelectionSheet": [
+  "onTestModel",
+  "testResults",
+  "testingModels"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:2|ModelTag": [
+  "isHighlight"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:3|ModelSelectionSheet": [
+  "onTestModel",
+  "testResults",
+  "testingModels"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:3|ModelTag": [
+  "isHighlight"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:4|ModelSelectionSheet": [
+  "onTestModel",
+  "testResults",
+  "testingModels"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/DefaultModelsSection.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/FetchModelsDialog.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/FetchModelsDialog.kt:0|ModelSearchField": [
+  "iconKey",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/FetchModelsDialog.kt:1|SkeletonBlock": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/FetchModelsDialog.kt:2|SkeletonBlock": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/FetchModelsDialog.kt:3|SkeletonBlock": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/FetchModelsDialog.kt:4|SkeletonBlock": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:0|AppTextField": [
+  "enabled",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:0|NumberInputDialog": [
+  "minValue"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:10|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:11|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:12|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:13|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:1|NumberInputDialog": [
+  "minValue"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:2|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:2|NumberInputDialog": [
+  "minValue"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:3|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:5|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:6|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:7|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:8|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/GeneralSettingsSection.kt:9|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/LanguageSettingsSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/LogSettingsSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/LogSettingsSection.kt:0|ModelSearchField": [
+  "iconKey"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/LogSettingsSection.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAddSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAddSheet.kt:0|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAddSheet.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAddSheet.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAuthFields.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAuthFields.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAuthFields.kt:0|ExpandableChevronIcon": [
+  "contentDescription",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpAuthFields.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:0|AppTextField": [
+  "enabled",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:0|ModelSearchField": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:0|SegmentedTabs": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:1|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpEditorDialog.kt:2|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpHttpFields.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpHttpFields.kt:0|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpHttpFields.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpHttpFields.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpJsonImportDialog.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|BatchDeleteConfirmDialog": [
+  "inProgress",
+  "progressText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|FloatingSelectionBar": [
+  "actions",
+  "showCloseButton"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|ModelSearchField": [
+  "iconKey",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|SettingsEmptyState": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "selectable"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:1|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:1|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:3|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpStdioFields.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpStdioFields.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpStdioFields.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/McpStdioFields.kt:3|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/MemorySection.kt:0|AppTextField": [
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/MemorySection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/MemorySection.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/MemorySection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/MemorySection.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PermissionHealthScreen.kt:0|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PermissionsSettingsSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PermissionsSettingsSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PermissionsSettingsSection.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onClick",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptDetailSection.kt:0|MarkdownContent": [
+  "cache",
+  "compact",
+  "lazyListState",
+  "loading",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptEditorScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptEditorScreen.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptEditorScreen.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptEditorScreen.kt:3|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|BatchDeleteConfirmDialog": [
+  "inProgress",
+  "progressText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|FloatingSelectionBar": [
+  "actions",
+  "showCloseButton"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|SelectionActionDangerButton": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|SwipeToDeleteRow": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|AdaptiveCardView": [
+  "formState",
+  "modifier",
+  "onAction",
+  "onRefresh",
+  "onSubmit"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|FloatingSelectionBar": [
+  "actions",
+  "showCloseButton"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|ProviderSwitchRow": [
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|ProviderTextFieldRow": [
+  "placeholder",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|SelectionActionButton": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|SelectionActionDangerButton": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|SelectionToggleAction": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:1|AdaptiveCardView": [
+  "formState",
+  "modifier",
+  "onAction",
+  "onRefresh",
+  "onSubmit"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:1|ProviderTextFieldRow": [
+  "placeholder"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:2|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:2|ProviderSwitchRow": [
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:2|ProviderTextFieldRow": [
+  "placeholder",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:3|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:3|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:3|ProviderTextFieldRow": [
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:4|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:4|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderFormRows.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderFormRows.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:0|ExpandableChevronIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:0|ProviderTextFieldRow": [
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:1|ProviderTextFieldRow": [
+  "placeholder"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:2|ProviderTextFieldRow": [
+  "placeholder",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt:3|ProviderTextFieldRow": [
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderModelComponents.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderModelComponents.kt:0|ModelLogoIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderModelComponents.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderModelComponents.kt:1|ModelLogoIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderModelComponents.kt:1|ModelMetadataTags": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderPresetSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderPresetSheet.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderPresetSheet.kt:0|ModelLogoIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderPresetSheet.kt:1|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderPresetSheet.kt:1|ModelLogoIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderPresetSheet.kt:2|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:0|BatchDeleteConfirmDialog": [
+  "inProgress",
+  "progressText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:0|FloatingSelectionBar": [
+  "actions",
+  "showCloseButton"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:0|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:0|SwipeToDeleteRow": [
+  "modifier",
+  "selectable"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:1|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:2|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:3|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:3|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:4|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ProxySection.kt:5|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RolesSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RolesSection.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:1|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:1|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:2|AppSwitch": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:2|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:3|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:4|SettingsRow": [
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:5|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:6|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/RootSection.kt:7|SettingsRow": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionDetailSection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionDetailSection.kt:0|DetailActionPill": [
+  "danger"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionDetailSection.kt:1|DetailActionPill": [
+  "danger",
+  "emphasized"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionDetailSection.kt:2|DetailActionPill": [
+  "danger",
+  "emphasized"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionDetailSection.kt:3|DetailActionPill": [
+  "danger",
+  "emphasized"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionDetailSection.kt:4|DetailActionPill": [
+  "emphasized"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|FloatingSelectionBar": [
+  "actions"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|ModelSearchField": [
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|SelectionActionDangerButton": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:0|WorkspaceBucketHeader": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SessionManagementSection.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsGroupComponents.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsGroupComponents.kt:0|ExpandableChevronIcon": [
+  "contentDescription",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsGroupComponents.kt:0|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsGroupComponents.kt:1|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:0|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:10|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:11|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:12|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:13|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:14|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:15|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:16|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:17|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:18|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:19|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:1|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:20|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:21|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:22|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:23|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:24|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:25|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:26|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:2|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:3|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:4|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:5|SettingsRow": [
+  "enabled",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:6|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:7|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:8|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:9|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:0|MarkdownContent": [
+  "cache",
+  "compact",
+  "lazyListState",
+  "lazyScroll",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:0|PermissionHealthScreen": [
+  "onOpenRootSettings"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:0|PluginPageHost": [
+  "applySystemBarInsets"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:0|ProxySection": [
+  "modifier",
+  "showNoProxy"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:0|SelectionToggleAction": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:0|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:10|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:11|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:12|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:13|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:14|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:15|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:16|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:17|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:18|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:19|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:1|MarkdownContent": [
+  "cache",
+  "compact",
+  "lazyListState",
+  "lazyScroll",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:1|SelectionToggleAction": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:1|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:20|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:21|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:22|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:23|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:24|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:25|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:26|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:27|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:28|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:29|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:2|SelectionToggleAction": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:2|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:30|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:31|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:32|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:33|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:3|SelectionToggleAction": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:3|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:4|SelectionToggleAction": [
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:4|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:5|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:6|SettingsRow": [
+  "enabled",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:7|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:8|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:9|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillAddSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillAddSheet.kt:0|SegmentedTabs": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillAddSheet.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillAddSheet.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillAddSheet.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillDetailSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillDetailSection.kt:0|MarkdownContent": [
+  "compact",
+  "lazyListState",
+  "loading",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillEditorScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillEditorScreen.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillEditorScreen.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:0|BatchDeleteConfirmDialog": [
+  "inProgress",
+  "progressText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:0|FloatingSelectionBar": [
+  "actions",
+  "showCloseButton"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:0|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:0|SwipeToDeleteRow": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:1|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:1|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SourceSelectionSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/StorageSection.kt:0|ExpandableChevronIcon": [
+  "contentDescription",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentDetailSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentDetailSection.kt:0|MarkdownContent": [
+  "compact",
+  "lazyListState",
+  "loading",
+  "streamingCacheKey"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:0|ModelSearchField": [
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:0|ModelSelectionSheet": [
+  "onTestModel",
+  "testResults",
+  "testingModels"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:0|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:1|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:2|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "label",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:2|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier",
+  "subtitle"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:3|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentEditorScreen.kt:4|SettingsRow": [
+  "enabled",
+  "icon",
+  "iconKey",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:0|BatchDeleteConfirmDialog": [
+  "inProgress",
+  "progressText"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:0|FloatingSelectionBar": [
+  "actions",
+  "showCloseButton"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:0|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:0|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:0|SwipeToDeleteRow": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:1|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:1|SelectionActionButton": [
+  "icon",
+  "loading",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:2|McpPill": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/TextLogsViewport.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/TextLogsViewport.kt:0|CompactToggleChip": [
+  "dotColor"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/TextLogsViewport.kt:1|CompactToggleChip": [
+  "dotColor"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:0|SettingsRow": [
+  "icon",
+  "iconKey",
+  "onClick"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:0|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:1|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:2|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:3|ThemeIcon": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/standards/presentation/component/StandardsSection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/standards/presentation/component/StandardsSection.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/standards/presentation/component/StandardsSection.kt:2|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:0|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:0|StatusView": [
+  "actionLabel",
+  "onAction"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:10|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:11|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:12|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:13|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:14|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:15|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:16|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:17|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:18|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:19|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:1|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:20|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:21|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:2|KeyChip": [
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:3|KeyChip": [
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:4|KeyChip": [
+  "active"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:5|KeyChip": [
+  "active"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:6|KeyChip": [
+  "active"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:7|KeyChip": [
+  "active"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:8|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalScreen.kt:9|KeyChip": [
+  "active",
+  "repeatOnHold"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalSettingsSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/terminal/presentation/component/TerminalSettingsSheet.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:0|AppTextField": [
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:0|WorkspaceAddActionRow": [
+  "destructive",
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:1|AdaptiveModalBottomSheet": [
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:1|AppTextField": [
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:2|AdaptiveModalBottomSheet": [
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:2|AppTextField": [
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:2|WorkspaceAddActionRow": [
+  "destructive",
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspacePicker.kt:3|WorkspaceAddActionRow": [
+  "destructive",
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/HostKeysScreen.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/HostKeysScreen.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/HostKeysScreen.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/HostKeysScreen.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/HostKeysScreen.kt:1|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/LoginKeyEditorScreen.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/LoginKeyEditorScreen.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "onClick",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/LoginKeyEditorScreen.kt:1|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/LoginKeyEditorScreen.kt:2|AppTextField": [
+  "enabled",
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:0|AppTextField": [
+  "isError",
+  "label",
+  "leadingIcon",
+  "placeholder",
+  "supportingText"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:0|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:1|CompactSegments": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:1|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:2|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:3|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:4|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "singleLine"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:5|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "readOnly",
+  "singleLine"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:6|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "singleLine"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:7|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteDialogs.kt:8|SheetOutlinedTextField": [
+  "enabled",
+  "placeholder",
+  "singleLine"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteFtpSection.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteFtpSection.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteFtpSection.kt:1|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteFtpSection.kt:1|AppTextField": [
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteFtpSection.kt:2|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteFtpSection.kt:2|AppTextField": [
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteServerScreen.kt:0|SettingsGroup": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteSyncAndCards.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteSyncAndCards.kt:0|AppSwitch": [
+  "enabled",
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteSyncAndCards.kt:0|AppTextField": [
+  "enabled",
+  "isError",
+  "labelComposable",
+  "leadingIcon",
+  "placeholder",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteSyncAndCards.kt:0|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/remote/RemoteSyncAndCards.kt:1|SwipeToDeleteRow": [
+  "deleteEnabled",
+  "modifier",
+  "onClick",
+  "onToggleSelect",
+  "selectable",
+  "selected",
+  "selectionMode"
+ ]
+}

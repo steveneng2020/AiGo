@@ -215,11 +215,20 @@ verify ──► build (matrix × 3) ──► release
 
 ## 四、发版后归档
 
-下载 arm64 包到 `~/workspace/build-output/`，并按 `check_pushed_apk.py` 期望的名字保存：
+下载 arm64 包到 `~/workspace/build-output/`，并按以下名字保存到 `安装包/`：
 
 ```
-AiGo-arm64-v8a-<版本>-release-<摘要>-<日期>.apk
+AiGo-<versionName>-vc<versionCode>.apk
+例：AiGo-v1.0.0-rc2-vc1528.apk
 ```
+
+**命名约定的唯一真源是 `安装包/` 的实际文件名**——`check_pushed_apk.py` 与 CI 的
+APK 身份核对都读 APK 内建字段（`aapt2 dump badging`），不依赖文件名。
+文件名只为人读方便，不参与校验。
+
+> 2026-12-08 审计 D 指出：此处曾写 `AiGo-arm64-v8a-<版本>-release-<摘要>-<日期>.apk`，
+> 而 CI 产出是 `AiGo-<abi>-<versionName>-vc<VC>-<日期>.apk`，实际归档又是第三种。
+> 三套规则并存，文档那一套从 rc1 起就已与现实脱节。现已统一为上述规则。
 
 核验（不要相信命令行参数，直接读 APK）：
 

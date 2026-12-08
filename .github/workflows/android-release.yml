@@ -353,6 +353,41 @@ jobs:
           ./gradlew :app:${{ matrix.gradle }} --stacktrace \
             -PversionNameOverride="$VERSION"
 
+      # 核对 APK 身份：不信文件名，直接读 APK 内建字段与源码树比对。
+      #
+      # 为什么必须做：versionCode = git rev-list --count HEAD，CI 只是把这个数写进文件名，
+      # 从不回头核对 APK 里真实打进去的是什么。若构建缓存命中错误、versionNameOverride
+      # 传错、或构建脚本被改，发出去的包与 tag 对不上，全链路无人发现。
+      # 2026-12-08 审计 D 指出：check_pushed_apk.py 与 check_apk_changelog.py 两个
+      # 溯源脚本此前从未被任何流程调用，是彻底的死脚本。
+      - name: Verify APK identity against source tree
+        run: |
+          set -euo pipefail
+          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
+          SRC="app/build/outputs/apk/${{ matrix.flavor }}/release/${{ matrix.apk }}"
+          [[ -f "$SRC" ]] || { echo "::error::missing $SRC"; exit 1; }
+
+          BADGING=$("$AAPT2" dump badging "$SRC" | head -1)
+          APK_PKG=$(printf '%s' "$BADGING" | grep -o "package: name='[^']*'" | cut -d"'" -f2)
+          APK_VC=$(printf '%s' "$BADGING" | grep -o "versionCode='[0-9]*'" | cut -d"'" -f2)
+          APK_VN=$(printf '%s' "$BADGING" | grep -o "versionName='[^']*'" | cut -d"'" -f2)
+
+          EXP_VC=$(git rev-list --count HEAD)
+          EXP_VN="${{ steps.tag.outputs.tag }}"; EXP_VN="${EXP_VN#v}"
+
+          echo "APK  : pkg=$APK_PKG versionCode=$APK_VC versionName=$APK_VN"
+          echo "期望 : pkg=com.aigo versionCode=$EXP_VC versionName=$EXP_VN"
+
+          [[ "$APK_PKG" == "com.aigo" ]] || { echo "::error::包名不对: $APK_PKG"; exit 1; }
+          [[ "$APK_VC" == "$EXP_VC" ]] || { echo "::error::versionCode $APK_VC != 提交数 $EXP_VC（多半用了旧产物）"; exit 1; }
+          [[ "$APK_VN" == "$EXP_VN" ]] || { echo "::error::versionName $APK_VN != tag $EXP_VN（versionNameOverride 没生效）"; exit 1; }
+          echo "APK 身份核对通过。"
+
+          # 复用既有脚本做独立复核（此前 check_apk_changelog.py 零引用，
+          # 是彻底的死脚本；审计 D 指出它做的事有价值但从未接入流程）。
+          # --no-build：构建刚在上一步完成，不重复构建。
+          python3 scripts/check_apk_changelog.py "$SRC" --tree HEAD --no-build
+
       # 重命名：AiGo-<abi>-<versionName>-vc<versionCode>-<日期>.apk
       # 版本取自 APK 自身（aapt2 dump badging），不依赖 tag 命名习惯。
       - name: Rename APK

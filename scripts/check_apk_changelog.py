@@ -32,6 +32,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -41,13 +42,35 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _aapt2() -> Path | None:
-    """找一个可用的 aapt2。容器里 /opt/aapt2wrap/aapt2 是 qemu 包装脚本。"""
+    """找一个可用的 aapt2。
+
+    查找顺序（按可靠性）：
+      1. $ANDROID_HOME / $ANDROID_SDK_ROOT 下的 build-tools（CI 与本机都走这条）
+      2. /opt/aapt2wrap/aapt2（容器里的 qemu 包装脚本）
+      3. /opt/android-sdk/build-tools（历史路径，保留兼容）
+
+    2026-12-08 修正：此前只查 /opt/android-sdk，导致本机与 CI 都返回 None，
+    脚本报「缺 aapt2」而无法使用——这也是它长期零引用的原因之一。
+    """
+    # 1. 环境变量优先
+    for env in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        root = os.environ.get(env)
+        if not root:
+            continue
+        build_tools = Path(root) / "build-tools"
+        if build_tools.is_dir():
+            # 版本号排序取最新
+            for path in sorted(build_tools.glob("*/aapt2"), reverse=True):
+                if path.is_file():
+                    return path
+    # 2. 容器包装脚本
     direct = Path("/opt/aapt2wrap/aapt2")
     if direct.is_file():
         return direct
+    # 3. 历史路径
     build_tools = Path("/opt/android-sdk/build-tools")
     if build_tools.is_dir():
-        for path in sorted(build_tools.glob("*/aapt2")):
+        for path in sorted(build_tools.glob("*/aapt2"), reverse=True):
             if path.is_file():
                 return path
     return None

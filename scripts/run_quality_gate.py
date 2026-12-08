@@ -64,6 +64,7 @@ REQUIRED = [
     "scripts/check_long_task_supervision.py",
     "scripts/check_doc_apk_refs.py",
     "scripts/check_self_developed_wiring.py",
+    "scripts/check_default_arg_wiring.py",
     "scripts/parse-changelog.py",
     "scripts/snapshot_tree.py",
 ]
@@ -130,6 +131,7 @@ def main() -> int:
         ("long task supervision", [sys.executable, "scripts/check_long_task_supervision.py", "--quiet"]),
         ("doc apk references", [sys.executable, "scripts/check_doc_apk_refs.py", "--quiet"]),
         ("self-developed wiring", [sys.executable, "scripts/check_self_developed_wiring.py", "--quiet"]),
+        ("default-arg wiring contract", [sys.executable, "scripts/check_default_arg_wiring.py", "--quiet"]),
         ("upstream links", [sys.executable, "scripts/check_upstream_links.py", "--tree", tree]),
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),
