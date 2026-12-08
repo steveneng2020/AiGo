@@ -119,6 +119,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.AlertDialog
 
 /**
  * 流式尾部状态，用于 [when] 分支分发。
@@ -275,6 +278,14 @@ fun AIChatPanel(
     val sessionInputTokens = currentSession?.totalInputTokens ?: 0
     val sessionOutputTokens = currentSession?.totalOutputTokens ?: 0
     val sessionLastInputTokens = currentSession?.lastInputTokens ?: 0
+    // 交接提示：只关心「当前会话」是不是候选，别的会话到自己被选中时再管。
+    val handoffCandidates by viewModel.handoffCandidates.collectAsStateWithLifecycle()
+    val handoffPending = currentSessionId != null && currentSessionId in handoffCandidates
+    val handoffThreshold by viewModel.handoffThreshold.collectAsStateWithLifecycle()
+    var handoffBusy by remember { mutableStateOf(false) }
+    // 点「立即交接」后先记下目标会话，由确认弹窗决定是否真的执行。
+    var handoffConfirmSession by remember { mutableStateOf<String?>(null) }
+    var handoffResult by remember { mutableStateOf<String?>(null) }
     val contextUsages by viewModel.contextUsages.collectAsStateWithLifecycle()
     val rewindContextUsages by viewModel.rewindContextUsages.collectAsStateWithLifecycle()
     val rewindContextUsage = rewindContextUsages[currentSessionId]
@@ -1267,6 +1278,15 @@ fun AIChatPanel(
                 onNavigateToGit = onNavigateToGit,
                 onEnterTouchLock = onEnterTouchLock,
                 onConfigureTouchLockDuration = onConfigureTouchLockDuration,
+                // 立即交接：与自动交接弹窗走同一个 performHandoff，
+                // 只是不需要等阈值。没有当前会话时传 null，菜单项自动隐藏。
+                // 先弹二次确认：交接会写文档并切到新会话，误触的代价是当前对话被切走，
+                // 而这个入口就在三个点菜单里，很容易点错。
+                onHandoffNow = currentSessionId?.let { sid ->
+                    {
+                        if (!handoffBusy) handoffConfirmSession = sid
+                    }
+                },
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
                 connectionState = connectionState?.takeIf { isRemote && isBuiltinRemoteSsh },
@@ -1469,6 +1489,109 @@ fun AIChatPanel(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
+                )
+            }
+
+            // 「立即交接」的二次确认。
+            // 交接会写交接文档并切到新会话，不可撤销且会结束当前对话，
+            // 所以不直接执行，先让用户确认一次。
+            handoffConfirmSession?.let { sid ->
+                AlertDialog(
+                    onDismissRequest = { handoffConfirmSession = null },
+                    title = { Text(stringResource(R.string.handoff_now), fontWeight = FontWeight.SemiBold) },
+                    text = { Text(stringResource(R.string.handoff_now_confirm)) },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                handoffConfirmSession = null
+                                handoffBusy = true
+                                handoffResult = null
+                                viewModel.performHandoff(sid) { ok, detail ->
+                                    handoffBusy = false
+                                    if (!ok) handoffResult = detail ?: "未知错误"
+                                }
+                            }
+                        ) {
+                            Text(stringResource(R.string.handoff_now_confirm_ok))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { handoffConfirmSession = null }) {
+                            Text(stringResource(R.string.common_cancel))
+                        }
+                    }
+                )
+            }
+
+            // 交接提示：阈值在本轮结束时已达，等用户决定。
+            // 放在根 Box 内、内容层之后，这样它覆盖在消息之上而不是被滚动区域裁掉。
+            if (handoffPending && currentSessionId != null) {
+                val sid = currentSessionId!!
+                // sessionInputTokens 是 Int，formatTokenCount 要 Long。
+                val consumedText = remember(currentSession) {
+                    formatTokenCount(sessionInputTokens.toLong())
+                }
+                AlertDialog(
+                    onDismissRequest = {
+                        // 点外部等同「暂不」：本次不交接，但会话仍是候选，
+                        // 下次轮末若还在阈值之上会再弹。不悄悄丢掉这个状态。
+                        viewModel.dismissHandoff(sid)
+                    },
+                    title = { Text(stringResource(R.string.handoff_trigger_title)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Text(
+                                stringResource(
+                                    R.string.handoff_trigger_message,
+                                    consumedText,
+                                    formatTokenCount(handoffThreshold)
+                                )
+                            )
+                            if (handoffResult != null) {
+                                Text(
+                                    text = handoffResult!!,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            enabled = !handoffBusy,
+                            onClick = {
+                                handoffBusy = true
+                                handoffResult = null
+                                viewModel.performHandoff(sid) { ok, detail ->
+                                    handoffBusy = false
+                                    if (!ok) {
+                                        handoffResult = detail ?: "未知错误"
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                if (handoffBusy) stringResource(R.string.handoff_generating)
+                                else stringResource(R.string.handoff_trigger_go)
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        Row {
+                            TextButton(
+                                enabled = !handoffBusy,
+                                onClick = { viewModel.snoozeHandoff(sid); handoffResult = null }
+                            ) {
+                                Text(stringResource(R.string.handoff_trigger_never))
+                            }
+                            TextButton(
+                                enabled = !handoffBusy,
+                                onClick = { viewModel.dismissHandoff(sid); handoffResult = null }
+                            ) {
+                                Text(stringResource(R.string.handoff_trigger_later))
+                            }
+                        }
+                    }
                 )
             }
 

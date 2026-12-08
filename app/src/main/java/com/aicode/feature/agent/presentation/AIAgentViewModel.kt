@@ -3530,6 +3530,20 @@ class AIAgentViewModel @Inject constructor(
      * 在新会话顶部标一条「来源」，比在旧会话里弹 Toast 更管用——Toast 一闪就过，
      * 而这条横幅会一直留在那里直到用户自己关掉。
      */
+    /**
+     * 当前设置的交接阈值，供提示文案显示。
+     *
+     * 用 StateFlow 而不是 suspend 读取：弹窗在 composition 里直接要用，
+     * 挂起读会让弹窗先画一帧 0。
+     */
+    private val _handoffThreshold = MutableStateFlow(
+        com.aicode.feature.handoff.domain.HandoffSettingsRepository.DEFAULT_THRESHOLD.toLong()
+    )
+    val handoffThreshold: StateFlow<Long> = _handoffThreshold.asStateFlow()
+
+    /** 达到交接阈值的会话集合，供界面决定是否弹提示。 */
+    val handoffCandidates: StateFlow<Set<String>> get() = agentRunManager.handoffCandidates
+
     private val _handoffNotice = MutableStateFlow<HandoffNotice?>(null)
     val handoffNotice: StateFlow<HandoffNotice?> = _handoffNotice.asStateFlow()
 
