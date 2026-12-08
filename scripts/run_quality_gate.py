@@ -124,7 +124,17 @@ def main() -> int:
         ("release dates", [sys.executable, "scripts/check_changelog_date.py", "--tree", tree]),
         ("changelog format", [sys.executable, "scripts/check_changelog_ready.py"]),
         ("changelog claims and provenance", [sys.executable, "scripts/check_changelog_claims.py", "--tree", tree]),
-        ("release metadata", [sys.executable, "scripts/check_release_metadata.py", "--tree", tree]),
+        # 传入归档目录，让 validate_archive 分支真正执行（2026-12-08 审计 D 的 P1-4）。
+        # 不传时脚本会自己打印「未校验归档目录」，那一条永远 PASS，等于没查。
+        # 目录不存在时脚本会报错（require=True），因为「空集上的 PASS」比不查更危险。
+        (
+            "release metadata",
+            [
+                sys.executable, "scripts/check_release_metadata.py",
+                "--tree", tree,
+                str(ROOT.parent / "安装包"),
+            ],
+        ),
         ("duplicate mechanisms", [sys.executable, "scripts/check_duplicate_mechanism.py", "--tree", tree]),
         ("database migrations", [sys.executable, "scripts/check_migrations.py"]),
         ("plugin contracts", [sys.executable, "scripts/check_plugin_contracts.py"]),

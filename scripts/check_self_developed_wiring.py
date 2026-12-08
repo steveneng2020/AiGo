@@ -68,12 +68,21 @@ ANCHORS: list[tuple] = [
     ('feature/agent/presentation/AIAgentViewModel.kt',
      'val handoffCandidates',
      '交接候选会话集合'),
+    # 交接三块 UI 于 2026-12-08 抽到 HandoffDialogs.kt（审计 B 的问题 2）。
+    # 锚点跟着搬到新文件，且要查的是「AIChatPanel 是否真的调用了它」——
+    # 只查新文件里有没有定义，无法发现「组件抽出来了但忘了在 AIChatPanel 里调用」。
     ('feature/agent/presentation/component/AIChatPanel.kt',
-     'HandoffNoticeBanner(',
-     '交接横幅调用点（定义 + 调用共 2 处，缺调用即为未接线）'),
+     'HandoffNoticeBannerSlot(',
+     '交接横幅在 AIChatPanel 里的调用点（组件已抽到 HandoffDialogs.kt）'),
     ('feature/agent/presentation/component/AIChatPanel.kt',
-     'handoffConfirmSession',
-     '交接二次确认（交接不可撤销，必须确认）'),
+     'HandoffDialogs(',
+     '交接两个 Dialog 在 AIChatPanel 里的调用点'),
+    ('feature/agent/presentation/component/HandoffDialogs.kt',
+     'viewModel.performHandoff(sid)',
+     '交接执行入口（缺失则点确认没反应）'),
+    ('feature/agent/presentation/component/HandoffDialogs.kt',
+     'handle.requestConfirm =',
+     '外层触发二次确认的绑定（缺失则「立即交接」菜单点了没反应）'),
     # scope='AIChatPanel'：这串在 AppNavigation 的其他组件里也有（2026-12-08 实测
     # 有 3 处），不限定位置会假阳性。审计 E 指出过这一点。
     ('AppNavigation.kt',

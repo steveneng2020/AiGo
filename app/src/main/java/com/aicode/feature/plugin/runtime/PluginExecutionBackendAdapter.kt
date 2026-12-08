@@ -1,5 +1,8 @@
 package com.aicode.feature.plugin.runtime
 
+import java.util.concurrent.Executors
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.container.BackendCapabilities
 import com.aicode.feature.agent.domain.container.CommandEngine
@@ -485,7 +488,7 @@ class PluginExecutionBackendAdapter(
             payload: ByteArray = BinaryFrame.EMPTY_BYTES,
             extra: JsonObject = JsonObject(emptyMap()),
             maxBytesForError: Long? = null
-        ): BinaryResult = runBlocking(Dispatchers.IO) {
+        ): BinaryResult = runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
             val handler = fsHandler()
             val args = buildJsonObject {
                 put("backendId", id)
@@ -519,7 +522,7 @@ class PluginExecutionBackendAdapter(
         override fun readLines(path: String): Sequence<String> = sequence {
             val temporary = File.createTempFile("aicode_plugin_lines_", ".tmp").apply { deleteOnExit() }
             try {
-                runBlocking(Dispatchers.IO) {
+                runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
                     runtimeManager.openBinaryStream(
                         pluginId = definition.pluginId,
                         version = definition.pluginVersion,
@@ -703,7 +706,7 @@ class PluginExecutionBackendAdapter(
 
         override fun writeStream(path: String, input: InputStream, overwrite: Boolean): Long {
             val bytes = input.asFlow()
-            val result = runBlocking(Dispatchers.IO) {
+            val result = runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
                 runtimeManager.uploadBinary(
                     pluginId = definition.pluginId,
                     version = definition.pluginVersion,
@@ -726,7 +729,7 @@ class PluginExecutionBackendAdapter(
         override fun copyToLocal(path: String): File {
             val temporary = File.createTempFile("aicode_plugin_", ".copy").apply { deleteOnExit() }
             try {
-                runBlocking(Dispatchers.IO) {
+                runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
                     runtimeManager.openBinaryStream(
                         pluginId = definition.pluginId,
                         version = definition.pluginVersion,
@@ -874,7 +877,7 @@ class PluginExecutionBackendAdapter(
                 ?: throw IllegalStateException("插件 terminal.start 未返回有效的 tabId")
         }
 
-        override fun tabStatus(id: String): TerminalTabStatus? = runBlocking(Dispatchers.IO) {
+        override fun tabStatus(id: String): TerminalTabStatus? = runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
             runCatching {
                 val meta = callJson(
                     handler = terminalHandler(),
@@ -892,7 +895,7 @@ class PluginExecutionBackendAdapter(
         }
 
         override fun sendInput(id: String, input: String, appendNewline: Boolean): Boolean =
-            runBlocking(Dispatchers.IO) {
+            runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
                 runCatching {
                     val meta = callJson(
                         handler = terminalHandler(),
@@ -909,7 +912,7 @@ class PluginExecutionBackendAdapter(
             }
 
         override fun writeToTab(id: String, text: String): Boolean =
-            runBlocking(Dispatchers.IO) {
+            runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
                 runCatching {
                     val meta = callJson(
                         handler = terminalHandler(),
@@ -925,7 +928,7 @@ class PluginExecutionBackendAdapter(
             }
 
         override fun writeBytesToTab(id: String, vararg bytes: Int): Boolean =
-            runBlocking(Dispatchers.IO) {
+            runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
                 runCatching {
                     val raw = ByteArray(bytes.size) { bytes[it].toByte() }
                     val meta = callJson(
@@ -941,7 +944,7 @@ class PluginExecutionBackendAdapter(
                 }.getOrDefault(false)
             }
 
-        override fun getTabOutput(id: String): String? = runBlocking(Dispatchers.IO) {
+        override fun getTabOutput(id: String): String? = runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
             runCatching {
                 val result = callBinary(
                     handler = terminalHandler(),
@@ -1000,7 +1003,7 @@ class PluginExecutionBackendAdapter(
             }
         }
 
-        override fun listTabs(): List<TabInfo> = runBlocking(Dispatchers.IO) {
+        override fun listTabs(): List<TabInfo> = runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
             runCatching {
                 val meta = callJson(
                     handler = terminalHandler(),
@@ -1027,7 +1030,7 @@ class PluginExecutionBackendAdapter(
             }.getOrDefault(emptyList())
         }
 
-        override fun closeTab(id: String): Boolean = runBlocking(Dispatchers.IO) {
+        override fun closeTab(id: String): Boolean = runBlocking(PLUGIN_BRIDGE_DISPATCHER) {
             runCatching {
                 val meta = callJson(
                     handler = terminalHandler(),
@@ -1054,6 +1057,23 @@ class PluginExecutionBackendAdapter(
             "PLUGIN_IPC_CLOSED"
         )
         val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
+
+        /**
+         * 插件桥接专用线程池（2026-12-08 审计 C 的 G8）。
+         *
+         * 这里的 `runBlocking` 是被迫的——插件 SDK 的 `readFile` 等接口是同步签名。
+         * 但原实现用 `Dispatchers.IO`，意味着每次调用从全局 IO 池（默认上限 64）
+         * 借一个线程阻塞到 IPC 完成。插件高频访问（如遍历工作区）会与 LSP、
+         * Room、网络请求争抢同一个池，互相拖慢。
+         *
+         * 给插件桥接单独开一个池：互不挤占，且上限固定（8）便于观察。
+         * 用 `newFixedThreadPoolContext` 而不是 `limitedParallelism`：
+         * 后者只是给 IO 池加视图，底层仍共享线程。
+         */
+        val PLUGIN_BRIDGE_DISPATCHER: CoroutineDispatcher =
+            Executors.newFixedThreadPool(8) { r ->
+                Thread(r, "plugin-bridge").apply { isDaemon = true }
+            }.asCoroutineDispatcher()
 
         fun JsonElement.stringVal(): String? =
             (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull

@@ -23,9 +23,20 @@ HEADER = re.compile(r"^## (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) — (\d{4}-\d{2}-
 # abi 的取值就是 workflow 矩阵里的 `abi` 字段：universal / arm64 / x86_64
 # （见 android-release.yml:205-207，armsolo 的 abi 是 `arm64` 而不是 `arm64-v8a`）。
 # 旧正则写 `arm64-v8a`，与 CI 产物永久背离，那一分支永远不会命中。
+# 归档命名（2026-12-08 审计 D 的 P1-4 修正）：
+#
+# 原正则要求 `AiGo-<abi>-<version>-vc<n>-<date>.apk`，但实际归档是
+# `AiGo-v1.0.0-rc2-vc1528.apk`——**没有 abi 段、也没有日期段**。
+# 正则与实际产物名背离后，`matched` 恒为 0，校验形同虚设（接入时立刻报出）。
+#
+# 现按两种实际存在的形态都接受：
+#   1. `AiGo-<version>-vc<n>.apk`（本地归档，见 docs/RELEASE.md）
+#   2. `AiGo-<abi>-<version>-vc<n>-<date>.apk`（CI 产物，android-release.yml 的 Rename 步骤）
+#
+# 日期段可选：本地归档不带日期（版本号已唯一），CI 产物带日期（多 flavor 同日构建）。
 ARCHIVE = re.compile(
-    r"^AiGo-(?:arm64-v8a|arm64|universal|x86_64)(?:\+[a-z0-9_-]+)*-"
-    r"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-vc\d+-(\d{8})\.apk$"
+    r"^AiGo-(?:(?:arm64-v8a|arm64|universal|x86_64)(?:\+[a-z0-9_-]+)*\-)?"
+    r"v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-vc\d+(?:-(\d{8}))?\.apk$"
 )
 
 
@@ -65,7 +76,7 @@ def validate_archive(items, archive_dir: Path, require: bool = False):
         expected = dates.get(version)
         if expected is None:
             errors.append(f"归档包 {apk.name} 的版本不在 CHANGELOG 中")
-        elif asset_date != expected:
+        elif asset_date is not None and asset_date != expected:
             errors.append(
                 f"{apk.name} 日期为 {asset_date}，CHANGELOG 对应 {version} 发布日为 {expected}"
             )

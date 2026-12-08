@@ -137,10 +137,13 @@ def main() -> int:
         return 1
 
     if not args.quiet:
-        print(f"[PASS] CHANGELOG 就绪：{version}（{ver_date}），{len(items)} 条要点")
+        # 警告必须在 [PASS] 之前输出：门禁的 fail-closed 校验要求
+        # 每个 checker 的**最后一行**是结论（[PASS]/[SKIP）。
+        # 写在后面会让门禁判「无明确结论」——这是 P1-2 上线后暴露的真问题。
         if dirty and not args.tree:
-            print("       ⚠ CHANGELOG.md 有未提交改动——出包读的是工作区版本，")
-            print("         确认这就是你要打进包里的内容。")
+            print("⚠ CHANGELOG.md 有未提交改动——出包读的是工作区版本，")
+            print("  确认这就是你要打进包里的内容。")
+        print(f"[PASS] CHANGELOG 就绪：{version}（{ver_date}），{len(items)} 条要点")
     return 0
 
 

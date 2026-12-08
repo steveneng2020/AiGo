@@ -119,9 +119,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
 import com.aicode.feature.settings.data.repository.ChatBubbleStyle
 import android.view.View
 import androidx.lifecycle.LifecycleEventObserver
@@ -266,9 +263,6 @@ fun AIChatPanel(
     val subAgentCards by viewModel.subAgentCards.collectAsStateWithLifecycle()
 
     val currentSessionId by viewModel.currentSessionId.collectAsStateWithLifecycle()
-    // 交接完成横幅：本会话若是刚由别的会话交接来的，顶部标出来并给文档入口。
-    val handoffNotice by viewModel.handoffNotice.collectAsStateWithLifecycle()
-    val visibleHandoffNotice = handoffNotice?.takeIf { it.sessionId == currentSessionId }
     // 显示投影只服务本机会话；单独 collect 一份避免与下方外部会话问答状态的作用域交叉。
     val displayExternalSession by viewModel.activeExternalSession.collectAsStateWithLifecycle()
     // 插件聊天显示转化：只在当前本机会话的已完成助手消息上做纯文本投影，不写回消息本身。
@@ -287,14 +281,9 @@ fun AIChatPanel(
     val sessionInputTokens = currentSession?.totalInputTokens ?: 0
     val sessionOutputTokens = currentSession?.totalOutputTokens ?: 0
     val sessionLastInputTokens = currentSession?.lastInputTokens ?: 0
-    // 交接提示：只关心「当前会话」是不是候选，别的会话到自己被选中时再管。
-    val handoffCandidates by viewModel.handoffCandidates.collectAsStateWithLifecycle()
-    val handoffPending = currentSessionId != null && currentSessionId in handoffCandidates
-    val handoffThreshold by viewModel.handoffThreshold.collectAsStateWithLifecycle()
-    var handoffBusy by remember { mutableStateOf(false) }
-    // 点「立即交接」后先记下目标会话，由确认弹窗决定是否真的执行。
-    var handoffConfirmSession by remember { mutableStateOf<String?>(null) }
-    var handoffResult by remember { mutableStateOf<String?>(null) }
+    // 交接弹窗的状态已收进 HandoffDialogs（2026-12-08 审计 B 的问题 2）。
+    // 这里只保留一个 handle 供聊天列表项的「立即交接」菜单触发二次确认。
+    val handoffDialogs = rememberHandoffDialogsHandle()
     val contextUsages by viewModel.contextUsages.collectAsStateWithLifecycle()
     val rewindContextUsages by viewModel.rewindContextUsages.collectAsStateWithLifecycle()
     val rewindContextUsage = rewindContextUsages[currentSessionId]
@@ -1353,10 +1342,9 @@ fun AIChatPanel(
                 // 只是不需要等阈值。没有当前会话时传 null，菜单项自动隐藏。
                 // 先弹二次确认：交接会写文档并切到新会话，误触的代价是当前对话被切走，
                 // 而这个入口就在三个点菜单里，很容易点错。
+                // 触发的是 HandoffDialogs 里的二次确认弹窗（状态已内聚到那里）。
                 onHandoffNow = currentSessionId?.let { sid ->
-                    {
-                        if (!handoffBusy) handoffConfirmSession = sid
-                    }
+                    { handoffDialogs.confirm(sid) }
                 },
                 currentMode = currentMode,
                 onToggleMode = { viewModel.setSessionMode(it) },
@@ -1551,120 +1539,24 @@ fun AIChatPanel(
 
             // 交接完成横幅：标出这个会话是刚从哪个会话接过来的。
             // 放在内容层之后、滚动区之外，滚消息时不会被带走。
-            if (visibleHandoffNotice != null) {
-                val notice = visibleHandoffNotice!!
-                HandoffNoticeBanner(
-                    relativePath = notice.relativePath,
-                    onOpen = { onOpenFile(notice.absolutePath) },
-                    onDismiss = viewModel::dismissHandoffNotice,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                )
-            }
+            HandoffNoticeBannerSlot(
+                viewModel = viewModel,
+                currentSessionId = currentSessionId,
+                onOpenFile = onOpenFile,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+            )
 
-            // 「立即交接」的二次确认。
-            // 交接会写交接文档并切到新会话，不可撤销且会结束当前对话，
-            // 所以不直接执行，先让用户确认一次。
-            handoffConfirmSession?.let { sid ->
-                AlertDialog(
-                    onDismissRequest = { handoffConfirmSession = null },
-                    title = { Text(stringResource(R.string.handoff_now), fontWeight = FontWeight.SemiBold) },
-                    text = { Text(stringResource(R.string.handoff_now_confirm)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                handoffConfirmSession = null
-                                handoffBusy = true
-                                handoffResult = null
-                                viewModel.performHandoff(sid) { ok, detail ->
-                                    handoffBusy = false
-                                    if (!ok) handoffResult = detail ?: "未知错误"
-                                }
-                            }
-                        ) {
-                            Text(stringResource(R.string.handoff_now_confirm_ok))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { handoffConfirmSession = null }) {
-                            Text(stringResource(R.string.common_cancel))
-                        }
-                    }
-                )
-            }
-
-            // 交接提示：阈值在本轮结束时已达，等用户决定。
-            // 放在根 Box 内、内容层之后，这样它覆盖在消息之上而不是被滚动区域裁掉。
-            if (handoffPending && currentSessionId != null) {
-                val sid = currentSessionId!!
-                // sessionInputTokens 是 Int，formatTokenCount 要 Long。
-                val consumedText = remember(currentSession) {
-                    formatTokenCount(sessionInputTokens.toLong())
-                }
-                AlertDialog(
-                    onDismissRequest = {
-                        // 点外部等同「暂不」：本次不交接，但会话仍是候选，
-                        // 下次轮末若还在阈值之上会再弹。不悄悄丢掉这个状态。
-                        viewModel.dismissHandoff(sid)
-                    },
-                    title = { Text(stringResource(R.string.handoff_trigger_title)) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            Text(
-                                stringResource(
-                                    R.string.handoff_trigger_message,
-                                    consumedText,
-                                    formatTokenCount(handoffThreshold)
-                                )
-                            )
-                            if (handoffResult != null) {
-                                Text(
-                                    text = handoffResult!!,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            enabled = !handoffBusy,
-                            onClick = {
-                                handoffBusy = true
-                                handoffResult = null
-                                viewModel.performHandoff(sid) { ok, detail ->
-                                    handoffBusy = false
-                                    if (!ok) {
-                                        handoffResult = detail ?: "未知错误"
-                                    }
-                                }
-                            }
-                        ) {
-                            Text(
-                                if (handoffBusy) stringResource(R.string.handoff_generating)
-                                else stringResource(R.string.handoff_trigger_go)
-                            )
-                        }
-                    },
-                    dismissButton = {
-                        Row {
-                            TextButton(
-                                enabled = !handoffBusy,
-                                onClick = { viewModel.snoozeHandoff(sid); handoffResult = null }
-                            ) {
-                                Text(stringResource(R.string.handoff_trigger_never))
-                            }
-                            TextButton(
-                                enabled = !handoffBusy,
-                                onClick = { viewModel.dismissHandoff(sid); handoffResult = null }
-                            ) {
-                                Text(stringResource(R.string.handoff_trigger_later))
-                            }
-                        }
-                    }
-                )
-            }
+            // 两个交接 Dialog（立即交接二次确认 + 阈值触发提示）。
+            // 三块交接 UI 与它们的 3 个状态已抽到 HandoffDialogs
+            // （2026-12-08 审计 B 的问题 2：AIChatPanel 曾 2038 行 / 22 参数 / 56 订阅）。
+            HandoffDialogs(
+                viewModel = viewModel,
+                currentSessionId = currentSessionId,
+                sessionInputTokens = sessionInputTokens,
+                handle = handoffDialogs
+            )
 
             // 悬浮层：错误气泡 / 面板 / 输入框（蒙版在 ChatInputBar 内部，跟随键盘上移）
             val floatingPanelAlpha by animateFloatAsState(
@@ -2065,71 +1957,6 @@ private fun ScrollToBottomButton(
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(20.dp)
             )
-        }
-    }
-}
-
-/**
- * 「已自动交接至新会话」横幅。
- *
- * 交接完会直接切到新会话，用户看到的第一屏是一段陌生的、由别的会话压缩来的历史，
- * 很容易以为串了会话或者数据出了问题。这条横幅就是解释这件事的，
- * 同时给出文档入口——想知道细节就看原文，不关心就关掉。
- */
-@Composable
-private fun HandoffNoticeBanner(
-    relativePath: String,
-    onOpen: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        tonalElevation = 0.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = FeatherIcons.RefreshCw,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(Spacing.sm))
-            Text(
-                text = if (relativePath.isBlank()) {
-                    stringResource(R.string.handoff_notice_no_path)
-                } else {
-                    stringResource(R.string.handoff_notice, relativePath)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (relativePath.isNotBlank()) {
-                TextButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = Spacing.sm)) {
-                    Text(
-                        text = stringResource(R.string.handoff_notice_open),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-            IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    imageVector = FeatherIcons.X,
-                    contentDescription = stringResource(R.string.common_close),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
         }
     }
 }

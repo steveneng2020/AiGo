@@ -48,6 +48,15 @@ import kotlinx.serialization.json.putJsonObject
 private const val LSP_MAX_PENDING_REQUESTS = 64
 private const val LSP_MAX_OUTGOING_QUEUE = 64
 private const val LSP_SYNC_ENQUEUE_TIMEOUT_MS = 5_000L
+/**
+ * 连续入队超时多少次才判定「server 不健康」并杀掉进程。
+ *
+ * 2026-12-08 审计 C 的 G9：原实现一次超时就 destroyProcess=true，
+ * 而 64 条队列深度对「连续编辑 + server 正在算 completion」的场景并不宽裕，
+ * 一次拥堵就把整个 LSP 进程杀掉、状态回落 FAILED、用户要手动重试。
+ * 改成连续 3 次才杀：偶发拥堵能自愈，真卡死仍会 fail-fast。
+ */
+private const val LSP_ENQUEUE_TIMEOUT_STRIKES = 3
 private const val LSP_CANCEL_ENQUEUE_TIMEOUT_MS = 500L
 private const val LSP_STOP_SYNC_BARRIER_MS = 500L
 private const val LSP_INITIALIZE_TIMEOUT_MS = 15_000L
@@ -73,6 +82,9 @@ class LspClient private constructor(
     private val output: OutputStream = BufferedOutputStream(process.outputStream)
     private val frameReader = LspFrameReader(input)
     private val outgoing = Channel<JsonObject>(capacity = LSP_MAX_OUTGOING_QUEUE)
+
+    /** 连续入队超时次数。成功入队即清零。见 LSP_ENQUEUE_TIMEOUT_STRIKES。 */
+    private val enqueueTimeouts = java.util.concurrent.atomic.AtomicInteger(0)
     private val stateMutex = Mutex()
     private val finishMutex = Mutex()
 
@@ -780,6 +792,8 @@ class LspClient private constructor(
                     outgoing.send(message)
                 }
                 if (queued != null) {
+                    // 成功入队即清零：偶发拥堵不该累积成「不健康」
+                    enqueueTimeouts.set(0)
                     afterQueued()
                 } else {
                     timedOut = true
@@ -791,8 +805,16 @@ class LspClient private constructor(
             throw LspException("LSP 消息入队失败", e)
         }
         if (timedOut) {
-            val error = LspException("LSP 发送队列在 ${LSP_SYNC_ENQUEUE_TIMEOUT_MS}ms 内未腾出空间")
-            finishTransport(error, destroyProcess = true)
+            val strikes = enqueueTimeouts.incrementAndGet()
+            val error = LspException(
+                "LSP 发送队列在 ${LSP_SYNC_ENQUEUE_TIMEOUT_MS}ms 内未腾出空间" +
+                    "（连续第 $strikes 次，达 $LSP_ENQUEUE_TIMEOUT_STRIKES 次判定进程不健康）"
+            )
+            // 只有连续多次拥堵才杀进程：单次拥堵可能只是 server 正在算一个昂贵的请求，
+            // 杀掉整个进程会让状态回落 FAILED、用户要手动重试（审计 C 的 G9）。
+            if (strikes >= LSP_ENQUEUE_TIMEOUT_STRIKES) {
+                finishTransport(error, destroyProcess = true)
+            }
             throw error
         }
     }
