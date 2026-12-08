@@ -122,6 +122,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
+import com.aicode.feature.settings.data.repository.ChatBubbleStyle
 
 /**
  * 流式尾部状态，用于 [when] 分支分发。
@@ -439,6 +440,11 @@ fun AIChatPanel(
     val contextUsage = rewindUsage ?: contextUsages[currentSessionId]?.takeIf {
         it.inputTokens > 0 || sessionLastInputTokens > 0 || isBusy
     }
+    // 会话累计用量（缓存命中 / TTFB / 重试 / 压缩代价 / 子代理），面板打开时用。
+    val sessionStats = viewModel.sessionStats.collectAsStateWithLifecycle().value
+    // 压缩触发阈值：上下文入口的蓝/琥珀/红切换与用量弧都用它，保证两处判断同源。
+    val compactionThresholdPercent = settingsViewModel?.compactionThresholdPercent
+        ?.collectAsStateWithLifecycle()?.value ?: 85
     // 拆块 + 工具分组：超长助手消息展开成多条有界 item（单条滚动轴、外观连续），
     // 连续的工具调用折成一个「N 次工具调用」分组；chatItems 的顺序即 LazyColumn item 顺序。
     // 提到这里（而不是 LazyColumn 分支内）是因为 isFarFromBottom 的「布局是否对应当前消息」判定
@@ -1250,10 +1256,17 @@ fun AIChatPanel(
         }
     }
 
+    // 气泡样式从设置页流到这里，与消息区共用同一个 CompositionLocal：
+    // 各处分别读 DataStore 会在切换后出现不同步（选完没立即生效）。
+    val bubbleStyle by (settingsViewModel?.chatBubbleStyle
+        ?: kotlinx.coroutines.flow.flowOf(ChatBubbleStyle.CLASSIC))
+        .collectAsStateWithLifecycle(initialValue = ChatBubbleStyle.CLASSIC)
+
     CompositionLocalProvider(
         LocalMarkdownImageTransformer provides markdownImageTransformer,
         LocalImageViewer provides imageViewerState,
         LocalAttachmentOpener provides attachmentOpener,
+        LocalChatBubbleStyle provides bubbleStyle,
         LocalSubAgentCardHost provides SubAgentCardHost(
             states = subAgentCards,
             onOpen = { id -> viewModel.selectSession(id) },
@@ -1754,6 +1767,23 @@ fun AIChatPanel(
                 },
                 tokenEstimatePending = rewindContextUsage is RewindContextUsage.Calculating,
                 tokenEstimated = contextUsage?.estimated ?: false,
+                compactionThresholdPercent = compactionThresholdPercent,
+                // 用量面板的数据与回调：面板本体在 ChatInputBar 内部（需要用到
+                // 用量图标自己的窗口坐标来定位浮层，宿主拿不到那个坐标）。
+                sessionStats = sessionStats[currentSessionId],
+                onRefreshSessionStats = {
+                    currentSessionId?.let { viewModel.refreshSessionStats(it) }
+                },
+                contextUsageEnabled = true,
+                contextTokens = contextUsage?.inputTokens ?: sessionLastInputTokens,
+                contextInputBudget = contextUsage?.inputBudget?.takeIf { it > 0 }
+                    ?: activeModelMetadata?.let {
+                        com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
+                    } ?: 0,
+                contextWindowSize = activeModelMetadata?.contextTokens ?: 0,
+                onCompactionThresholdChange = { settingsViewModel?.setCompactionThresholdPercent(it) },
+                isCompacting = isCompacting,
+                onCompactContext = { viewModel.compactCurrentSession() },
                 tokenProgress = run {
                     val contextLimit = contextUsage?.inputBudget?.takeIf { it > 0 } ?: activeModelMetadata?.let {
                         com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)

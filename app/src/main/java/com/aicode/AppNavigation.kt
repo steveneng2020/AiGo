@@ -841,6 +841,8 @@ fun AppNavigation(
                             onNavigateToGit = { openWorkbench(WorkbenchPaneKind.GIT) },
                             onEnterTouchLock = onEnterTouchLock,
                             onConfigureTouchLockDuration = { showTouchLockDurationDialog = true },
+                            // 交接横幅的「查看文档」：把容器内绝对路径交给编辑器打开。
+                            onOpenFile = { path -> openFile(path, 0) },
                             pluginEntries = headerPluginEntries,
                             pluginLanguageTag = pluginLanguageTag,
                             onPluginEntry = { entry -> runPluginEntry(entry, PluginEntryContext()) },

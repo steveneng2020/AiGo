@@ -190,6 +190,7 @@ class AIAgentViewModel @Inject constructor(
     private val toolRegistry: ToolRegistry,
     private val agentMessageDao: AgentMessageDao,
     private val llmCallRecordDao: com.aicode.feature.agent.data.local.dao.LlmCallRecordDao,
+    private val handoffSettings: com.aicode.feature.handoff.domain.HandoffSettingsRepository,
     private val handoffDocumentGenerator: com.aicode.feature.handoff.domain.HandoffDocumentGenerator,
     private val chatSessionDao: ChatSessionDao,
     private val defaultModelSettingsRepository: DefaultModelSettingsRepository,
@@ -372,6 +373,10 @@ class AIAgentViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
+        // 交接阈值：界面弹窗要显示它，用 StateFlow 订阅一次即可。
+        viewModelScope.launch {
+            handoffSettings.thresholdFlow.collect { _handoffThreshold.value = it.toLong() }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val restored = attachmentDraftPrefs.all.mapNotNull { (k, v) ->
                 val raw = (v as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
