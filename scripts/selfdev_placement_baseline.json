@@ -1,0 +1,223 @@
+{
+  "_comment": "自研成块豁免基线（check_selfdev_placement.py）。每项必须带 plan（迁出计划/理由）。生成：2026-12-09",
+  "active_threshold": 10,
+  "changed_lines_threshold": 30,
+  "files": [
+    {
+      "path": "app/src/main/res/values-en/strings.xml",
+      "upstream_commits_90d": 202,
+      "local_changed_lines": 416,
+      "plan": "品牌文案逐处改是铁律要求（不整段替换），每处独立可解；strings 不抽离"
+    },
+    {
+      "path": "app/src/main/res/values/strings.xml",
+      "upstream_commits_90d": 202,
+      "local_changed_lines": 362,
+      "plan": "品牌文案逐处改是铁律要求（不整段替换）；新增自研条目尽量集中放块尾"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
+      "upstream_commits_90d": 85,
+      "local_changed_lines": 226,
+      "plan": "ViewModel 是上游核心，自研交接/统计接口待抽独立 UseCase；下 2 轮迁出"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
+      "upstream_commits_90d": 83,
+      "local_changed_lines": 145,
+      "plan": "交接 UI 已抽 HandoffDialogs；剪贴板提示块与会话统计块迁出中（2026-12-09 行动项3）"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+      "upstream_commits_90d": 82,
+      "local_changed_lines": 561,
+      "plan": "自研 RootSection/RolesSection 已独立文件，本文件是聚合入口，参数多为转发"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/settings/presentation/SettingsViewModel.kt",
+      "upstream_commits_90d": 63,
+      "local_changed_lines": 35,
+      "plan": "自研 compactionThreshold 已最小侵入，保持观察"
+    },
+    {
+      "path": "docs-site/docs/guide/chat.md",
+      "upstream_commits_90d": 54,
+      "local_changed_lines": 228,
+      "plan": "文档站要放行上游更新（刻意不设 merge=ours），差异为自研功能说明，冲突成本低"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt",
+      "upstream_commits_90d": 50,
+      "local_changed_lines": 101,
+      "plan": "上游核心流程，本地改动为上下文压缩/统计挂钩，需跟上游演化重解"
+    },
+    {
+      "path": "docs-site/docs/guide/plugins.md",
+      "upstream_commits_90d": 50,
+      "local_changed_lines": 159,
+      "plan": "同 chat.md：文档站差异为自研功能说明"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsViewModel.kt",
+      "upstream_commits_90d": 41,
+      "local_changed_lines": 48,
+      "plan": "待评估抽独立 ViewModel"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/AIEditorApp.kt",
+      "upstream_commits_90d": 32,
+      "local_changed_lines": 41,
+      "plan": "启动入口，少量挂钩；跟随上游"
+    },
+    {
+      "path": "app/src/test/java/com/aicode/feature/plugin/domain/PluginManifestParserTest.kt",
+      "upstream_commits_90d": 30,
+      "local_changed_lines": 44,
+      "plan": "测试文件，冲突可解"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
+      "upstream_commits_90d": 28,
+      "local_changed_lines": 182,
+      "plan": "用量弧/压缩按钮挂钩待抽；候选迁出（下一批）"
+    },
+    {
+      "path": "docs-site/docs/guide/overview.md",
+      "upstream_commits_90d": 28,
+      "local_changed_lines": 134,
+      "plan": "文档站差异，冲突成本低"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/backup/data/BackupManagerImpl.kt",
+      "upstream_commits_90d": 26,
+      "local_changed_lines": 87,
+      "plan": "备份自研逻辑挂钩，跟随上游重解"
+    },
+    {
+      "path": "docs-site/docs/guide/providers.md",
+      "upstream_commits_90d": 23,
+      "local_changed_lines": 187,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "docs-site/.vitepress/config.ts",
+      "upstream_commits_90d": 21,
+      "local_changed_lines": 50,
+      "plan": "文档站配置差异"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt",
+      "upstream_commits_90d": 20,
+      "local_changed_lines": 32,
+      "plan": "上游文件，小挂钩"
+    },
+    {
+      "path": "docs-site/docs/guide/subagent.md",
+      "upstream_commits_90d": 20,
+      "local_changed_lines": 187,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
+      "upstream_commits_90d": 19,
+      "local_changed_lines": 222,
+      "plan": "交接候选管理挂钩在 run 层，需跟随上游"
+    },
+    {
+      "path": "README.md",
+      "upstream_commits_90d": 18,
+      "local_changed_lines": 102,
+      "plan": "品牌与功能差异，文字冲突可解"
+    },
+    {
+      "path": "docs-site/docs/guide/files.md",
+      "upstream_commits_90d": 18,
+      "local_changed_lines": 156,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "README.en.md",
+      "upstream_commits_90d": 17,
+      "local_changed_lines": 88,
+      "plan": "同 README.md"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/container/LinuxContainerEngine.kt",
+      "upstream_commits_90d": 17,
+      "local_changed_lines": 92,
+      "plan": "容器引擎自研增强，跟随上游重解"
+    },
+    {
+      "path": "docs-site/docs/guide/general.md",
+      "upstream_commits_90d": 17,
+      "local_changed_lines": 73,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/container/RemoteSshConnection.kt",
+      "upstream_commits_90d": 16,
+      "local_changed_lines": 156,
+      "plan": "SSH 自研重连增强；上游 094c9dce 同区域，合并时重解"
+    },
+    {
+      "path": "docs-site/docs/guide/remote-ssh.md",
+      "upstream_commits_90d": 16,
+      "local_changed_lines": 128,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "app/build.gradle.kts",
+      "upstream_commits_90d": 15,
+      "local_changed_lines": 98,
+      "plan": "构建配置，合并时重解（已设 merge=ours）"
+    },
+    {
+      "path": "docs-site/docs/guide/custom-prompts.md",
+      "upstream_commits_90d": 15,
+      "local_changed_lines": 242,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt",
+      "upstream_commits_90d": 14,
+      "local_changed_lines": 321,
+      "plan": "触摸锁/交接菜单挂钩；候选迁出（下一批）"
+    },
+    {
+      "path": "CLAUDE.md",
+      "upstream_commits_90d": 13,
+      "local_changed_lines": 122,
+      "plan": "工作流差异，内容型冲突可解"
+    },
+    {
+      "path": "docs-site/docs/guide/browser.md",
+      "upstream_commits_90d": 13,
+      "local_changed_lines": 116,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "docs-site/docs/guide/container.md",
+      "upstream_commits_90d": 12,
+      "local_changed_lines": 244,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "docs-site/docs/guide/skills.md",
+      "upstream_commits_90d": 12,
+      "local_changed_lines": 118,
+      "plan": "文档站差异"
+    },
+    {
+      "path": "plugins/schema/plugin.schema.json",
+      "upstream_commits_90d": 12,
+      "local_changed_lines": 614,
+      "plan": "插件清单 schema 自研扩展；合并时重解"
+    },
+    {
+      "path": "docs-site/docs/guide/sync.md",
+      "upstream_commits_90d": 10,
+      "local_changed_lines": 118,
+      "plan": "文档站差异"
+    }
+  ]
+}

@@ -256,7 +256,7 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 ## 合并时的检查顺序
 
 ```bash
-# 1. 先跑门禁（最快，25 个锚点 + 20 项其他检查）
+# 1. 先跑门禁（25 个接线锚点 + `--list` 显示的 21 项检查）
 PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 
 # 2. 门禁 FAIL 时，按报错里给的文件和片段去修

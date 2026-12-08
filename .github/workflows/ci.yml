@@ -57,16 +57,22 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
-      # 统一门禁：一次性跑完 20 项静态检查（密钥扫描、变更日期、CHANGELOG 口径、
-      # 发布元数据、重复机制、迁移对账、插件契约、产物新鲜度、冲突标记残留、
-      # 清单过期、上游复用、自研接线、默认值参数契约、文档交叉引用与相对链接、
-      # README 对齐、workflow 语法等）。
+      # 一致性检查（21 项；具体项以 `python3 scripts/run_quality_gate.py --list` 输出为准）。
       #
       # 为什么单独加这一步：审计（2026-12-07）发现 ci.yml 原本有 6 个零散检查步骤，
       # 但**完全不调用** run_quality_gate.py，于是冲突标记残留、移植清单过期、
       # 上游复用合规等项目在 CI 上从未被检查过，只在「人手动发版」那一刻才跑。
       - name: Quality gate (unified)
         run: python3 scripts/run_quality_gate.py
+
+      # 钩子生效性检查（2026-12-09 审计 §5.2）：check_git_hooks 不在门禁里
+      # （本机 erofs 只读挂载必红），改在 CI 跑——CI 是干净 Linux 文件系统，
+      # checkout 按索引 100755 恢复钩子可执行位，这里能真正验证钩子可跑。
+      # 若钩子脚本本身坏了，这一步红；若有人误改 core.hooksPath 逻辑也能被拦。
+      - name: Git hooks executability
+        run: |
+          git config core.hooksPath .githooks
+          python3 scripts/check_git_hooks.py
 
       # 注：迁移对账已包含在上面的统一门禁里（2026-12-08 审计 D 的 P2-2：
       # 此前这里又单独跑一次 check_migrations.py，同一检查在 CI 上执行两遍）。

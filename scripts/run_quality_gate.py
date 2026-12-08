@@ -55,6 +55,7 @@ REQUIRED = [
     "scripts/check_doc_xref.py",
     "scripts/check_readme_parity.py",
     "scripts/check_workflows.py",
+    "scripts/check_selfdev_placement.py",
     "scripts/check_plugin_contracts.py",
     "scripts/check_upstream_links.py",
     "scripts/check_stale_build_artifacts.py",
@@ -95,7 +96,7 @@ def main() -> int:
     parser.add_argument(
         "--list", action="store_true",
         help="列出全部门禁检查项（Markdown 表格）后退出。文档应引用本开关而非手写清单，"
-             "避免「文档写 12 项、代码实际 20 项」这种双写脱节（审计 D 的 P2-4）。",
+             "避免「文档手写清单与代码脱节」这种双写问题（审计 D 的 P2-4）。",
     )
     args = parser.parse_args()
 
@@ -150,6 +151,7 @@ def main() -> int:
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),
         ("workflow YAML", [sys.executable, "scripts/check_workflows.py"]),
+        ("selfdev placement", [sys.executable, "scripts/check_selfdev_placement.py"]),
         # 刻意不收 parse-changelog.py：它是数据输出工具（打 JSON 给别处消费），
         # 不产生判定结论，当门禁项本身就不对（2026-12-08 审计 D 的 P1-2）。
         # CHANGELOG 格式坏了会先被 check_changelog_ready / claims 拦住。
