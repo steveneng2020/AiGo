@@ -68,10 +68,10 @@ interface LspDocumentSession {
     ): List<LspNavigationTarget>
 
     /**
-     * null 表示回到自动内置 server；非 null 必须由 UI 已确认第三方授权，并带上用户确认时看到的
-     * 插件安装修订号。修订号不匹配（候选项在点击前被更新/替换）时拒绝，要求重新选择。
+     * 必须由 UI 已确认选择，并带上用户确认时看到的插件安装修订号。修订号不匹配
+     * （候选项在点击前被更新/替换）时拒绝，要求重新选择。
      */
-    fun choose(serverId: String?, expectedPluginRevision: String? = null)
+    fun choose(serverId: String, expectedPluginRevision: String? = null)
 
     fun retry()
 
@@ -396,7 +396,6 @@ internal class LspDocumentSessionImpl(
     @Volatile private var currentClient: LspClient? = null
     @Volatile private var currentKey: LspProcessKey? = null
     @Volatile private var selected: LspServerSpec? = null
-    @Volatile private var selectionExternal: Boolean = false
     @Volatile private var cachedCandidates: List<LspServerSpec> = emptyList()
     @Volatile private var activeProfile: ContainerProfile? = null
     @Volatile private var pauseReason: LspPauseReason? = null
@@ -576,7 +575,7 @@ internal class LspDocumentSessionImpl(
         }.distinct()
     }
 
-    override fun choose(serverId: String?, expectedPluginRevision: String?) {
+    override fun choose(serverId: String, expectedPluginRevision: String?) {
         if (closed) return
         scope.launch {
             lifecycle.withLock {
@@ -585,14 +584,6 @@ internal class LspDocumentSessionImpl(
                 if (!context.isLocalProotBackend() || !context.bindingAvailable() || !context.workspaceCurrent()) {
                     stopClientLocked(immediate = true)
                     emitUnavailable()
-                    return@withLock
-                }
-                if (serverId == null) {
-                    clearChoices(doc)
-                    selected = null
-                    selectionExternal = false
-                    stopClientLocked(immediate = true)
-                    evaluateLocked()
                     return@withLock
                 }
                 if (expectedPluginRevision == null) {
@@ -616,12 +607,11 @@ internal class LspDocumentSessionImpl(
                     context.choices.saveChoice(workspace.ref, spec.languageId, spec)
                 }.isSuccess
                 if (!saved) {
-                    FileLogger.w(TAG, "第三方 LSP server 选择持久化失败: ${spec.id}")
+                    FileLogger.w(TAG, "插件 LSP server 选择持久化失败: ${spec.id}")
                     evaluateLocked()
                     return@withLock
                 }
                 selected = spec
-                selectionExternal = true
                 stopClientLocked(immediate = true)
                 evaluateLocked()
             }
@@ -679,11 +669,11 @@ internal class LspDocumentSessionImpl(
                     canPrepare = true
                 )
                 try {
-                    context.runtime.prepareBuiltinContainer(profile)
+                    context.runtime.prepareContainer(profile)
                     if (clearMemoryPause && pauseReason == LspPauseReason.MEMORY) pauseReason = null
                 } catch (t: Throwable) {
                     if (t is CancellationException) throw t
-                    FileLogger.w(TAG, "准备内置 LSP 容器失败: ${(t as? LspRuntimeException)?.reason ?: t.javaClass.simpleName}")
+                    FileLogger.w(TAG, "准备 LSP 容器失败: ${(t as? LspRuntimeException)?.reason ?: t.javaClass.simpleName}")
                     val failure = (t as? LspRuntimeException)?.reason?.let(::statusForRuntimeFailure)
                         ?: LspStatus.FAILED
                     emit(
@@ -908,14 +898,12 @@ internal class LspDocumentSessionImpl(
         if (doc == null) {
             stopClientLocked(immediate = true)
             selected = null
-            selectionExternal = false
             emitUnavailable()
             return
         }
         if (!LspWorkspaceUris.validateLocalDocument(doc)) {
             stopClientLocked(immediate = true)
             selected = null
-            selectionExternal = false
             emitUnavailable()
             return
         }
@@ -925,7 +913,6 @@ internal class LspDocumentSessionImpl(
             pauseReason = null
             stopClientLocked(immediate = true)
             selected = null
-            selectionExternal = false
             emitUnavailable()
             return
         }
@@ -966,8 +953,6 @@ internal class LspDocumentSessionImpl(
         }
         activeProfile = profile
 
-        val builtin = runCatching { context.runtime.builtinServer() }.getOrNull()
-            ?.takeIf { it.matches(doc.relativePath) }
         val pluginCandidates = runCatching { context.plugins.servers.first() }.getOrDefault(pluginServers)
             .filter { candidate ->
                 candidate.matches(doc.relativePath) &&
@@ -979,7 +964,7 @@ internal class LspDocumentSessionImpl(
 
         if (LspWorkspaceUris.isTooLarge(readSnapshot().text)) {
             stopClientLocked(immediate = true)
-            if (builtin == null && pluginCandidates.isEmpty()) {
+            if (pluginCandidates.isEmpty()) {
                 emitUnavailable()
             } else {
                 emit(
@@ -993,22 +978,23 @@ internal class LspDocumentSessionImpl(
             return
         }
 
-        val languageIds = (pluginCandidates.map { it.languageId } + listOfNotNull(builtin?.languageId))
-            .distinct()
-        val storedChoices = languageIds.mapNotNull { languageId ->
+        if (pluginCandidates.isEmpty()) {
+            selected = null
+            stopClientLocked(immediate = true)
+            emitUnavailable()
+            return
+        }
+
+        val storedChoices = pluginCandidates.map { it.languageId }.distinct().mapNotNull { languageId ->
             runCatching { context.choices.choiceFor(boundWorkspace.ref, languageId) }.getOrNull()
         }
         val validChoice = storedChoices
             .firstOrNull { choice -> pluginCandidates.any { choice.matches(it) } }
             ?.let { choice -> pluginCandidates.first { choice.matches(it) } }
 
-        if (validChoice != null) {
-            selected = validChoice
-            selectionExternal = true
-        } else if (storedChoices.isNotEmpty() && pluginCandidates.isNotEmpty()) {
-            // 有旧第三方选择但插件已升级/卸载：绝不自动沿用新修订，交给用户重新确认。
+        if (validChoice == null) {
+            // 首次使用、插件升级/卸载或尚未确认：不自动沿用任何候选，交给用户重新确认。
             selected = null
-            selectionExternal = true
             stopClientLocked(immediate = true)
             emit(
                 LspStatus.CHOOSE_SERVER,
@@ -1018,30 +1004,9 @@ internal class LspDocumentSessionImpl(
                 diagnostics = emptyList(),
                 canPrepare = canPrepare(profile)
             )
-            return
-        } else if (builtin != null) {
-            selected = builtin
-            selectionExternal = false
-        } else if (pluginCandidates.isNotEmpty()) {
-            selected = null
-            selectionExternal = false
-            stopClientLocked(immediate = true)
-            emit(
-                LspStatus.CHOOSE_SERVER,
-                server = null,
-                candidates = pluginCandidates,
-                capabilities = null,
-                diagnostics = emptyList(),
-                canPrepare = canPrepare(profile)
-            )
-            return
-        } else {
-            selected = null
-            selectionExternal = false
-            stopClientLocked(immediate = true)
-            emitUnavailable()
             return
         }
+        selected = validChoice
 
         val spec = requireNotNull(selected)
         if (!selectionStillValidLocked(spec, doc)) {
@@ -1196,7 +1161,6 @@ internal class LspDocumentSessionImpl(
         if (closed || !context.bindingAvailable() || !context.workspaceCurrent()) {
             stopClientLocked(immediate = true)
             selected = null
-            selectionExternal = false
             emitUnavailable()
             return
         }
@@ -1270,7 +1234,6 @@ internal class LspDocumentSessionImpl(
             if (!context.bindingAvailable() || !context.workspaceCurrent()) {
                 stopClientLocked(immediate = true)
                 selected = null
-                selectionExternal = false
                 emitUnavailable()
                 return
             }
@@ -1306,7 +1269,6 @@ internal class LspDocumentSessionImpl(
             if (!context.bindingAvailable() || !context.workspaceCurrent()) {
                 stopClientLocked(immediate = true)
                 selected = null
-                selectionExternal = false
                 emitUnavailable()
                 return
             }
@@ -1668,28 +1630,7 @@ internal class LspDocumentSessionImpl(
 
     private fun selectionStillValidLocked(spec: LspServerSpec, doc: LspWorkspaceUris.LocalDocument): Boolean {
         if (!spec.matches(doc.relativePath)) return false
-        if (selectionExternal) {
-            return runCatching { context.plugins.isCurrent(spec) }.getOrDefault(false)
-        }
-        val builtin = runCatching { context.runtime.builtinServer() }.getOrNull() ?: return false
-        return builtin.id == spec.id &&
-            builtin.languageId == spec.languageId &&
-            builtin.pluginRevision == spec.pluginRevision &&
-            builtin.command == spec.command &&
-            builtin.matches(doc.relativePath)
-    }
-
-    private suspend fun clearChoices(doc: LspWorkspaceUris.LocalDocument) {
-        val workspace = context.workspace ?: return
-        val builtinLanguage = runCatching { context.runtime.builtinServer() }
-            .getOrNull()
-            ?.takeIf { it.matches(doc.relativePath) }
-            ?.languageId
-        val languages = (pluginServers.map { it.languageId } +
-            listOfNotNull(selected?.languageId, builtinLanguage)).distinct()
-        languages.forEach { languageId ->
-            runCatching { context.choices.clearChoice(workspace.ref, languageId) }
-        }
+        return runCatching { context.plugins.isCurrent(spec) }.getOrDefault(false)
     }
 
     private fun canPrepare(profile: ContainerProfile): Boolean =
