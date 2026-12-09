@@ -4,7 +4,7 @@ import android.content.Context
 import com.aicode.feature.agent.domain.container.ContainerInstaller
 import com.aicode.feature.agent.domain.container.ContainerProfile
 import com.aicode.feature.agent.domain.container.LinuxContainerEngine
-import com.aicode.feature.editor.domain.lsp.LspServerSpec
+import com.aicode.core.lsp.LspServerSpec
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -25,7 +25,8 @@ class LspLocalRuntimeMaintenanceTest {
         val runtime = LspLocalRuntime(
             context = context,
             containerInstaller = mockk<ContainerInstaller>(relaxed = true),
-            engine = mockk<LinuxContainerEngine>(relaxed = true)
+            engine = mockk<LinuxContainerEngine>(relaxed = true),
+            serverInstaller = mockk(relaxed = true)
         )
         val before = runtime.maintenanceGeneration.value
 

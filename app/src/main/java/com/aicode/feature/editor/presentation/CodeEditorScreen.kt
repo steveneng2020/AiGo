@@ -144,6 +144,10 @@ fun CodeEditorScreen(
     var showLspMenu by remember { mutableStateOf(false) }
     var showProblems by remember { mutableStateOf(false) }
     var showServerChooser by remember { mutableStateOf(false) }
+    var showInstallServer by remember { mutableStateOf(false) }
+    LaunchedEffect(lspState?.status) {
+        if (lspState?.status != LspStatus.MISSING_COMMAND) showInstallServer = false
+    }
     var hoverText by remember { mutableStateOf<String?>(null) }
     var definitionTargets by remember { mutableStateOf<List<LspNavigationTarget>>(emptyList()) }
     var showDefinitionChooser by remember { mutableStateOf(false) }
@@ -645,6 +649,7 @@ fun CodeEditorScreen(
                                     ?.coerceAtMost(MAX_LSP_DIAGNOSTICS) ?: 0,
                                 onChooseServer = { showServerChooser = true },
                                 onRetry = { viewModel.retryLsp() },
+                                onInstall = { showInstallServer = true },
                                 onPrepareContainer = { viewModel.prepareLspContainer() },
                                 onProblemsClick = { showProblems = true },
                                 modifier = Modifier.weight(1f)
@@ -788,6 +793,16 @@ fun CodeEditorScreen(
                     showServerChooser = false
                     viewModel.chooseLspServer(server)
                 }
+            )
+        }
+
+        val installServer = lspState?.server
+        if (showInstallServer && installServer != null) {
+            LspInstallDialog(
+                server = installServer,
+                message = lspState?.installServerMessage,
+                onDismiss = { showInstallServer = false },
+                onConfirm = { viewModel.installLspServer() }
             )
         }
 

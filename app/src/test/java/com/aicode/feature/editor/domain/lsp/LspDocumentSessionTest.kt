@@ -1,5 +1,6 @@
 package com.aicode.feature.editor.domain.lsp
 
+import com.aicode.core.lsp.LspServerSpec
 import com.aicode.feature.agent.domain.container.BackendCapabilities
 import com.aicode.feature.agent.domain.container.BackendExecutionBinding
 import com.aicode.feature.agent.domain.container.ContainerProfile
@@ -7,13 +8,11 @@ import com.aicode.feature.agent.domain.container.ExecutionBackend
 import com.aicode.feature.agent.domain.container.ExecutionBackendRegistry
 import com.aicode.feature.agent.domain.container.CommandEngine
 import com.aicode.feature.editor.data.EditorSettings
-import com.aicode.feature.editor.data.EditorSettingsRepository
-import com.aicode.feature.editor.domain.lsp.LspChoiceStore
-import com.aicode.feature.editor.domain.lsp.LspRuntimePort
-import com.aicode.feature.editor.data.lsp.LspServerChoice
+import com.aicode.feature.editor.data.lsp.LanguageServerInstallResult
+import com.aicode.feature.editor.data.lsp.LspRuntimeException
+import com.aicode.feature.editor.data.lsp.LspRuntimeFailure
 import com.aicode.feature.plugin.domain.LspPluginRegistry
-import com.aicode.feature.plugin.overlay.AppForegroundMonitor
-import com.aicode.feature.settings.data.repository.ContainerSettingsRepository
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import com.aicode.feature.terminal.domain.TerminalSessionProvider
 import com.aicode.feature.workspace.data.repository.WorkspaceRepository
 import com.aicode.feature.workspace.domain.FileAccessProvider
@@ -24,6 +23,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -77,14 +77,16 @@ class LspDocumentSessionTest {
     private fun pluginSpec(
         id: String = "demo.pyright",
         revision: String = "rev-2",
-        command: List<String> = listOf("pyright-langserver", "--stdio")
+        command: List<String> = listOf("pyright-langserver", "--stdio"),
+        install: List<String>? = null
     ) = LspServerSpec(
         id = id,
         name = "Pyright",
         languageId = "python",
         extensions = setOf("py"),
         command = command,
-        pluginRevision = revision
+        pluginRevision = revision,
+        install = install
     )
 
     private class Harness(
@@ -98,17 +100,25 @@ class LspDocumentSessionTest {
         val choices: LspChoiceStore,
         val foreground: AppForegroundMonitor,
         val foregroundFlow: MutableStateFlow<Boolean>,
-        val startCount: AtomicInteger
+        val startCount: AtomicInteger,
+        val installCompleted: AtomicBoolean
     )
 
     private suspend fun TestScope.harness(
         fileName: String = "a.py",
         initialText: String = "x = 1",
         pluginServers: List<LspServerSpec> = listOf(pluginSpec()),
-        storedChoice: LspServerChoice? = null,
+        storedChoice: LspServerChoice? = LspServerChoice(
+            backendInstanceId = "backend-instance",
+            workspaceId = "workspace-id",
+            languageId = "python",
+            serverId = "demo.pyright",
+            pluginRevision = "rev-2"
+        ),
         foreground: Boolean = true,
         respondDefinition: List<LspLocation> = emptyList(),
-        clientCalls: MutableList<String>? = null
+        clientCalls: MutableList<String>? = null,
+        failStartUntilInstall: Boolean = false
     ): Harness {
         val workspaceRoot = temporary.newFolder("workspace-${fileName.replace('.', '-')}")
         File(workspaceRoot, fileName).apply {
@@ -140,22 +150,14 @@ class LspDocumentSessionTest {
         every { runtime.isReady(any()) } returns true
         every { runtime.canPrepare(any()) } returns false
         every { runtime.maintenanceGeneration } returns MutableStateFlow(0L)
+        coEvery { runtime.prepareContainer(any()) } returns Unit
 
         val plugins = mockk<LspPluginRegistry>(relaxed = true)
         every { plugins.servers } returns flowOf(pluginServers)
         every { plugins.isCurrent(any()) } returns true
 
         val choices = mockk<LspChoiceStore>(relaxed = true)
-        val effectiveChoice = storedChoice ?: pluginServers.firstOrNull()?.let { spec ->
-            LspServerChoice(
-                backendInstanceId = binding.instanceId,
-                workspaceId = workspace.id,
-                languageId = spec.languageId,
-                serverId = spec.id,
-                pluginRevision = spec.pluginRevision
-            )
-        }
-        val choiceState = MutableStateFlow(effectiveChoice)
+        val choiceState = MutableStateFlow(storedChoice)
         coEvery { choices.choiceFor(any(), any()) } answers { choiceState.value }
         coEvery { choices.saveChoice(any(), any(), any()) } coAnswers {
             val ref = arg<WorkspaceRef>(0)
@@ -169,11 +171,12 @@ class LspDocumentSessionTest {
                 pluginRevision = spec.pluginRevision
             )
         }
+        coEvery { choices.clearChoice(any(), any()) } coAnswers { choiceState.value = null }
 
-        val editorSettings = mockk<EditorSettingsRepository>(relaxed = true)
+        val editorSettings = mockk<EditorSettingsPort>(relaxed = true)
         every { editorSettings.settingsFlow } returns flowOf(EditorSettings(lspEnabled = true, loaded = true))
 
-        val containerSettings = mockk<ContainerSettingsRepository>(relaxed = true)
+        val containerSettings = mockk<ContainerSettingsPort>(relaxed = true)
         every { containerSettings.activeProfileFlow } returns flowOf(ContainerProfile.BUILTIN_ALPINE)
 
         val foregroundMonitor = mockk<AppForegroundMonitor>(relaxed = true)
@@ -187,6 +190,7 @@ class LspDocumentSessionTest {
 
         val client = fakeClient(respondDefinition, clientCalls)
         val startCount = AtomicInteger(0)
+        val installCompleted = AtomicBoolean(!failStartUntilInstall)
         val context = LspSessionContext(
             binding = binding,
             workspace = workspace,
@@ -200,6 +204,9 @@ class LspDocumentSessionTest {
             foreground = foregroundMonitor,
             processHost = host,
             startClient = { _, _, _ ->
+                if (!installCompleted.get()) {
+                    throw LspRuntimeException(LspRuntimeFailure.MISSING_COMMAND)
+                }
                 startCount.incrementAndGet()
                 client
             },
@@ -225,7 +232,8 @@ class LspDocumentSessionTest {
             choices = choices,
             foreground = foregroundMonitor,
             foregroundFlow = foregroundFlow,
-            startCount = startCount
+            startCount = startCount,
+            installCompleted = installCompleted
         )
     }
 
@@ -279,6 +287,51 @@ class LspDocumentSessionTest {
             harness.client.open("file:///root/workspace/a.py", "python", "x = 1")
         }
         assertEquals(1, harness.startCount.get())
+        harness.session.close()
+        harness.host.requestStop()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun missingCommandOffersInstallAndStartsAfterSuccess() = runTest {
+        val spec = pluginSpec(install = listOf("npm", "install", "-g", "pyright"))
+        val harness = harness(pluginServers = listOf(spec), failStartUntilInstall = true)
+        advanceUntilIdle()
+
+        assertEquals(LspStatus.MISSING_COMMAND, harness.session.state.value.status)
+        assertTrue(harness.session.state.value.canInstallServer)
+
+        coEvery { harness.runtime.installServer(any(), any()) } answers {
+            harness.installCompleted.set(true)
+            LanguageServerInstallResult(true)
+        }
+        harness.session.install()
+        advanceUntilIdle()
+
+        assertEquals(LspStatus.READY, harness.session.state.value.status)
+        assertEquals(1, harness.startCount.get())
+        coVerify(exactly = 1) { harness.runtime.installServer(any(), spec) }
+        harness.session.close()
+        harness.host.requestStop()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun failedInstallStaysOnMissingCommandWithRetryHint() = runTest {
+        val spec = pluginSpec(install = listOf("go", "install", "golang.org/x/tools/gopls@latest"))
+        val harness = harness(pluginServers = listOf(spec), failStartUntilInstall = true)
+        advanceUntilIdle()
+
+        coEvery { harness.runtime.installServer(any(), any()) } returns
+            LanguageServerInstallResult(false, "安装失败（退出码 1）")
+        harness.session.install()
+        advanceUntilIdle()
+
+        val state = harness.session.state.value
+        assertEquals(LspStatus.MISSING_COMMAND, state.status)
+        assertTrue(state.canInstallServer)
+        assertTrue(state.installServerFailed)
+        assertEquals(0, harness.startCount.get())
         harness.session.close()
         harness.host.requestStop()
         advanceUntilIdle()
@@ -461,18 +514,19 @@ class LspDocumentSessionTest {
     @Test
     fun chooseRejectsMissingOrStaleRevisionButAcceptsTheExactCandidate() = runTest {
         val spec = pluginSpec(revision = "rev-2")
-        val harness = harness(pluginServers = listOf(spec))
-        ready(harness)
+        val harness = harness(pluginServers = listOf(spec), storedChoice = null)
+        advanceUntilIdle()
+        assertEquals(LspStatus.CHOOSE_SERVER, harness.session.state.value.status)
 
         harness.session.choose(spec.id, null)
         advanceUntilIdle()
         coVerify(exactly = 0) { harness.choices.saveChoice(any(), any(), any()) }
-        assertEquals(spec.id, harness.session.state.value.server?.id)
+        assertEquals(LspStatus.CHOOSE_SERVER, harness.session.state.value.status)
 
         harness.session.choose(spec.id, "rev-1")
         advanceUntilIdle()
         coVerify(exactly = 0) { harness.choices.saveChoice(any(), any(), any()) }
-        assertEquals(spec.id, harness.session.state.value.server?.id)
+        assertEquals(LspStatus.CHOOSE_SERVER, harness.session.state.value.status)
 
         harness.session.choose(spec.id, "rev-2")
         advanceUntilIdle()
@@ -594,14 +648,15 @@ class LspDocumentSessionTest {
         val workspaces = mockk<WorkspaceRepository>(relaxed = true)
         every { workspaces.current } returns MutableStateFlow<Workspace?>(workspace)
         val runtime = mockk<LspRuntimePort>(relaxed = true)
+        every { runtime.supports(any()) } returns true
         every { runtime.isReady(any()) } returns true
         every { runtime.maintenanceGeneration } returns MutableStateFlow(0L)
         val plugins = mockk<LspPluginRegistry>(relaxed = true)
         every { plugins.servers } returns flowOf(emptyList())
         val choices = mockk<LspChoiceStore>(relaxed = true)
-        val editorSettings = mockk<EditorSettingsRepository>(relaxed = true)
+        val editorSettings = mockk<EditorSettingsPort>(relaxed = true)
         every { editorSettings.settingsFlow } returns flowOf(EditorSettings(lspEnabled = true, loaded = true))
-        val containerSettings = mockk<ContainerSettingsRepository>(relaxed = true)
+        val containerSettings = mockk<ContainerSettingsPort>(relaxed = true)
         every { containerSettings.activeProfileFlow } returns flowOf(ContainerProfile.BUILTIN_ALPINE)
         val foregroundMonitor = mockk<AppForegroundMonitor>(relaxed = true)
         every { foregroundMonitor.isForeground } returns MutableStateFlow(true)

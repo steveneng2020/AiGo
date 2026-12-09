@@ -22,7 +22,7 @@ private val Context.lspChoiceDataStore by preferencesDataStore(
     corruptionHandler = preferencesCorruptionHandler
 )
 
-/** 宿主私有选择持久化：只存第三方选择，自动内置不落盘。 */
+/** 宿主私有选择持久化：只存用户确认过的插件选择。 */
 @Singleton
 class LspChoiceRepository @Inject constructor(
     @param:ApplicationContext private val context: Context

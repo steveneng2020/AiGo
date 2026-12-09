@@ -16,16 +16,21 @@ import kotlinx.coroutines.flow.StateFlow
  * 分层失效，也让单测只能靠 `mockk<LspLocalRuntime>(relaxed = true)` 绕开
  * （mock 具体类比 mock 接口脆弱：类一旦加 final 方法或改构造器，mock 就要跟着改）。
  *
- * 接口只覆盖 `LspSessionContext` 实际用到的 6 个成员，不是整个 `LspLocalRuntime`。
- * 这样实现类加新方法不会波及 domain。
+ * 接口只覆盖 `LspSessionContext` 实际用到的成员，不是整个 `LspLocalRuntime`。
+ * 这样实现类加新方法不会波及 domain。内置 ty 服务已由上游移除，server 选择只走插件声明。
  */
 interface LspRuntimePort {
-    fun builtinServer(): LspServerSpec?
+    interface InstallResult {
+        val success: Boolean
+        val message: String?
+    }
+
     fun supports(profile: ContainerProfile): Boolean
     fun canPrepare(profile: ContainerProfile): Boolean
     fun isReady(profile: ContainerProfile): Boolean
     val maintenanceGeneration: StateFlow<Long>
-    suspend fun prepareBuiltinContainer(profile: ContainerProfile)
+    suspend fun prepareContainer(profile: ContainerProfile)
+    suspend fun installServer(profile: ContainerProfile, spec: LspServerSpec): InstallResult
 
     /**
      * 启动一个 LSP server 进程。

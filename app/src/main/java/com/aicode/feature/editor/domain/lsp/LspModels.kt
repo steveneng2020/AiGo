@@ -1,7 +1,5 @@
 package com.aicode.feature.editor.domain.lsp
 
-import kotlinx.serialization.json.JsonObject
-
 data class LspPosition(val line: Int, val character: Int)
 
 data class LspRange(val start: LspPosition, val end: LspPosition)
