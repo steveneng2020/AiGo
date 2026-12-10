@@ -106,6 +106,7 @@ fun HandoffDialogs(
     val handoffThreshold by viewModel.handoffThreshold.collectAsStateWithLifecycle()
 
     var busy by remember { mutableStateOf(false) }
+    var thresholdError by remember { mutableStateOf<Pair<String, String>?>(null) }
     // 点「立即交接」后先记下目标会话，由确认弹窗决定是否真的执行。
     var confirmSession by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
@@ -113,33 +114,64 @@ fun HandoffDialogs(
     // 把触发入口交给外层：聊天列表项的「立即交接」菜单需要它。
     handle.requestConfirm = { sid -> if (!busy) confirmSession = sid }
 
+    fun performHandoff(sessionId: String, threshold: Boolean) {
+        busy = true
+        if (threshold) thresholdError = null else result = null
+        viewModel.performHandoff(sessionId) { ok, detail ->
+            busy = false
+            if (ok) {
+                if (confirmSession == sessionId) confirmSession = null
+            } else if (threshold) {
+                thresholdError = sessionId to (detail ?: "未知错误")
+            } else {
+                result = detail ?: "未知错误"
+            }
+        }
+    }
+
+    val pending = currentSessionId != null && currentSessionId in handoffCandidates
+
     // 「立即交接」的二次确认。
     // 交接会写交接文档并切到新会话，不可撤销且会结束当前对话，
     // 所以不直接执行，先让用户确认一次。
     confirmSession?.let { sid ->
         AlertDialog(
-            onDismissRequest = { confirmSession = null },
+            onDismissRequest = {
+                if (!busy) {
+                    confirmSession = null
+                    result = null
+                }
+            },
             title = {
                 Text(stringResource(R.string.handoff_now), fontWeight = FontWeight.SemiBold)
             },
-            text = { Text(stringResource(R.string.handoff_now_confirm)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text(stringResource(R.string.handoff_now_confirm))
+                    result?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(
+                    enabled = !busy,
                     onClick = {
-                        confirmSession = null
-                        busy = true
-                        result = null
-                        viewModel.performHandoff(sid) { ok, detail ->
-                            busy = false
-                            if (!ok) result = detail ?: "未知错误"
-                        }
+                        performHandoff(sid, threshold = false)
                     }
                 ) {
-                    Text(stringResource(R.string.handoff_now_confirm_ok))
+                    Text(
+                        if (busy) stringResource(R.string.handoff_generating)
+                        else stringResource(R.string.handoff_now_confirm_ok)
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmSession = null }) {
+                TextButton(enabled = !busy, onClick = { confirmSession = null }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }
@@ -147,8 +179,7 @@ fun HandoffDialogs(
     }
 
     // 交接提示：阈值在本轮结束时已达，等用户决定。
-    val pending = currentSessionId != null && currentSessionId in handoffCandidates
-    if (pending) {
+    if (pending && confirmSession == null) {
         val sid = currentSessionId!!
         // sessionInputTokens 是 Int，formatTokenCount 要 Long。
         val consumedText = remember(sessionInputTokens) {
@@ -156,6 +187,7 @@ fun HandoffDialogs(
         }
         AlertDialog(
             onDismissRequest = {
+                if (busy) return@AlertDialog
                 // 点外部等同「暂不」：本次不交接，但会话仍是候选，
                 // 下次轮末若还在阈值之上会再弹。不悄悄丢掉这个状态。
                 viewModel.dismissHandoff(sid)
@@ -170,7 +202,7 @@ fun HandoffDialogs(
                             formatTokenCount(handoffThreshold)
                         )
                     )
-                    result?.let { message ->
+                    thresholdError?.takeIf { it.first == sid }?.second?.let { message ->
                         Text(
                             text = message,
                             style = MaterialTheme.typography.bodySmall,
@@ -183,12 +215,7 @@ fun HandoffDialogs(
                 TextButton(
                     enabled = !busy,
                     onClick = {
-                        busy = true
-                        result = null
-                        viewModel.performHandoff(sid) { ok, detail ->
-                            busy = false
-                            if (!ok) result = detail ?: "未知错误"
-                        }
+                        performHandoff(sid, threshold = true)
                     }
                 ) {
                     Text(
@@ -201,13 +228,19 @@ fun HandoffDialogs(
                 Row {
                     TextButton(
                         enabled = !busy,
-                        onClick = { viewModel.snoozeHandoff(sid); result = null }
+                        onClick = {
+                            viewModel.snoozeHandoff(sid)
+                            if (thresholdError?.first == sid) thresholdError = null
+                        }
                     ) {
                         Text(stringResource(R.string.handoff_trigger_never))
                     }
                     TextButton(
                         enabled = !busy,
-                        onClick = { viewModel.dismissHandoff(sid); result = null }
+                        onClick = {
+                            viewModel.dismissHandoff(sid)
+                            if (thresholdError?.first == sid) thresholdError = null
+                        }
                     ) {
                         Text(stringResource(R.string.handoff_trigger_later))
                     }

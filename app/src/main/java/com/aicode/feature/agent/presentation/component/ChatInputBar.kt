@@ -200,7 +200,7 @@ internal fun ChatInputBar(
     tokenEstimatePending: Boolean = false,
     /** 压缩触发阈值（百分比）。用量入口的琥珀/红色切换与发送键外圈圆环都按它判断。 */
     compactionThresholdPercent: Int = 85,
-    /** 会话累计用量：面板打开时展示，由 AIChatPanel 聚合后传入。 */
+    /** 会话累计用量：面板打开时展示，由 SessionContextUsageBinding 传入。 */
     sessionStats: SessionStatsUi? = null,
     /** 面板打开时再拉一次：冷启动或刚切会话时缓存可能还是空的。 */
     onRefreshSessionStats: () -> Unit = {},

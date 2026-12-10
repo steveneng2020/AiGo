@@ -89,7 +89,6 @@ import com.aicode.feature.agent.presentation.AgentUIState
 import com.aicode.feature.agent.presentation.AIAgentViewModel
 import com.aicode.feature.agent.presentation.ChatDisplayViewModel
 import com.aicode.feature.agent.presentation.EnqueueAgentRequestResult
-import com.aicode.feature.agent.presentation.run.RewindContextUsage
 import com.aicode.feature.agent.presentation.MessageRole
 import com.aicode.feature.agent.presentation.QueuedRequest
 import com.aicode.feature.agent.presentation.StreamingAssistantMessage
@@ -120,12 +119,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import com.aicode.feature.settings.data.repository.ChatBubbleStyle
-import android.view.View
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.Lifecycle
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.runtime.DisposableEffect
 
 /**
  * 流式尾部状态，用于 [when] 分支分发。
@@ -280,13 +273,9 @@ fun AIChatPanel(
     val sessionTitle = currentSession?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat_new_session_btn)
     val sessionInputTokens = currentSession?.totalInputTokens ?: 0
     val sessionOutputTokens = currentSession?.totalOutputTokens ?: 0
-    val sessionLastInputTokens = currentSession?.lastInputTokens ?: 0
     // 交接弹窗的状态已收进 HandoffDialogs（2026-12-08 审计 B 的问题 2）。
     // 这里只保留一个 handle 供聊天列表项的「立即交接」菜单触发二次确认。
     val handoffDialogs = rememberHandoffDialogsHandle()
-    val contextUsages by viewModel.contextUsages.collectAsStateWithLifecycle()
-    val rewindContextUsages by viewModel.rewindContextUsages.collectAsStateWithLifecycle()
-    val rewindContextUsage = rewindContextUsages[currentSessionId]
     val messagesReady = messagesState.loaded && messagesState.sessionId == currentSessionId
     val runningTool by viewModel.runningTool.collectAsStateWithLifecycle()
     val isCompacting by viewModel.isCompacting.collectAsStateWithLifecycle()
@@ -404,54 +393,7 @@ fun AIChatPanel(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    // ── 剪贴板图片提示 ───────────────────────────────────────────
-    //
-    // 系统截图后图片会进剪贴板。这里在输入框上方挂一条提示，点一下直接变成附件，
-    // 省掉「点 + → 选图片 → 在相册里找刚截的图」。
-    //
-    // 三重触发，缺一不可：
-    //   1. ON_RESUME：从后台回来 / 打开应用（应用在后台时截图的场景）；
-    //   2. 窗口重新获焦：系统截图浮层是叠加窗口，收起后应用一直是 resumed，不会再有 ON_RESUME；
-    //   3. 首次进入补查一次：冷启动时 ON_RESUME 可能早于监听注册。
-    //
-    // 不做轮询：Android 10+ 每次读剪贴板都要跨进程请求系统服务，聊天页开着一直在读没必要。
-    var clipboardImageAvailable by remember { mutableStateOf(false) }
-    val clipboardRetryScope = rememberCoroutineScope()
-    val chatLifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(chatLifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                clipboardImageAvailable = clipboardHasImage(context)
-            }
-        }
-        chatLifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { chatLifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    // 在本应用内截图时不会经历 ON_RESUME（系统截图浮层是叠加窗口），靠窗口焦点事件兜住。
-    val chatRootView = LocalView.current
-    DisposableEffect(chatRootView) {
-        val listener = View.OnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) return@OnFocusChangeListener
-            // 截图那一刻本应用可能还没拿到焦点（浮层刚收起），立即读会读到 null，补几次延迟重试。
-            clipboardImageAvailable = clipboardHasImage(context)
-            if (!clipboardImageAvailable) {
-                clipboardRetryScope.launch {
-                    repeat(3) {
-                        kotlinx.coroutines.delay(300)
-                        if (clipboardHasImage(context)) {
-                            clipboardImageAvailable = true
-                            return@launch
-                        }
-                    }
-                }
-            }
-        }
-        chatRootView.onFocusChangeListener = listener
-        onDispose { chatRootView.onFocusChangeListener = null }
-    }
-    LaunchedEffect(Unit) {
-        clipboardImageAvailable = clipboardHasImage(context)
-    }
+    val clipboardImageHint = rememberClipboardImageHintState()
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
     LaunchedEffect(workspaceInitError) {
@@ -479,18 +421,6 @@ fun AIChatPanel(
     }
 
     val isBusy = agentState is AgentUIState.Loading || agentState is AgentUIState.Streaming
-    val rewindUsage = (rewindContextUsage as? RewindContextUsage.Ready)?.takeIf {
-        it.workspaceRef == currentSession?.workspaceRef && it.workspacePath == currentSession?.workspacePath &&
-            activeProvider != null && it.estimate.providerId == activeProvider.id && it.estimate.model == activeProvider.effectiveModel
-    }?.estimate?.usage
-    val contextUsage = rewindUsage ?: contextUsages[currentSessionId]?.takeIf {
-        it.inputTokens > 0 || sessionLastInputTokens > 0 || isBusy
-    }
-    // 会话累计用量（缓存命中 / TTFB / 重试 / 压缩代价 / 子代理），面板打开时用。
-    val sessionStats = viewModel.sessionStats.collectAsStateWithLifecycle().value
-    // 压缩触发阈值：上下文入口的蓝/琥珀/红切换与用量弧都用它，保证两处判断同源。
-    val compactionThresholdPercent = settingsViewModel?.compactionThresholdPercent
-        ?.collectAsStateWithLifecycle()?.value ?: 85
     // 拆块 + 工具分组：超长助手消息展开成多条有界 item（单条滚动轴、外观连续），
     // 连续的工具调用折成一个「N 次工具调用」分组；chatItems 的顺序即 LazyColumn item 顺序。
     // 提到这里（而不是 LazyColumn 分支内）是因为 isFarFromBottom 的「布局是否对应当前消息」判定
@@ -1654,6 +1584,15 @@ fun AIChatPanel(
                 }
             }
 
+            SessionContextUsageBinding(
+                viewModel = viewModel,
+                settingsViewModel = settingsViewModel,
+                sessionId = currentSessionId,
+                currentSession = currentSession,
+                activeProvider = activeProvider,
+                activeModelMetadata = activeModelMetadata,
+                isBusy = isBusy
+            ) { contextUsage ->
             ChatInputBar(
                 value = inputText,
                 onValueChange = viewModel::updateInputDraft,
@@ -1716,42 +1655,30 @@ fun AIChatPanel(
                         settingsViewModel?.refreshProviderDashboard(it, context = context, force = true)
                     }
                 },
-                tokenEstimatePending = rewindContextUsage is RewindContextUsage.Calculating,
-                tokenEstimated = contextUsage?.estimated ?: false,
-                compactionThresholdPercent = compactionThresholdPercent,
+                tokenEstimatePending = contextUsage.tokenEstimatePending,
+                tokenEstimated = contextUsage.tokenEstimated,
+                compactionThresholdPercent = contextUsage.compactionThresholdPercent,
                 // 用量面板的数据与回调：面板本体在 ChatInputBar 内部（需要用到
                 // 用量图标自己的窗口坐标来定位浮层，宿主拿不到那个坐标）。
-                sessionStats = sessionStats[currentSessionId],
-                onRefreshSessionStats = {
-                    currentSessionId?.let { viewModel.refreshSessionStats(it) }
-                },
+                sessionStats = contextUsage.sessionStats,
+                onRefreshSessionStats = contextUsage.onRefreshSessionStats,
                 contextUsageEnabled = true,
                 // 剪贴板图片提示条：截图后图片进剪贴板，输入框上方出现一键插入提示。
-                clipboardImageAvailable = clipboardImageAvailable,
+                clipboardImageAvailable = clipboardImageHint.available,
                 onPasteClipboardImage = {
                     clipboardImageUri(context)?.let { uri ->
                         handlePickedAttachments(listOf(uri), images = true)
                     }
-                    clipboardImageAvailable = false
+                    clipboardImageHint.dismiss()
                 },
-                onDismissClipboardImage = { clipboardImageAvailable = false },
-                contextTokens = contextUsage?.inputTokens ?: sessionLastInputTokens,
-                contextInputBudget = contextUsage?.inputBudget?.takeIf { it > 0 }
-                    ?: activeModelMetadata?.let {
-                        com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
-                    } ?: 0,
-                contextWindowSize = activeModelMetadata?.contextTokens ?: 0,
-                onCompactionThresholdChange = { settingsViewModel?.setCompactionThresholdPercent(it) },
+                onDismissClipboardImage = clipboardImageHint.dismiss,
+                contextTokens = contextUsage.contextTokens,
+                contextInputBudget = contextUsage.contextInputBudget,
+                contextWindowSize = contextUsage.contextWindowSize,
+                onCompactionThresholdChange = contextUsage.onCompactionThresholdChange,
                 isCompacting = isCompacting,
-                onCompactContext = { viewModel.compactCurrentSession() },
-                tokenProgress = run {
-                    val contextLimit = contextUsage?.inputBudget?.takeIf { it > 0 } ?: activeModelMetadata?.let {
-                        com.aicode.feature.settings.domain.model.ModelContextPolicy.effectiveInputBudget(it)
-                    } ?: 0
-                    if (contextLimit > 0) {
-                        (contextUsage?.inputTokens ?: sessionLastInputTokens).toFloat() / contextLimit
-                    } else 0f
-                },
+                onCompactContext = contextUsage.onCompactContext,
+                tokenProgress = contextUsage.tokenProgress,
                 isScrolling = listState.isScrollInProgress,
                 forceOpenModelSheet = onboardingStep == OnboardingStep.SIMULATE_CHOOSE_MODEL,
                 onSelectModelInOnboarding = onSelectModelInOnboarding,
@@ -1762,6 +1689,7 @@ fun AIChatPanel(
                     .fillMaxWidth()
                     .onboardingTarget(OnboardingStep.SEND_MESSAGE)
             )
+            }
             } // 悬浮层结束
 
             // 悬浮授权弹窗：独立于底栏排版流，悬浮于输入框上方，避免撑大底栏高度导致消息列表被顶上去。

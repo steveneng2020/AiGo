@@ -48,6 +48,7 @@ import compose.icons.feathericons.ChevronsDown
 import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Database
 import compose.icons.feathericons.HardDrive
+import androidx.compose.ui.platform.testTag
 import java.util.Locale
 
 /**
@@ -656,7 +657,10 @@ fun ContextUsagePanel(
         Button(
             onClick = onCompact,
             enabled = canCompact,
-            modifier = Modifier.fillMaxWidth().height(PanelTokens.actionButtonHeight),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(PanelTokens.actionButtonHeight)
+                .testTag("context-compact-button"),
             shape = RoundedCornerShape(PanelTokens.actionButtonCorner),
             contentPadding = PaddingValues(horizontal = PanelTokens.cardPaddingH, vertical = 0.dp)
         ) {
