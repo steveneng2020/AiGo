@@ -12,6 +12,8 @@
 """
 from __future__ import annotations
 
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,6 +21,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from migration_manifest import FEATURES, status_counts  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
+VALID_STATUS = {"已移植", "部分移植", "未移植", "已移除"}
+TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{5,}")
+
+
+def repo_has(token: str) -> bool:
+    """源码里是否出现同名标识符；用于发现「标未移植、实际已有同名类」的过期条目。"""
+    return subprocess.run(
+        ["git", "grep", "-q", "-F", token, "--", "app/src/main"],
+        cwd=ROOT,
+    ).returncode == 0
 
 
 def main() -> int:
@@ -26,6 +38,8 @@ def main() -> int:
     warnings: list[str] = []
 
     for f in FEATURES:
+        if f.status not in VALID_STATUS:
+            errors.append(f"「{f.name}」状态非法：{f.status}")
         if f.status == "已移植":
             if not f.verify:
                 errors.append(f"「{f.name}」标为已移植但没填 verify，无法对账")
@@ -39,9 +53,15 @@ def main() -> int:
             for rel in f.verify:
                 if not (ROOT / rel).exists():
                     errors.append(f"「{f.name}」的 verify 路径不存在：{rel}")
-        elif f.status in ("未移植", "已移除"):
+        elif f.status == "未移植":
             if f.verify:
-                warnings.append(f"「{f.name}」未完成，却填了 verify（将被忽略）")
+                warnings.append(f"「{f.name}」标未移植却填了 verify（将被忽略）")
+            hits = sorted({t for t in TOKEN_RE.findall(f.source) if repo_has(t)})
+            if hits:
+                errors.append(
+                    f"「{f.name}」标未移植，但源码已有同名符号：{', '.join(hits)}"
+                    "（功能可能已实现或改名，请复核状态）"
+                )
 
     counts = status_counts()
     total = sum(counts.values())

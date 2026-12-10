@@ -86,7 +86,7 @@ def build_md() -> Path:
         f"- 当前提交：`{commit}`（versionCode {vcode}）",
         f"- 生成时间：{now}",
         f"- 总体进度：已移植 **{counts['已移植']}** / 部分移植 **{counts['部分移植']}** / "
-        f"未移植 **{counts['未移植']}**，共 {total} 项",
+        f"未移植 **{counts['未移植']}** / 已移除 **{counts['已移除']}**，共 {total} 项",
         "",
         "> 本清单由 `scripts/gen_migration_doc.py` 从 `scripts/migration_manifest.py` 生成，"
         "并与源码对账（`scripts/verify_manifest.py`）。状态含义：✅ 完整可用；🟡 有基础实现但缺关键能力；❌ 完全没有。",
@@ -215,7 +215,8 @@ def build(out_path: Path) -> Path:
             [
                 "总体进度",
                 f"已移植 {counts['已移植']} 项 ／ 部分移植 {counts['部分移植']} 项 ／ "
-                f"未移植 {counts['未移植']} 项，共 {sum(counts.values())} 项",
+                f"未移植 {counts['未移植']} 项 ／ 已移除 {counts['已移除']} 项，"
+                f"共 {sum(counts.values())} 项",
             ],
         ],
         widths=[110, 330],

@@ -280,12 +280,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="会话分组折叠持久化",
-        status="部分移植",
-        detail="会话列表的分组折叠状态记住，重进 App 不展开。2026-12-07 核实：ChatDrawer 已有折叠逻辑，但用的是 rememberSaveable（只活进程内，重启 App 会展开），缺持久化存储",
+        status="已移植",
+        detail="2026-12-11 复核：setWorkspacesCollapsed 将折叠状态写入 DataStore（WorkspaceRepository.updateSidebarPreferences），ChatDrawer 消费 sidebarPreferences.isCollapsed，重启后保持；不再依赖 rememberSaveable",
         source="SessionGroupCollapseStore",
         priority="P1",
         effort="小",
-        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt",),
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt",
+            "app/src/main/java/com/aicode/feature/workspace/data/repository/WorkspaceRepository.kt",
+        ),
     ),
     Feature(
         name="聊天建议（解释/修复/测试）",
@@ -423,7 +426,7 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="插件自定义源",
-        status="部分移植",
+        status="已移植",
         detail="支持逐行配置多个插件索引 URL，校验并去重后持久化，供商店合并多个来源展示",
         source="plugins_store_sources_* 5 条",
         priority="P2",
@@ -489,11 +492,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="会话-项目绑定",
-        status="未移植",
-        detail="会话记住所属项目目录，新会话自动落到上次的项目",
+        status="已移植",
+        detail="2026-12-11 复核：ChatSessionEntity.workspacePath 持久化会话所属工作区并按该列建索引；ChatDrawer 用 WorkspaceSessionGroup 按工作区分组，onNewSessionInWorkspace 在新会话时落入对应工作区",
         source="SessionProjectBindingRepository",
         priority="P2",
         effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/data/local/entity/ChatSessionEntity.kt",
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt",
+        ),
     ),
     Feature(
         name="内置插件工具",
@@ -509,7 +516,7 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="Beta 水印",
-        status="部分移植",
+        status="已移除",
         detail="来源是整屏半透明水印；本项目改为顶栏小徽章（BetaBuildBadge），位置在版本号旁。刻意不做全屏水印——它会盖住代码与对话内容。功能目的（一眼看出是测试包）相同，呈现方式不同",
         source="core/ui/BetaWatermark（对应本项目 BetaBuildBadge，提交 2ccf23ee）",
         priority="P2",
