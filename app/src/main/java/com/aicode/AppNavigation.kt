@@ -879,6 +879,7 @@ fun AppNavigation(
                         onBack = { closeEditorSurface() },
                         onOpenDrawer = openFileDrawer,
                         editSessions = editorEditSessions,
+                        embedded = false,
                         pluginEntries = editorPluginEntries,
                         pluginLanguageTag = pluginLanguageTag,
                         onPluginEntry = { entry, entryContext -> runPluginEntry(entry, entryContext) },

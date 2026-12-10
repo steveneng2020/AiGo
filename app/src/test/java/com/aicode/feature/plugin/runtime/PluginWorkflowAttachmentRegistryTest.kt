@@ -2,6 +2,7 @@ package com.aicode.feature.plugin.runtime
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.aicode.core.testenv.RobolectricEnvGuard
 import com.aicode.feature.plugin.domain.InstalledPlugin
 import com.aicode.feature.plugin.domain.PluginHostException
 import com.aicode.feature.plugin.domain.PluginManager
@@ -17,12 +18,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class PluginWorkflowAttachmentRegistryTest {
+
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+    }
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 

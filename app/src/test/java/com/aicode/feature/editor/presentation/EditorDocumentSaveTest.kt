@@ -2,6 +2,7 @@ package com.aicode.feature.editor.presentation
 
 import android.app.Application
 import androidx.lifecycle.ViewModelStore
+import com.aicode.core.testenv.RobolectricEnvGuard
 import androidx.test.core.app.ApplicationProvider
 import com.aicode.feature.agent.domain.container.BackendExecutionContext
 import com.aicode.feature.agent.domain.container.ExecutionBackend
@@ -35,6 +36,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -163,6 +165,10 @@ class EditorDocumentSaveTest {
     }
 
     private companion object {
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+
         const val A = "~/workspace/a.txt"
         const val B = "~/workspace/b.txt"
     }

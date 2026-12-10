@@ -160,6 +160,7 @@ internal fun LspStatusBar(
                                     R.string.editor_lsp_install_server
                                 }
                             ),
+                            modifier = Modifier,
                             color = if (failed) {
                                 MaterialTheme.colorScheme.error
                             } else {
@@ -176,6 +177,7 @@ internal fun LspStatusBar(
             }
             LspStatus.TOO_LARGE -> StatusText(
                 stringResource(R.string.editor_lsp_too_large),
+                modifier = Modifier,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             LspStatus.CHOOSE_SERVER -> {
@@ -239,7 +241,7 @@ private fun RetryStatus(text: String, onRetry: () -> Unit, color: Color) {
             modifier = Modifier.size(14.dp)
         )
         Spacer(Modifier.width(Spacing.xs))
-        StatusText(text, color = color)
+        StatusText(text, modifier = Modifier, color = color)
     }
 }
 

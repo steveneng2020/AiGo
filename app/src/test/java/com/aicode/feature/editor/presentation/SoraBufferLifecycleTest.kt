@@ -2,12 +2,14 @@ package com.aicode.feature.editor.presentation
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.aicode.core.testenv.RobolectricEnvGuard
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.widget.CodeEditor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -16,6 +18,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
 class SoraBufferLifecycleTest {
+    private companion object {
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+    }
+
     @Test
     fun reattachingADocumentRetainsItsOwnUndoAndRedo() {
         val context = ApplicationProvider.getApplicationContext<Application>()
