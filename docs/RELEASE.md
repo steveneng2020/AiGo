@@ -215,9 +215,11 @@ verify ──► build (matrix × 3) ──► release
 下载 arm64 包到 `~/workspace/build-output/`，并按以下名字保存到 `安装包/`：
 
 ```
-AiGo-<versionName>-vc<versionCode>.apk
-例：AiGo-v1.0.0-rc2-vc1528.apk
+AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>-<主要更新>.apk
+例：AiGo-arm64-1.0.0-rc3-vc1556-20261211-星驰GPT6Sol.apk
 ```
+
+主要更新取 `CHANGELOG.md` 该版本首条要点的短标题，去掉空格以便文件名可读；`<abi>` 用 `arm64` / `x86_64` / `universal`。
 
 **命名约定的唯一真源是 `安装包/` 的实际文件名**——`check_pushed_apk.py` 与 CI 的
 APK 身份核对都读 APK 内建字段（`aapt2 dump badging`），不依赖文件名。
@@ -226,6 +228,7 @@ APK 身份核对都读 APK 内建字段（`aapt2 dump badging`），不依赖文
 > 2026-12-08 审计 D 指出：此处曾写 `AiGo-arm64-v8a-<版本>-release-<摘要>-<日期>.apk`，
 > 而 CI 产出是 `AiGo-<abi>-<versionName>-vc<VC>-<日期>.apk`，实际归档又是第三种。
 > 三套规则并存，文档那一套从 rc1 起就已与现实脱节。现已统一为上述规则。
+> 2026-12-11 补充：归档名须带主要更新与日期（用户要求），门禁正则接受尾部摘要段。
 
 核验（不要相信命令行参数，直接读 APK）：
 

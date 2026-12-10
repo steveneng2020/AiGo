@@ -29,14 +29,15 @@ HEADER = re.compile(r"^## (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) — (\d{4}-\d{2}-
 # `AiGo-v1.0.0-rc2-vc1528.apk`——**没有 abi 段、也没有日期段**。
 # 正则与实际产物名背离后，`matched` 恒为 0，校验形同虚设（接入时立刻报出）。
 #
-# 现按两种实际存在的形态都接受：
-#   1. `AiGo-<version>-vc<n>.apk`（本地归档，见 docs/RELEASE.md）
+# 现接受的实际形态：
+#   1. `AiGo-<version>-vc<n>.apk`（最小可用）
 #   2. `AiGo-<abi>-<version>-vc<n>-<date>.apk`（CI 产物，android-release.yml 的 Rename 步骤）
+#   3. `AiGo-<abi>-<version>-vc<n>-<date>-<主要更新>.apk`（本地归档，用户 2026-12-11 要求带主要更新与日期）
 #
-# 日期段可选：本地归档不带日期（版本号已唯一），CI 产物带日期（多 flavor 同日构建）。
+# 日期段与尾部摘要段均可选：版本号已唯一时只靠 version+vc 也能识别。
 ARCHIVE = re.compile(
     r"^AiGo-(?:(?:arm64-v8a|arm64|universal|x86_64)(?:\+[a-z0-9_-]+)*\-)?"
-    r"v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-vc\d+(?:-(\d{8}))?\.apk$"
+    r"v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-vc\d+(?:-(\d{8}))?(?:-[^/]+)?\.apk$"
 )
 
 
