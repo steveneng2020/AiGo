@@ -325,15 +325,19 @@ class VirtualDisplayTool @Inject constructor(
         val result = screenshot.capture(scale = 0.6f)
         val bitmap = result.bitmap
             ?: return ToolResult.Error(result.error ?: "截图失败", code = "CAPTURE_FAILED")
-        val bytes = java.io.ByteArrayOutputStream().use { out ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-            out.toByteArray()
-        }
-        return ToolResult.Success(
-            JsonPrimitive(
-                "截图成功：${bitmap.width}x${bitmap.height}，${bytes.size / 1024} KB"
+        return try {
+            val bytes = java.io.ByteArrayOutputStream().use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                out.toByteArray()
+            }
+            ToolResult.Success(
+                JsonPrimitive(
+                    "截图成功：${bitmap.width}x${bitmap.height}，${bytes.size / 1024} KB"
+                )
             )
-        )
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun release(): ToolResult {

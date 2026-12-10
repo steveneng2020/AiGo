@@ -48,7 +48,7 @@ class VirtualDisplayScreenshot @Inject constructor(
     }
 
     /**
-     * 截取虚拟屏当前画面。
+     * 截取虚拟屏当前画面。调用方持有返回 Bitmap，使用后需 recycle。
      *
      * @param scale 缩放比例（0.1~1.0）。给模型看时降到 0.5 能显著减少 token 占用，
      *              坐标判断的精度损失通常可接受——模型只需要知道大致布局。
@@ -78,10 +78,15 @@ class VirtualDisplayScreenshot @Inject constructor(
 
     /** 截图为 PNG 字节，供 `viewImage` 工具或前端展示。 */
     suspend fun captureBytes(scale: Float = 1.0f): ByteArray? {
-        val bitmap = capture(scale).bitmap ?: return null
-        return ByteArrayOutputStream().use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            out.toByteArray()
+        val result = capture(scale)
+        val bitmap = result.bitmap ?: return null
+        return try {
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.toByteArray()
+            }
+        } finally {
+            bitmap.recycle()
         }
     }
 

@@ -118,7 +118,7 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch {
             _displayBusy.value = true
             _displayError.value = null
-            _preview.value = null
+            clearPreview()
             runCatching { virtualDisplay.ensureDisplay() }
                 .onFailure {
                     FileLogger.w(TAG, "建虚拟屏失败：${it.message}")
@@ -128,6 +128,10 @@ class RootViewModel @Inject constructor(
         }
     }
 
+    private fun clearPreview() {
+        _preview.value = null
+    }
+
     /** 截一张虚拟屏画面当预览。走 screencap -d，不需要额外授权。 */
     fun captureDisplay() {
         viewModelScope.launch {
@@ -135,7 +139,10 @@ class RootViewModel @Inject constructor(
             _displayError.value = null
             runCatching { screenshot.capture(scale = 0.5f) }
                 .onSuccess {
-                    if (it.ok) _preview.value = it.bitmap else _displayError.value = it.error ?: "截图失败"
+                    if (it.ok) _preview.value = it.bitmap
+                    else {
+                        _displayError.value = it.error ?: "截图失败"
+                    }
                 }
                 .onFailure {
                     FileLogger.w(TAG, "截虚拟屏失败：${it.message}")
@@ -148,7 +155,7 @@ class RootViewModel @Inject constructor(
     /** 释放虚拟屏。不释放的话它会一直挂在系统里，直到进程退出或重启。 */
     fun releaseDisplay() {
         virtualDisplay.close()
-        _preview.value = null
+        clearPreview()
         _displayError.value = null
     }
 

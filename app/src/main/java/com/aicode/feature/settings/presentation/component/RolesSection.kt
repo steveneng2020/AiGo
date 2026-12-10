@@ -4,7 +4,6 @@ package com.aicode.feature.settings.presentation.component
 // 迁移时按界面的信息密度选择令牌档位，不要机械替换成最小值；
 // 迁移完成前本文件不参与 UI 门禁检查。
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.aicode.R
 import com.aicode.core.theme.Spacing
 import com.aicode.core.ui.SwipeToDeleteRow
+import com.aicode.core.ui.decodeSampledBitmap
 import com.aicode.feature.agent.domain.role.Role
 import com.aicode.feature.settings.presentation.PendingAvatar
 import com.aicode.feature.settings.presentation.RolesUiState
@@ -58,6 +59,8 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.Plus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import compose.icons.feathericons.User
 
 /**
@@ -260,9 +263,14 @@ private fun RoleRow(
 @Composable
 internal fun RoleAvatar(role: Role, size: Int) {
     val context = LocalContext.current
-    val bitmap = remember(role.avatarPath) {
-        role.avatarPath?.let { path ->
-            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+    val density = LocalDensity.current
+    val maxEdge = with(density) { (size * 2).dp.roundToPx() }.coerceAtLeast(1)
+    var bitmap by remember(role.avatarPath, maxEdge) {
+        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    }
+    LaunchedEffect(role.avatarPath, maxEdge) {
+        bitmap = role.avatarPath?.let { path ->
+            withContext(Dispatchers.IO) { decodeSampledBitmap(path = path, maxEdge = maxEdge) }
         }
     }
     val appIcon = remember {
