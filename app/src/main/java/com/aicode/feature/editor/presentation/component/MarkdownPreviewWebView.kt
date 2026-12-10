@@ -124,7 +124,7 @@ internal fun MarkdownPreviewWebView(
     }
 
     LaunchedEffect(webView, text, path, dark) {
-        val html = viewModel.buildHtml(text, dark)
+        val html = viewModel.buildHtml(text, dark, path, execution)
         webView.loadDataWithBaseURL(viewModel.baseUrl(path, execution), html, "text/html", "utf-8", null)
     }
 

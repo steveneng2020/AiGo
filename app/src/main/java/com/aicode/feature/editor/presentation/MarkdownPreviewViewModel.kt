@@ -11,12 +11,16 @@ import com.aicode.feature.workspace.domain.FileAccessProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
-import java.net.URLDecoder
 import java.nio.file.Paths
 import javax.inject.Inject
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -46,6 +50,9 @@ class MarkdownPreviewViewModel @Inject constructor(
 
         /** 工作区在容器内的根路径，与 [com.aicode.feature.workspace.domain.WorkspacePathMapper.CONTAINER_ROOT] 一致。 */
         private const val WS_ROOT = "~/workspace"
+        private const val MAX_MARKDOWN_PREFETCHES = 16
+        private const val MAX_MARKDOWN_PREFETCH_DEPTH = 2
+        private const val MAX_MARKDOWN_PREFETCH_TEXT_BYTES = 512 * 1024
 
         /** 深色模式下页面底色，与 github-markdown-css 的 dark 主题一致。 */
         private const val BG_DARK = "#0d1117"
@@ -66,16 +73,19 @@ class MarkdownPreviewViewModel @Inject constructor(
         .build()
 
     /** 把 markdown 原文注入模板生成预览 HTML；[dark] 决定套用明/暗两套 GitHub 样式。 */
-    suspend fun buildHtml(text: String, dark: Boolean): String = withContext(Dispatchers.IO) {
-        // 每次预览新文档时清空资源缓存：用户可能刚改过图片/样式，
-        // 沿用旧缓存会让预览显示过期内容。
-        // 注意不能放在 buildHtmlInternal 里——那个函数也被 LocalAssetPathHandler
-        // 用于渲染 Markdown 链接跳转，在那种场景下清缓存会把刚加载的资源全丢掉。
-        if (assetCache.isNotEmpty()) {
+    suspend fun buildHtml(
+        text: String,
+        dark: Boolean,
+        path: String,
+        execution: CoroutineContext
+    ): String = withContext(Dispatchers.IO) {
+        synchronized(assetCache) {
             assetCache.clear()
             assetCacheBytes = 0L
         }
-        buildHtmlInternal(text, dark)
+        val html = buildHtmlInternal(text, dark)
+        prefetchLocalAssets(text, path, execution)
+        html
     }
 
     private fun buildHtmlInternal(text: String, dark: Boolean): String {
@@ -109,8 +119,14 @@ class MarkdownPreviewViewModel @Inject constructor(
      * 归一化把 `..` 收在根内，避免请求跳出工作区。
      */
     fun containerPathOf(relativePath: String): String? {
-        val decoded = runCatching { URLDecoder.decode(relativePath, "UTF-8") }.getOrNull() ?: return null
-        if (decoded.isEmpty()) return null
+        val decoded = runCatching {
+            Uri.decode(relativePath.replace("+", "%2B"))
+        }.getOrNull() ?: return null
+        return containerPathFromDecoded(decoded)
+    }
+
+    private fun containerPathFromDecoded(decoded: String): String? {
+        if (decoded.isEmpty() || decoded.startsWith('/')) return null
         val normalized = runCatching { Paths.get("/$decoded").normalize().toString() }.getOrNull() ?: return null
         val trimmed = normalized.trimStart('/')
         if (trimmed.isEmpty()) return null
@@ -138,24 +154,15 @@ class MarkdownPreviewViewModel @Inject constructor(
     /**
      * 预览资源的读取缓存：path → 字节。
      *
-     * 为什么需要：`WebViewAssetLoader.PathHandler.handle()` 是**同步**接口，
-     * 返回 `WebResourceResponse?`，无法改成 suspend。远程 SFTP 模式下，
-     * 一次 Markdown 渲染可能触发几十个图片/样式请求，每个都走一次网络往返，
-     * 会把 WebView 的资源加载线程长时间占住（页面白屏、滑不动）。
-     *
-     * 有缓存后：同一资源只读一次；配合下面的超时，单次最坏等待有上界。
-     *
-     * 2026-12-08 审计 C 的 S4 指出这个 `runBlocking` 是真实的主线程阻塞。
-     * 完整修法需要改 WebView 资源加载方式（自定义 SchemeHandler + 异步预取），
-     * 属独立排期；这里先把「同资源重复读」和「无限等待」两个最痛的点消掉。
+     * 为什么需要：PathHandler 是同步接口。本地 Markdown 及链接文档图片会在加载前并发预取并缓存，
+     * 未预取的资源返回 404，避免在 WebView 请求线程同步等待文件后端。
      */
-    private val assetCache = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+    private val assetCache = mutableMapOf<String, ByteArray>()
 
     /**
      * 缓存容量上限（字节）。超限即整体清空。
      *
-     * 为什么需要：Markdown 里的图片可能很大（截图、设计稿），无上限的
-     * ConcurrentHashMap 会随预览过的文档无限增长，最终 OOM。
+     * 为什么需要：Markdown 里的图片可能很大（截图、设计稿），无上限的缓存会随预览文档增长并导致 OOM。
      * 不清单个 key 而是整体清空：实现简单，且清空后重建的代价可接受
      * （下一次预览本来就会重新读）。
      */
@@ -165,7 +172,7 @@ class MarkdownPreviewViewModel @Inject constructor(
     private var assetCacheBytes = 0L
 
     /** 缓存条目数与体积的粗略计数，超限时整体清空。 */
-    private fun putAsset(path: String, bytes: ByteArray) {
+    private fun putAsset(path: String, bytes: ByteArray) = synchronized(assetCache) {
         assetCache[path]?.let { assetCacheBytes -= it.size }
         assetCache[path] = bytes
         assetCacheBytes += bytes.size
@@ -176,8 +183,67 @@ class MarkdownPreviewViewModel @Inject constructor(
         }
     }
 
+    private fun cachedAsset(path: String): ByteArray? = synchronized(assetCache) { assetCache[path] }
+
+    private fun hasCachedAsset(path: String): Boolean = synchronized(assetCache) { path in assetCache }
+
     /** 单次读取的超时上界。超时返回 null，由调用方渲染 404 而不是让 WebView 线程一直挂着。 */
     private val assetReadTimeoutMs = 8_000L
+
+    private suspend fun prefetchLocalAssets(text: String, path: String, execution: CoroutineContext) {
+        val documents = mutableListOf(Triple(path, text, 0))
+        val visited = mutableSetOf<String>()
+        val semaphore = Semaphore(4)
+        val referencePattern = Regex("""!?\[[^]]*\]\(([^)]+)\)|<img\b[^>]*\bsrc=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+
+        coroutineScope {
+            var index = 0
+            while (index < documents.size && index < MAX_MARKDOWN_PREFETCHES) {
+                val (documentPath, documentText, depth) = documents[index++]
+                val baseDir = withContext(execution) { relativeDirOf(documentPath) }
+                val paths = referencePattern.findAll(documentText)
+                    .mapNotNull { match -> (match.groups[1]?.value ?: match.groups[2]?.value)?.trim() }
+                    .filter { uri ->
+                        uri.isNotEmpty() && !uri.startsWith('#') && !uri.startsWith('/') &&
+                            !uri.startsWith("//") && Uri.parse(uri).scheme == null
+                    }
+                    .mapNotNull { uri ->
+                        val target = Uri.decode(uri.substringBefore('#').substringBefore('?').replace("+", "%2B"))
+                        val relative = if (baseDir.isEmpty()) target else "$baseDir/$target"
+                        containerPathFromDecoded(relative)
+                    }
+                    .distinct()
+                    .filter { visited.add(it) }
+                    .take((MAX_MARKDOWN_PREFETCHES - visited.size).coerceAtLeast(0))
+                    .toList()
+
+                val fetched = paths.map { containerPath ->
+                    async {
+                        if (hasCachedAsset(containerPath)) return@async containerPath to null
+                        val bytes = runCatching {
+                            semaphore.withPermit {
+                                withTimeoutOrNull(assetReadTimeoutMs) {
+                                    withContext(execution) { fileAccess.readBytes(containerPath) }
+                                }
+                            }
+                        }.onFailure { FileLogger.w(TAG, "预取预览资源失败: $containerPath", it) }.getOrNull()
+                        if (bytes != null) putAsset(containerPath, bytes)
+                        containerPath to bytes
+                    }
+                }.awaitAll()
+
+                if (depth < MAX_MARKDOWN_PREFETCH_DEPTH) {
+                    fetched.forEach { (assetPath, bytes) ->
+                        if (bytes != null && bytes.size <= MAX_MARKDOWN_PREFETCH_TEXT_BYTES &&
+                            isMarkdown(assetPath) && documents.size < MAX_MARKDOWN_PREFETCHES
+                        ) {
+                            documents += Triple(assetPath, bytes.toString(Charsets.UTF_8), depth + 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private inner class LocalAssetPathHandler(private val execution: CoroutineContext) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
@@ -188,22 +254,10 @@ class MarkdownPreviewViewModel @Inject constructor(
                 return notFound()
             }
             // 1) 命中缓存直接返回，不再走网络/磁盘
-            val cached = assetCache[containerPath]
-            val bytes = cached ?: runCatching {
-                // 2) 未命中：带超时读。runBlocking 无法避免（PathHandler 是同步接口），
-                //    但用 withTimeoutOrNull 给等待设上界，避免 SFTP 卡死拖住 WebView 线程。
-                runBlocking(execution) {
-                    kotlinx.coroutines.withTimeoutOrNull(assetReadTimeoutMs) {
-                        fileAccess.readBytes(containerPath)
-                    }
-                }
-            }
-                .onFailure { FileLogger.w(TAG, "读取预览资源失败: $containerPath", it) }
-                .getOrNull()
-                ?.also { putAsset(containerPath, it) }
+            val bytes = cachedAsset(containerPath)
 
             if (bytes == null) {
-                FileLogger.w(TAG, "预览资源读取超时或失败（${assetReadTimeoutMs}ms）: $containerPath")
+                FileLogger.w(TAG, "预览资源未预取或读取失败: $containerPath")
                 return notFound()
             }
             // 预览页里点击本地 Markdown 链接时，直接把目标文件渲染成预览页（浏览器式导航）
