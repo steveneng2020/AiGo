@@ -2,8 +2,10 @@ package com.aicode.feature.credentials.data
 
 import android.app.Application
 import android.content.Context
+import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import com.aicode.core.security.KeystoreCipher
+import com.aicode.core.security.SecretCipher
 import com.aicode.core.testenv.RobolectricEnvGuard
 import com.aicode.feature.credentials.data.repository.FileCredentialRepository
 import com.aicode.feature.credentials.domain.model.GitCredential
@@ -43,7 +45,7 @@ class FileCredentialRepositoryTest {
 
     @Test
     fun save_encryptsFileAndCanReadCredentialBack() = runBlocking {
-        val repository = FileCredentialRepository(context)
+        val repository = FileCredentialRepository(context, TestCipher)
         repository.save(GitCredential("github.com", "github.com", "user", "secret"))
 
         val raw = File(directory, "git-credentials").readText()
@@ -54,7 +56,7 @@ class FileCredentialRepositoryTest {
 
     @Test
     fun mergeLegacy_keepsExistingFileCredentialForSameHost() = runBlocking {
-        val repository = FileCredentialRepository(context)
+        val repository = FileCredentialRepository(context, TestCipher)
         repository.save(GitCredential("github.com", "github.com", "existing-user", "existing-token"))
 
         repository.mergeLegacy(listOf(GitCredential("github.com", "github.com", "legacy-user", "legacy-token")))
@@ -67,7 +69,7 @@ class FileCredentialRepositoryTest {
         val encodedUsername = URLEncoder.encode("user", "UTF-8")
         val encodedToken = URLEncoder.encode("legacy-secret", "UTF-8")
         File(directory, "git-credentials").writeText("https://$encodedUsername:$encodedToken@github.com\n")
-        val repository = FileCredentialRepository(context)
+        val repository = FileCredentialRepository(context, TestCipher)
 
         repository.migrateToEncrypted()
 
@@ -86,7 +88,7 @@ class FileCredentialRepositoryTest {
             android.util.Base64.NO_WRAP
         ).reversed()
         File(directory, "git-credentials").writeText(encoded)
-        val repository = FileCredentialRepository(context)
+        val repository = FileCredentialRepository(context, TestCipher)
 
         repository.migrateToEncrypted()
 
@@ -99,4 +101,20 @@ class FileCredentialRepositoryTest {
         @BeforeClass
         fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
     }
+}
+
+/** JVM 没有 AndroidKeyStore，用同前缀的确定性编码覆盖仓库的读写逻辑。 */
+private object TestCipher : SecretCipher {
+    private const val PREFIX = "AICODEENC1:"
+
+    override fun isEncryptedString(value: String?): Boolean =
+        value != null && value.startsWith(PREFIX)
+
+    override fun encryptString(plain: String): String =
+        if (plain.isEmpty()) plain
+        else PREFIX + Base64.encodeToString(plain.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+
+    override fun decryptString(value: String): String =
+        if (!isEncryptedString(value)) value
+        else String(Base64.decode(value.removePrefix(PREFIX), Base64.DEFAULT), Charsets.UTF_8)
 }

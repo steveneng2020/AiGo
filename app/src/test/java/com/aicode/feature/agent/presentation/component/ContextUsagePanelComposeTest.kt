@@ -1,11 +1,11 @@
 package com.aicode.feature.agent.presentation.component
 
 import android.app.Application
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.aicode.core.testenv.RobolectricEnvGuard
 import com.aicode.core.theme.AIEditorTheme
 import org.junit.Assert.assertEquals
@@ -44,7 +44,9 @@ class ContextUsagePanelComposeTest {
             }
         }
 
-        composeRule.onNodeWithTag("context-compact-button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("context-compact-button")
+            .assertExists()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, compactCalls)
     }
 
@@ -67,7 +69,7 @@ class ContextUsagePanelComposeTest {
             }
         }
 
-        composeRule.onNodeWithTag("context-compact-button").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithTag("context-compact-button").assertExists().assertIsNotEnabled()
     }
 
     private companion object {

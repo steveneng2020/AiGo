@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec
  *
  * 明文兼容：解密入口对非密文输入原样返回，便于旧明文数据的平滑迁移。
  */
-object KeystoreCipher {
+object KeystoreCipher : SecretCipher {
     private const val TAG = "KeystoreCipher"
     private const val PROVIDER = "AndroidKeyStore"
     private const val ALIAS = "aicode_secret_v1"
@@ -81,16 +81,16 @@ object KeystoreCipher {
         }
     }
 
-    fun isEncryptedString(value: String?): Boolean = value != null && value.startsWith(STRING_PREFIX)
+    override fun isEncryptedString(value: String?): Boolean = value != null && value.startsWith(STRING_PREFIX)
 
     /** 加密字符串；空串原样返回，避免把「未填写」变成非空密文。 */
-    fun encryptString(plain: String): String {
+    override fun encryptString(plain: String): String {
         if (plain.isEmpty()) return plain
         return STRING_PREFIX + Base64.getEncoder().encodeToString(encryptBytes(plain.toByteArray(Charsets.UTF_8)))
     }
 
     /** 解密字符串；非密文（旧明文）原样返回。 */
-    fun decryptString(value: String): String {
+    override fun decryptString(value: String): String {
         if (!isEncryptedString(value)) return value
         return try {
             val body = Base64.getDecoder().decode(value.removePrefix(STRING_PREFIX))

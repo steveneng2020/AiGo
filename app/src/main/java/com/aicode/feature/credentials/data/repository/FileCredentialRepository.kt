@@ -2,7 +2,7 @@ package com.aicode.feature.credentials.data.repository
 
 import android.content.Context
 import android.util.Base64
-import com.aicode.core.security.KeystoreCipher
+import com.aicode.core.security.SecretCipher
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.credentials.domain.model.GitCredential
 import com.aicode.feature.credentials.domain.repository.CredentialRepository
@@ -26,7 +26,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class FileCredentialRepository @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val cipher: SecretCipher
 ) : CredentialRepository {
 
     private companion object {
@@ -87,12 +88,12 @@ class FileCredentialRepository @Inject constructor(
         if (!file.isFile) return emptyList()
         return runCatching {
             val raw = file.readText()
-            val content = if (KeystoreCipher.isEncryptedString(raw)) {
-                KeystoreCipher.decryptString(raw)
+            val content = if (cipher.isEncryptedString(raw)) {
+                cipher.decryptString(raw)
             } else {
                 decodeLegacy(raw) ?: raw
             }
-            if (KeystoreCipher.isEncryptedString(raw) && content.isEmpty()) return emptyList()
+            if (cipher.isEncryptedString(raw) && content.isEmpty()) return emptyList()
             parseContent(content)
         }.getOrElse {
             FileLogger.w(TAG, "解析 git-credentials 失败: ${it.message}")
@@ -129,7 +130,7 @@ class FileCredentialRepository @Inject constructor(
         }
         val parent = File(context.filesDir, AICODE_DIR).apply { mkdirs() }
         val temporary = File(parent, "$CREDENTIALS_NAME.tmp")
-        temporary.writeText(KeystoreCipher.encryptString(content))
+        temporary.writeText(cipher.encryptString(content))
         if (!temporary.renameTo(credentialsFile)) {
             temporary.delete()
             throw IllegalStateException("Unable to replace encrypted Git credential file")
@@ -147,7 +148,7 @@ class FileCredentialRepository @Inject constructor(
     suspend fun migrateToEncrypted() = mutex.withLock {
         if (!credentialsFile.isFile) return@withLock
         val raw = runCatching { credentialsFile.readText() }.getOrNull() ?: return@withLock
-        if (KeystoreCipher.isEncryptedString(raw)) return@withLock
+        if (cipher.isEncryptedString(raw)) return@withLock
         val legacy = decodeLegacy(raw) ?: raw
         val parsed = parseContent(legacy)
         if (legacy.isNotBlank() && parsed.isEmpty()) return@withLock
