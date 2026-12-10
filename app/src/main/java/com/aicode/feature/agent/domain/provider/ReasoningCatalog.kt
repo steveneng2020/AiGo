@@ -18,7 +18,11 @@ fun reasoningProtocolOf(provider: AIProviderConfig): ReasoningProtocol = when (p
     ProviderType.ANTHROPIC -> ReasoningProtocol.ANTHROPIC
     ProviderType.GEMINI -> ReasoningProtocol.GEMINI
     ProviderType.OPENAI ->
-        if (provider.useResponseApi) ReasoningProtocol.OPENAI_RESPONSES else ReasoningProtocol.OPENAI_CHAT
+        if (provider.useResponseApi || isXingchiSolResponsesModel(provider.baseUrl, provider.effectiveModel)) {
+            ReasoningProtocol.OPENAI_RESPONSES
+        } else {
+            ReasoningProtocol.OPENAI_CHAT
+        }
 }
 
 /**
@@ -56,7 +60,11 @@ fun ReasoningCapability.showsThinkingToggle(): Boolean = canDisable || !isKnown
 fun reasoningProtocolOf(provider: AIProvider): ReasoningProtocol = when (provider) {
     is AnthropicAdapter -> ReasoningProtocol.ANTHROPIC
     is GeminiAdapter -> ReasoningProtocol.GEMINI
-    else -> if (provider.useResponseApi) ReasoningProtocol.OPENAI_RESPONSES else ReasoningProtocol.OPENAI_CHAT
+    else -> if (provider.useResponseApi || isXingchiSolResponsesModel(provider.baseUrl, provider.model)) {
+        ReasoningProtocol.OPENAI_RESPONSES
+    } else {
+        ReasoningProtocol.OPENAI_CHAT
+    }
 }
 
 /** 用与适配器完全相同的输入算一次 plan，供调用记录 / 排障展示「实际会发什么」。 */

@@ -112,7 +112,14 @@ class OpenAIAdapter @Inject constructor(
     }
 
     private fun extraHeaders(): Map<String, String> =
-        resolveCustomHeaders(customHeaders, logSessionId, apiKey)
+        withXingchiSolRoutingHeaders(
+            baseUrl,
+            model,
+            resolveCustomHeaders(customHeaders, logSessionId, apiKey)
+        )
+
+    private fun shouldUseResponsesApi(): Boolean =
+        useResponseApi || isXingchiSolResponsesModel(baseUrl, model)
 
     /**
      * 目标端点：Responses API 开启时用 `v1/responses`，否则用 chat/completions 路径（[defaultProviderApiPath]）。
@@ -121,7 +128,7 @@ class OpenAIAdapter @Inject constructor(
      */
     private fun resolveApiUrl(): String {
         if (useFullUrl) return baseUrl
-        val path = if (useResponseApi) "v1/responses" else defaultProviderApiPath(ProviderType.OPENAI)
+        val path = if (shouldUseResponsesApi()) "v1/responses" else defaultProviderApiPath(ProviderType.OPENAI)
         return joinUrl(baseUrl, path)
     }
 
@@ -142,7 +149,7 @@ class OpenAIAdapter @Inject constructor(
         reasoningEffort: String?,
         fastMode: Boolean
     ): AIResponse {
-        if (useResponseApi) return completeViaResponses(systemPrompt, messages, tools, reasoningEffort, fastMode)
+        if (shouldUseResponsesApi()) return completeViaResponses(systemPrompt, messages, tools, reasoningEffort, fastMode)
 
         val openAIMessages = buildList {
             if (systemPrompt.isNotBlank()) {
@@ -173,8 +180,8 @@ class OpenAIAdapter @Inject constructor(
             tools = toolDefs,
             tool_choice = if (toolDefs != null) "auto" else null,
             stream = false,
+            service_tier = SERVICE_TIER_FAST.takeIf { fastMode },
             prompt_cache_key = if (chatCacheKeyEnabled) logSessionId else null,
-            service_tier = SERVICE_TIER_FAST.takeIf { fastMode }
         )
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", resolveApiUrl(), request)
 
@@ -382,7 +389,7 @@ class OpenAIAdapter @Inject constructor(
         fastMode: Boolean,
         httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
-        if (useResponseApi) {
+        if (shouldUseResponsesApi()) {
             if (useResponseWebSocket) {
                 streamViaResponsesWebSocket(systemPrompt, messages, tools, reasoningEffort, fastMode)
             } else {
@@ -420,8 +427,8 @@ class OpenAIAdapter @Inject constructor(
             tool_choice = if (toolDefs != null) "auto" else null,
             stream = true,
             stream_options = StreamOptions(include_usage = true),
+            service_tier = SERVICE_TIER_FAST.takeIf { fastMode },
             prompt_cache_key = if (chatCacheKeyEnabled) logSessionId else null,
-            service_tier = SERVICE_TIER_FAST.takeIf { fastMode }
         )
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", resolveApiUrl(), request)
         // 原始 SSE 分批落盘（见 AILogger.beginRawSse），本轮结束在 finally 收尾。

@@ -3,7 +3,9 @@ package com.aicode.feature.settings.data.remote
 import android.content.Context
 import com.aicode.R
 import com.aicode.core.util.toUserMessage
+import com.aicode.feature.agent.domain.provider.isXingchiSolResponsesModel
 import com.aicode.feature.agent.domain.provider.joinUrl
+import com.aicode.feature.agent.domain.provider.withXingchiSolRoutingHeaders
 import com.aicode.feature.settings.domain.model.ProviderType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -209,6 +211,8 @@ class ModelApiService @Inject constructor(
         try {
             if (apiKey.isBlank()) error(context.getString(R.string.provider_api_key_required))
 
+            val useResponsesEndpoint = type == ProviderType.OPENAI &&
+                (useResponseApi || isXingchiSolResponsesModel(baseUrl, model))
             val (url, payload) = when (type) {
                 ProviderType.ANTHROPIC -> {
                     val u = if (useFullUrl) baseUrl else joinUrl(baseUrl, "v1/messages")
@@ -238,9 +242,9 @@ class ModelApiService @Inject constructor(
                 else -> {
                     // Responses API 的请求体是 `input` 格式，必须同时切到 v1/responses 端点；
                     // 仍打到 chat/completions 会被服务端以「missing field `messages`」拒绝。
-                    val path = if (useResponseApi) "v1/responses" else "v1/chat/completions"
+                    val path = if (useResponsesEndpoint) "v1/responses" else "v1/chat/completions"
                     val u = if (useFullUrl) baseUrl else joinUrl(baseUrl, path)
-                    if (useResponseApi) {
+                    if (useResponsesEndpoint) {
                         u to """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}]}"""
                     } else {
                         u to """{"model":${model.jsonStr()},"max_completion_tokens":1,"messages":[{"role":"user","content":"hi"}]}"""
@@ -251,7 +255,13 @@ class ModelApiService @Inject constructor(
             val request = Request.Builder()
                 .url(url)
                 .applyAuth(apiKey, type)
-                .applyCustomHeaders(customHeaders)
+                .applyCustomHeaders(
+                    if (type == ProviderType.OPENAI) {
+                        withXingchiSolRoutingHeaders(baseUrl, model, customHeaders)
+                    } else {
+                        customHeaders
+                    }
+                )
                 .post(payload.toRequestBody("application/json".toMediaType()))
                 .build()
             capturedUrl = url

@@ -11,6 +11,8 @@ import com.aicode.feature.agent.data.remote.openai.OpenAIImageUrl
 import com.aicode.feature.agent.data.remote.openai.OpenAIToolCall
 import com.aicode.feature.agent.data.remote.openai.PromptTokensDetails
 import com.aicode.feature.agent.data.remote.openai.Usage
+import com.aicode.feature.settings.domain.model.AIProviderConfig
+import com.aicode.feature.settings.domain.model.ProviderType
 import com.aicode.feature.agent.domain.model.AgentMessage
 import com.aicode.feature.agent.domain.tool.AgentTool
 import com.aicode.feature.agent.domain.tool.ToolCall
@@ -79,6 +81,54 @@ class OpenAIAdapterTest {
 
     private fun toolCall(id: String, name: String, arguments: String): OpenAIToolCall =
         OpenAIToolCall(id = id, function = OpenAIFunctionCall(name = name, arguments = arguments))
+
+    @Test
+    fun xingchiGpt6Sol_usesResponsesAndAddsCodexRoutingHeaders() = runTest {
+        val api = api()
+        val urlSlot = slot<String>()
+        val headersSlot = slot<Map<String, String>>()
+        val requestSlot = slot<Map<String, Any?>>()
+        coEvery { api.createResponses(capture(urlSlot), any(), capture(headersSlot), capture(requestSlot)) } returns
+            com.google.gson.JsonObject().apply {
+                addProperty("status", "completed")
+                add("output", com.google.gson.JsonArray())
+            }
+
+        adapter(api).apply {
+            baseUrl = "https://api.xingchiapi.com"
+            model = "gpt-6.1-sol"
+            customHeaders = mapOf("originator" to "local", "User-Agent" to "AiGo")
+        }.complete("", emptyList())
+
+        assertEquals("https://api.xingchiapi.com/v1/responses", urlSlot.captured)
+        assertEquals("codex_cli_rs", headersSlot.captured["originator"])
+        assertEquals("codex_cli_rs/0.20.0", headersSlot.captured["User-Agent"])
+        assertTrue(requestSlot.captured.containsKey("input"))
+    }
+
+    @Test
+    fun xingchiSolRouting_isLimitedToMatchingProviderAndModel() {
+        assertTrue(isXingchiSolResponsesModel("https://api.xingchiapi.com/v1", "gpt-6-sol"))
+        assertTrue(!isXingchiSolResponsesModel("https://api.example.com", "gpt-6.1-sol"))
+        assertTrue(!isXingchiSolResponsesModel("https://api.xingchiapi.com", "gpt-5.6-sol"))
+        assertEquals(
+            mapOf("X-Token" to "token"),
+            withXingchiSolRoutingHeaders("https://api.example.com", "gpt-6.1-sol", mapOf("X-Token" to "token"))
+        )
+        assertEquals(
+            ReasoningProtocol.OPENAI_RESPONSES,
+            reasoningProtocolOf(
+                AIProviderConfig(
+                    id = "p1",
+                    name = "星驰",
+                    type = ProviderType.OPENAI,
+                    apiKey = "k",
+                    baseUrl = "https://api.xingchiapi.com",
+                    defaultModel = "gpt-6.1-sol"
+                )
+            )
+        )
+    }
 
     // ── Chat Completions 非流式：请求构造 ──────────────────────────────
 

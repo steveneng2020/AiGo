@@ -77,9 +77,10 @@ class ProviderInstanceFactory @Inject constructor(
         provider.keySwitcher = keySwitcher
         provider.model = config.effectiveModel
         provider.useFullUrl = config.useFullUrl
-        provider.useResponseApi = config.useResponseApi
+        provider.useResponseApi = config.useResponseApi ||
+            (provider is OpenAIAdapter && isXingchiSolResponsesModel(provider.baseUrl, provider.model))
         if (provider is OpenAIAdapter) {
-            provider.useResponseWebSocket = config.useResponseApi && config.useResponseWebSocket
+            provider.useResponseWebSocket = provider.useResponseApi && config.useResponseWebSocket
         }
         provider.providerId = config.id
         provider.requestConcurrencyLimiter = requestConcurrencyLimiter
