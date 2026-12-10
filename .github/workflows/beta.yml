@@ -62,16 +62,37 @@ jobs:
       # 与 android-release.yml 完全一致；缺任一步 beta 包会变成 unsigned。
       - name: Restore release keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.AICODE_KEYSTORE_BASE64 }}
+          # 与 android-release.yml 同一套 Secret：4 段 base64（推荐）或单段兼容。
+          KS_1: ${{ secrets.AIGO_KEYSTORE_BASE64_1 }}
+          KS_2: ${{ secrets.AIGO_KEYSTORE_BASE64_2 }}
+          KS_3: ${{ secrets.AIGO_KEYSTORE_BASE64_3 }}
+          KS_4: ${{ secrets.AIGO_KEYSTORE_BASE64_4 }}
+          KS_SINGLE: ${{ secrets.AIGO_KEYSTORE_BASE64 }}
+          EXPECTED_BYTES: '4372'
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > app/aicode.jks
-          echo "keystore restored ($(stat -c%s app/aicode.jks) bytes)"
+          set -euo pipefail
+          if [[ -n "$KS_1" && -n "$KS_2" && -n "$KS_3" && -n "$KS_4" ]]; then
+            B64="${KS_1}${KS_2}${KS_3}${KS_4}"
+          elif [[ -n "$KS_SINGLE" ]]; then
+            B64="$KS_SINGLE"
+          else
+            echo "::error::未找到 keystore Secret。请配置 AIGO_KEYSTORE_BASE64_1..4（推荐）或 AIGO_KEYSTORE_BASE64。见 docs/RELEASE.md"
+            exit 1
+          fi
+          B64="$(printf '%s' "$B64" | tr -d '[:space:]')"
+          printf '%s' "$B64" | base64 -d > app/aicode.jks
+          SIZE=$(stat -c%s app/aicode.jks)
+          echo "keystore restored ($SIZE bytes)"
+          if [[ "$SIZE" != "$EXPECTED_BYTES" ]]; then
+            echo "::error::keystore 大小不符：期望 ${EXPECTED_BYTES} 字节，实际 ${SIZE} 字节。"
+            exit 1
+          fi
 
       - name: Generate keystore.properties
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.AICODE_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.AICODE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.AICODE_KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.AIGO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.AIGO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.AIGO_KEY_PASSWORD }}
         run: |
           cat > app/keystore.properties <<EOF
           storeFile=aicode.jks
