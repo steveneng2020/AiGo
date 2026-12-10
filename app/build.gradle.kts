@@ -472,6 +472,8 @@ dependencies {
     // 插件运行时在容器内以子进程执行，不再依赖设备 WebView 的 JS 沙箱。
 
     // Testing
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
     // 迁移测试：MigrationTestHelper + Robolectric（在 JVM 上跑 Room 迁移，需真实 resources）
     testImplementation("androidx.room:room-testing:2.7.1")

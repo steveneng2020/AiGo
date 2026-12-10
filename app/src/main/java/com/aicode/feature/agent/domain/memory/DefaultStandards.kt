@@ -3,7 +3,7 @@ package com.aicode.feature.agent.domain.memory
 /**
  * 内置规范条目。
  *
- * 内容取自用户提供的截图（16 条），摘要逐字对应截图里的副标题；
+ * 内容取自用户提供的截图（16 条），后增「上游同步」与「自研独立成块」；摘要逐字对应截图里的副标题；
  * 正文是按同名条目补全的完整版——用户明确要求「外面的是摘要，点进去有更多内容」。
  *
  * 这些是**默认值**，用户可编辑、可删除。删光后不会自动恢复（见 StandardsRepository.ensureSeeded）。
@@ -383,16 +383,30 @@ scripts/check_upstream_reuse.py 对每个 chore(upstream): 同步 <hash> 提交�
 2. 品牌名：上游写 AiCode，本项目是 AiGo。逐处改，不整段替换。
 3. 上游改签名却漏改调用点：已多次遇到（LazyGroupItem、createAndUpsertSession）。
    合完必须全仓搜该函数名确认调用点齐全。
-
-【自研独立成块】（与合并铁律互为两面）
-
+""".trim()
+        ),
+        Standard(
+            name = "自研独立成块",
+            summary = "新增自研代码先独立成块，降低与上游活跃文件的冲突面积；已由门禁强制",
+            body = """
+【原则】
 合并铁律管「合上游时少改」；这条管「写自研时别混进去」——两条合起来，冲突面积才真正可控。
 
-1. 新增自研 UI 一律先建新文件，调用点只留一行调用和必要参数；参照 `HandoffDialogs.kt`。
-2. 必须动上游文件时，优先用文件尾部追加 / 独立扩展函数，不插上游函数体内部；参照 `LlmCallRecordDao.kt`。
-3. 上游近 90 天改动达到 10 次的文件视为高危混合区；新增自研代码前优先迁到独立文件。
+【落位】
+1. 新增自研 UI 一律先建新文件（`feature/<域>/presentation/component/XxxSelfDev*.kt` 或贴近的独立组件文件），
+   调用点只留一行调用 + 必要参数；参照 `HandoffDialogs.kt`。
+2. 必须动上游文件时，用「文件尾部追加 / 独立扩展函数」形态，不插上游函数体内部；
+   参照 `LlmCallRecordDao.kt`。
+
+【判定与迁出】
+3. 判断上游活跃文件：
+   `git log --oneline --since=90天前 upstream/main -- <file> | wc -l`，≥10 次为高危混合区。
 4. 存量混合区按「上游活跃度 × 本地改动量」排序迁出，一次迁一块，迁移提交与功能提交分开。
-5. 确需暂时混入时，提交信息写 `SelfDev-Placement: <原因与迁出计划>`；无计划的长期混合不豁免。
+
+【已由门禁强制】
+`scripts/check_selfdev_placement.py`：上游近 90 天活跃（≥10 次提交）且本地相对上游改动 >30 行，
+要求提交信息写 `SelfDev-Placement: <原因与迁出计划>`；
+已知超标文件记录在 `scripts/selfdev_placement_baseline.json`（每项须带 plan），不允许无理由长期豁免。
 """.trim()
         ),
     )

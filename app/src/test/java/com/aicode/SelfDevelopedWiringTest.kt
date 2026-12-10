@@ -34,6 +34,10 @@ class SelfDevelopedWiringTest {
         "com/aicode/feature/agent/presentation/component/ChatInputBar.kt"
     private val chatHeader =
         "com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt"
+    private val handoffDialogs =
+        "com/aicode/feature/agent/presentation/component/HandoffDialogs.kt"
+    private val sessionContextUsageBinding =
+        "com/aicode/feature/agent/presentation/component/SessionContextUsageBinding.kt"
     private val agentViewModel =
         "com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
     private val appNav = "com/aicode/AppNavigation.kt"
@@ -70,13 +74,18 @@ class SelfDevelopedWiringTest {
     // ── 2. 会话用量面板 ──────────────────────────────────────────
 
     /**
-     * ChatInputBar 有 9 个用量面板参数（上游没有），AIChatPanel 必须全传。
-     *
-     * 失效表现：面板能打开但全是 0（比打不开更糟，看起来像数据丢了）。
-     * 根因：参数有默认值，漏传编译不报错。
+     * 用量状态在独立绑定组件中收集，ChatInputBar 仍负责按图标坐标显示用量弹层。
      */
     @Test
-    fun `用量面板的九参数必须全部传给 ChatInputBar`() {
+    fun `会话统计与上下文用量必须由独立绑定组件接线`() {
+        assertContains(chatPanel, "SessionContextUsageBinding(",
+            "AIChatPanel 必须调用独立的用量状态绑定组件")
+        assertContains(sessionContextUsageBinding, "viewModel.sessionStats.collectAsStateWithLifecycle()",
+            "会话累计统计必须从 ViewModel 状态流收集")
+        assertContains(sessionContextUsageBinding, "viewModel.contextUsages.collectAsStateWithLifecycle()",
+            "实时上下文用量必须由绑定组件收集")
+        assertContains(sessionContextUsageBinding, "viewModel.rewindContextUsages.collectAsStateWithLifecycle()",
+            "回滚上下文估算必须由绑定组件收集")
         assertCallPasses(
             callerPath = chatPanel,
             calleeName = "ChatInputBar",
@@ -91,7 +100,7 @@ class SelfDevelopedWiringTest {
                 "isCompacting",
                 "onCompactContext",
             ),
-            why = "用量面板的数据与回调必须从 AIChatPanel 传下去，否则面板打开全是 0"
+            why = "用量绑定组件的数据与回调必须传给 ChatInputBar，否则用量面板会打开全是 0"
         )
     }
 
@@ -122,12 +131,22 @@ class SelfDevelopedWiringTest {
 
     @Test
     fun `交接横幅组件与调用点必须存在`() {
-        assertContains(chatPanel, "private fun HandoffNoticeBanner",
+        assertContains(handoffDialogs, "fun HandoffNoticeBanner(",
             "必须有横幅组件定义")
-        assertContains(chatPanel, "HandoffNoticeBanner(",
-            "必须有横幅的调用点")
-        assertCount(chatPanel, "HandoffNoticeBanner", 2,
-            "横幅应有且仅有一处定义 + 一处调用")
+        assertContains(handoffDialogs, "fun HandoffNoticeBannerSlot(",
+            "必须有会话横幅插槽")
+        assertContains(chatPanel, "HandoffNoticeBannerSlot(",
+            "AIChatPanel 必须挂载横幅插槽")
+        assertCallPasses(
+            callerPath = appNav,
+            calleeName = "AIChatPanel",
+            requiredParams = listOf("onOpenFile"),
+            why = "AppNavigation 必须传 onOpenFile，避免横幅查看按钮失效"
+        )
+        assertContains(handoffDialogs, "onOpen = { onOpenFile(visible.absolutePath) }",
+            "横幅插槽必须将文件打开回调传给横幅")
+        assertContains(handoffDialogs, "TextButton(onClick = onOpen",
+            "横幅查看按钮必须实际调用 onOpen")
     }
 
     /**
@@ -147,8 +166,20 @@ class SelfDevelopedWiringTest {
 
     @Test
     fun `交接二次确认弹窗必须存在`() {
-        assertContains(chatPanel, "handoffConfirmSession",
+        assertContains(handoffDialogs, "var confirmSession by remember",
             "必须有二次确认状态——交接不可撤销且会结束当前对话")
+        assertContains(handoffDialogs, "confirmSession?.let",
+            "必须根据确认状态渲染二次确认弹窗")
+        assertContains(handoffDialogs, "handle.requestConfirm = { sid -> if (!busy) confirmSession = sid }",
+            "确认句柄必须把请求转成弹窗状态")
+        assertContains(chatPanel, "handoffDialogs.confirm(sid)",
+            "立即交接入口必须转发到二次确认弹窗")
+        assertContains(chatPanel, "handle = handoffDialogs",
+            "AIChatPanel 必须将确认句柄接到弹窗组件")
+        assertCount(handoffDialogs, "viewModel.performHandoff(sessionId)", 1,
+            "确认交接和阈值交接都必须执行 performHandoff")
+        assertContains(handoffDialogs, "currentSessionId in handoffCandidates",
+            "阈值提示必须根据当前会话候选状态显示")
     }
 
     // ── 4. 413 字节预检 ─────────────────────────────────────────
