@@ -62,7 +62,7 @@ FEATURES: list[Feature] = [
         name="完整版上下文用量面板",
         status="已移植",
         detail="替换原轻量卡：Token 用量 / 会话统计 / 自动压缩三组，含 TPS、TTFB、缓存命中率、推理 token、轮次步数、重试、子代理与压缩代价。依赖新增迁移 71（headersMillis）、72（reasoningTokens）",
-        source="ContextUsagePanel.kt（664 行）+ PanelTokens + PanelSection + PanelIcons",
+        source="ContextUsagePanel.kt（678 行）+ PanelTokens + PanelSection + PanelIcons",
         priority="P0",
         effort="大",
         verify=(
@@ -85,8 +85,8 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="角色 Roles",
-        status="已移植",
-        detail="每个角色一份身份提示词与可选头像，存 ~/.aicode/roles/index.json。24 处文案原为硬编码中文，已抽成资源并补英文；含 AvatarCropDialog 拖动缩放裁剪",
+        status="部分移植",
+        detail="2026-12-11 独立复核：设置页的角色增删改、头像裁剪与持久化都在（RoleRepository/RolesSection），但 RoleRepository 全仓仅 RolesViewModel 引用；角色 identity 未接入系统提示词（SystemPromptProvider 只渲染 PromptFragmentCatalog），聊天也没有角色头像入口——选中角色对对话零效果。需补 current() 接线后才算完整",
         source="RolesSection + RolesViewModel + domain/role（493 行）",
         priority="P0",
         effort="中",
@@ -110,7 +110,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="迁移助手",
         status="未移植",
-        detail="从旧包（com.aicode）直接搬数据到新包，免手工导出导入",
+        detail="从旧包（com.aicode）直接搬数据到新包，免手工导出导入；2026-12-11 复核仍无实现（仅 UpdateCheckService 说明旧包不可覆盖安装）",
         source="LegacyMigrationManager 等 6 文件",
         priority="P0",
         effort="大",
@@ -149,7 +149,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="防误触解锁时长可调",
         status="已移植",
-        detail="长按顶栏三点菜单的「防误触」弹出滑杆，0.1～5 秒，默认 3 秒；菜单项右侧有「长按可调」提示",
+        detail="长按顶栏三点菜单的「防误触」弹出滑杆，0.3～5 秒，默认 3 秒；菜单项右侧有「长按可调」提示",
         source="TouchLockDurationDialog + TouchLockSettingsRepository",
         priority="P1",
         effort="小",
@@ -228,7 +228,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="轮末耗时明细",
         status="部分移植",
-        detail="消息气泡下方显示 TPS、TTFB、工具耗时、生成窗口等。本项目已有 TPS、TTFB、生成窗口与工具耗时总计（ContextUsagePanel 展示会话级），但缺上滑在气泡下方逐条展示的明细版；chat_turn_detail_* 字符串只用了 tool_time 一条",
+        detail="2026-12-11 复核：气泡下方已有每轮 tokens、缓存命中率、t/s 与本轮总耗时（MessageBubbles），缺的是 TTFB、工具耗时、生成窗口的逐条明细与展开面板；这些目前只在会话级 ContextUsagePanel 展示，chat_turn_detail_* 仅落地 tool_time 一条",
         source="chat_turn_detail_* + 迁移 73",
         priority="P1",
         effort="中",
@@ -249,7 +249,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="聊天气泡样式自定义",
         status="已移植",
-        detail="8 套预设（经典/阴影/…），配色、圆角、字号与阴影可切换；设置页预览即生效。与来源同一实现，另把鲲图标占比 58.6%→87.7% 纳入同批",
+        detail="8 套预设（经典/阴影/…），配色、圆角与阴影可切换（无字号控制）；设置页预览即生效。与来源同一实现，另把鲲图标占比 58.6%→87.7% 纳入同批",
         source="ChatBubbleStyleSheet + ChatBubbleSettingsRepository（提交 95d79ede）",
         priority="P1",
         effort="中",
@@ -268,8 +268,8 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="提示词片段开关",
-        status="已移植",
-        detail="系统提示词里可选片段的注入与自定义管理。2026-12-07 核实：PromptFragmentCatalog 同时被 SystemPromptProvider（renderStatic / renderCustomOnly）与 PromptsViewModel（list / 排序 / 刷新）引用，完整接入；此前标未移植属过期",
+        status="部分移植",
+        detail="2026-12-11 独立复核：列表、编辑、删除、排序与「完全禁用内置提示词」总闸都在，但缺上游的逐条启用/禁用开关（无 PromptFragmentToggleRepository 等价实现）",
         source="PromptFragmentToggleRepository",
         priority="P1",
         effort="小",
@@ -301,7 +301,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="App 图标切换（眼镜/扳手）",
         status="未移植",
-        detail="上游另有眼镜与扳手两套备用图标（我们已有六套鲲）",
+        detail="图标切换机制已存在（AppIconOption + 7 个 activity-alias，当前 6 套鲲）；缺的只是上游眼镜与扳手两套备选图标",
         source="app_icon_glasses / app_icon_wrench",
         priority="P1",
         effort="小",
@@ -314,9 +314,10 @@ FEATURES: list[Feature] = [
         detail=(
             "已做纯 root 路径：app_process 以 root 起 VirtualDisplayBridge，"
             "反射 ActivityThread.systemMain() 拿系统 Context 创建 TRUSTED 虚拟屏，"
-            "用 input -d 点击/滑动/输入，用 screencap -d 按需截图。"
+            "用 input -d 点击/滑动/输入；截图由 root 子进程内 ImageReader 取最新帧"
+            "（虚拟屏 id 不在物理显示集合，screencap -d 对虚拟屏无效）。"
             "不依赖无障碍与 LSPosed——Eta 原版靠 LSPosed 把 ContentProvider 注入 system_server "
-            "传递 Surface，本项目改为不传 Surface、靠 screencap 取画面。"
+            "传递 Surface，本项目改为不传 Surface、按需取帧。"
             "未做：实时画面流、Eta 的空间路由策略（原地延续/台前呈现）、无障碍操作栈"
         ),
         source="Eta virtualdisplay/ 6 文件 + ShellProcessSupervisor + BoundedRootCommandExecutor",
@@ -484,11 +485,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="工作区浏览器",
-        status="未移植",
-        detail="在 App 内浏览会话工作区文件，长按工作区图标进入",
+        status="已移植",
+        detail="2026-12-11 独立复核：FileBrowserTab 已提供完整工作区文件树（就地展开/新建/重命名/复制粘贴/上传/移除/插件菜单），入口是聊天抽屉的「文件」页签，与上游「长按工作区图标」入口不同但功能更全",
         source="WorkspaceBrowserScreen 等 4 文件",
         priority="P2",
         effort="中大",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/FileBrowserTab.kt",
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt",
+        ),
     ),
     Feature(
         name="会话-项目绑定",
@@ -526,13 +531,13 @@ FEATURES: list[Feature] = [
     Feature(
         name="会话快速模式 fastMode",
         status="已移植",
-        detail="单开关切换供应商的快速/标准通道。2026-12-07 核实：ChatSessionEntity.fastMode 字段 -> AnthropicAdapter.completeRequest(fastMode) 已传到请求层，链路完整；此前标未移植属过期",
+        detail="单开关切换快速/标准通道。2026-12-11 复核：ChatSessionEntity.fastMode → OpenAIAdapter 请求体 service_tier=fast 链路完整，仅 OpenAI 系生效，Anthropic 路径忽略该开关（UI 也只在 OPENAI 类型显示）",
         source="迁移 68_add_session_fast_mode",
         priority="P2",
         effort="中",
         verify=(
             "app/src/main/java/com/aicode/feature/agent/data/local/entity/ChatSessionEntity.kt",
-            "app/src/main/java/com/aicode/feature/agent/domain/provider/AnthropicAdapter.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt",
         ),
     ),
 ]
