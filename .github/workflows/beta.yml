@@ -50,6 +50,11 @@ jobs:
       - name: Install gate dependencies
         run: sh scripts/install-gate-deps.sh
 
+      - name: Fetch upstream provenance history
+        run: |
+          git remote add upstream https://github.com/jieapi/AiCode.git || true
+          git fetch upstream main
+
       - name: Quality gate (static)
         run: PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 

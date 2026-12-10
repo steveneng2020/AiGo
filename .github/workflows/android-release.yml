@@ -27,7 +27,7 @@ name: Android Release
 #   build : 只编一个 flavor + 重命名 + 上传 artifact
 #   release: 汇总三个 artifact，建 tag 与 Release，正文取 CHANGELOG.md
 on:
-  # 单一发版入口，避免 tag push 与 dispatch 双触发同一版本。
+  # 单一发版入口：fork 仓库通过 workflow_dispatch 由 CI 创建 tag 与 Release。
   workflow_dispatch:
     inputs:
       release_tag:
@@ -53,9 +53,6 @@ on:
           - arm64
           - x86_64
         default: all
-  push:
-    tags:
-      - 'v*'
 
 concurrency:
   group: release-${{ github.ref }}-${{ inputs.release_tag }}

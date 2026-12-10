@@ -35,10 +35,10 @@ GRADLE_WRAPPER = [
 ]
 
 
-def newest_source_mtime(skip_dirs: set[str]) -> tuple[float, str] | None:
-    """返回 (mtime, 相对路径) —— 工作区里最新的源文件。"""
+def newest_source_mtime(bases: tuple[str, ...], skip_dirs: set[str]) -> tuple[float, str] | None:
+    """返回指定 source set 中最新源文件的 (mtime, 相对路径)。"""
     newest: tuple[float, str] | None = None
-    for base in ("app/src", "terminal-emulator/src", "terminal-view/src"):
+    for base in bases:
         root = ROOT / base
         if not root.is_dir():
             continue
@@ -90,7 +90,7 @@ def main() -> int:
     # 都应有「可构造的失败输入」与「 CI 上可能失败」两个属性，它两个都不满足。
     # 本地开发时它是有价值的（防止增量编译假通过），所以只在本地跑。
     if os.environ.get("CI") in ("true", "1"):
-        print("[SKIP] CI 环境：干净检出无历史产物，本项无信息量（本地开发时才生效）")
+        print("[SKIP:CI] CI 环境：干净检出无历史产物，本项无信息量（本地开发时才生效）")
         return 0
 
     # 两个变体都要查：只编译 debug 验证过不代表 release 产物是新的，
@@ -99,20 +99,59 @@ def main() -> int:
     variants = args.build_variant or ["universalDebug", "universalRelease"]
 
     skip_dirs = {"build", ".gradle", "__pycache__"}
-    newest_src = newest_source_mtime(skip_dirs)
-    if newest_src is None:
+
+    def source_bases(variant: str) -> tuple[str, ...]:
+        build_type = "Debug" if variant.endswith("Debug") else "Release"
+        flavor = variant[:-len(build_type)]
+        return tuple(dict.fromkeys((
+            "app/src/main",
+            f"app/src/{flavor}",
+            f"app/src/{build_type.lower()}",
+            f"app/src/{flavor}{build_type}",
+        )))
+
+    wrapper_mtime = max(
+        ((ROOT / rel).stat().st_mtime for rel in GRADLE_WRAPPER if (ROOT / rel).is_file()),
+        default=0.0,
+    )
+
+    def newest_with_build_inputs(bases: tuple[str, ...]) -> tuple[float, str] | None:
+        newest = newest_source_mtime(bases, skip_dirs)
+        if newest is None:
+            return None
+        return (wrapper_mtime, "build configuration") if wrapper_mtime > newest[0] else newest
+
+    targets: list[tuple[str, tuple[float, str] | None]] = []
+    for variant in variants:
+        newest_variant = newest_with_build_inputs(source_bases(variant))
+        targets.extend((
+            (f"app/build/tmp/kotlin-classes/{variant}", newest_variant),
+            (f"app/build/generated/ksp/{variant}", newest_variant),
+        ))
+
+    # Unit-test classes compile against the debug app variant plus test sources; they
+    # must not make an otherwise current Release production artifact appear stale.
+    test_variant = "universalDebug"
+    newest_test = newest_with_build_inputs(source_bases(test_variant) + (
+        "app/src/test",
+        "app/src/testUniversal",
+        "app/src/testDebug",
+        "app/src/testUniversalDebug",
+    ))
+    targets.extend((
+        ("app/build/tmp/kotlin-classes/universalDebugUnitTest", newest_test),
+        ("app/build/generated/ksp/universalDebugUnitTest", newest_test),
+    ))
+
+    if not any(newest is not None for _, newest in targets):
         print("[PASS] 未找到源文件，跳过新鲜度检查")
         return 0
 
-    targets = [
-        f"app/build/tmp/kotlin-classes/{v}" for v in variants
-    ] + [
-        f"app/build/generated/ksp/{v}" for v in variants
-    ]
-
     problems: list[str] = []
     checked = 0
-    for rel in targets:
+    for rel, newest_src in targets:
+        if newest_src is None:
+            continue
         artifact = oldest_artifact_mtime(rel)
         if artifact is None:
             if not args.quiet:
@@ -123,8 +162,8 @@ def main() -> int:
         if newest_src[0] > dir_mtime:
             delta = newest_src[0] - dir_mtime
             problems.append(
-                f"{rel} 比源码旧 {delta/60:.1f} 分钟"
-                f"（{count} 个文件，最新源码 {newest_src[1]}）"
+                f"{rel} 比对应源码旧 {delta/60:.1f} 分钟"
+                f"（{count} 个文件，最新输入 {newest_src[1]}）"
             )
 
     if problems:
@@ -137,8 +176,8 @@ def main() -> int:
             print(f"    rm -rf app/build/tmp/kotlin-classes/{v}")
             print(f"    rm -rf app/build/generated/ksp/{v}")
         print("  合并上游后尤其必须这样做：上游可能改了函数签名而漏改调用点，")
-        print("  旧产物会让这类错误到出包才暴露（实例：8f4a17c5 给 LazyGroupItem 加参数，")
-        print("  漏改 DefaultModelsSection 的调用点，本地编译一直假通过）。")
+        print("  旧产物会让这类错误到出包才暴露（实例：8f4a17c5 删除 LazyGroupItem 的 index/lastIndex 参数；")
+        print("  DefaultModelsSection 后续调用改为无参。上游签名或调用点变动必须全仓核对）。")
         return 1
 
     if checked == 0 and not args.quiet:

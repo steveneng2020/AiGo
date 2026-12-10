@@ -337,11 +337,12 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="手机控制",
-        status="未移植",
-        detail="通过无障碍服务读屏并模拟点击，让 AI 操作其他 App",
-        source="PhoneControlTool + PhoneControlService/Manager/Tracker",
+        status="部分移植",
+        detail="已有无障碍服务连接状态与当前前台应用包名采集；尚无 ScreenSnapshot、UiNode 查询、点击/文本输入等 Agent 操作接口",
+        source="PhoneControlService（AiGoAccessibilityService 基础生命周期；PhoneControlManager/Tracker 未移植）",
         priority="P2",
         effort="大",
+        verify=("app/src/main/java/com/aicode/feature/device/a11y/AiGoAccessibilityService.kt",),
     ),
     Feature(
         name="Root 权限分级",
@@ -422,11 +423,12 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="插件自定义源",
-        status="未移植",
-        detail="除官方源外可添加第三方索引地址",
+        status="部分移植",
+        detail="支持逐行配置多个插件索引 URL，校验并去重后持久化，供商店合并多个来源展示",
         source="plugins_store_sources_* 5 条",
         priority="P2",
         effort="中",
+        verify=("app/src/main/java/com/aicode/feature/plugin/data/index/PluginIndexSourceRepository.kt",),
     ),
     Feature(
         name="供应商自定义 HTTP 头",
@@ -495,8 +497,12 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="内置插件工具",
-        status="未移植",
-        detail="把插件暴露为 Agent 可调用的工具",
+        status="已移植",
+        detail="已把插件工作区工具聚合并接入 Agent/项目工具抽屉",
+        verify=(
+            "app/src/main/java/com/aicode/feature/plugin/domain/PluginManager.kt",
+            "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/ProjectToolsViewModel.kt",
+        ),
         source="PluginTool.kt",
         priority="P2",
         effort="中",

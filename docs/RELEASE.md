@@ -31,13 +31,7 @@ Release 标题  AiGo v1.0.0-rc1 — 2026-12-04
 
 ### 本仓库的 tag 从头开始
 
-上游 AiCode 的 tag（`v1.14.0-rc5` 等）指向的是上游历史，会让 `git describe` 返回 `1.14.0-rc5-14-g<hash>` 这种与本文档版本体系不符的值。**本项目的 tag 从 `v1.0.0-rc1` 重新起算**，首次发版前清掉本地从上游继承的 tag：
-
-```bash
-git tag | xargs -r git tag -d      # 只删本地 tag，不影响 fork 血缘
-```
-
-删 tag 不影响 fork 关系：fork 是仓库层面的链接（GitHub 维护 `fork` / `parent` 元数据），tag 只是指向提交的指针。
+上游 AiCode 的 tag（`v1.14.0-rc5` 等）指向的是上游历史，会让 `git describe` 返回与本仓版本体系不符的值。**本项目发布版本线从 `v1.0.0-rc1` 起算**。不要批量删除本地 tag：先逐个确认标签来源、对象、是否已发布及是否有未推送用途。若旧的本地同名标签挡住一个尚不存在于远端的新发布 tag，须先保留 tag object 并创建可恢复备份 ref，再按维护者明确批准释放名称；禁止强制移动/覆盖已有标签。fork 关系与 tag ref 相互独立，但删除 tag 会影响本地 `git describe` 与对账。
 
 ## 二、首次发版的一次性准备
 
@@ -150,19 +144,22 @@ npm run preview                  # 本地预览
 git status --short
 git fetch origin && git rev-list --left-right --count origin/main...HEAD
 
-# 2. 拉最新 tag（首版之后需要）
+# 2. 拉最新远端 tag（首版之后需要）；同名对象冲突时先停止核对，勿用强制更新
 git fetch --tags origin
 
-# 3. 确认没有会污染 versionName 的临时 tag
-git tag --list | grep -E '^(manual|tmp|test)-' && echo "有临时 tag，先删" || echo "无临时 tag"
+# 3. 核对发布 tag 是否已存在以及对象是否一致
+git show-ref --tags
+# 不要批量删除或移动本地 tag；遗留 tag 必须先备份对象/ref 并取得明确批准
 
-# 4. 门禁（--compile --tests 是 pre-push 默认档）
-PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --compile --tests
+# 4. 静态门禁、Debug 编译和单测分别执行；有 Rotolectric 环境守卫 skip 时，须由标准 Linux CI 实际运行
+PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
+sh gradlew :app:compileUniversalDebugKotlin --offline --no-daemon
+sh gradlew :app:testUniversalDebugUnitTest --offline --no-daemon
 
 # 5. CHANGELOG 必须已写好本版条目
 PYTHONPATH=.venv-gate/lib python3 scripts/parse-changelog.py --markdown-for v1.0.0-rc1 | head -20
 
-# 6. 推送代码
+# 6. 确认工作树干净、纳入范围逐文件审查、测试通过后再推送（共享状态操作）
 git push origin main
 ```
 

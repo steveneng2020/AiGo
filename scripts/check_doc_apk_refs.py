@@ -77,7 +77,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if not DOCS.is_dir():
-        print(f"[PASS] 文档目录不存在（{DOCS}），跳过")
+        print(f"[SKIP:CI] 文档目录不存在（{DOCS}），无可核验的工作区内 APK 引用")
         return 0
 
     current = head_count()

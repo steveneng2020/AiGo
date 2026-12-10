@@ -44,15 +44,11 @@ PROBES: dict[str, list[str]] = {
     "供应商自定义 HTTP 头": ["provider_headers_title"],
     "API Key 备注": ["provider_key_note"],
     "会话快速模式 fastMode": ["fastMode"],
-    "插件自定义源": ["plugins_store_sources"],
     "工具执行耗时埋点": ["getSessionToolMillis"],
     "轮末耗时明细": ["chat_turn_detail"],
     "提示词片段开关": ["PromptFragment"],
     "会话分组折叠持久化": ["collapsedGroup"],
-    # PhoneControl 只出现在注释里（提到上游类名），不作为探针。
-    "手机控制": ["PhoneControlManager", "PhoneControlService"],
-    # PluginTool 会命中 PluginToolManager 这类无关包名，收窄到 DSL 暴露工具。
-    "内置插件工具": ["PluginToolRegistry", "pluginTools"],
+    # PhoneControl 上游类名只出现在无障碍服务注释中；没有 Agent 手机控制工具实现。
     # arcColor 在 TouchLockOverlay 里是无关的局部变量，不能作为探针。
     "弧色自定义": ["ContextArcColorDialog"],
     "桌宠": ["PetOverlay"],

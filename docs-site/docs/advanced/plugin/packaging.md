@@ -38,7 +38,7 @@ zip -r ../paper-theme-1.0.0.zip plugin.json themes images
 
 补全词表插件同样是纯资源包：清单声明 `contributes.completions`，把 JSON 词表放进 ZIP 即可，不需要 `runtime`，也不需要构建。参考 `plugins/samples/editor-completions/`。
 
-本地 LSP server 声明（`contributes.languageServers`）同样不需要 `runtime` 或构建；不要把 server 二进制打进 ZIP，请在使用侧装到容器 `PATH`。参考 `plugins/samples/lsp-gopls/`。
+本地 LSP server 声明（`contributes.languageServers`）同样不需要 `runtime` 或构建；不要把 server 二进制打进 ZIP，请在使用侧装到容器 `PATH`。清单可用 `install` 声明用户点按后执行的安装命令；只在本地 PRoot 提供入口，不会自动执行。参考 `plugins/samples/lsp-gopls/`。
 
 ### 主仓库项目
 

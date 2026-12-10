@@ -25,15 +25,15 @@
 |:--|--:|--:|:--|
 | 交接 handoff | 7 | 5 | 混合 |
 | 触摸锁 | 7 | 2 | 混合 |
-| **会话统计 sessionStats** | **3** | **0** | **纯嵌入** |
+| **会话统计 sessionStats** | **3** | **1** | **状态绑定独立，弹层留在输入栏** |
 | 气泡样式 | 3 | 2 | 混合 |
 | **413 预检** | **3** | **1** | **纯嵌入** |
 | 虚拟屏 | 3 | 8 | 插件为主 |
 | **记忆迁移** | **1** | **0** | **纯嵌入** |
 | **技能 YAML 容错** | **1** | **0** | **纯嵌入** |
-| **剪贴板图片** | **2** | **0** | **纯嵌入** |
+| **剪贴板图片** | **2** | **1** | **剪贴板监听独立，输入栏提示接线留在面板** |
 
-**纯嵌入的功能合并风险最高**——上游改那个文件时，自研代码可能被整段覆盖。
+纯嵌入功能的合并风险最高——上游改那个文件时，自研代码可能被整段覆盖。本表按当前迁出实现更新；AIChatPanel 仍保留消息列表相关接线与 CompositionLocal provide。
 
 ---
 
@@ -51,18 +51,19 @@
 | 同上 | 方法：`performHandoff` / `dismissHandoffNotice` / `snoozeHandoff` / `refreshSessionStats` |
 | 同上 | 顶层类：`data class HandoffNotice` |
 | 同上 | companion：`const val INJECTED_PREAMBLE` |
-| `feature/agent/presentation/component/AIChatPanel.kt` | `CompositionLocalProvider` 所在块内的 handoff 状态收集 |
-| 同上 | `HandoffNoticeBanner(...)` 调用点（内容层结束之后、悬浮层之前） |
-| 同上 | `handoffConfirmSession?.let { ... AlertDialog ... }` 二次确认 |
-| 同上 | 阈值提示弹窗 `if (handoffPending && currentSessionId != null)` |
-| 同上 | `onHandoffNow = currentSessionId?.let { sid -> { ... } }` 传给 `ChatHeader` |
+| `feature/agent/presentation/component/HandoffDialogs.kt` | `HandoffNoticeBannerSlot(...)` 与 `HandoffDialogs(...)` 组件实现、确认状态、执行/关闭/延后回调 |
+| `feature/agent/presentation/component/AIChatPanel.kt` | `HandoffNoticeBannerSlot(...)` 和 `HandoffDialogs(...)` 调用点；`rememberHandoffDialogsHandle()` 及 `handle = handoffDialogs` 接线 |
+| 同上 | `onHandoffNow = currentSessionId?.let { sid -> { ... } }` 传给 `ChatHeader`；立即交接入口调用 `handoffDialogs.confirm(sid)` |
 | `AppNavigation.kt` | `AIChatPanel(...)` 调用点传 `onOpenFile`（横幅「查看」用） |
 
 **合并后自检**
 ```bash
-grep -c "handoffThreshold\|handoffCandidates\|HandoffNoticeBanner\|onHandoffNow" \
+grep -c "HandoffNoticeBannerSlot\|HandoffDialogs(\|handoffDialogs.confirm(sid)\|onHandoffNow" \
   app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt
-# 期望 >= 8
+# 期望 >= 4
+grep -c "viewModel.performHandoff(sid)\|handle.requestConfirm =" \
+  app/src/main/java/com/aicode/feature/agent/presentation/component/HandoffDialogs.kt
+# 期望 >= 3
 ```
 
 ---
@@ -92,7 +93,7 @@ grep -c "touchLockHoldMs\|onTouchLockHoldMsChange\|onConfigureTouchLockDuration"
 
 ---
 
-### 3. 会话用量统计 sessionStats（纯嵌入，风险最高）
+### 3. 会话用量统计 sessionStats（状态绑定已独立，弹层留在输入栏）
 
 **锚点位置**
 
@@ -100,21 +101,23 @@ grep -c "touchLockHoldMs\|onTouchLockHoldMsChange\|onConfigureTouchLockDuration"
 |:--|:--|
 | `feature/agent/presentation/AIAgentViewModel.kt` | `private val _sessionStats` + `val sessionStats: StateFlow<Map<String, SessionStatsUi>>` |
 | 同上 | `fun refreshSessionStats(sessionId: String)` |
-| `feature/agent/presentation/component/AIChatPanel.kt` | `val sessionStats = viewModel.sessionStats.collectAsStateWithLifecycle().value` |
-| 同上 | `val compactionThresholdPercent = settingsViewModel?.compactionThresholdPercent...` |
-| 同上 | `ChatInputBar(...)` 调用里传 9 个参数：`sessionStats` / `onRefreshSessionStats` / `contextUsageEnabled` / `contextTokens` / `contextInputBudget` / `contextWindowSize` / `onCompactionThresholdChange` / `isCompacting` / `onCompactContext` |
-| `feature/agent/presentation/component/ChatInputBar.kt` | 这 9 个参数的定义（上游没有，是本方加的） |
+| `feature/agent/presentation/component/SessionContextUsageBinding.kt` | `viewModel.sessionStats.collectAsStateWithLifecycle()`、`contextUsages` 与 `rewindContextUsages` 收集；预算、阈值与上下文 token 计算 |
+| 同上 | `onRefreshSessionStats`、`onCompactionThresholdChange`、`onCompactContext` 的绑定 |
+| `feature/agent/presentation/component/AIChatPanel.kt` | `SessionContextUsageBinding(...)` 调用点及 `ChatInputBar(...)` 调用里传 9 个参数：`sessionStats` / `onRefreshSessionStats` / `contextUsageEnabled` / `contextTokens` / `contextInputBudget` / `contextWindowSize` / `onCompactionThresholdChange` / `isCompacting` / `onCompactContext` |
+| `feature/agent/presentation/component/ChatInputBar.kt` | 这 9 个参数定义，以及用量图标坐标锚定的浮层渲染（弹层不能移出此组件，否则失去锚点） |
 
 **合并后自检**
 ```bash
-grep -c "sessionStats\|onRefreshSessionStats\|contextUsageEnabled\|compactionThresholdPercent" \
+grep -c "SessionContextUsageBinding\|sessionStats = contextUsage.sessionStats\|onRefreshSessionStats = contextUsage.onRefreshSessionStats\|contextUsageEnabled = true" \
   app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt
-# 期望 >= 6
+# 期望 >= 4
+
+grep -c "viewModel.sessionStats.collectAsStateWithLifecycle\|viewModel.contextUsages.collectAsStateWithLifecycle\|viewModel.rewindContextUsages.collectAsStateWithLifecycle" \
+  app/src/main/java/com/aicode/feature/agent/presentation/component/SessionContextUsageBinding.kt
+# 期望 = 3
 ```
 
-**为什么特别标注**：`ChatInputBar.kt` 是本地版本（1570 行，带这 9 个参数），
-而 `AIChatPanel.kt` 若采用上游版（1400 行，无这些参数），**参数有默认值所以编译不报错**，
-面板能打开但全是 0。
+**为什么特别标注**：`ChatInputBar.kt` 是本地版本，带用量面板参数及锚定弹层；参数有默认值，若 `AIChatPanel.kt` 采用上游版而漏传，**编译不会报错**，面板能打开但数据全是 0。统计与上下文状态计算已迁入 `SessionContextUsageBinding.kt`，核对时需同时确认该组件状态收集和 `AIChatPanel` → `ChatInputBar` 的关键参数接线。
 
 ---
 
@@ -193,16 +196,16 @@ grep -c "字节预检\|HistoricalImageStripper\.\|isRequestTooLarge(" \
 
 ---
 
-### 9. 剪贴板图片提示条（纯嵌入，**当前已知未接线**）
+### 9. 剪贴板图片提示条（监听独立，输入栏提示已接线）
 
 | 文件 | 锚点 |
 |:--|:--|
-| `ChatInputBar.kt` | 参数 `clipboardImageAvailable` / `onPasteClipboardImage` / `onDismissClipboardImage` |
+| `ClipboardImageHint.kt` | `rememberClipboardImageHintState()` 持有剪贴板检测与可用状态 |
 | `ChatAttachmentUtils.kt` | `clipboardImageUri()` / `clipboardImageSignature()` |
-| **`AIChatPanel.kt`** | **缺失：从未传这三个参数** |
+| `AIChatPanel.kt` | `clipboardImageAvailable = clipboardImageHint.available`、`onPasteClipboardImage`、`onDismissClipboardImage` |
+| `ChatInputBar.kt` | 提示条 UI 及以上三个参数 |
 
-**状态**：`ddacdeba` 引入时就没接线，是历史遗留，已登记待修。
-当前 `AIChatPanel` 调 `ChatInputBar` 时只漏传这 2 个（`onPasteClipboardImage` / `onDismissClipboardImage`）。
+**状态**：剪贴板检测和生命周期监听已迁出 `AIChatPanel.kt`；提示条仍在 `ChatInputBar`，由面板传入当前可用状态和粘贴/关闭回调。
 
 ---
 
@@ -241,13 +244,11 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 
 | 防线 | 覆盖 | 强项 | 弱点 |
 |:--|--:|:--|:--|
-| `check_self_developed_wiring.py`（门禁，21 项之一） | 25 锚点 | 精确字面量，如 `sessionStats = sessionStats[currentSessionId]` | 只查字面量存在，不查语义 |
-| `SelfDevelopedWiringTest`（单测） | 25 个 @Test / 28 字面量断言 | 语义断言，如「`refreshSessionStats` 函数必须存在」「`字节预检` 必须出现 2 次」 | 要跑 Gradle，较慢 |
+| `check_self_developed_wiring.py`（门禁，21 项之一） | 29 锚点 | 精确字面量，覆盖状态绑定定义及 `AIChatPanel` 调用接线 | 只查字面量存在，不查语义 |
+| `SelfDevelopedWiringTest`（单测） | 24 个 `@Test` 方法 | 语义断言与精确调用参数检查，含 ViewModel 刷新函数、行为钩子、状态绑定与弹层参数 | 要跑 Gradle，较慢 |
 | 本清单（人工） | 9 个功能 | 能表达「为什么这样接」和结构意图 | 靠人记得看 |
 
-**两者内容并非完全重合**：实测 Python 门禁有 6 个 Kotlin 测试没有的精确锚点
-（用量面板的 6 个参数传递），Kotlin 测试有 9 个 Python 门禁没有的语义断言
-（函数存在性、出现次数）。互补，不是冗余。
+**两者内容并非完全重合**：Python 门禁检查关键字面锚点，Kotlin 测试另外验证 ViewModel 刷新函数、行为钩子与弹层参数接线；同一断言在两处互为兜底。测试文件目前有 24 个 `@Test` 方法。
 
 **为什么两个都要**：
 - 门禁不依赖构建，秒级，永远会跑（除非有人删了它）；

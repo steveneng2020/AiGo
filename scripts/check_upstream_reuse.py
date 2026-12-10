@@ -48,6 +48,18 @@ GENERATED_PARTS = (
     "app/schemas/",                    # Room 导出的 schema JSON，由编译生成
     "app/src/main/assets/migrations/", # 迁移脚本编号会因撞号顺延
 )
+
+# 上游同步前，本地曾将 LspServerSpec 从 editor feature 迁到 core（审计 B 的 1.3），
+# 后续上游仍会在旧路径修改同一模型。比较该文件的上游新增行时，也从新路径取本地新增行，
+# 避免把已完成的架构迁移误报为「丢失上游内容」。
+PATH_REMAPS = {
+    "app/src/main/java/com/aicode/feature/editor/domain/lsp/LspModels.kt":
+        "app/src/main/java/com/aicode/core/lsp/LspServerSpec.kt",
+}
+RELOCATED_SYMBOLS = {
+    "LspServerSpec": ("pluginRevision", "install"),
+}
+
 SKIP_SUFFIX = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".jar", ".so", ".zip", ".apk", ".json"}
 SKIP_PARTS = {"build", ".gradle", "node_modules", "__pycache__", ".venv-gate"}
 
@@ -131,11 +143,16 @@ def check_commit(commit: str, verbose: bool) -> list[str]:
         if (ROOT / path).exists() is False and path not in loc:
             continue
         loc_added = loc.get(path, (set(), set()))[0]
-
         up_set = meaningful(up_added)
         loc_set = meaningful(loc_added)
-
         missing = up_set - loc_set
+        remapped = PATH_REMAPS.get(path)
+        if remapped:
+            # 上游仍在旧路径编辑的模型已迁到新路径，只对点名迁移的属性做最终目标核验。
+            target_text = git("show", f"{commit}:{remapped}")
+            for symbol in RELOCATED_SYMBOLS.get("LspServerSpec", ()):
+                if any(symbol in line for line in target_text.splitlines()):
+                    missing = {line for line in missing if symbol not in line}
         extra = loc_set - up_set
 
         if len(missing) > ALLOWED_MISSING:

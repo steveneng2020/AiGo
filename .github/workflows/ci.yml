@@ -2,25 +2,21 @@ name: CI
 
 # push 到 main 或 PR 时触发：构建 universal debug（单 flavor 冒烟）+ 跑单元测试。
 # 目的是合入前的兜底门禁，避免编译错误/回归推迟到打 tag 发版当天才暴露。
-# 打 v* tag 的发版构建走 android-release.yml，不在这里。
+# 发版走 android-release.yml 的 workflow_dispatch，不依赖 fork 的 tag push 事件。
 on:
   push:
     branches: [ main ]
     # 只忽略不影响任何门禁的路径。
-    # 不能忽略 .md 与 docs-site/**：check_changelog_*、check_doc_* 、check_readme_parity、
-    # check_upstream_links 等 10 项检查的对象就是这些文件，忽略它们等于让检查永不运行。
-    # 2026-12-08 审计 D 实证：0223aed1 的提交信息写着「门禁强制校验」，
-    # 但那次纯文档提交因 paths-ignore 根本没触发 CI。
+    # 不能忽略 .md 与 docs-site/**：多项质量检查会读取这些文件。
+    # 2026-12-08 审计 D 实证：纯文档提交曾因 paths-ignore 根本没触发 CI。
     paths-ignore:
       - 'docs/**'
       - 'LICENSE'
       - '.gitignore'
   pull_request:
     branches: [ main ]
+    # PR 中的 Markdown 与 docs-site 文档也由统一质量门禁校验，不能忽略。
     paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'docs-site/**'
       - 'LICENSE'
       - '.gitignore'
 
@@ -57,13 +53,21 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
+      - name: Install gate dependencies
+        run: sh scripts/install-gate-deps.sh
+
+      - name: Fetch upstream provenance history
+        run: |
+          git remote add upstream https://github.com/jieapi/AiCode.git || true
+          git fetch upstream main
+
       # 一致性检查（21 项；具体项以 `python3 scripts/run_quality_gate.py --list` 输出为准）。
       #
       # 为什么单独加这一步：审计（2026-12-07）发现 ci.yml 原本有 6 个零散检查步骤，
       # 但**完全不调用** run_quality_gate.py，于是冲突标记残留、移植清单过期、
       # 上游复用合规等项目在 CI 上从未被检查过，只在「人手动发版」那一刻才跑。
       - name: Quality gate (unified)
-        run: python3 scripts/run_quality_gate.py
+        run: PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 
       # 钩子生效性检查（2026-12-09 审计 §5.2）：check_git_hooks 不在门禁里
       # （本机 erofs 只读挂载必红），改在 CI 跑——CI 是干净 Linux 文件系统，

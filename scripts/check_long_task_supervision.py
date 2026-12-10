@@ -103,8 +103,7 @@ def main() -> int:
 
     records = load_records()
     if not records:
-        if not args.quiet:
-            print("[PASS] 没有长任务登记需要检查")
+        print("[PASS] 没有长任务登记需要检查")
         return 0
 
     if not args.all:

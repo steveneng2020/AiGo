@@ -47,18 +47,21 @@ ANCHORS: list[tuple] = [
      'settingsViewModel?.chatBubbleStyle',
      '气泡样式来源必须取自设置页的 StateFlow'),
 
-    # ── 会话用量面板：ChatInputBar 的 9 个参数上游没有，全靠 AIChatPanel 传 ──
+    # ── 会话用量面板：状态由独立绑定组件收集，输入栏仍负责锚定弹层 ──
     ('feature/agent/presentation/component/AIChatPanel.kt',
-     'sessionStats = sessionStats[currentSessionId]',
+     'SessionContextUsageBinding(',
+     '聊天面板必须调用独立的用量状态绑定组件'),
+    ('feature/agent/presentation/component/SessionContextUsageBinding.kt',
+     'sessionStats = sessionStats[sessionId]',
      '用量面板数据源（缺失则面板打开全是 0）'),
-    ('feature/agent/presentation/component/AIChatPanel.kt',
-     'onRefreshSessionStats = {',
+    ('feature/agent/presentation/component/SessionContextUsageBinding.kt',
+     'sessionId?.let(viewModel::refreshSessionStats)',
      '用量刷新回调'),
     ('feature/agent/presentation/component/AIChatPanel.kt',
      'contextUsageEnabled = true',
      '用量面板启用开关（缺失则入口点不开）'),
-    ('feature/agent/presentation/component/AIChatPanel.kt',
-     'onCompactContext = { viewModel.compactCurrentSession() }',
+    ('feature/agent/presentation/component/SessionContextUsageBinding.kt',
+     'onCompactContext = viewModel::compactCurrentSession',
      '手动压缩回调'),
 
     # ── 交接：阈值订阅 + 横幅 + 二次确认 ──
@@ -78,7 +81,7 @@ ANCHORS: list[tuple] = [
      'HandoffDialogs(',
      '交接两个 Dialog 在 AIChatPanel 里的调用点'),
     ('feature/agent/presentation/component/HandoffDialogs.kt',
-     'viewModel.performHandoff(sid)',
+     'viewModel.performHandoff(sessionId)',
      '交接执行入口（缺失则点确认没反应）'),
     ('feature/agent/presentation/component/HandoffDialogs.kt',
      'handle.requestConfirm =',
@@ -124,9 +127,13 @@ ANCHORS: list[tuple] = [
      '传给 SettingsScreen'),
 
     # ── 剪贴板图片提示条 ──
+    # 监听器迁到独立组件（2026-12-09 审计要求），分别校验 UI 调用点和剪贴板检测实现。
     ('feature/agent/presentation/component/AIChatPanel.kt',
-     'clipboardImageAvailable = clipboardImageAvailable',
-     '剪贴板提示条接线（缺失则截图后提示条不出现）'),
+     'clipboardImageAvailable = clipboardImageHint.available',
+     '剪贴板提示条 UI 接线（缺失则截图后提示条不出现）'),
+    ('feature/agent/presentation/component/ClipboardImageHint.kt',
+     'clipboardHasImage(context)',
+     '剪贴板图片检测监听（缺失则提示条不会检测剪贴板）'),
 
     # ── 插话 UI 标识 ──
     ('feature/agent/presentation/component/MessageBubbles.kt',

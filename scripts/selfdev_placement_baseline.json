@@ -25,7 +25,13 @@
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
       "upstream_commits_90d": 83,
       "local_changed_lines": 145,
-      "plan": "交接 UI 已抽 HandoffDialogs；剪贴板提示块与会话统计块迁出中（2026-12-09 行动项3）"
+      "plan": "交接 UI 已抽 HandoffDialogs；剪贴板监听已抽 ClipboardImageHint，统计/上下文用量绑定已抽 SessionContextUsageBinding。AIChatPanel 保留与消息列表共用的状态和输入栏接线（2026-12-10）"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/editor/presentation/CodeEditorScreen.kt",
+      "upstream_commits_90d": 16,
+      "local_changed_lines": 138,
+      "plan": "保留上游 CodeEditorScreen 已内联的 AiGo EditorSymbolBar（IME符号栏需要 editorRef、当前光标和底栏布局）；本地相对上游差异为输入法/符号栏布局和helper迁移。上游63ce694c贡献 EditorShortcutBar 后，可评估将 AiGo 符号栏抽独立文件并与快捷分组合并；合并63ce694c时按最小适配保留两种栏。"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
@@ -79,7 +85,7 @@
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
       "upstream_commits_90d": 28,
       "local_changed_lines": 182,
-      "plan": "用量弧/压缩按钮挂钩待抽；候选迁出（下一批）"
+      "plan": "会话统计与上下文状态已抽到SessionContextUsageBinding；ChatInputBar保留用量弹层UI以使用图标窗口坐标定位，后续如移动须保留锚点约束（2026-12-10）"
     },
     {
       "path": "docs-site/docs/guide/overview.md",
