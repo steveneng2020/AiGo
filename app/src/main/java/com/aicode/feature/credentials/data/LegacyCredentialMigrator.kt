@@ -13,7 +13,7 @@ import javax.inject.Singleton
  * 一次性把旧 Room `git_credentials` 表迁移到凭据文件，然后删表。
  *
  * 背景：凭证真源从 Room 迁到 `git-credentials` 文件（每主机一条）。Room 实体从 [AgentDatabase] 移除后
- * 旧表仍残留在数据库文件里（Room 不会自动删未管理表），由本类在 App 启动时读取 → 写入文件 → DROP。
+ * 旧表仍残留在数据库文件里（Room 不会自动删未管理表），由本类在 App 启动时读取 → 合并写入文件 → DROP。
  * 表不存在或已迁移过时直接跳过（幂等）。
  */
 @Singleton
@@ -59,7 +59,7 @@ class LegacyCredentialMigrator @Inject constructor(
                 rowsCursor.close()
             }
             if (rows.isNotEmpty()) {
-                rows.forEach { fileCredentialRepository.save(it) }
+                fileCredentialRepository.mergeLegacy(rows)
                 FileLogger.i(TAG, "已从旧表迁移 ${rows.size} 条 git 凭据到文件")
             }
             db.execSQL("DROP TABLE IF EXISTS $TABLE")

@@ -124,19 +124,48 @@ class CredentialRequestBridge @Inject constructor(
 
     /** 解析请求文件 → 置 [request]，并 inc 在途。事件订阅与轮询都走这里，靠 seen 去重。 */
     private suspend fun handleRequest(file: File, name: String) {
+        val dir = aicodeDir ?: return
         val requestId = name.removePrefix(REQ_PREFIX)
         val fresh = seenMutex.withLock { seen.addCapped(requestId) }
         if (!fresh) return   // 已处理过，跳过
         // 文件已被 helper 删了或为空（启动残留已 cleanup，正常不该到这里），跳过。
-        if (!file.exists() || file.length() == 0L) return
-        val text = runCatching { file.readText() }.getOrNull() ?: return
+        if (!file.exists() || file.length() == 0L) {
+            seenMutex.withLock { seen.remove(requestId) }
+            return
+        }
+        val text = runCatching { file.readText() }.getOrNull() ?: run {
+            seenMutex.withLock { seen.remove(requestId) }
+            return
+        }
         val host = text.lineSequence()
             .firstOrNull { it.startsWith("host=") }
             ?.removePrefix("host=")
             ?.trim()
             ?.lowercase()
             ?: ""
-        if (host.isBlank()) return
+        if (host.isBlank()) {
+            seenMutex.withLock { seen.remove(requestId) }
+            return
+        }
+        val saved = runCatching { credentialRepository.findForHost(host) }.getOrNull()
+        if (saved != null) {
+            containerEngine.incPromptInFlight()
+            try {
+                if (writeRespAtomically(
+                        dir,
+                        requestId,
+                        "username=${saved.username}\npassword=${saved.token}\n"
+                    )
+                ) {
+                    FileLogger.i(TAG, "已为 Git 返回已保存凭据 host=$host")
+                } else {
+                    seenMutex.withLock { seen.remove(requestId) }
+                }
+            } finally {
+                containerEngine.decPromptInFlight()
+            }
+            return
+        }
         containerEngine.incPromptInFlight()
         FileLogger.i(TAG, "收到凭据请求 host=$host id=$requestId")
         _request.value = CredentialRequest(requestId, host)
@@ -149,16 +178,22 @@ class CredentialRequestBridge @Inject constructor(
     fun respond(requestId: String, host: String, username: String, token: String) {
         val dir = aicodeDir ?: File(context.filesDir, "aicode")
         scope.launch {
-            writeRespAtomically(dir, requestId, "username=$username\npassword=$token\n")
-            runCatching {
-                val h = host.trim().lowercase()
-                credentialRepository.save(
-                    GitCredential(id = h, host = h, username = username.trim(), token = token)
-                )
-            }.onFailure { FileLogger.e(TAG, "保存回填凭据失败", it) }
-            containerEngine.decPromptInFlight()
-            clearIfCurrent(requestId)
-            FileLogger.i(TAG, "已回填凭据 id=$requestId host=$host")
+            val responseWritten = writeRespAtomically(dir, requestId, "username=$username\npassword=$token\n")
+            try {
+                if (responseWritten) {
+                    runCatching {
+                        val h = host.trim().lowercase()
+                        credentialRepository.save(
+                            GitCredential(id = h, host = h, username = username.trim(), token = token)
+                        )
+                    }.onFailure { FileLogger.e(TAG, "保存回填凭据失败", it) }
+                }
+                clearIfCurrent(requestId)
+                if (responseWritten) FileLogger.i(TAG, "已回填凭据 id=$requestId host=$host")
+            } finally {
+                containerEngine.decPromptInFlight()
+            }
+            return@launch
         }
     }
 
@@ -166,10 +201,13 @@ class CredentialRequestBridge @Inject constructor(
     fun cancel(requestId: String) {
         val dir = aicodeDir ?: File(context.filesDir, "aicode")
         scope.launch {
-            writeRespAtomically(dir, requestId, "cancel=1\n")
-            containerEngine.decPromptInFlight()
-            clearIfCurrent(requestId)
-            FileLogger.i(TAG, "用户取消凭据弹窗 id=$requestId")
+            try {
+                writeRespAtomically(dir, requestId, "cancel=1\n")
+                clearIfCurrent(requestId)
+                FileLogger.i(TAG, "用户取消凭据弹窗 id=$requestId")
+            } finally {
+                containerEngine.decPromptInFlight()
+            }
         }
     }
 
@@ -178,17 +216,17 @@ class CredentialRequestBridge @Inject constructor(
     }
 
     /** 先写 .tmp 再 rename 原子写，避免 helper 轮询读到半截文件。 */
-    private fun writeRespAtomically(dir: File, requestId: String, content: String) {
+    private fun writeRespAtomically(dir: File, requestId: String, content: String): Boolean {
+        dir.mkdirs()
         val target = File(dir, RESP_PREFIX + requestId)
         val tmp = File(dir, "$RESP_PREFIX${requestId}.tmp")
-        runCatching {
+        return runCatching {
             tmp.writeText(content)
-            if (target.exists()) target.delete()
-            if (!tmp.renameTo(target)) {
-                target.writeText(content)
-                tmp.delete()
-            }
+            check(tmp.renameTo(target)) { "Unable to atomically write credential response" }
+            true
         }.onFailure { FileLogger.e(TAG, "写凭据响应文件失败", it) }
+            .getOrDefault(false)
+            .also { if (!it) tmp.delete() }
     }
 }
 

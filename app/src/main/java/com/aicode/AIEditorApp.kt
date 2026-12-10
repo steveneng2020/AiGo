@@ -404,8 +404,12 @@ class AIEditorApp : Application(), Configuration.Provider {
             registerBouncyCastle()
         }
         createNotificationChannels()
-        // 启动凭据请求监听：容器内 credential helper 写来的 cred-req-* → 全局弹窗回填 → 回喂 git 续跑。
-        credentialRequestBridge.start()
+        // 启动即把旧 Room git 凭据迁移入加密文件，再迁移旧编码格式；完成后监听 credential helper IPC 请求。
+        appScope.launch(Dispatchers.IO) {
+            legacyCredentialMigrator.migrateIfNeeded()
+            fileCredentialRepository.migrateToEncrypted()
+            credentialRequestBridge.start()
+        }
         // 启动即把最新的内置指南手册提取到私有配置目录
         appScope.launch {
             ContainerInstaller.extractDocs(this@AIEditorApp)
@@ -424,17 +428,9 @@ class AIEditorApp : Application(), Configuration.Provider {
         appScope.launch {
             ContainerInstaller.extractAgents(this@AIEditorApp)
         }
-        // 启动即把旧 Room git 凭据一次性迁移到 git-credentials 文件（真源已迁到文件，删表由迁移器完成）。
-        appScope.launch {
-            legacyCredentialMigrator.migrateIfNeeded()
-        }
         // 启动即把历史明文的敏感字段（API Key、密码、私钥文件）加密回写。
         appScope.launch {
             secretEncryptionMigrator.migrateIfNeeded()
-        }
-        // 启动即把旧版明文的 git 凭据文件迁移为编码格式。
-        appScope.launch {
-            fileCredentialRepository.migrateToEncoded()
         }
         // 启动即异步刷新本仓库模型元数据（12h 缓存；失败静默，resolve 兜底内置 assets 数据）。
         appScope.launch {
