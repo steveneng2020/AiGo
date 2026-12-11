@@ -99,7 +99,7 @@ fun HandoffNoticeBannerSlot(
 fun HandoffDialogs(
     viewModel: AIAgentViewModel,
     currentSessionId: String?,
-    sessionInputTokens: Int,
+    sessionInputTokens: Long,
     handle: HandoffDialogsHandle
 ) {
     val handoffCandidates by viewModel.handoffCandidates.collectAsStateWithLifecycle()

@@ -271,7 +271,7 @@ fun AIChatPanel(
     val currentSessionState by viewModel.currentSessionState.collectAsStateWithLifecycle()
     val currentSession = currentSessionState
     val sessionTitle = currentSession?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat_new_session_btn)
-    val sessionInputTokens = currentSession?.totalInputTokens ?: 0
+    val sessionInputTokens = currentSession?.totalInputTokens ?: 0L
     val sessionOutputTokens = currentSession?.totalOutputTokens ?: 0
     // 交接弹窗的状态已收进 HandoffDialogs（2026-12-08 审计 B 的问题 2）。
     // 这里只保留一个 handle 供聊天列表项的「立即交接」菜单触发二次确认。
@@ -574,7 +574,7 @@ fun AIChatPanel(
             lastInputTokens = effLastInput,
             lastOutputTokens = effLastOutput,
             lastCachedTokens = effLastCached,
-            totalInputTokens = currentSession?.totalInputTokens ?: 0,
+            totalInputTokens = currentSession?.totalInputTokens ?: 0L,
             totalOutputTokens = currentSession?.totalOutputTokens ?: 0,
             modelContextTokens = activeModelMetadata?.contextTokens ?: 0,
             modelMaxInputTokens = activeModelMetadata?.inputTokens ?: 0,

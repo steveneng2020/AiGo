@@ -97,7 +97,7 @@ import compose.icons.feathericons.Terminal
 internal fun ChatHeader(
     sessionTitle: String,
     modelName: String?,
-    inputTokens: Int,
+    inputTokens: Long,
     outputTokens: Int,
     onOpenDrawer: () -> Unit,
     onNewChat: () -> Unit,
@@ -540,7 +540,7 @@ private fun ConnectionIndicator(
 }
 
 @Composable
-private fun TokenStats(inputTokens: Int, outputTokens: Int) {
+private fun TokenStats(inputTokens: Long, outputTokens: Int) {
     val inStr = formatTokenCount(inputTokens.toLong())
     val outStr = formatTokenCount(outputTokens.toLong())
     Text(

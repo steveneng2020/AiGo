@@ -2922,7 +2922,7 @@ class AgentRunManager @Inject constructor(
         val maxTokens = generalSettingsRepository.goalMaxTokens()
         val usedTokens = (session.totalInputTokens - session.goalStartInputTokens).coerceAtLeast(0) +
             (session.totalOutputTokens - session.goalStartOutputTokens).coerceAtLeast(0)
-        if (session.goalTurnCount >= maxTurns || usedTokens >= maxTokens) {
+        if (session.goalTurnCount >= maxTurns || usedTokens >= maxTokens.toLong()) {
             sessionUseCase.updateGoalStatus(sessionId, GoalStatus.EXHAUSTED)
             persistGoalNotice(
                 sessionId,

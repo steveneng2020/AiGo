@@ -11,7 +11,7 @@ data class DashboardContext(
     val lastInputTokens: Int = 0,
     val lastOutputTokens: Int = 0,
     val lastCachedTokens: Int = 0,
-    val totalInputTokens: Int = 0,
+    val totalInputTokens: Long = 0L,
     val totalOutputTokens: Int = 0,
     val modelContextTokens: Int = 0,
     val modelMaxInputTokens: Int = 0,

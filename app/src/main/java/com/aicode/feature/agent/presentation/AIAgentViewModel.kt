@@ -3495,7 +3495,7 @@ class AIAgentViewModel @Inject constructor(
                 goalTurnCount = 0,
                 goalStartInputTokens = 0,
                 goalStartOutputTokens = 0,
-                totalInputTokens = copied.sumOf { it.inputTokens },
+                totalInputTokens = copied.sumOf { it.inputTokens.toLong() },
                 totalOutputTokens = copied.sumOf { it.outputTokens },
                 lastInputTokens = 0,
                 isPinned = false,

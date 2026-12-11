@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,8 +25,8 @@ import kotlinx.coroutines.flow.map
  * 注意 2000M = 2.0e9 已接近 Int 上限（2.147e9）。保持 Int 是为了不动 DataStore
  * 的 intPreferencesKey 类型（改 Long 需要做数据迁移）；再加档位时先改类型。
  */
-private const val MAX_THRESHOLD = 2_000_000_000
-private const val MIN_THRESHOLD = 50_000_000
+private const val MAX_THRESHOLD = 2_000_000_000L
+private const val MIN_THRESHOLD = 50_000_000L
 
 private val Context.handoffDataStore: DataStore<Preferences> by preferencesDataStore("handoff_prefs")
 
@@ -44,23 +45,29 @@ class HandoffSettingsRepository @Inject constructor(
 
     private object Keys {
         val ENABLED = booleanPreferencesKey("enabled")
-        val THRESHOLD = intPreferencesKey("threshold_tokens")
+        /** 旧版 int 键：保留读取以兼容升级，写入统一用 long 键。 */
+        val THRESHOLD_LEGACY = intPreferencesKey("threshold_tokens")
+        val THRESHOLD = longPreferencesKey("threshold_tokens_long")
         val SUMMARY_PROVIDER = stringPreferencesKey("summary_provider_id")
         val SUMMARY_MODEL = stringPreferencesKey("summary_model")
         /** 同一会话「不再提醒」后可继续做的轮数，避免每轮都弹。 */
-        val SNOOZE_UNTIL_TOKENS = intPreferencesKey("snooze_until_tokens")
+        val SNOOZE_UNTIL_TOKENS_LEGACY = intPreferencesKey("snooze_until_tokens")
+        val SNOOZE_UNTIL_TOKENS = longPreferencesKey("snooze_until_tokens_long")
     }
 
     /** 默认阈值 60M，与截图一致。 */
     companion object {
-        const val DEFAULT_THRESHOLD = 60_000_000
+        const val DEFAULT_THRESHOLD = 60_000_000L
     }
 
     val enabledFlow: Flow<Boolean> = context.handoffDataStore.data.map { it[Keys.ENABLED] ?: false }
 
     /** 阈值；读到的值超出合理区间时按默认处理，避免旧数据或手改配置导致永不可能触发。 */
-    val thresholdFlow: Flow<Int> = context.handoffDataStore.data.map {
-        (it[Keys.THRESHOLD] ?: DEFAULT_THRESHOLD).coerceIn(MIN_THRESHOLD, MAX_THRESHOLD)
+    val thresholdFlow: Flow<Long> = context.handoffDataStore.data.map {
+        val raw = it[Keys.THRESHOLD]
+            ?: it[Keys.THRESHOLD_LEGACY]?.toLong()
+            ?: DEFAULT_THRESHOLD
+        raw.coerceIn(MIN_THRESHOLD, MAX_THRESHOLD)
     }
 
     val summaryProviderFlow: Flow<String> =
@@ -71,14 +78,17 @@ class HandoffSettingsRepository @Inject constructor(
 
     suspend fun isEnabled(): Boolean = enabledFlow.first()
 
-    suspend fun threshold(): Int = thresholdFlow.first()
+    suspend fun threshold(): Long = thresholdFlow.first()
 
     suspend fun setEnabled(value: Boolean) {
         context.handoffDataStore.edit { it[Keys.ENABLED] = value }
     }
 
-    suspend fun setThreshold(value: Int) {
-        context.handoffDataStore.edit { it[Keys.THRESHOLD] = value.coerceIn(MIN_THRESHOLD, MAX_THRESHOLD) }
+    suspend fun setThreshold(value: Long) {
+        context.handoffDataStore.edit {
+            it[Keys.THRESHOLD] = value.coerceIn(MIN_THRESHOLD, MAX_THRESHOLD)
+            it.remove(Keys.THRESHOLD_LEGACY)
+        }
     }
 
     suspend fun setSummaryModel(providerId: String, model: String) {
@@ -101,10 +111,14 @@ class HandoffSettingsRepository @Inject constructor(
      * 用 token 水位而不是时间：用户是按「用了多少上下文」而不是「过了多久」
      * 来判断要不要交接的，按时间 snooze 会在长任务里反复打扰。
      */
-    suspend fun snoozeAt(currentTokens: Int) {
-        context.handoffDataStore.edit { it[Keys.SNOOZE_UNTIL_TOKENS] = currentTokens }
+    suspend fun snoozeAt(currentTokens: Long) {
+        context.handoffDataStore.edit {
+            it[Keys.SNOOZE_UNTIL_TOKENS] = currentTokens
+            it.remove(Keys.SNOOZE_UNTIL_TOKENS_LEGACY)
+        }
     }
 
-    suspend fun snoozeUntil(): Int =
-        context.handoffDataStore.data.map { it[Keys.SNOOZE_UNTIL_TOKENS] ?: 0 }.first()
+    suspend fun snoozeUntil(): Long = context.handoffDataStore.data.map {
+        it[Keys.SNOOZE_UNTIL_TOKENS] ?: it[Keys.SNOOZE_UNTIL_TOKENS_LEGACY]?.toLong() ?: 0L
+    }.first()
 }

@@ -14,12 +14,12 @@ class HandoffTriggerTest {
 
     private val trigger = HandoffTrigger()
 
-    private val threshold = 60_000_000
+    private val threshold = 60_000_000L
 
     private fun prompt(
         enabled: Boolean = true,
-        tokens: Int = 60_000_000,
-        snoozeUntil: Int = 0,
+        tokens: Long = 60_000_000L,
+        snoozeUntil: Long = 0L,
         handedOff: Boolean = false,
     ) = trigger.shouldPrompt(
         enabled = enabled,
@@ -68,10 +68,11 @@ class HandoffTriggerTest {
     }
 
     @Test
-    fun `重新提醒线与当前水位取更高者`() {
-        // 用户在 100M 处点了不再提醒，之后即使达到 72M 的固定线也不该提醒
-        assertFalse(prompt(tokens = 80_000_000, snoozeUntil = 100_000_000))
-        assertTrue(prompt(tokens = 100_000_001, snoozeUntil = 100_000_000))
+    fun `重新提醒线从 snooze 水位再涨两成`() {
+        // 用户在 100M 处点了不再提醒：新的提醒线是 100M + 60M*0.2 = 112M，
+        // 而不是「阈值 72M」或「水位刚到就提醒」。
+        assertFalse(prompt(tokens = 111_999_999, snoozeUntil = 100_000_000))
+        assertTrue(prompt(tokens = 112_000_000, snoozeUntil = 100_000_000))
     }
 
     @Test

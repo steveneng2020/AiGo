@@ -35,9 +35,9 @@ class HandoffTrigger @Inject constructor() {
      */
     fun shouldPrompt(
         enabled: Boolean,
-        totalInputTokens: Int,
-        threshold: Int,
-        snoozeUntil: Int,
+        totalInputTokens: Long,
+        threshold: Long,
+        snoozeUntil: Long,
         alreadyHandedOff: Boolean,
     ): Boolean {
         if (!enabled) return false
@@ -46,7 +46,9 @@ class HandoffTrigger @Inject constructor() {
         if (snoozeUntil <= 0) return true
         // 已经超过水位，但涨得还不够多——说明用户刚点过「不再提醒」，
         // 这时再弹就是骚扰。等再增长阈值的 20% 才重新问。
-        val rearm = threshold + (threshold * RESNOOZE_RATIO).toInt()
+        // 重新提醒的门槛：从「用户点不再提醒时的水位」再涨 20% 阈值，而不是从阈值本身涨 20%。
+        // 旧规则在阈值 2000M、水位 1.66B 时要到 2.4B 才提醒，用户会以为阈值失效。
+        val rearm = maxOf(threshold, snoozeUntil + (threshold * RESNOOZE_RATIO).toLong())
         return totalInputTokens >= rearm && totalInputTokens > snoozeUntil
     }
 }

@@ -57,7 +57,7 @@ internal fun HandoffSettingsSection(
     var showModelSheet by remember { mutableStateOf(false) }
 
     val steps = THRESHOLD_STEPS_MILLIONS
-    val currentStep = steps.indexOfFirst { it * 1_000_000 >= state.threshold }
+    val currentStep = steps.indexOfFirst { it * 1_000_000L >= state.threshold }
         .let { if (it < 0) steps.lastIndex else it }
 
     Column(
@@ -112,7 +112,7 @@ internal fun HandoffSettingsSection(
                 value = currentStep.toFloat(),
                 onValueChange = { v ->
                     val idx = v.toInt().coerceIn(0, steps.lastIndex)
-                    viewModel.setThreshold(steps[idx] * 1_000_000)
+                    viewModel.setThreshold(steps[idx] * 1_000_000L)
                 },
                 valueRange = 0f..steps.lastIndex.toFloat(),
                 steps = steps.size - 2,

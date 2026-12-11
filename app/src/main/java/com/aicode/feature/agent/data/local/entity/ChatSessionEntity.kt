@@ -29,14 +29,15 @@ data class ChatSessionEntity(
     /** goal 生命周期状态；[goal] 为 null 时无意义。 */
     val goalStatus: String? = null,
     val goalTurnCount: Int = 0,
-    val goalStartInputTokens: Int = 0,
+    val goalStartInputTokens: Long = 0L,
     val goalStartOutputTokens: Int = 0,
     val reasoningEffort: String = ReasoningEffort.MEDIUM.name,
     @ColumnInfo(defaultValue = "0")
     val fastMode: Boolean = false,
     val providerId: String? = null,
     val model: String? = null,
-    val totalInputTokens: Int = 0,
+    // 累计输入会超过 Int.MAX（2.147B），长会话下用 Int 会溢出成负数，交接阈值永远不触发。
+    val totalInputTokens: Long = 0L,
     val totalOutputTokens: Int = 0,
     val lastInputTokens: Int = 0,
     val isPinned: Boolean = false,

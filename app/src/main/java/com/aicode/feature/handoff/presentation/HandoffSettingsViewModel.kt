@@ -31,7 +31,7 @@ class HandoffSettingsViewModel @Inject constructor(
 
     data class UiState(
         val enabled: Boolean = false,
-        val threshold: Int = HandoffSettingsRepository.DEFAULT_THRESHOLD,
+        val threshold: Long = HandoffSettingsRepository.DEFAULT_THRESHOLD,
         val summaryProviderId: String = "",
         val summaryModel: String = "",
         val loading: Boolean = true,
@@ -66,7 +66,7 @@ class HandoffSettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setEnabled(value) }
     }
 
-    fun setThreshold(value: Int) {
+    fun setThreshold(value: Long) {
         _state.value = _state.value.copy(threshold = value)
         viewModelScope.launch { settings.setThreshold(value) }
     }

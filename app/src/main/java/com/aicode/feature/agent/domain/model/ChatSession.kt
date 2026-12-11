@@ -60,7 +60,7 @@ data class ChatSession(
     /** goal 自主循环已执行的续跑轮数（用于轮次上限）。 */
     val goalTurnCount: Int = 0,
     /** 设定 goal 时本会话累计输入 token 快照，用于计算 goal 期间的 token 消耗。 */
-    val goalStartInputTokens: Int = 0,
+    val goalStartInputTokens: Long = 0L,
     /** 设定 goal 时本会话累计输出 token 快照。 */
     val goalStartOutputTokens: Int = 0,
     val reasoningEffort: ReasoningEffort = ReasoningEffort.MEDIUM,
