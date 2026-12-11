@@ -19,7 +19,6 @@ import com.aicode.core.theme.Spacing
  * 不依赖模型额外请求；以后接入上下文生成时替换本文件即可。
  */
 @Composable
-@Composable
 internal fun SelfDevGeneratedSuggestionChips(
     suggestions: List<String>,
     onSend: (String) -> Unit
@@ -37,6 +36,7 @@ internal fun SelfDevGeneratedSuggestionChips(
     }
 }
 
+@Composable
 internal fun SelfDevChatSuggestionChips(
     contextText: String = "",
     onPick: (String) -> Unit
