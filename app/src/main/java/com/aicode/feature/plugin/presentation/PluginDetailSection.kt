@@ -71,6 +71,7 @@ import com.aicode.feature.settings.presentation.component.SettingsGroupHeader
 import com.aicode.feature.settings.presentation.component.SettingsRow
 import com.aicode.feature.settings.presentation.component.openUrl
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Eye
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.Code
 import compose.icons.feathericons.Github
