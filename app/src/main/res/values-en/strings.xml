@@ -618,6 +618,14 @@
     <string name="chat_unsupported_image_type">Unrecognized image type, only jpg/png/gif/webp supported</string>
     <string name="chat_new_session_btn">New Chat</string>
     <string name="chat_open_sidebar">Open sidebar</string>
+    <string name="selfdev_pick_apk_title">Pick APK from installed apps</string>
+    <string name="selfdev_arc_color_title">Usage arc color</string>
+    <string name="selfdev_arc_color_theme">Follow theme</string>
+    <string name="selfdev_arc_color_blue">Blue</string>
+    <string name="selfdev_arc_color_green">Green</string>
+    <string name="selfdev_arc_color_orange">Orange</string>
+    <string name="selfdev_arc_color_purple">Purple</string>
+    <string name="selfdev_arc_color_red">Red</string>
     <string name="selfdev_suggestion_explain">Explain</string>
     <string name="selfdev_suggestion_explain_prompt">Explain this code: </string>
     <string name="selfdev_suggestion_fix">Fix error</string>
@@ -1105,6 +1113,8 @@
 
     <!-- Chat Message Bubbles -->
     <string name="context_stats_loading">Loading stats…</string>
+    <string name="chat_action_context_start">Start context from here</string>
+    <string name="chat_action_context_start_clear">Use full context</string>
     <string name="chat_turn_timing">First token %1$s · Gen %2$s · Tools %3$s</string>
     <string name="chat_copied">Copied</string>
     <string name="chat_copy">Copy</string>
@@ -2494,6 +2504,8 @@
     <string name="plugins_unofficial_acknowledge">I have read and understand these risks</string>
     <string name="plugins_unofficial_continue">Continue</string>
 
+    <string name="plugins_drawer_visible_title">Show in chat drawer</string>
+    <string name="plugins_drawer_visible_subtitle">Hide from the drawer only; capabilities and settings stay available</string>
     <string name="plugins_block_title">Block plugin</string>
     <string name="plugins_block_subtitle">Hide from the chat drawer and plugin entries; plugin capabilities stay enabled</string>
     <string name="plugins_permissions_section">Permissions</string>

@@ -280,8 +280,12 @@ class MessagePersistenceUseCase @Inject constructor(
     }
 
     private suspend fun buildHistoryUncached(sessionId: String, pendingToolMarker: String): List<AgentMessage> {
+        // 上下文起点：用户指定从某条消息开始发给模型，更早的历史只保留在界面上。
+        val contextStartAt = runCatching {
+            agentDatabase.chatSessionDao().getById(sessionId)?.contextStartAt ?: 0L
+        }.getOrDefault(0L)
         val entities = agentMessageDao.getMessagesBySessionOnce(sessionId)
-            .filter { !it.isCompacted && !it.isContextExcluded }
+            .filter { !it.isCompacted && !it.isContextExcluded && it.timestamp >= contextStartAt }
             .let { orderHistoryEntities(it) }
 
         // 第一遍：求 assistant 声明的 toolCallId 与 tool 结果 toolCallId 的交集。

@@ -43,6 +43,8 @@ internal fun AppearanceSettingsSection(
     appThemePackActive: Boolean,
     dynamicColorEnabled: Boolean,
     activePackCount: Int,
+    arcColorId: String,
+    onArcColorSelected: (String) -> Unit,
     onModeSelected: (AppThemeMode) -> Unit,
     onPresetSelected: (String) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
@@ -138,6 +140,8 @@ internal fun AppearanceSettingsSection(
                     } else stringResource(R.string.appearance_pack_entry_desc),
                     onClick = onOpenThemePacks
                 )
+                SettingsDivider()
+                SelfDevArcColorRow(colorId = arcColorId, onSelect = onArcColorSelected)
             }
         }
     }

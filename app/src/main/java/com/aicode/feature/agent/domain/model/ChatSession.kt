@@ -68,6 +68,8 @@ data class ChatSession(
     val providerId: String? = null,
     val model: String? = null,
     val totalInputTokens: Long = 0L,
+    /** 上下文起点消息时间戳；0 表示不截断。 */
+    val contextStartAt: Long = 0,
     val totalOutputTokens: Int = 0,
     val lastInputTokens: Int = 0,
     val isPinned: Boolean = false,

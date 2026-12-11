@@ -71,6 +71,7 @@ import com.aicode.feature.agent.presentation.QueuedRequest
 import com.aicode.core.ui.ExpandableChevronIcon
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Camera
+import compose.icons.feathericons.Package
 import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.ChevronUp
 import compose.icons.feathericons.Edit2
@@ -542,6 +543,7 @@ internal fun AttachmentSheet(
     onUploadFile: () -> Unit,
     onUploadImage: () -> Unit,
     onTakePhoto: () -> Unit,
+    onPickInstalledApp: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -580,6 +582,12 @@ internal fun AttachmentSheet(
                 title = stringResource(com.aicode.R.string.chat_take_photo),
                 enabled = canUploadImages,
                 onClick = onTakePhoto
+            )
+            AttachmentSheetItem(
+                icon = FeatherIcons.Package,
+                title = stringResource(com.aicode.R.string.selfdev_pick_apk_title),
+                enabled = true,
+                onClick = onPickInstalledApp
             )
         }
     }

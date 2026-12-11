@@ -29,6 +29,10 @@ class SelfDevPluginBlockRepository @Inject constructor(
     val blockedIds: Flow<Set<String>> =
         context.selfDevPluginBlockStore.data.map { it[KEY] ?: emptySet() }
 
+    /** 只从聊天页抽屉隐藏，插件仍在设置里可见、能力照常。 */
+    val hiddenInDrawerIds: Flow<Set<String>> =
+        context.selfDevPluginBlockStore.data.map { it[HIDDEN_KEY] ?: emptySet() }
+
     suspend fun setBlocked(pluginId: String, blocked: Boolean) {
         context.selfDevPluginBlockStore.edit { prefs ->
             val current = prefs[KEY] ?: emptySet()
@@ -36,7 +40,15 @@ class SelfDevPluginBlockRepository @Inject constructor(
         }
     }
 
+    suspend fun setHiddenInDrawer(pluginId: String, hidden: Boolean) {
+        context.selfDevPluginBlockStore.edit { prefs ->
+            val current = prefs[HIDDEN_KEY] ?: emptySet()
+            prefs[HIDDEN_KEY] = if (hidden) current + pluginId else current - pluginId
+        }
+    }
+
     private companion object {
         val KEY = stringSetPreferencesKey("blocked_plugin_ids")
+        val HIDDEN_KEY = stringSetPreferencesKey("hidden_in_drawer_plugin_ids")
     }
 }

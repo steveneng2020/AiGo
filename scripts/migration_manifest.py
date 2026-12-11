@@ -119,14 +119,18 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="上下文起点 contextStartAt",
-        status="未移植",
-        detail="上游限制会话轮数时重置计数：界面上历史完整保留，只是不再把这些旧消息发给模型",
+        status="已移植",
+        detail="2026-12-11 自研：chat_sessions.contextStartAt（迁移 74）；消息菜单「从这里开始作为上下文」/「恢复完整上下文」，回放历史时过滤更早消息",
         source="迁移 74_add_session_context_start",
         priority="P0",
         effort="小",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/domain/session/MessagePersistenceUseCase.kt",
+            "app/src/main/assets/migrations/74_add_context_start_at.sql",
+        ),
     ),
 
-    # ══════════════════ P1 体验 ══════════════════
+    # ══════════════════ P1 体验 ═════════════════,
     Feature(
         name="运行中添加附件",
         status="已移植",
@@ -171,35 +175,48 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="弧色自定义",
-        status="未移植",
-        detail="发送键外圈用量弧的颜色可自选，含预设与取色器",
+        status="已移植",
+        detail="2026-12-11 自研：预设色（跟随主题/蓝/绿/橙/紫/红），设置页选择，发送键用量弧即时生效",
         source="ContextArcColorDialog",
         priority="P1",
         effort="小",
+        verify=(
+            "app/src/main/java/com/aicode/feature/settings/data/repository/SelfDevArcColorRepository.kt",
+            "app/src/main/java/com/aicode/feature/settings/presentation/component/SelfDevArcColorRow.kt",
+        ),
     ),
     Feature(
         name="内联 HTML 渲染",
-        status="未移植",
-        detail="消息里的 HTML 片段直接内联渲染，不用跳浏览器",
+        status="已移植",
+        detail="2026-12-11 自研：消息中的 HTML 块用 WebView 内联渲染，禁用 JS、文件访问与网络加载，限高 260dp",
         source="InlineHtmlView",
         priority="P1",
         effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevInlineMedia.kt",
+        ),
     ),
     Feature(
         name="内联视频播放",
-        status="未移植",
-        detail="消息里的视频链接/文件内联播放",
+        status="已移植",
+        detail="2026-12-11 自研：mp4/webm/m3u8 链接用系统 VideoView 内联播放（点击播放、带控制条），限高 220dp",
         source="InlineVideoPlayer",
         priority="P1",
         effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevInlineMedia.kt",
+        ),
     ),
     Feature(
         name="内联网页卡片",
-        status="未移植",
-        detail="URL 渲染成带标题与摘要的卡片",
+        status="部分移植",
+        detail="2026-12-11 自研：正文 URL 渲染为域名+路径卡片，点击系统浏览器打开；未联网抓取标题/摘要",
         source="InlineWebCard",
         priority="P1",
         effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevWebCards.kt",
+        ),
     ),
     Feature(
         name="图片保存到相册",
@@ -221,11 +238,14 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="上传 App（APK）",
-        status="未移植",
-        detail="从已装应用里挑一个，提取其 APK 与图标作为附件或分析对象",
+        status="已移植",
+        detail="2026-12-11 自研：附件面板「从已安装应用选择 APK」，复制 sourceDir 到 cache 后经 FileProvider 作为附件",
         source="AppPickerSheet + ApkIconLoader",
         priority="P1",
         effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevInstalledAppPicker.kt",
+        ),
     ),
     Feature(
         name="轮末耗时明细",
@@ -261,11 +281,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="插件抽屉可见性",
-        status="未移植",
-        detail="控制哪些插件出现在聊天页头部抽屉里，隐藏掉不用的",
+        status="已移植",
+        detail="2026-12-11 自研：独立 hiddenInDrawer 名单，抽屉入口过滤，插件详情页开关；插件能力与设置项保留",
         source="PluginDrawerVisibilityRepository",
         priority="P1",
         effort="小",
+        verify=(
+            "app/src/main/java/com/aicode/feature/plugin/data/SelfDevPluginBlockRepository.kt",
+            "app/src/main/java/com/aicode/AppNavigation.kt",
+        ),
     ),
     Feature(
         name="提示词片段开关",

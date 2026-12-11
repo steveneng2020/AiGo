@@ -455,6 +455,10 @@ internal fun AgentMessageItem(
                         }
                     }
                 }
+                if (!isUser && isChunkHeader && displayText == null && contentSlice == null) {
+                    SelfDevWebCards(message.content)
+                    SelfDevInlineMedia(message.content)
+                }
                 if ((isUser || message.role == MessageRole.ASSISTANT) && hasAttachments) {
                     MessageAttachmentList(attachments = message.attachments)
                 }

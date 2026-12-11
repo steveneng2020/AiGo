@@ -3565,6 +3565,16 @@ class AIAgentViewModel @Inject constructor(
     private val _handoffNotice = MutableStateFlow<HandoffNotice?>(null)
     val handoffNotice: StateFlow<HandoffNotice?> = _handoffNotice.asStateFlow()
 
+    fun setContextStartFromMessage(message: com.aicode.feature.agent.presentation.AgentUIMessage) {
+        val sid = _currentSessionId.value ?: return
+        viewModelScope.launch { sessionUseCase.setContextStartAt(sid, message.timestamp) }
+    }
+
+    fun clearContextStart() {
+        val sid = _currentSessionId.value ?: return
+        viewModelScope.launch { sessionUseCase.setContextStartAt(sid, 0L) }
+    }
+
     fun dismissHandoffNotice() {
         _handoffNotice.value = null
     }

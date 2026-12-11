@@ -104,7 +104,9 @@ internal fun PluginDetailSection(
     chatDisplayGrants: Map<String, PluginChatDisplayGrant> = emptyMap(),
     onSetChatDisplayGranted: (Boolean) -> Unit = {},
     blocked: Boolean = false,
-    onSetBlocked: (Boolean) -> Unit = {}
+    onSetBlocked: (Boolean) -> Unit = {},
+    drawerVisible: Boolean = true,
+    onSetDrawerVisible: (Boolean) -> Unit = {}
 ) {
     val languageTag = currentLanguageTag()
     val configPage = plugin.content.configPage
@@ -225,6 +227,13 @@ private fun PluginNativeConfigContent(
                 title = stringResource(R.string.plugins_block_title),
                 subtitle = stringResource(R.string.plugins_block_subtitle),
                 trailing = { AppSwitch(checked = blocked, onCheckedChange = onSetBlocked) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Eye,
+                title = stringResource(R.string.plugins_drawer_visible_title),
+                subtitle = stringResource(R.string.plugins_drawer_visible_subtitle),
+                trailing = { AppSwitch(checked = drawerVisible, onCheckedChange = onSetDrawerVisible) }
             )
         }
 

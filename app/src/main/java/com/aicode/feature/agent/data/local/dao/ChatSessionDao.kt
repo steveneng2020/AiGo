@@ -308,6 +308,9 @@ interface ChatSessionDao {
     @Query("UPDATE chat_sessions SET goalTurnCount = goalTurnCount + 1 WHERE id = :id")
     suspend fun incrementGoalTurn(id: String)
 
+    @Query("UPDATE chat_sessions SET contextStartAt = :startAt WHERE id = :id")
+    suspend fun updateContextStartAt(id: String, startAt: Long)
+
     @Query("UPDATE chat_sessions SET totalInputTokens = totalInputTokens + :inputTokens, totalOutputTokens = totalOutputTokens + :outputTokens WHERE id = :id")
     suspend fun addTokenUsage(id: String, inputTokens: Int, outputTokens: Int)
 

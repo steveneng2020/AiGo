@@ -289,6 +289,10 @@ class SessionUseCase @Inject constructor(
         }
     }
 
+    suspend fun setContextStartAt(sessionId: String, startAt: Long) {
+        chatSessionDao.updateContextStartAt(sessionId, startAt)
+    }
+
     suspend fun updateGoalStatus(sessionId: String, status: GoalStatus?) {
         chatSessionDao.updateGoalStatus(sessionId, status?.name)
     }

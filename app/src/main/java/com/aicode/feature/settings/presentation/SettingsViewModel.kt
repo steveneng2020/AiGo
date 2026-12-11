@@ -430,6 +430,8 @@ class SettingsViewModel @Inject constructor(
     private val chatBubbleSettingsRepository: ChatBubbleSettingsRepository,
     private val proxySettingsRepository: ProxySettingsRepository,
     private val lspLocalRuntime: LspLocalRuntime
+,
+    private val selfDevArcColorRepository: com.aicode.feature.settings.data.repository.SelfDevArcColorRepository
 ) : ViewModel() {
     private companion object {
         /** 正式包的 applicationId：只有它能应用内覆盖安装 GitHub Releases 里的包。 */
@@ -630,6 +632,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _enterToSend = MutableStateFlow(false)
     val enterToSend: StateFlow<Boolean> = _enterToSend.asStateFlow()
+
+    private val _arcColorId = MutableStateFlow("theme")
+    val arcColorId: StateFlow<String> = _arcColorId.asStateFlow()
 
     private val _autoExpandReasoning = MutableStateFlow(true)
     val autoExpandReasoning: StateFlow<Boolean> = _autoExpandReasoning.asStateFlow()
@@ -1094,6 +1099,10 @@ class SettingsViewModel @Inject constructor(
                 generalSettingsRepository.enterToSendFlow.collectLatest {
                     _enterToSend.value = it
                 }
+            }
+
+            launch {
+                selfDevArcColorRepository.colorId.collectLatest { _arcColorId.value = it }
             }
 
             launch {
@@ -2228,6 +2237,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** 回车键是否直接发送消息。 */
+    fun setArcColorId(id: String) {
+        _arcColorId.value = id
+        viewModelScope.launch { selfDevArcColorRepository.setColorId(id) }
+    }
+
     fun setEnterToSend(enabled: Boolean) {
         viewModelScope.launch {
             generalSettingsRepository.setEnterToSend(enabled)

@@ -200,6 +200,7 @@ fun AppNavigation(
     val pluginsViewModel: PluginsViewModel = hiltViewModel()
     val installedPlugins by pluginsViewModel.plugins.collectAsStateWithLifecycle()
     val blockedPluginIds by pluginsViewModel.blockedPluginIds.collectAsStateWithLifecycle()
+    val hiddenInDrawerPluginIds by pluginsViewModel.hiddenInDrawerPluginIds.collectAsStateWithLifecycle()
     val pluginLanguageTag = currentLanguageTag()
     // 入口直接从已加载的插件快照算，不在组合期读盘；顺序按插件显示名，重装后仍稳定。
     val pluginSlotEntries = remember(installedPlugins, pluginLanguageTag, blockedPluginIds) {
@@ -211,8 +212,10 @@ fun AppNavigation(
                 }
             }
     }
-    val drawerPluginEntries = remember(pluginSlotEntries) {
-        pluginSlotEntries.filter { it.slot == PluginUiSlots.DRAWER_FOOTER }
+    val drawerPluginEntries = remember(pluginSlotEntries, hiddenInDrawerPluginIds) {
+        pluginSlotEntries.filter {
+            it.slot == PluginUiSlots.DRAWER_FOOTER && it.pluginId !in hiddenInDrawerPluginIds
+        }
     }
     val headerPluginEntries = remember(pluginSlotEntries) {
         pluginSlotEntries.filter { it.slot == PluginUiSlots.CHAT_HEADER_MENU }

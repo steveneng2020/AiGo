@@ -39,6 +39,8 @@ data class ChatSessionEntity(
     // 累计输入会超过 Int.MAX（2.147B），长会话下用 Int 会溢出成负数，交接阈值永远不触发。
     val totalInputTokens: Long = 0L,
     val totalOutputTokens: Int = 0,
+    /** 上下文起点消息时间戳；0 表示不截断。 */
+    val contextStartAt: Long = 0,
     val lastInputTokens: Int = 0,
     val isPinned: Boolean = false,
     /** 子代理会话：父会话 id；null 表示普通根会话。 */
@@ -76,6 +78,7 @@ data class ChatSessionEntity(
         model = model,
         totalInputTokens = totalInputTokens,
         totalOutputTokens = totalOutputTokens,
+        contextStartAt = contextStartAt,
         lastInputTokens = lastInputTokens,
         isPinned = isPinned,
         parentId = parentId,
@@ -106,6 +109,7 @@ data class ChatSessionEntity(
             model = session.model,
             totalInputTokens = session.totalInputTokens,
             totalOutputTokens = session.totalOutputTokens,
+            contextStartAt = session.contextStartAt,
             lastInputTokens = session.lastInputTokens,
             isPinned = session.isPinned,
             parentId = session.parentId,

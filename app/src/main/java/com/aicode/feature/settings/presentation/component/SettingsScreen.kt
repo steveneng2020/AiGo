@@ -527,6 +527,7 @@ fun SettingsScreen(
     val plugins by pluginsViewModel.plugins.collectAsStateWithLifecycle()
     val pluginsLoaded by pluginsViewModel.loaded.collectAsStateWithLifecycle()
     val blockedPluginIds by pluginsViewModel.blockedPluginIds.collectAsStateWithLifecycle()
+    val hiddenInDrawerPluginIds by pluginsViewModel.hiddenInDrawerPluginIds.collectAsStateWithLifecycle()
     val pluginsRefreshing by pluginsViewModel.refreshing.collectAsStateWithLifecycle()
     val pluginDependencyStates by pluginsViewModel.dependencyStates.collectAsStateWithLifecycle()
     val pluginLanguageServerInstallStates by
@@ -1466,6 +1467,8 @@ fun SettingsScreen(
                     onModeSelected = viewModel::setThemeMode,
                     onPresetSelected = viewModel::setThemePreset,
                     onDynamicColorChanged = viewModel::setDynamicColorEnabled,
+                    arcColorId = viewModel.arcColorId.collectAsStateWithLifecycle().value,
+                    onArcColorSelected = viewModel::setArcColorId,
                     onOpenThemePacks = { section = SettingsSection.ThemePacks }
                 )
                 SettingsSection.ThemePacks -> {
@@ -1934,7 +1937,9 @@ fun SettingsScreen(
                         chatDisplayGrants = chatDisplayGrants,
                         onSetChatDisplayGranted = { pluginsViewModel.setChatDisplayGranted(plugin, it) },
                         blocked = plugin.id in blockedPluginIds,
-                        onSetBlocked = { pluginsViewModel.setBlocked(plugin.id, it) }
+                        onSetBlocked = { pluginsViewModel.setBlocked(plugin.id, it) },
+                        drawerVisible = plugin.id !in hiddenInDrawerPluginIds,
+                        onSetDrawerVisible = { pluginsViewModel.setHiddenInDrawer(plugin.id, !it) }
                     )
                 }
                 SettingsSection.PluginStoreDetail -> selectedStoreItem?.let { item ->

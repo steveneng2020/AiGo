@@ -32,6 +32,8 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Copy
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.GitBranch
+import compose.icons.feathericons.RotateCcw
+import compose.icons.feathericons.Flag
 import compose.icons.feathericons.Trash2
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,7 +44,9 @@ internal fun MessageActionsBottomSheet(
     onEditClick: () -> Unit,
     onCopyClick: () -> Unit,
     onForkClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    onSetContextStartClick: (() -> Unit)? = null,
+    onClearContextStartClick: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -97,6 +101,27 @@ internal fun MessageActionsBottomSheet(
                     onForkClick()
                 }
             )
+
+            if (onSetContextStartClick != null) {
+                MessageActionItem(
+                    icon = FeatherIcons.Flag,
+                    title = stringResource(R.string.chat_action_context_start),
+                    onClick = {
+                        onDismiss()
+                        onSetContextStartClick()
+                    }
+                )
+            }
+            if (onClearContextStartClick != null) {
+                MessageActionItem(
+                    icon = FeatherIcons.RotateCcw,
+                    title = stringResource(R.string.chat_action_context_start_clear),
+                    onClick = {
+                        onDismiss()
+                        onClearContextStartClick()
+                    }
+                )
+            }
 
             // 删除消息
             MessageActionItem(

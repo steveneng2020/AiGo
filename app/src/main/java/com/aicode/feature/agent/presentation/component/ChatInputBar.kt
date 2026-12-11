@@ -203,6 +203,8 @@ internal fun ChatInputBar(
     /** 会话累计用量：面板打开时展示，由 SessionContextUsageBinding 传入。 */
     sessionStats: SessionStatsUi? = null,
     sessionStatsLoading: Boolean = false,
+    /** 发送键外圈用量弧颜色（预设 id，由设置页维护）。 */
+    arcColorId: String = "theme",
     /** 面板打开时再拉一次：冷启动或刚切会话时缓存可能还是空的。 */
     onRefreshSessionStats: () -> Unit = {},
     /** 输入框左侧用量图标是否可点（宿主未提供数据时置 false）。 */
@@ -240,6 +242,7 @@ internal fun ChatInputBar(
     val hasContent = value.isNotBlank() || pendingAttachments.isNotEmpty()
     val canSend = hasContent
     var showAttachmentSheet by remember { mutableStateOf(false) }
+    var showInstalledAppPicker by remember { mutableStateOf(false) }
     // 上下文用量浮层：用 AnchorPopup 而不是 Dialog。
     // 对话框会压暗整屏并强制走「关闭」按钮，面板本身也失去宽度区间与滚动能力。
     var showContextUsagePanel by remember { mutableStateOf(false) }
@@ -708,7 +711,8 @@ internal fun ChatInputBar(
                         tokenEstimatePending = tokenEstimatePending,
                         onSend = onSend,
                         onStop = onStop,
-                        onSendRingClick = { showContextUsagePanel = true }
+                        onSendRingClick = { showContextUsagePanel = true },
+                        arcColorOverride = com.aicode.feature.settings.presentation.component.SelfDevArcPalette.colorFor(arcColorId)
                     )
                 }
             }
@@ -762,7 +766,21 @@ internal fun ChatInputBar(
                 showAttachmentSheet = false
                 onTakePhoto()
             },
+            onPickInstalledApp = {
+                showAttachmentSheet = false
+                showInstalledAppPicker = true
+            },
             onDismiss = { showAttachmentSheet = false }
+        )
+    }
+
+    if (showInstalledAppPicker) {
+        SelfDevInstalledAppPicker(
+            onDismiss = { showInstalledAppPicker = false },
+            onPicked = { uri ->
+                showInstalledAppPicker = false
+                onPickedAttachments(listOf(uri))
+            }
         )
     }
 
@@ -984,7 +1002,9 @@ internal fun SendButton(
     onSend: () -> Unit,
     onStop: () -> Unit,
     /** 点用量圆环时打开上下文用量浮层。 */
-    onSendRingClick: () -> Unit = {}
+    onSendRingClick: () -> Unit = {},
+    /** 非空时覆盖用量弧颜色；不传沿用按钮/主题色。 */
+    arcColorOverride: Color? = null
 ) {
     // AI 工作中：输入框为空显示停止按钮；有内容显示橙色发送（消息排队发送）；空闲时按常规发送按钮
     val showStop = isBusy && !hasContent
@@ -1002,7 +1022,8 @@ internal fun SendButton(
         buttonColor.luminance() >= 0.18f -> Color.Black
         else -> Color.White
     }
-    val arcColor = (if (clickable) buttonColor else colors.onSurfaceVariant).copy(alpha = 0.85f)
+    val arcColor = arcColorOverride
+        ?: (if (clickable) buttonColor else colors.onSurfaceVariant).copy(alpha = 0.85f)
     val clampedProgress = tokenProgress.coerceIn(0f, 1f)
     Box(
         modifier = Modifier

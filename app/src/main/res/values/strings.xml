@@ -641,6 +641,14 @@
     <string name="chat_unsupported_image_type">无法识别图片类型，仅支持 jpg/png/gif/webp</string>
     <string name="chat_new_session_btn">新会话</string>
     <string name="chat_open_sidebar">打开侧边栏</string>
+    <string name="selfdev_pick_apk_title">从已安装应用选择 APK</string>
+    <string name="selfdev_arc_color_title">用量弧颜色</string>
+    <string name="selfdev_arc_color_theme">跟随主题</string>
+    <string name="selfdev_arc_color_blue">蓝色</string>
+    <string name="selfdev_arc_color_green">绿色</string>
+    <string name="selfdev_arc_color_orange">橙色</string>
+    <string name="selfdev_arc_color_purple">紫色</string>
+    <string name="selfdev_arc_color_red">红色</string>
     <string name="selfdev_suggestion_explain">解释代码</string>
     <string name="selfdev_suggestion_explain_prompt">请解释下面这段代码：</string>
     <string name="selfdev_suggestion_fix">修复报错</string>
@@ -1128,6 +1136,8 @@
 
     <!-- Chat Message Bubbles -->
     <string name="context_stats_loading">统计加载中…</string>
+    <string name="chat_action_context_start">从这里开始作为上下文</string>
+    <string name="chat_action_context_start_clear">恢复完整上下文</string>
     <string name="chat_turn_timing">首 token %1$s · 生成 %2$s · 工具 %3$s</string>
     <string name="chat_copied">已复制</string>
     <string name="chat_copy">复制</string>
@@ -2516,6 +2526,8 @@
     <string name="plugins_unofficial_acknowledge">我已阅读并理解上述风险</string>
     <string name="plugins_unofficial_continue">继续</string>
 
+    <string name="plugins_drawer_visible_title">在聊天页抽屉显示</string>
+    <string name="plugins_drawer_visible_subtitle">关闭后只从抽屉隐藏，插件能力与设置项保留</string>
     <string name="plugins_block_title">屏蔽插件</string>
     <string name="plugins_block_subtitle">从聊天抽屉与插件入口隐藏；插件能力保持启用</string>
     <string name="plugins_permissions_section">权限</string>

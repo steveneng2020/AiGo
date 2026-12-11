@@ -200,6 +200,10 @@ class PluginsViewModel @Inject constructor(
     val blockedPluginIds: StateFlow<Set<String>> = blockRepository.blockedIds
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
+    /** 仅从聊天抽屉隐藏的插件。 */
+    val hiddenInDrawerPluginIds: StateFlow<Set<String>> = blockRepository.hiddenInDrawerIds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     val loaded: StateFlow<Boolean> = manager.isLoaded
 
     val shizukuState: StateFlow<ShizukuState> = shizukuManager.state
@@ -502,6 +506,10 @@ class PluginsViewModel @Inject constructor(
 
     fun setBlocked(id: String, blocked: Boolean) {
         viewModelScope.launch(Dispatchers.IO) { blockRepository.setBlocked(id, blocked) }
+    }
+
+    fun setHiddenInDrawer(id: String, hidden: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) { blockRepository.setHiddenInDrawer(id, hidden) }
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
