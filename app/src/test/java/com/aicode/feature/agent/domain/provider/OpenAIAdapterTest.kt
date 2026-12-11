@@ -109,7 +109,10 @@ class OpenAIAdapterTest {
     @Test
     fun xingchiSolRouting_isLimitedToMatchingProviderAndModel() {
         assertTrue(isXingchiSolResponsesModel("https://api.xingchiapi.com/v1", "gpt-6-sol"))
+        assertTrue(isXingchiSolResponsesModel("http://127.0.0.1:8080", "xingchi/gpt-6.1-sol"))
+        assertTrue(isXingchiSolResponsesModel("https://magpie.example", "xingchiapi/gpt-6.2-sol"))
         assertTrue(!isXingchiSolResponsesModel("https://api.example.com", "gpt-6.1-sol"))
+        assertTrue(!isXingchiSolResponsesModel("http://127.0.0.1:8080", "other/gpt-6.1-sol"))
         assertTrue(!isXingchiSolResponsesModel("https://api.xingchiapi.com", "gpt-5.6-sol"))
         assertEquals(
             mapOf("X-Token" to "token"),

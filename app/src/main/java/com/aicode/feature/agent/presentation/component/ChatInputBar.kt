@@ -686,11 +686,8 @@ internal fun ChatInputBar(
                             onBoundsChange = { usageAnchor = it }
                         )
                     }
-                    // 运行中也允许添加附件：sendMessage 会把附件随队列消息一起提交
-                    // （enqueueAgentRequest 已接收 inputImages / inputAttachments），
-                    // 禁用只是拦住了入口，反而让「插队/排队补资料」变得不可用。
                     UploadIconButton(
-                        enabled = true,
+                        enabled = SelfDevAttachmentPolicy.allowWhileRunning,
                         icon = FeatherIcons.Plus,
                         iconKey = "chat.add",
                         contentDescription = stringResource(R.string.chat_add_attachment),
