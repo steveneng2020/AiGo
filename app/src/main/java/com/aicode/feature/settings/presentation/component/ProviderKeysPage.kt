@@ -207,6 +207,7 @@ internal fun ProviderKeysPage(
                                     onValueChange = { keys[index] = keys[index].copy(value = it) },
                                     onWeightChange = { keys[index] = keys[index].copy(weight = it) },
                                     onBaseUrlChange = { keys[index] = keys[index].copy(baseUrl = it) },
+                                    onNoteChange = { keys[index] = keys[index].copy(note = it) },
                                     dragModifier = Modifier.longPressDraggableHandle(
                                         onDragStarted = {
                                             hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -294,6 +295,7 @@ private fun ProviderKeyCard(
     onValueChange: (String) -> Unit,
     onWeightChange: (Int) -> Unit,
     onBaseUrlChange: (String) -> Unit,
+    onNoteChange: (String) -> Unit,
     dragModifier: Modifier
 ) {
     var valueVisible by remember { mutableStateOf(false) }
@@ -375,7 +377,7 @@ private fun ProviderKeyCard(
                 ProviderTextFieldRow(
                     label = stringResource(R.string.provider_key_note),
                     value = key.note,
-                    onValueChange = { keys[index] = keys[index].copy(note = it) },
+                    onValueChange = onNoteChange,
                     placeholder = stringResource(R.string.provider_key_note_placeholder)
                 )
                 ProviderTextFieldRow(
