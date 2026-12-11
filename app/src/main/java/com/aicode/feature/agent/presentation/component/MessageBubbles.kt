@@ -479,22 +479,7 @@ internal fun AgentMessageItem(
                     formatCacheHitRate(it.inputTokens, it.cachedInputTokens)
                 }
                 val outputRate = turnUsage?.outputTokensPerSecond
-                val timingDetail = turnUsage?.takeIf {
-                    it.ttfbMillis != null || it.generationMillis > 0 || it.toolMillis > 0
-                }?.let { usage ->
-                    val ttfb = usage.ttfbMillis?.let { ms ->
-                        "${((ms + 50) / 100) / 10.0}s"
-                    } ?: "—"
-                    stringResource(
-                        R.string.chat_turn_timing,
-                        ttfb,
-                        usage.generationMillis.takeIf { it > 0 }?.let { formatTaskDuration(it) } ?: "—",
-                        usage.toolMillis.takeIf { it > 0 }?.let { formatTaskDuration(it) } ?: "—"
-                    )
-                }
-                val durationText = taskDurationMs?.let { millis ->
-                    listOfNotNull(formatTaskDuration(millis), timingDetail).joinToString(" · ")
-                }
+                val durationText = taskDurationMs?.let { formatTaskDuration(it) }
                 val hasMeta = isUser || tokenStats != null || cacheHitRate != null ||
                     outputRate != null || durationText != null
                 val actionsVisible = isUser || showActions
