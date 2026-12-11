@@ -11,6 +11,8 @@ import com.aicode.feature.agent.domain.tool.ToolParameter
 import com.aicode.feature.agent.domain.tool.ToolPermissionPolicy
 import com.aicode.feature.agent.domain.tool.ToolResult
 import java.io.ByteArrayOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -21,7 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * 只在无障碍服务已连接时可用；所有写操作都走 ASK 权限，不静默执行。
  */
-class PhoneControlTool : AgentTool() {
+@Singleton
+class PhoneControlTool @Inject constructor() : AgentTool() {
     override val name = "PhoneControl"
     override val description =
         "通过无障碍服务控制手机：screenshot（截图）、uiTree（读取当前界面节点）、" +

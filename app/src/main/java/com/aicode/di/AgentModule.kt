@@ -170,6 +170,13 @@ object AgentModule {
     }
 
     @Provides
+    fun provideToolExecutionRecordDao(
+        database: AgentDatabase
+    ): com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao {
+        return database.toolExecutionRecordDao()
+    }
+
+    @Provides
     @Singleton
     fun provideOkHttpClient(
         @ApplicationContext context: Context,
