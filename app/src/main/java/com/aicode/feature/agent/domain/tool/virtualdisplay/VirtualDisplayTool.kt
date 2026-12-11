@@ -59,6 +59,9 @@ class VirtualDisplayTool @Inject constructor(
         const val ACTION_INPUT_TEXT = "input_text"
         const val ACTION_PRESS_KEY = "press_key"
         const val ACTION_CAPTURE = "capture"
+        const val ACTION_STREAM = "stream"
+        const val ACTION_HISTORY = "history"
+        const val MAX_HISTORY = 50
         const val ACTION_LAUNCH = "launch"
         const val ACTION_PRESENT = "present_to_user"
         const val ACTION_RELEASE = "release"
@@ -88,7 +91,7 @@ class VirtualDisplayTool @Inject constructor(
         "action" to ToolParameter(
             name = "action",
             type = ParameterType.STRING,
-            description = "create / tap / swipe / input_text / press_key / capture / release",
+            description = "create / tap / swipe / input_text / press_key / capture / stream / history / present_to_user / release",
             required = true,
             enum = listOf(
                 ACTION_CREATE, ACTION_TAP, ACTION_SWIPE, ACTION_INPUT_TEXT,
@@ -205,6 +208,8 @@ class VirtualDisplayTool @Inject constructor(
                 ACTION_LAUNCH -> launch(args)
                 ACTION_PRESENT -> presentToUser(args)
                 ACTION_CAPTURE -> capture()
+                ACTION_STREAM -> stream(args)
+                ACTION_HISTORY -> history()
                 ACTION_RELEASE -> release()
                 ACTION_STATUS -> status()
                 else -> ToolResult.Error("未知动作：$action", code = "UNKNOWN_ACTION")
@@ -245,6 +250,7 @@ class VirtualDisplayTool @Inject constructor(
         val longPress = args["long_press"]?.jsonPrimitive?.booleanOrNull == true
         val result = input.tap(x, y, longPress)
         return if (result.ok) {
+            record("tap", "($x,$y)")
             ToolResult.Success(JsonPrimitive("已${if (longPress) "长按" else "点击"} ($x,$y)"))
         } else {
             ToolResult.Error("点击失败：${result.message}")
@@ -259,6 +265,7 @@ class VirtualDisplayTool @Inject constructor(
         val duration = args.intArg("duration_ms") ?: 320
         val result = input.swipe(x, y, x2, y2, duration)
         return if (result.ok) {
+            record("swipe", "($x,$y)->($x2,$y2)")
             ToolResult.Success(JsonPrimitive("已从 ($x,$y) 滑到 ($x2,$y2)"))
         } else {
             ToolResult.Error("滑动失败：${result.message}")
@@ -270,6 +277,7 @@ class VirtualDisplayTool @Inject constructor(
             ?: return ToolResult.Error("缺少 text")
         val result = input.inputText(text)
         return if (result.ok) {
+            record("input_text", "${text.length} 字符")
             ToolResult.Success(JsonPrimitive("已输入 ${text.length} 个字符"))
         } else {
             ToolResult.Error("输入失败：${result.message}")
@@ -281,6 +289,7 @@ class VirtualDisplayTool @Inject constructor(
             ?: return ToolResult.Error("缺少 key_event")
         val result = input.pressKey(key)
         return if (result.ok) {
+            record("press_key", key)
             ToolResult.Success(JsonPrimitive("已发送 $key"))
         } else {
             ToolResult.Error("按键失败：${result.message}")
@@ -297,6 +306,7 @@ class VirtualDisplayTool @Inject constructor(
         val pkg = args["package_name"]?.jsonPrimitive?.contentOrNull?.trim()
             ?: return ToolResult.Error("缺少 package_name")
         val component = controller.launchOnDisplay(pkg)
+        record("launch", component)
         return ToolResult.Success(
             JsonPrimitive("已在虚拟屏启动 $component。可用 capture 看画面，用 tap 等操作。")
         )
@@ -311,6 +321,7 @@ class VirtualDisplayTool @Inject constructor(
     private suspend fun presentToUser(args: Map<String, JsonElement>): ToolResult {
         val pkg = args["package_name"]?.jsonPrimitive?.contentOrNull?.trim()?.ifBlank { null }
         controller.moveToMainDisplay(pkg)
+        record("present_to_user", pkg ?: "当前任务")
         return ToolResult.Success(
             JsonPrimitive(
                 if (pkg != null) "$pkg 已迁到主屏，接下来由用户接手。"
@@ -330,15 +341,62 @@ class VirtualDisplayTool @Inject constructor(
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
                 out.toByteArray()
             }
+            record("capture", "${bitmap.width}x${bitmap.height}")
             ToolResult.Success(
                 JsonPrimitive(
                     "截图成功：${bitmap.width}x${bitmap.height}，${bytes.size / 1024} KB"
+                ),
+                images = listOf(
+                    AgentImage("image/png", Base64.encodeToString(bytes, Base64.NO_WRAP))
                 )
             )
         } finally {
             bitmap.recycle()
         }
     }
+
+    /** 连续帧：用于观察加载、动画、弹窗等过程性状态。 */
+    private suspend fun stream(args: Map<String, JsonElement>): ToolResult {
+        val frames = (args.intArg("frames") ?: 4).coerceIn(2, 8)
+        val interval = (args.intArg("interval_ms") ?: 500).coerceIn(100, 2000)
+        val images = mutableListOf<AgentImage>()
+        val sizes = mutableListOf<String>()
+        repeat(frames) { index ->
+            val result = screenshot.capture(scale = 0.4f)
+            val bitmap = result.bitmap
+            if (bitmap != null) {
+                val bytes = java.io.ByteArrayOutputStream().use { out ->
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                    out.toByteArray()
+                }
+                images.add(AgentImage("image/png", Base64.encodeToString(bytes, Base64.NO_WRAP)))
+                sizes.add("${bitmap.width}x${bitmap.height}")
+                bitmap.recycle()
+            }
+            if (index < frames - 1) kotlinx.coroutines.delay(interval.toLong())
+        }
+        if (images.isEmpty()) return ToolResult.Error("连续帧截图失败", code = "STREAM_FAILED")
+        record("stream", "${images.size} 帧")
+        return ToolResult.Success(
+            JsonPrimitive("连续帧：${images.size} 张（${sizes.joinToString()}），间隔 ${interval}ms"),
+            images = images
+        )
+    }
+
+    /** 最近操作历史：供失败恢复与审计。 */
+    private fun history(): ToolResult {
+        val lines = actionHistory.toList()
+        return ToolResult.Success(
+            JsonPrimitive(if (lines.isEmpty()) "（暂无操作）" else lines.joinToString("\n"))
+        )
+    }
+
+    private fun record(action: String, detail: String) {
+        actionHistory.addLast("${System.currentTimeMillis()} $action $detail")
+        while (actionHistory.size > MAX_HISTORY) actionHistory.removeFirst()
+    }
+
+    private val actionHistory = ArrayDeque<String>()
 
     private fun release(): ToolResult {
         controller.close()

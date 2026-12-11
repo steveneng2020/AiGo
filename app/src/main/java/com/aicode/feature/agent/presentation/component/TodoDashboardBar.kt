@@ -118,20 +118,7 @@ fun TodoDashboardBar(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                // 停滞标记：还有未完成项，且最早一项超过 8 分钟没更新。
-                val pending = items.filter {
-                    it.status == TodoStatus.PENDING || it.status == TodoStatus.IN_PROGRESS
-                }
-                val stale = pending.isNotEmpty() &&
-                    pending.minOf { it.updatedAt } < System.currentTimeMillis() - 8 * 60 * 1000
-                if (stale) {
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(
-                        text = stringResource(R.string.todo_stale_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.semanticColors.warning
-                    )
-                }
+                SelfDevTodoStaleBadge(items)
                 Spacer(Modifier.width(Spacing.sm))
 
                 // 进度胶囊或当前进行中的任务简述

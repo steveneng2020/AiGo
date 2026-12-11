@@ -229,30 +229,13 @@ private fun PluginNativeConfigContent(
             onToggleEnabled = onToggleEnabled
         )
 
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.Eye,
-                title = stringResource(R.string.plugins_block_title),
-                subtitle = stringResource(R.string.plugins_block_subtitle),
-                trailing = { AppSwitch(checked = blocked, onCheckedChange = onSetBlocked) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Eye,
-                title = stringResource(R.string.plugins_drawer_visible_title),
-                subtitle = stringResource(R.string.plugins_drawer_visible_subtitle),
-                trailing = { AppSwitch(checked = drawerVisible, onCheckedChange = onSetDrawerVisible) }
-            )
-            if (onExportPlugin != null) {
-                SettingsDivider()
-                SettingsRow(
-                    icon = FeatherIcons.Share,
-                    title = stringResource(R.string.plugins_export_share_title),
-                    subtitle = stringResource(R.string.plugins_export_share_subtitle),
-                    onClick = onExportPlugin
-                )
-            }
-        }
+        SelfDevPluginExtraSettings(
+            blocked = blocked,
+            onSetBlocked = onSetBlocked,
+            drawerVisible = drawerVisible,
+            onSetDrawerVisible = onSetDrawerVisible,
+            onExport = onExportPlugin
+        )
 
         if (plugin.content.shizuku != null || plugin.content.overlay != null ||
             plugin.content.backup != null || plugin.content.modelAccess != null ||

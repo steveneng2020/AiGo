@@ -337,8 +337,7 @@ private fun PromptRow(
 
             Spacer(modifier = Modifier.width(Spacing.sm))
             if (fragment.file != null) {
-                AppSwitch(checked = enabled, onCheckedChange = onToggleEnabled)
-                Spacer(modifier = Modifier.width(Spacing.sm))
+                SelfDevPromptToggle(enabled = enabled, onToggle = onToggleEnabled)
             }
             SourceBadge(fragment.source)
             Spacer(modifier = Modifier.width(Spacing.xs))
