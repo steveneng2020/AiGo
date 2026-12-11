@@ -400,6 +400,8 @@ private fun buildTurnProcessItems(
                 }
             }
             message.role == MessageRole.ASSISTANT && !message.isSystemCardInTurn() -> {
+                // 有可见正文的助手消息一律常显（见 buildTurnPersistentItems）：
+                // 若结果判定失败，不能把结论折进折叠头让用户误以为内容丢失。
                 if (!message.reasoning.isNullOrEmpty()) {
                     out += ChatRenderItem(
                         message = message,
@@ -407,7 +409,6 @@ private fun buildTurnProcessItems(
                         contentType = REASONING_CONTENT_TYPE,
                     )
                 }
-                out += messageRenderItems(message).map { it.copy(reasoningVisible = false) }
             }
             else -> out += messageRenderItems(message)
         }
@@ -424,6 +425,12 @@ private fun buildTurnPersistentItems(
     val out = ArrayList<ChatRenderItem>()
     for (message in messages) {
         if (message.id == resultId) {
+            messageRenderItems(message).forEach { out += it.copy(reasoningVisible = false) }
+        } else if (message.role == MessageRole.ASSISTANT && !message.isSystemCardInTurn() &&
+            message.content.hasVisibleContent()
+        ) {
+            // 兜底：任何有可见正文的助手消息都常显，不只最后一条。
+            // 结果判定受流式/分页重建影响，失败时整段结论曾被折进「已完成」折叠头。
             messageRenderItems(message).forEach { out += it.copy(reasoningVisible = false) }
         } else if (message.isPersistentInTurn()) {
             out += messageRenderItems(message)

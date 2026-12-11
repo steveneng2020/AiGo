@@ -198,19 +198,22 @@ class ToolGroupExpansionTest {
             listOf(user("u0"), assistant("a1"), tool("t1"), tool("t2")),
             activeTurnKey = "turn:u0",
         )
-        assertEquals(listOf("a1", "toolgroup:t1"), items.header().turnProcess.map { it.key })
-        assertFalse(items.any { it.key == "a1" })
+        // 有正文的助手消息不再折进过程：结论常显，过程只留工具分组。
+        assertEquals(listOf("toolgroup:t1"), items.header().turnProcess.map { it.key })
+        assertEquals(1, items.count { it.key == "a1" })
     }
 
     @Test
     fun activeTurn_keepsSuccessiveAssistantMessagesInOrder() {
         val messages = listOf(user("u0"), assistant("a1"), tool("t1"), assistant("a2"))
         val running = items(messages, activeTurnKey = "turn:u0")
-        assertEquals(listOf("a1", "t1", "a2"), running.header().turnProcess.map { it.key })
-        assertFalse(running.any { it.key == "a2" })
+        assertEquals(listOf("t1"), running.header().turnProcess.map { it.key })
+        assertEquals(1, running.count { it.key == "a1" })
+        assertEquals(1, running.count { it.key == "a2" })
 
         val finished = items(messages, turnOverrides = mapOf("turn:u0" to true))
-        assertEquals(listOf("a1", "t1"), finished.header().turnProcess.map { it.key })
+        assertEquals(listOf("t1"), finished.header().turnProcess.map { it.key })
+        assertEquals(1, finished.count { it.key == "a1" })
         assertEquals(1, finished.count { it.key == "a2" })
     }
 
@@ -256,8 +259,9 @@ class ToolGroupExpansionTest {
         assertEquals("turn:head:t2", leading.key)
         assertFalse(leading.running)
         assertFalse("默认收起", leading.expanded)
-        assertEquals(listOf("a1", "toolgroup:t1"), heads.first().turnProcess.map { it.key })
-        assertFalse("过程项不再占顶层 item", rendered.any { it.key == "a1" || it.key == "toolgroup:t1" })
+        assertEquals(listOf("toolgroup:t1"), heads.first().turnProcess.map { it.key })
+        assertEquals("有正文的助手消息常显", 1, rendered.count { it.key == "a1" })
+        assertFalse("工具分组仍折进过程", rendered.any { it.key == "toolgroup:t1" })
     }
 
     @Test
