@@ -1335,14 +1335,31 @@ fun AIChatPanel(
                             .nestedScroll(userScrollConnection)
                             .pointerInput(listState) {
                                 awaitEachGesture {
-                                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                     pointerDown = true
+                                    // 按下即停跟随：手指落在 WebView/VideoView 等子视图上时，
+                                    // LazyColumn 收不到 onPreScroll，若等它来关 followBottom，
+                                    // 松手后贴底校准会把列表立刻拉回，表现为“滑不动”。
+                                    followBottom = false
+                                    var maxDistance = 0f
                                     try {
                                         do {
                                             val event = awaitPointerEvent(PointerEventPass.Final)
+                                            event.changes.forEach { change ->
+                                                maxDistance = maxOf(
+                                                    maxDistance,
+                                                    (change.position - down.position).getDistance()
+                                                )
+                                            }
                                         } while (event.changes.any { it.pressed })
                                     } finally {
                                         pointerDown = false
+                                    }
+                                    if (maxDistance > viewConfiguration.touchSlop) {
+                                        userScrollGesture = true
+                                    } else {
+                                        // 只是点按：恢复原本的跟随状态，不把“点一下”当成离底。
+                                        followBottom = isAtBottom
                                     }
                                 }
                             },
