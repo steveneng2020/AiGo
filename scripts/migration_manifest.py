@@ -85,14 +85,16 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="角色 Roles",
-        status="部分移植",
-        detail="2026-12-11 独立复核：设置页的角色增删改、头像裁剪与持久化都在（RoleRepository/RolesSection），但 RoleRepository 全仓仅 RolesViewModel 引用；角色 identity 未接入系统提示词（SystemPromptProvider 只渲染 PromptFragmentCatalog），聊天也没有角色头像入口——选中角色对对话零效果。需补 current() 接线后才算完整",
+        status="已移植",
+        detail="2026-12-11 独立复核后补齐接线：设置页角色增删改/头像裁剪/持久化在；SystemPromptProvider 每次取 RoleRepository.current().identity，经 PromptFragmentCatalog.renderStatic/renderCustomOnly 替换 00-identity，选中角色即参与系统提示词；头像在角色列表展示，聊天界面未头像化（如需要可后续补）",
         source="RolesSection + RolesViewModel + domain/role（493 行）",
         priority="P0",
         effort="中",
         verify=(
             "app/src/main/java/com/aicode/feature/settings/presentation/component/RolesSection.kt",
             "app/src/main/java/com/aicode/feature/agent/domain/role/RoleRepository.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/prompt/SystemPromptProvider.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/prompt/PromptFragmentCatalog.kt",
         ),
     ),
     Feature(

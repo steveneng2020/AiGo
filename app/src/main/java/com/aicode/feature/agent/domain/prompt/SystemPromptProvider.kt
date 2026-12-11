@@ -10,6 +10,7 @@ import com.aicode.feature.agent.domain.memory.MemoryScope
 import com.aicode.feature.agent.domain.model.AgentContext
 import com.aicode.feature.agent.domain.model.AgentMode
 import com.aicode.feature.agent.domain.model.GoalStatus
+import com.aicode.feature.agent.domain.role.RoleRepository
 import com.aicode.feature.agent.domain.skill.SkillRepository
 import com.aicode.feature.agent.domain.subagent.AgentDefinition
 import com.aicode.feature.agent.domain.subagent.AgentDefinitionRepository
@@ -40,6 +41,7 @@ class SystemPromptProvider @Inject constructor(
     private val memoryRepository: MemoryRepository,
     private val standardsRepository: com.aicode.feature.agent.domain.memory.StandardsRepository,
     private val promptFragmentCatalog: PromptFragmentCatalog,
+    private val roleRepository: RoleRepository,
     private val containerInstaller: ContainerInstaller,
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val executionModeHolder: ExecutionModeHolder
@@ -52,7 +54,8 @@ class SystemPromptProvider @Inject constructor(
     private inner class StaticRuleSource : PromptSource {
         // 每次都重新读盘：未编辑时字符串一致，KV Cache 照常命中；编辑后立即生效，无需重启。
         // 技能/记忆等运行期内容由末尾的 99-runtime-context.md 片段用 {{AICODE_*}} 变量承载。
-        override fun build(ctx: AgentContext): String = promptFragmentCatalog.renderStatic(ctx.projectRoot)
+        override fun build(ctx: AgentContext): String =
+            promptFragmentCatalog.renderStatic(ctx.projectRoot, roleRepository.current().identity)
     }
 
     private inner class ActiveSkillsSource : PromptSource {
@@ -344,7 +347,7 @@ class SystemPromptProvider @Inject constructor(
      * 不注入任何内置来源；动态内容仅通过 `{{AICODE_*}}` 变量按需取回。
      */
     private fun buildCustomOnly(ctx: AgentContext): String {
-        val content = promptFragmentCatalog.renderCustomOnly(ctx.projectRoot)
+        val content = promptFragmentCatalog.renderCustomOnly(ctx.projectRoot, roleRepository.current().identity)
         if (content.isEmpty()) {
             FileLogger.w(
                 TAG,

@@ -93,6 +93,21 @@ class PromptFragmentCatalogTest {
     }
 
     @Test
+    fun renderStatic_角色身份覆盖00编号() {
+        write(globalDir, "00-identity.md", "DEFAULT")
+        write(globalDir, "10-a.md", "AAA")
+
+        assertEquals("ROLE\n\nAAA", catalog.renderStatic(workspaceDir.path, "ROLE"))
+    }
+
+    @Test
+    fun renderCustomOnly_无00片段时前置角色身份() {
+        write(globalDir, "10-a.md", "AAA")
+
+        assertEquals("ROLE\n\nAAA", catalog.renderCustomOnly(workspaceDir.path, "ROLE"))
+    }
+
+    @Test
     fun saveOverride_写到指定层并清掉旧编号() {
         catalog.saveOverride(12, "x", "X", workspaceDir.path, target = PromptFragmentSource.GLOBAL)
         assertTrue(File(globalDir, "12-x.md").isFile)

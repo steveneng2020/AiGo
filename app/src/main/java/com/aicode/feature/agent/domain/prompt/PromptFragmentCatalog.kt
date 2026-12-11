@@ -97,18 +97,43 @@ class PromptFragmentCatalog @Inject constructor(
         numberedFragments(globalDir)
     )
 
-    /** 静态基线正文：所有生效片段去掉前导注释后按编号拼接。 */
-    fun renderStatic(projectRoot: String?): String =
+    /**
+     * 静态基线正文：所有生效片段去掉前导注释后按编号拼接。
+     *
+     * [identityOverride] 非空时替换 00-identity 的正文；由当前角色提供，
+     * 使「选中哪个角色就用哪份身份」真正生效。
+     */
+    fun renderStatic(projectRoot: String?, identityOverride: String? = null): String =
         list(projectRoot)
-            .mapNotNull { it.content.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() } }
+            .mapNotNull { fragment ->
+                val raw = if (fragment.number == 0 && !identityOverride.isNullOrBlank()) {
+                    identityOverride
+                } else {
+                    fragment.content
+                }
+                raw.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() }
+            }
             .joinToString("\n\n")
 
-    /** 「仅自定义片段」模式：只取项目层与全局层的自定义片段正文。 */
-    fun renderCustomOnly(projectRoot: String?): String =
-        list(projectRoot)
+    /** 「仅自定义片段」模式：只取项目层与全局层的自定义片段正文；角色身份同样参与。 */
+    fun renderCustomOnly(projectRoot: String?, identityOverride: String? = null): String {
+        val fragments = list(projectRoot)
             .filter { it.source == PromptFragmentSource.PROJECT || it.source == PromptFragmentSource.GLOBAL }
-            .mapNotNull { it.content.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() } }
-            .joinToString("\n\n")
+        val body = fragments.mapNotNull { fragment ->
+            val raw = if (fragment.number == 0 && !identityOverride.isNullOrBlank()) {
+                identityOverride
+            } else {
+                fragment.content
+            }
+            raw.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() }
+        }
+        val identity = identityOverride?.trim()?.takeIf { it.isNotEmpty() }
+        return if (identity != null && fragments.none { it.number == 0 }) {
+            (listOf(identity) + body).joinToString("\n\n")
+        } else {
+            body.joinToString("\n\n")
+        }
+    }
 
     /** 是否存在「完全禁用内置提示词」标记（全局层）。 */
     fun isBuiltinDisabled(): Boolean = PromptFragmentResolver.isBuiltinDisabled(globalDir)
