@@ -641,6 +641,12 @@
     <string name="chat_unsupported_image_type">无法识别图片类型，仅支持 jpg/png/gif/webp</string>
     <string name="chat_new_session_btn">新会话</string>
     <string name="chat_open_sidebar">打开侧边栏</string>
+    <string name="selfdev_suggestion_explain">解释代码</string>
+    <string name="selfdev_suggestion_explain_prompt">请解释下面这段代码：</string>
+    <string name="selfdev_suggestion_fix">修复报错</string>
+    <string name="selfdev_suggestion_fix_prompt">请修复这个报错：</string>
+    <string name="selfdev_suggestion_test">写测试</string>
+    <string name="selfdev_suggestion_test_prompt">为这段代码写单元测试：</string>
     <string name="chat_add_attachment">添加附件</string>
     <string name="chat_take_photo">拍照</string>
     <string name="chat_reasoning_effort">思考强度</string>

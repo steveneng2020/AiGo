@@ -345,6 +345,9 @@ internal fun ChatInputBar(
                     .padding(bottom = Spacing.md)
                     .padding(bottom = imeInset)
             ) {
+            if (!isBusy && value.isBlank() && pendingAttachments.isEmpty()) {
+                SelfDevChatSuggestionChips(onPick = onValueChange)
+            }
             if (filteredCommands.isNotEmpty()) {
                 Surface(
                     modifier = Modifier

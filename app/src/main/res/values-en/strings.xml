@@ -618,6 +618,12 @@
     <string name="chat_unsupported_image_type">Unrecognized image type, only jpg/png/gif/webp supported</string>
     <string name="chat_new_session_btn">New Chat</string>
     <string name="chat_open_sidebar">Open sidebar</string>
+    <string name="selfdev_suggestion_explain">Explain</string>
+    <string name="selfdev_suggestion_explain_prompt">Explain this code: </string>
+    <string name="selfdev_suggestion_fix">Fix error</string>
+    <string name="selfdev_suggestion_fix_prompt">Fix this error: </string>
+    <string name="selfdev_suggestion_test">Write tests</string>
+    <string name="selfdev_suggestion_test_prompt">Write unit tests for this code: </string>
     <string name="chat_add_attachment">Add attachment</string>
     <string name="chat_take_photo">Take photo</string>
     <string name="chat_reasoning_effort">Reasoning effort</string>

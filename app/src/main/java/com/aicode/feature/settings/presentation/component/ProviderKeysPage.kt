@@ -374,12 +374,7 @@ private fun ProviderKeyCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md)
                 )
-                ProviderTextFieldRow(
-                    label = stringResource(R.string.provider_key_note),
-                    value = key.note,
-                    onValueChange = onNoteChange,
-                    placeholder = stringResource(R.string.provider_key_note_placeholder)
-                )
+                SelfDevProviderKeyNoteRow(note = key.note, onNoteChange = onNoteChange)
                 ProviderTextFieldRow(
                     label = stringResource(R.string.provider_multi_key_base_url),
                     value = key.baseUrl,

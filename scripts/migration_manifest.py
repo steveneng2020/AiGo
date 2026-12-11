@@ -294,11 +294,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="聊天建议（解释/修复/测试）",
-        status="未移植",
-        detail="根据当前上下文给出快捷追问建议，点一下直接发出",
+        status="部分移植",
+        detail="2026-12-11 自研：输入框空且不忙时显示解释/修复/写测试三个快捷建议，点击把提示词填入输入框；尚未按上下文生成、也未自动发送",
         source="chat_suggestion_* 8 条",
         priority="P1",
         effort="小",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevChatSuggestionChips.kt",
+            "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
+        ),
     ),
     Feature(
         name="App 图标切换（眼镜/扳手）",
@@ -450,11 +454,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="API Key 备注",
-        status="未移植",
-        detail="给每个 Key 加备注，多 Key 时知道哪个是哪个",
+        status="已移植",
+        detail="2026-12-11 自研：ProviderKey.note 字段，多 Key 编辑页可填写备注，折叠行显示「备注 · 掩码」；不参与请求与调度",
         source="provider_key_note_* 3 条",
         priority="P2",
         effort="小",
+        verify=(
+            "app/src/main/java/com/aicode/feature/settings/domain/model/AIProviderConfig.kt",
+            "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt",
+        ),
     ),
     Feature(
         name="插件 DSL 体系",
