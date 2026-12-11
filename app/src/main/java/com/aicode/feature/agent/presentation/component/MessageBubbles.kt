@@ -495,9 +495,9 @@ internal fun AgentMessageItem(
                 val durationText = taskDurationMs?.let { millis ->
                     listOfNotNull(formatTaskDuration(millis), timingDetail).joinToString(" · ")
                 }
-                val hasMeta = isUser || tokenStats != null || cacheHitRate != null ||
-                    outputRate != null || durationText != null
-                val actionsVisible = isUser || showActions
+                // 精简模式：不显示助手统计行，也不显示用户消息的时间/操作行。
+                val hasMeta = false
+                val actionsVisible = !isUser && showActions
                 if ((hasContent || hasAttachments) && message.role != MessageRole.TOOL && isChunkFooter &&
                     (actionsVisible || hasMeta)
                 ) {
