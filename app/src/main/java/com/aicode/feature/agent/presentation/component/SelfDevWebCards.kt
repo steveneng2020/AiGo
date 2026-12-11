@@ -16,6 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +50,8 @@ internal fun SelfDevWebCards(text: String) {
             val host = runCatching { url.toUri().host }.getOrNull().orEmpty()
             if (host.isBlank()) return@forEach
             val path = runCatching { url.toUri().path }.getOrNull().orEmpty()
+            var meta by remember(url) { mutableStateOf<SelfDevWebMeta?>(null) }
+            LaunchedEffect(url) { meta = SelfDevWebMetadata.fetch(url) }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -71,13 +78,21 @@ internal fun SelfDevWebCards(text: String) {
                     Spacer(Modifier.width(Spacing.sm))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = host,
+                            text = meta?.title ?: host,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (path.isNotBlank()) {
+                        if (!meta?.description.isNullOrBlank()) {
+                            Text(
+                                text = meta!!.description!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.semanticColors.subtleText,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else if (path.isNotBlank()) {
                             Text(
                                 text = path,
                                 style = MaterialTheme.typography.bodySmall,

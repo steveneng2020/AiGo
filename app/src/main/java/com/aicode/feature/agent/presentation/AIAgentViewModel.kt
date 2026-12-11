@@ -191,6 +191,8 @@ class AIAgentViewModel @Inject constructor(
     private val toolRegistry: ToolRegistry,
     private val agentMessageDao: AgentMessageDao,
     private val llmCallRecordDao: com.aicode.feature.agent.data.local.dao.LlmCallRecordDao,
+    private val toolExecutionRecordDao: com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao,
+    private val suggestionStore: com.aicode.feature.agent.domain.suggestion.SelfDevSuggestionStore,
     private val handoffSettings: com.aicode.feature.handoff.domain.HandoffSettingsRepository,
     private val handoffDocumentGenerator: com.aicode.feature.handoff.domain.HandoffDocumentGenerator,
     private val chatSessionDao: ChatSessionDao,
@@ -242,6 +244,11 @@ class AIAgentViewModel @Inject constructor(
     private val streamingAssistantOwner = Any()
     private val _currentSessionId = MutableStateFlow<String?>(null)
     val currentSessionId: StateFlow<String?> = _currentSessionId.asStateFlow()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val currentSuggestions: StateFlow<List<String>> = _currentSessionId
+        .flatMapLatest { id -> if (id == null) kotlinx.coroutines.flow.flowOf(emptyList()) else suggestionStore.suggestionsFlow(id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val _isLoadingSessions = MutableStateFlow(false)
     val isLoadingSessions: StateFlow<Boolean> = _isLoadingSessions.asStateFlow()
     private var restoreSavedSessionOnInitialWorkspace = false
@@ -3705,10 +3712,13 @@ class AIAgentViewModel @Inject constructor(
                 }.onFailure {
                     FileLogger.w(TAG, "会话统计缓存未命中查询失败: $sessionId", it)
                 }.getOrDefault(0L)
-                val toolMillis = runCatching {
-                    llmCallRecordDao.getSessionToolMillis(sessionId).first()
+                val exactToolMillis = runCatching {
+                    toolExecutionRecordDao.getSessionToolMillis(sessionId)
                 }.onFailure {
                     FileLogger.w(TAG, "会话统计工具耗时查询失败: $sessionId", it)
+                }.getOrDefault(0L)
+                val toolMillis = if (exactToolMillis > 0L) exactToolMillis else runCatching {
+                    llmCallRecordDao.getSessionToolMillis(sessionId).first()
                 }.getOrDefault(0L)
                 com.aicode.feature.agent.presentation.component.SessionStatsUi(
                     calls = summary.calls,

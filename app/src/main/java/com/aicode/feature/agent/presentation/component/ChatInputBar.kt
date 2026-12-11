@@ -186,6 +186,9 @@ internal fun ChatInputBar(
     onTakePhoto: () -> Unit,
     /** 宿主接手已选文件（例如从已安装应用提取的 APK）。 */
     onPickedFiles: (List<android.net.Uri>) -> Unit = {},
+    /** 模型生成的追问建议；非空时优先展示并点击直接发送。 */
+    suggestions: List<String> = emptyList(),
+    onSendSuggestion: (String) -> Unit = {},
     slashCommands: List<SlashCommand> = emptyList(),
     fileMentionState: FileMentionState = FileMentionState.Idle,
     onFileMentionOpen: () -> Unit = {},
@@ -354,7 +357,11 @@ internal fun ChatInputBar(
                     .padding(bottom = imeInset)
             ) {
             if (!isBusy && value.isBlank() && pendingAttachments.isEmpty()) {
-                SelfDevChatSuggestionChips(contextText = lastAssistantText, onPick = onValueChange)
+                if (suggestions.isNotEmpty()) {
+                    SelfDevGeneratedSuggestionChips(suggestions = suggestions, onSend = onSendSuggestion)
+                } else {
+                    SelfDevChatSuggestionChips(contextText = lastAssistantText, onPick = onValueChange)
+                }
             }
             if (filteredCommands.isNotEmpty()) {
                 Surface(

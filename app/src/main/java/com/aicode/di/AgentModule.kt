@@ -389,6 +389,7 @@ object AgentModule {
         planModeTool: PlanModeTool,
         goalStatusTool: GoalStatusTool,
         todoTool: TodoTool,
+        phoneControlTool: com.aicode.feature.device.a11y.PhoneControlTool,
         memoryTool: MemoryTool,
         taskTool: TaskTool,
         messageParentTool: MessageParentTool,
@@ -416,6 +417,7 @@ object AgentModule {
             register("planMode", planModeTool)
             register("goalStatus", goalStatusTool)
             register("todo", todoTool)
+            register("PhoneControl", phoneControlTool)
             register("memory", memoryTool)
             register("task", taskTool)
             register("messageParent", messageParentTool)

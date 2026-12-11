@@ -23,7 +23,7 @@ import com.aicode.feature.workspace.data.local.entity.RemoteConnectionEntity
 import com.aicode.feature.workspace.data.local.entity.RemoteMountEntity
 
 @Database(
-    entities = [AgentMessageEntity::class, ChatSessionEntity::class, AIProviderEntity::class, RemoteConnectionEntity::class, RemoteMountEntity::class, TodoItemEntity::class, CheckpointEntity::class, CheckpointFileSnapshotEntity::class, LlmCallRecordEntity::class, BackupTargetEntity::class],
+    entities = [AgentMessageEntity::class, ChatSessionEntity::class, AIProviderEntity::class, RemoteConnectionEntity::class, RemoteMountEntity::class, TodoItemEntity::class, CheckpointEntity::class, CheckpointFileSnapshotEntity::class, LlmCallRecordEntity::class, BackupTargetEntity::class, ToolExecutionRecordEntity::class],
     version = AgentDatabase.SCHEMA_VERSION,
     exportSchema = true
 )
@@ -36,6 +36,7 @@ abstract class AgentDatabase : RoomDatabase() {
     abstract fun checkpointDao(): CheckpointDao
     abstract fun llmCallRecordDao(): LlmCallRecordDao
     abstract fun backupTargetDao(): BackupTargetDao
+    abstract fun toolExecutionRecordDao(): ToolExecutionRecordDao
 
     /**
      * 分叉会话：会话行与消息行必须原子写入。
@@ -59,7 +60,7 @@ abstract class AgentDatabase : RoomDatabase() {
     companion object {
         // 上游 bb119b84 的 tokensEstimated 迁移原本编号 70，但 70 已被
         // 70_add_user_interjection_flag 占用，且 71/72 也已存在，故顺延为 73。
-        const val SCHEMA_VERSION = 74
+        const val SCHEMA_VERSION = 75
 
         /** 数据库文件名（落在 `databases/` 下，另有 Room 默认 WAL 模式产生的 `-wal`/`-shm`）。 */
         const val DATABASE_NAME = "aicode_agent_db"

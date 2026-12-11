@@ -118,6 +118,8 @@ class StatefulAgentWorkflow @Inject constructor(
     private val messagePersistenceUseCase: MessagePersistenceUseCase,
     private val checkpointManager: CheckpointManager,
     private val llmCallRecordDao: LlmCallRecordDao,
+    private val toolExecutionRecordDao: com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao,
+    private val suggestionStore: com.aicode.feature.agent.domain.suggestion.SelfDevSuggestionStore,
     private val agentNotificationCenter: AgentNotificationCenter,
     private val eventInjector: AgentEventInjector,
     private val fileAccess: FileAccessProvider,
@@ -1678,7 +1680,17 @@ class StatefulAgentWorkflow @Inject constructor(
             // 工具实现在此被调用；工作流本身在主线程收集，故统一切到 IO——避免远程模式下工具里的
             // 同步文件/网络 IO 阻塞主线程。依赖主线程的工具（浏览器）在自身实现内已切回 Main。
             withContext(Dispatchers.IO) {
+                val startedAt = System.currentTimeMillis()
                 val result = tool.executeWithContext(toolCall.arguments, context)
+                toolExecutionRecordDao.insert(
+                    com.aicode.feature.agent.data.local.entity.ToolExecutionRecordEntity(
+                        sessionId = context.sessionId,
+                        toolName = name,
+                        startedAt = startedAt,
+                        durationMillis = System.currentTimeMillis() - startedAt,
+                        success = result is ToolResult.Success
+                    )
+                )
                 val attachments = if (name == "sendFile" || name == "generateImage") extractAttachments(result) else emptyList()
                 val images = if (result is ToolResult.Success) result.images else emptyList()
                 val transportResult = if (attachments.isNotEmpty()) stripAttachments(result) else result
@@ -1784,6 +1796,29 @@ class StatefulAgentWorkflow @Inject constructor(
      * 提示词来自 [SystemPromptProvider] 的 `agent/title-generator.md`。
      * 生成失败或取不到标题时返回 null（调用方保留临时标题）。
      */
+    override suspend fun generateSuggestions(
+        sessionId: String,
+        userMessage: String,
+        assistantMessage: String
+    ): List<String> = runCatching {
+        if (assistantMessage.isBlank()) return@runCatching emptyList()
+        val provider = getEffectiveProvider(sessionId)
+        val prompt = "根据下面的对话，给出 3 条用户可能想继续追问的短句。每行一条，不要编号、不要引号，每条不超过 30 字。"
+        val conversation = "用户：${userMessage.take(2000)}\n\n助手：${assistantMessage.take(4000)}"
+        val response = provider.complete(
+            systemPrompt = prompt,
+            messages = listOf(AgentMessage.UserMessage(content = conversation)),
+            tools = emptyList()
+        )
+        val suggestions = response.content.lines()
+            .map { it.trim().trimStart('-', '*', '·').trim() }
+            .filter { it.length in 2..60 }
+            .distinct()
+            .take(3)
+        suggestionStore.update(sessionId, suggestions)
+        suggestions
+    }.getOrDefault(emptyList())
+
     override suspend fun generateTitle(sessionId: String, request: String): String? = runCatching {
         val provider = resolveTitleFallbackProvider(sessionId) ?: getEffectiveProvider(sessionId)
         val prompt = promptProvider.resolvePrompt(TITLE_GENERATOR_FILE)
@@ -1885,6 +1920,7 @@ class StatefulAgentWorkflow @Inject constructor(
         return try {
             // 同 runToolSync：流式工具也可能在主线程收集上下文里被驱动，统一切 IO。
             withContext(Dispatchers.IO) {
+                val startedAt = System.currentTimeMillis()
                 val live = StringBuilder()
                 var lastEmitMs = 0L
                 var finalResult: ToolResult? = null
@@ -1905,6 +1941,15 @@ class StatefulAgentWorkflow @Inject constructor(
                     }
                 }
                 val result = finalResult ?: ToolResult.Error("流式工具未返回结果", "MISSING_STREAM_RESULT")
+                toolExecutionRecordDao.insert(
+                    com.aicode.feature.agent.data.local.entity.ToolExecutionRecordEntity(
+                        sessionId = context.sessionId,
+                        toolName = toolCall.name,
+                        startedAt = startedAt,
+                        durationMillis = System.currentTimeMillis() - startedAt,
+                        success = result is ToolResult.Success
+                    )
+                )
                 val processed = toolOutputStore.process(toolCall.name, toolCall.id, result)
                 val images = if (result is ToolResult.Success) result.images else emptyList()
                 ToolRunResult(processed.toTransportString(), processed is ToolResult.Error, images = images)

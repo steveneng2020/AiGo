@@ -2446,7 +2446,18 @@ class AgentRunManager @Inject constructor(
             // 交接检测放在「本轮已成功」之后：轮次失败或中断时不该提示交接，
             // 用户正要重试，把他推到新会话只会更乱。
             scope.launch { todoReminderStore.refresh(sessionId) }
-            if (!isSubSession) maybePromptHandoff(sessionId)
+            if (!isSubSession) {
+                maybePromptHandoff(sessionId)
+                scope.launch {
+                    runCatching {
+                        val entities = agentMessageDao.getMessagesBySessionOnce(sessionId)
+                        val user = entities.lastOrNull { it.role == "USER" }?.content.orEmpty()
+                        val assistant = entities.lastOrNull { it.role == "ASSISTANT" }?.content.orEmpty()
+                        val workflowId = chatSessionDao.getById(sessionId)?.workflowId
+                        workflowRegistry.resolve(workflowId).generateSuggestions(sessionId, user, assistant)
+                    }.onFailure { FileLogger.w(TAG, "生成追问建议失败: ${it.message}") }
+                }
+            }
 
             sessionUseCase.touch(sessionId, messagePersistenceUseCase.nextTimestamp())
             val finishedState = _agentStates.value[sessionId]

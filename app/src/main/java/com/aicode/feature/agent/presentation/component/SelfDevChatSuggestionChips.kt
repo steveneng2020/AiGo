@@ -19,6 +19,23 @@ import com.aicode.core.theme.Spacing
  * 不依赖模型额外请求；以后接入上下文生成时替换本文件即可。
  */
 @Composable
+internal fun SelfDevGeneratedSuggestionChips(
+    suggestions: List<String>,
+    onSend: (String) -> Unit
+) {
+    if (suggestions.isEmpty()) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        suggestions.take(3).forEach { text ->
+            AssistChip(onClick = { onSend(text) }, label = { Text(text) })
+        }
+    }
+}
+
 internal fun SelfDevChatSuggestionChips(
     contextText: String = "",
     onPick: (String) -> Unit

@@ -2,8 +2,18 @@ package com.aicode.feature.device.a11y
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import com.aicode.core.util.FileLogger
 import java.lang.ref.WeakReference
 
@@ -47,6 +57,72 @@ class AiGoAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    /** 当前屏幕截图；Android 11 以下或无权限时返回 null。 */
+    suspend fun screenshot(): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return suspendCancellableCoroutine { cont ->
+            takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        val bitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                        screenshot.hardwareBuffer.close()
+                        cont.resume(bitmap)
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        cont.resume(null)
+                    }
+                }
+            )
+        }
+    }
+
+    /** 当前活动窗口的节点树（最多 200 个节点，含可点击与文本）。 */
+    fun dumpUiTree(): String {
+        val root = rootInActiveWindow ?: return "（无活动窗口）"
+        val out = StringBuilder()
+        var count = 0
+        fun visit(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || count >= 200 || depth > 20) return
+            count++
+            val bounds = Rect().also { node.getBoundsInScreen(it) }
+            val text = node.text?.toString()?.take(80).orEmpty()
+            val desc = node.contentDescription?.toString()?.take(80).orEmpty()
+            if (text.isNotBlank() || desc.isNotBlank() || node.isClickable) {
+                out.append("  ".repeat(depth))
+                    .append(if (node.isClickable) "[可点]" else "")
+                    .append(" [${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}]")
+                    .append(text.takeIf { it.isNotBlank() }?.let { " $it" } ?: "")
+                    .append(desc.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+                    .append('\n')
+            }
+            for (i in 0 until node.childCount) visit(node.getChild(i), depth + 1)
+        }
+        visit(root, 0)
+        return out.toString().ifBlank { "（节点树为空）" }
+    }
+
+    /** 点击屏幕坐标。 */
+    fun clickAt(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    /** 向当前焦点输入框写入文本。 */
+    fun inputText(text: String): Boolean {
+        val root = rootInActiveWindow ?: return false
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 
     override fun onInterrupt() = Unit
