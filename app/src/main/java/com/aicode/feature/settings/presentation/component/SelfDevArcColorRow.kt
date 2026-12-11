@@ -75,6 +75,7 @@ internal fun SelfDevArcColorRow(
                             modifier = Modifier,
                             iconKey = null,
                             icon = null,
+                            title = stringResource(option.labelRes),
                             subtitle = null,
                             trailing = {
                                 Box(
