@@ -122,11 +122,8 @@ class TodoTool @Inject constructor(
         }
 
         todoItemDao.deleteBySession(sessionId)
-        // 全部完成即自动清空：避免「7/7 完成」的旧清单一直挂在输入框上。
-        if (SelfDevTodoPolicy.shouldAutoClear(entities.map { it.status })) {
-            FileLogger.d(TAG, "todo 全部完成，已自动清空（${entities.size} 项）")
-            return listTodos(sessionId)
-        }
+        // 已完成项立即从清单移除：不留下“已完成”条目，避免 0/8 这类陈旧进度一直挂着。
+        entities.removeAll { it.status == com.aicode.feature.agent.domain.model.TodoStatus.COMPLETED.name }
         if (entities.isNotEmpty()) {
             todoItemDao.upsertAll(entities)
         }

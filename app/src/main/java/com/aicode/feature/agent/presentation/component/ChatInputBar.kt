@@ -740,7 +740,8 @@ internal fun ChatInputBar(
         AnchorPopup(
             anchor = usageAnchor,
             onDismiss = { showContextUsagePanel = false },
-            fillWidth = true
+            fillWidth = true,
+            onDoubleTap = { showContextUsagePanel = false }
         ) {
             ContextUsagePanel(
                 stats = sessionStats ?: SessionStatsUi(),

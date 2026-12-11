@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +48,8 @@ fun AnchorPopup(
     onDismiss: () -> Unit,
     /** 是否铺满屏宽（用量面板用）；默认按 [PanelTokens.cardMaxWidth] 限宽。 */
     fillWidth: Boolean = false,
+    /** 双击卡片空白处收起；null 表示不启用。 */
+    onDoubleTap: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (anchor == IntRect.Zero) return
@@ -60,7 +64,7 @@ fun AnchorPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
-        PanelCard(modifier = Modifier, fillWidth = fillWidth) { content() }
+        PanelCard(modifier = Modifier, fillWidth = fillWidth, onDoubleTap = onDoubleTap) { content() }
     }
 }
 
@@ -85,6 +89,7 @@ fun PanelCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(PanelTokens.cardCorner),
     fillWidth: Boolean = false,
+    onDoubleTap: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     // 上限 = 可用屏高 − 上下两条留白。按 dp 算而不是取像素，
@@ -104,6 +109,13 @@ fun PanelCard(
             // 高度封顶（可用屏高的 70%）：留出上下各 15%，让卡片无论向上还是向下
             // 都能贴住锚点，而不是被迫顶到屏幕边缘。超出部分内部滚动。
             .heightIn(max = maxCardHeight)
+            .then(
+                if (onDoubleTap != null) {
+                    Modifier.pointerInput(onDoubleTap) {
+                        detectTapGestures(onDoubleTap = { onDoubleTap() })
+                    }
+                } else Modifier
+            )
             .verticalScroll(rememberScrollState())
             .shadow(
                 elevation = PanelTokens.cardShadowRadius,
