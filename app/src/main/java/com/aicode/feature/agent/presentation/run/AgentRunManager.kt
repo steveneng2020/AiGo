@@ -171,6 +171,7 @@ class AgentRunManager @Inject constructor(
     private val toolRegistry: ToolRegistry,
     private val agentMessageDao: AgentMessageDao,
     private val chatSessionDao: ChatSessionDao,
+    private val todoReminderStore: com.aicode.feature.agent.domain.todo.SelfDevTodoReminderStore,
     private val handoffTrigger: com.aicode.feature.handoff.domain.HandoffTrigger,
     private val handoffSettings: com.aicode.feature.handoff.domain.HandoffSettingsRepository,
     private val llmCallRecordDao: LlmCallRecordDao,
@@ -2444,6 +2445,7 @@ class AgentRunManager @Inject constructor(
 
             // 交接检测放在「本轮已成功」之后：轮次失败或中断时不该提示交接，
             // 用户正要重试，把他推到新会话只会更乱。
+            scope.launch { todoReminderStore.refresh(sessionId) }
             if (!isSubSession) maybePromptHandoff(sessionId)
 
             sessionUseCase.touch(sessionId, messagePersistenceUseCase.nextTimestamp())

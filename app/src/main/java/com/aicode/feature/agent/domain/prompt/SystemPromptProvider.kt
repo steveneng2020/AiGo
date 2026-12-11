@@ -42,7 +42,8 @@ class SystemPromptProvider @Inject constructor(
     private val promptFragmentCatalog: PromptFragmentCatalog,
     private val containerInstaller: ContainerInstaller,
     private val agentDefinitionRepository: AgentDefinitionRepository,
-    private val executionModeHolder: ExecutionModeHolder
+    private val executionModeHolder: ExecutionModeHolder,
+    private val todoReminderStore: com.aicode.feature.agent.domain.todo.SelfDevTodoReminderStore
 ) {
     // 抽象独立的 Source
     interface PromptSource {
@@ -336,7 +337,9 @@ class SystemPromptProvider @Inject constructor(
         )
 
         // 4. 压缩空清单展开留下的多余空行；稳定基线在前、动态内容集中在末尾片段，均利于 KV Cache。
-        return collapseBlankLines(staticContent)
+        val withTodoReminder = listOfNotNull(staticContent, todoReminderStore.render(agentContext.sessionId))
+            .joinToString("\n\n")
+        return collapseBlankLines(withTodoReminder)
     }
 
     /**
@@ -354,7 +357,7 @@ class SystemPromptProvider @Inject constructor(
         }
         val memories = memoryListSource.build(ctx)
         val projectRules = projectRuleSource.build(ctx)
-        return renderVariables(
+        val custom = renderVariables(
             content,
             activeSkillsSource.build(ctx),
             memories.global,
@@ -368,6 +371,7 @@ class SystemPromptProvider @Inject constructor(
             currentDate(),
             goal = renderGoalBlock(ctx)
         )
+        return listOfNotNull(custom, todoReminderStore.render(ctx.sessionId)).joinToString("\n\n")
     }
 
     /**
