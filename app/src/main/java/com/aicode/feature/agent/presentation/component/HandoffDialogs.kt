@@ -18,10 +18,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -127,6 +131,49 @@ fun HandoffDialogs(
                 result = detail ?: "未知错误"
             }
         }
+    }
+
+    val pendingDocument by viewModel.pendingHandoff.collectAsStateWithLifecycle()
+    pendingDocument?.let { doc ->
+        var edited by remember(doc.document.file.absolutePath) { mutableStateOf(doc.text) }
+        AlertDialog(
+            onDismissRequest = { if (!busy) viewModel.cancelPendingHandoff() },
+            title = { Text(stringResource(R.string.handoff_preview_title), fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text(
+                        text = doc.document.relativePath,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = edited,
+                        onValueChange = { edited = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        textStyle = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy && edited.isNotBlank(),
+                    onClick = { viewModel.confirmHandoff(edited) }
+                ) {
+                    Text(
+                        if (busy) stringResource(R.string.handoff_generating)
+                        else stringResource(R.string.handoff_preview_confirm)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !busy, onClick = { viewModel.cancelPendingHandoff() }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
     }
 
     val pending = currentSessionId != null && currentSessionId in handoffCandidates

@@ -41,6 +41,8 @@ data class ChatSessionEntity(
     val totalOutputTokens: Int = 0,
     /** 上下文起点消息时间戳；0 表示不截断。 */
     val contextStartAt: Long = 0,
+    /** 完成交接的时间戳；0 表示未交接，用于重启后避免重复提示。 */
+    val handedOffAt: Long = 0,
     val lastInputTokens: Int = 0,
     val isPinned: Boolean = false,
     /** 子代理会话：父会话 id；null 表示普通根会话。 */
@@ -79,6 +81,7 @@ data class ChatSessionEntity(
         totalInputTokens = totalInputTokens,
         totalOutputTokens = totalOutputTokens,
         contextStartAt = contextStartAt,
+        handedOffAt = handedOffAt,
         lastInputTokens = lastInputTokens,
         isPinned = isPinned,
         parentId = parentId,
@@ -110,6 +113,7 @@ data class ChatSessionEntity(
             totalInputTokens = session.totalInputTokens,
             totalOutputTokens = session.totalOutputTokens,
             contextStartAt = session.contextStartAt,
+            handedOffAt = session.handedOffAt,
             lastInputTokens = session.lastInputTokens,
             isPinned = session.isPinned,
             parentId = session.parentId,

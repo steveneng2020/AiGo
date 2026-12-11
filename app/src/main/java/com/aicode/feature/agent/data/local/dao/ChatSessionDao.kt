@@ -311,6 +311,20 @@ interface ChatSessionDao {
     @Query("UPDATE chat_sessions SET contextStartAt = :startAt WHERE id = :id")
     suspend fun updateContextStartAt(id: String, startAt: Long)
 
+    @Query("UPDATE chat_sessions SET handedOffAt = :at WHERE id = :id")
+    suspend fun updateHandedOffAt(id: String, at: Long)
+
+    @Query("UPDATE chat_sessions SET mode = :mode, workflowId = :workflowId, providerId = :providerId, model = :model, reasoningEffort = :reasoningEffort, fastMode = :fastMode WHERE id = :id")
+    suspend fun updateHandoffConfig(
+        id: String,
+        mode: String,
+        workflowId: String?,
+        providerId: String?,
+        model: String?,
+        reasoningEffort: String,
+        fastMode: Boolean
+    )
+
     @Query("UPDATE chat_sessions SET totalInputTokens = totalInputTokens + :inputTokens, totalOutputTokens = totalOutputTokens + :outputTokens WHERE id = :id")
     suspend fun addTokenUsage(id: String, inputTokens: Int, outputTokens: Int)
 

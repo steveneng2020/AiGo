@@ -52,7 +52,8 @@ class HandoffDocumentGenerator @Inject constructor(
     private val providerInstanceFactory: ProviderInstanceFactory,
     private val providerRepository: AIProviderRepository,
     private val settings: HandoffSettingsRepository,
-    private val containerInstaller: ContainerInstaller
+    private val containerInstaller: ContainerInstaller,
+    private val llmCallRecordDao: com.aicode.feature.agent.data.local.dao.LlmCallRecordDao
 ) {
 
     private companion object {
@@ -64,6 +65,9 @@ class HandoffDocumentGenerator @Inject constructor(
 
         /** 本地兜底摘要保留的轮数。 */
         const val FALLBACK_TURNS = 6
+
+        /** 保留最近多少份交接文档，避免目录无限增长。 */
+        const val KEEP_DOCUMENTS = 20
 
         val SYSTEM_PROMPT = """
 你是交接文档撰写者。用户的长会话即将切换到一个没有历史的新会话，你需要把已有工作整理成
@@ -101,24 +105,39 @@ class HandoffDocumentGenerator @Inject constructor(
      * @param workspacePath 工作区根；为空时写到 `~/.aicode/handoff/`（仍可用，只是相对路径为空）
      * @param transcript 会话历史的纯文本转录
      */
-    suspend fun generate(workspacePath: String, transcript: String): HandoffDocument {
+    suspend fun generate(
+        workspacePath: String,
+        transcript: String,
+        summaryText: String = "",
+        sessionId: String? = null
+    ): HandoffDocument {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val body = build(transcript, stamp)
+        val body = build(transcript, summaryText, stamp, sessionId)
         val dir = if (workspacePath.isNotBlank()) File(workspacePath, DIR)
         else File(containerInstaller.aicodeDir, DIR)
         dir.mkdirs()
         val file = File(dir, "$stamp.md")
         file.writeText(body)
         val relative = if (workspacePath.isNotBlank()) "$DIR/$stamp.md" else file.absolutePath
+        pruneOldDocuments(dir)
         FileLogger.i(TAG, "交接文档已写入 $relative（${body.length} 字符）")
         return HandoffDocument(file = file, relativePath = relative)
     }
 
-    private suspend fun build(transcript: String, stamp: String): String {
+    private suspend fun build(
+        transcript: String,
+        summaryText: String,
+        stamp: String,
+        sessionId: String?
+    ): String {
         val header = "<!-- handoff $stamp -->\n"
-        val trimmed = transcript.takeLast(MAX_TRANSCRIPT_CHARS)
+        // 先放既有压缩摘要（早期关键决定都在里面），再用最近的原文补足剩余预算。
+        val material = if (summaryText.isBlank()) transcript else {
+            summaryText + "\n\n" + transcript.takeLast((MAX_TRANSCRIPT_CHARS - summaryText.length).coerceAtLeast(0))
+        }
+        val trimmed = material.takeLast(MAX_TRANSCRIPT_CHARS)
 
-        val model = runCatching { summarize(trimmed) }
+        val model = runCatching { summarize(trimmed, sessionId) }
             .onFailure { FileLogger.w(TAG, "调摘要模型失败，使用本地兜底：${it.message}") }
             .getOrNull()
 
@@ -130,7 +149,7 @@ class HandoffDocumentGenerator @Inject constructor(
     }
 
     /** 调摘要模型；未配置或调用失败返回 null，由调用方走兜底。 */
-    private suspend fun summarize(transcript: String): String? {
+    private suspend fun summarize(transcript: String, sessionId: String?): String? {
         val providerId = settings.summaryProviderFlow.first()
         val modelName = settings.summaryModelFlow.first()
         if (providerId.isBlank() || modelName.isBlank()) {
@@ -144,6 +163,7 @@ class HandoffDocumentGenerator @Inject constructor(
         val provider = providerInstanceFactory.create(config, scopeId = "handoff")
         // 交接文档要求结构稳定、不复述指令，低温更合适。部分模型固定温度，由 adapter 决定是否下发。
         provider.temperature = 0.2f
+        val startedAt = System.currentTimeMillis()
         val result = provider.complete(
             systemPrompt = SYSTEM_PROMPT,
             messages = listOf(
@@ -153,6 +173,23 @@ class HandoffDocumentGenerator @Inject constructor(
             ),
             tools = emptyList()
         )
+        runCatching {
+            llmCallRecordDao.insert(
+                com.aicode.feature.agent.data.local.entity.LlmCallRecordEntity(
+                    sessionId = sessionId,
+                    providerId = providerId,
+                    model = modelName,
+                    kind = "chat",
+                    inputTokens = result.inputTokens,
+                    outputTokens = result.outputTokens,
+                    cachedInputTokens = result.cachedInputTokens,
+                    cacheCreationTokens = result.cacheCreationTokens,
+                    durationMillis = (System.currentTimeMillis() - startedAt).toInt(),
+                    status = "success",
+                    createdAt = startedAt
+                )
+            )
+        }.onFailure { FileLogger.w(TAG, "交接摘要用量落库失败: ${it.message}") }
         if (result.content.isBlank() || result.toolCalls.isNotEmpty()) {
             FileLogger.w(TAG, "摘要模型返回空内容或有工具调用，使用本地兜底")
             return null
@@ -191,6 +228,12 @@ class HandoffDocumentGenerator @Inject constructor(
     }
 
     /** 取最近若干段：按空行切段，从尾部取，保证不把一句话截一半。 */
+    private fun pruneOldDocuments(dir: File) {
+        val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".md") }?.sortedByDescending { it.name }
+            ?: return
+        files.drop(KEEP_DOCUMENTS).forEach { runCatching { it.delete() } }
+    }
+
     private fun tailChunk(transcript: String): String {
         val blocks = transcript.split(Regex("\n{2,}")).filter { it.isNotBlank() }
         return blocks.takeLast(FALLBACK_TURNS * 2).joinToString("\n\n")

@@ -1,0 +1,1 @@
+ALTER TABLE chat_sessions ADD COLUMN handedOffAt INTEGER NOT NULL DEFAULT 0;

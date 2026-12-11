@@ -293,6 +293,24 @@ class SessionUseCase @Inject constructor(
         chatSessionDao.updateContextStartAt(sessionId, startAt)
     }
 
+    suspend fun markHandedOff(sessionId: String, at: Long) {
+        chatSessionDao.updateHandedOffAt(sessionId, at)
+    }
+
+    /** 交接后新会话继承源会话的模式、工作流、模型与思考档位，避免回到默认。 */
+    suspend fun inheritHandoffConfig(targetId: String, sourceId: String) {
+        val source = chatSessionDao.getById(sourceId) ?: return
+        chatSessionDao.updateHandoffConfig(
+            id = targetId,
+            mode = source.mode,
+            workflowId = source.workflowId,
+            providerId = source.providerId,
+            model = source.model,
+            reasoningEffort = source.reasoningEffort,
+            fastMode = source.fastMode
+        )
+    }
+
     suspend fun updateGoalStatus(sessionId: String, status: GoalStatus?) {
         chatSessionDao.updateGoalStatus(sessionId, status?.name)
     }

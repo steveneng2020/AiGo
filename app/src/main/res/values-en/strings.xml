@@ -2937,6 +2937,8 @@
     <string name="handoff_trigger_go">Generate and hand off</string>
     <string name="handoff_trigger_later">Not now</string>
     <string name="handoff_trigger_never">Don\'t ask again</string>
+    <string name="handoff_preview_title">Review handoff document</string>
+    <string name="handoff_preview_confirm">Create new session</string>
     <string name="handoff_generating">Generating handoff document…</string>
     <string name="handoff_failed">Handoff failed: %1$s</string>
     <string name="handoff_now">Hand off now</string>

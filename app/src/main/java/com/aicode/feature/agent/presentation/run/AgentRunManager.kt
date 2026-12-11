@@ -602,8 +602,8 @@ class AgentRunManager @Inject constructor(
                     enabled = true,
                     totalInputTokens = session.totalInputTokens,
                     threshold = handoffSettings.threshold(),
-                    snoozeUntil = handoffSettings.snoozeUntil(),
-                    alreadyHandedOff = false,
+                    snoozeUntil = handoffSettings.snoozeUntil(sessionId),
+                    alreadyHandedOff = session.handedOffAt > 0,
                 )
                 if (hit) {
                     FileLogger.i(
@@ -627,7 +627,7 @@ class AgentRunManager @Inject constructor(
         scope.launch {
             runCatching {
                 val tokens = chatSessionDao.getById(sessionId)?.totalInputTokens ?: 0
-                handoffSettings.snoozeAt(tokens)
+                handoffSettings.snoozeAt(sessionId, tokens)
             }.onFailure { FileLogger.w(TAG, "记录交接稍后提醒失败：${it.message}") }
         }
     }
@@ -636,6 +636,7 @@ class AgentRunManager @Inject constructor(
     fun markHandedOff(sessionId: String) {
         handedOffSessions.add(sessionId)
         _handoffCandidates.update { it - sessionId }
+        scope.launch { sessionUseCase.markHandedOff(sessionId, System.currentTimeMillis()) }
     }
 
     private fun describeFailure(event: AgentEvent.Failed): String {

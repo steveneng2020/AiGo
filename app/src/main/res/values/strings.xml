@@ -2958,6 +2958,8 @@
     <string name="handoff_trigger_go">生成并交接</string>
     <string name="handoff_trigger_later">暂不</string>
     <string name="handoff_trigger_never">不再提醒</string>
+    <string name="handoff_preview_title">预览交接文档</string>
+    <string name="handoff_preview_confirm">创建新会话</string>
     <string name="handoff_generating">正在生成交接文档…</string>
     <string name="handoff_failed">交接失败：%1$s</string>
     <string name="handoff_now">立即交接</string>

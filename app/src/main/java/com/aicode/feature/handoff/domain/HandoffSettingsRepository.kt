@@ -53,6 +53,8 @@ class HandoffSettingsRepository @Inject constructor(
         /** 同一会话「不再提醒」后可继续做的轮数，避免每轮都弹。 */
         val SNOOZE_UNTIL_TOKENS_LEGACY = intPreferencesKey("snooze_until_tokens")
         val SNOOZE_UNTIL_TOKENS = longPreferencesKey("snooze_until_tokens_long")
+        /** 按会话记录的水位：`sessionId:token`，每行一条。 */
+        val SNOOZE_MAP = stringPreferencesKey("snooze_until_tokens_by_session")
     }
 
     /** 默认阈值 60M，与截图一致。 */
@@ -111,14 +113,29 @@ class HandoffSettingsRepository @Inject constructor(
      * 用 token 水位而不是时间：用户是按「用了多少上下文」而不是「过了多久」
      * 来判断要不要交接的，按时间 snooze 会在长任务里反复打扰。
      */
-    suspend fun snoozeAt(currentTokens: Long) {
-        context.handoffDataStore.edit {
-            it[Keys.SNOOZE_UNTIL_TOKENS] = currentTokens
-            it.remove(Keys.SNOOZE_UNTIL_TOKENS_LEGACY)
+    suspend fun snoozeAt(sessionId: String, currentTokens: Long) {
+        context.handoffDataStore.edit { prefs ->
+            val map = parseSnoozeMap(prefs[Keys.SNOOZE_MAP].orEmpty())
+            map[sessionId] = currentTokens
+            prefs[Keys.SNOOZE_MAP] = encodeSnoozeMap(map)
         }
     }
 
-    suspend fun snoozeUntil(): Long = context.handoffDataStore.data.map {
-        it[Keys.SNOOZE_UNTIL_TOKENS] ?: it[Keys.SNOOZE_UNTIL_TOKENS_LEGACY]?.toLong() ?: 0L
-    }.first()
+    suspend fun snoozeUntil(sessionId: String): Long {
+        val prefs = context.handoffDataStore.data.map { it }.first()
+        parseSnoozeMap(prefs[Keys.SNOOZE_MAP].orEmpty())[sessionId]?.let { return it }
+        // 旧版全局水位只在没有会话级记录时作为兜底，避免升级后第一次完全不提醒。
+        return prefs[Keys.SNOOZE_UNTIL_TOKENS] ?: prefs[Keys.SNOOZE_UNTIL_TOKENS_LEGACY]?.toLong() ?: 0L
+    }
+
+    private fun parseSnoozeMap(raw: String): MutableMap<String, Long> =
+        raw.lineSequence().mapNotNull { line ->
+            val idx = line.lastIndexOf(':')
+            if (idx <= 0) null else line.substring(0, idx).takeIf { it.isNotBlank() }?.let { id ->
+                line.substring(idx + 1).toLongOrNull()?.let { id to it }
+            }
+        }.toMap().toMutableMap()
+
+    private fun encodeSnoozeMap(map: Map<String, Long>): String =
+        map.entries.joinToString("\n") { "${it.key}:${it.value}" }
 }
