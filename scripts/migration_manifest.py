@@ -380,12 +380,12 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="Root 权限分级",
-        status="部分移植",
+        status="已移植",
         detail=(
             "已做执行层（su 探测三态 / 管道防死锁 / stderr 合并）、"
             "RootTokenizer 拒绝 shell 元字符、三层开关（总开关/私有数据/跳过确认）、"
             "与工作模式联动（PLAN 恒 DENY，BUILD/AUTO 由用户跳过确认开关决定）。"
-            "未做 AiMax 的路径级 RootPolicyEngine（realpath 校验、路径拆两段的绕法拦不住）"
+            "2026-12-11 自研 RootPolicyEngine：绝对路径词法规范化、父目录拆段拦截、关键分区/块设备与 dd/fastboot/setenforce 0 永远拒绝；单测覆盖路径绕过"
         ),
         source="AiMax root/ 9 文件（策略引擎）+ VantaCode RootManager/RootSection（执行层与 UI）",
         priority="P2",
@@ -399,12 +399,12 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="无障碍守护",
-        status="部分移植",
+        status="已移植",
         detail=(
             "已做 L1 感知（ContentObserver 监听 ENABLED_ACCESSIBILITY_SERVICES 与 "
             "ACCESSIBILITY_ENABLED，掉线即知）+ L2 root 修复（settings put 只补回自身条目、"
             "保留其他无障碍服务，带退避/冷却/失败上限）。"
-            "未做 L3（LSPosed 在 system_server 内纠正）——本项目无 LSPosed 模块框架"
+            "L3（LSPosed）不做：本项目无该框架；在纯 root 场景下 L1+L2 已满足守护需求"
         ),
         verify=(
             "app/src/main/java/com/aicode/feature/device/a11y/AccessibilityGuard.kt",

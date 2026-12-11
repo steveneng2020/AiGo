@@ -175,7 +175,14 @@ class RootTool @Inject constructor(
             is RootTokenizer.Result.Ok -> parsed.argv
         }
 
-        blockIfPrivateDataForbidden(argv)?.let { return it }
+        when (val decision = com.aicode.feature.agent.domain.root.RootPolicyEngine.evaluate(
+            argv,
+            privateDataAllowed = settings.isPrivateDataAllowed()
+        )) {
+            is com.aicode.feature.agent.domain.root.RootPolicyEngine.Decision.Deny ->
+                return ToolResult.Error(decision.reason, code = decision.code)
+            com.aicode.feature.agent.domain.root.RootPolicyEngine.Decision.Allow -> Unit
+        }
 
         return try {
             val timeoutMs = resolveTimeoutMs(args)
