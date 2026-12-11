@@ -3667,20 +3667,31 @@ class AIAgentViewModel @Inject constructor(
     fun refreshSessionStats(sessionId: String) {
         viewModelScope.launch {
             val stats = runCatching {
-                val summary = llmCallRecordDao.getSessionSummary(sessionId).first()
-                val ttfbSamples = llmCallRecordDao.getSessionTtfbSamples(sessionId).first()
-                // 子代理与缓存失效都要跨行/跨会话统计，任一失败按 0 处理，
-                // 不让附属指标拖垮整块面板。
+                // 每项单独容错：任何一个附属查询失败都不应该把整块统计清零。
+                val summary = runCatching {
+                    llmCallRecordDao.getSessionSummary(sessionId).first()
+                }.onFailure {
+                    FileLogger.w(TAG, "会话统计 summary 查询失败: $sessionId", it)
+                }.getOrNull() ?: return@launch
+                val ttfbSamples = runCatching {
+                    llmCallRecordDao.getSessionTtfbSamples(sessionId).first()
+                }.onFailure {
+                    FileLogger.w(TAG, "会话统计 ttfb 样本查询失败: $sessionId", it)
+                }.getOrDefault(0)
                 val subagent = runCatching {
                     llmCallRecordDao.getSubagentSummary(sessionId).first()
+                }.onFailure {
+                    FileLogger.w(TAG, "会话统计子代理查询失败: $sessionId", it)
                 }.getOrNull()
                 val missTokens = runCatching {
                     llmCallRecordDao.getNonIncrementalMissTokens(sessionId).first()
+                }.onFailure {
+                    FileLogger.w(TAG, "会话统计缓存未命中查询失败: $sessionId", it)
                 }.getOrDefault(0L)
-                // 工具耗时：相邻两次 chat 调用之间的空档之和。
-                // 查询失败按 0 处理，不让附属指标拖垮整块面板。
                 val toolMillis = runCatching {
                     llmCallRecordDao.getSessionToolMillis(sessionId).first()
+                }.onFailure {
+                    FileLogger.w(TAG, "会话统计工具耗时查询失败: $sessionId", it)
                 }.getOrDefault(0L)
                 com.aicode.feature.agent.presentation.component.SessionStatsUi(
                     calls = summary.calls,
@@ -3693,7 +3704,9 @@ class AIAgentViewModel @Inject constructor(
                     errors = summary.errors,
                     cancelledCalls = summary.cancelledCalls,
                     // 轮数从消息表算（排除压缩锚点/摘要）；calls 是模型调用次数，即步数。
-                    turns = runCatching { agentMessageDao.getUserTurnCount(sessionId) }.getOrDefault(0),
+                    turns = runCatching { agentMessageDao.getUserTurnCount(sessionId) }
+                        .onFailure { FileLogger.w(TAG, "会话统计轮数查询失败: $sessionId", it) }
+                        .getOrDefault(0),
                     avgTtfbMillis = summary.avgTtfbMillis,
                     avgHeadersMillis = summary.avgHeadersMillis,
                     avgTtfbWithHeadersMillis = summary.avgTtfbWithHeadersMillis,
