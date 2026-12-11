@@ -388,41 +388,13 @@ internal fun AgentMessageItem(
                                 )
                             }
                         } else if (isUser) {
-                            // 插话（运行中打断塞进来的消息）要给个视觉标识，
-                            // 否则事后回看分不清哪句是正常提问、哪句是打断运行说的。
-                            if (message.isUserInterjection) {
-                                Text(
-                                    text = stringResource(R.string.chat_bg_user_interjection),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = Spacing.xs)
-                                )
-                            }
-                            // 用户消息：右对齐浅色药丸 + 深色文字（不再整块主题色反白）。
-                            Surface(
-                                shape = RoundedCornerShape(ChatStyle.bubbleCorner),
-                                color = chatUserBubbleColor(),
-                                modifier = Modifier.widthIn(max = maxUserBubbleWidth)
-                            ) {
-                                SelectionContainer {
-                                    CompositionLocalProvider(
-                                        LocalTextSelectionColors provides TextSelectionColors(
-                                            handleColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            backgroundColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.24f),
-                                        )
-                                    ) {
-                                        Text(
-                                            text = message.content,
-                                            color = chatUserBubbleTextColor(),
-                                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
-                                        )
-                                    }
-                                }
-                            }
+                            // 与设置页预览共用同一个气泡组件：描边/投影/底色/插话标识完全同源，
+                            // 避免“预览有黑描边、聊天里没有”的样式漂移。
+                            UserMessageBubble(
+                                text = message.content,
+                                maxWidth = maxUserBubbleWidth,
+                                interjection = message.isUserInterjection
+                            )
                         } else {
                             // 助手正文：不套容器，直接铺在页面底色上（文档流）。分块之间只留一个段落间距，
                             // 整条消息看起来仍是连续的一段正文。
