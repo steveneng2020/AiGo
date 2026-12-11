@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,8 @@ fun AnchorPopup(
     /** 锚点在窗口中的矩形；未测量到（[IntRect.Zero]）时不显示。 */
     anchor: IntRect,
     onDismiss: () -> Unit,
+    /** 是否铺满屏宽（用量面板用）；默认按 [PanelTokens.cardMaxWidth] 限宽。 */
+    fillWidth: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (anchor == IntRect.Zero) return
@@ -57,7 +60,7 @@ fun AnchorPopup(
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
-        PanelCard { content() }
+        PanelCard(fillWidth = fillWidth) { content() }
     }
 }
 
@@ -81,6 +84,7 @@ fun AnchorPopup(
 fun PanelCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(PanelTokens.cardCorner),
+    fillWidth: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     // 上限 = 可用屏高 − 上下两条留白。按 dp 算而不是取像素，
@@ -90,7 +94,13 @@ fun PanelCard(
     }
     Column(
         modifier = modifier
-            .widthIn(min = PanelTokens.cardMinWidth, max = PanelTokens.cardMaxWidth)
+            .then(
+                if (fillWidth) {
+                    Modifier.fillMaxWidth(PanelTokens.popupWidthFraction)
+                } else {
+                    Modifier.widthIn(min = PanelTokens.cardMinWidth, max = PanelTokens.cardMaxWidth)
+                }
+            )
             // 高度封顶（可用屏高的 70%）：留出上下各 15%，让卡片无论向上还是向下
             // 都能贴住锚点，而不是被迫顶到屏幕边缘。超出部分内部滚动。
             .heightIn(max = maxCardHeight)

@@ -315,7 +315,8 @@ private fun ProviderKeyCard(
             )
             Spacer(Modifier.width(Spacing.sm))
             Text(
-                text = key.value.maskedKeyPreview(),
+                text = if (key.note.isBlank()) key.value.maskedKeyPreview()
+                else "${key.note} · ${key.value.maskedKeyPreview()}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -370,6 +371,12 @@ private fun ProviderKeyCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md)
+                )
+                ProviderTextFieldRow(
+                    label = stringResource(R.string.provider_key_note),
+                    value = key.note,
+                    onValueChange = { keys[index] = keys[index].copy(note = it) },
+                    placeholder = stringResource(R.string.provider_key_note_placeholder)
                 )
                 ProviderTextFieldRow(
                     label = stringResource(R.string.provider_multi_key_base_url),

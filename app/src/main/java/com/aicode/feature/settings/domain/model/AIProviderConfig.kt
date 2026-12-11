@@ -113,7 +113,9 @@ data class AIProviderConfig(
 data class ProviderKey(
     val value: String,
     val weight: Int = DEFAULT_KEY_WEIGHT,
-    val baseUrl: String = ""
+    val baseUrl: String = "",
+    /** 用户备注，用于区分多把 Key 的用途；不参与请求与调度。 */
+    val note: String = ""
 ) {
     /**
      * 条目在轮换与去重里的身份：Key 值 + 覆盖地址。同一条 Key 配不同中转是两个独立通道，

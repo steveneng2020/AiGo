@@ -720,7 +720,8 @@ internal fun ChatInputBar(
         LaunchedEffect(Unit) { onRefreshSessionStats() }
         AnchorPopup(
             anchor = usageAnchor,
-            onDismiss = { showContextUsagePanel = false }
+            onDismiss = { showContextUsagePanel = false },
+            fillWidth = true
         ) {
             ContextUsagePanel(
                 stats = sessionStats ?: SessionStatsUi(),

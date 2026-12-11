@@ -2238,6 +2238,8 @@
     <string name="provider_multi_key_weight">Scheduling weight</string>
     <string name="provider_multi_key_weight_hint">Default 1 · ≤ 0 excluded · Max 1,000,000</string>
     <string name="provider_multi_key_base_url">Custom Base URL</string>
+    <string name="provider_key_note">Note</string>
+    <string name="provider_key_note_placeholder">e.g. primary / backup</string>
     <string name="provider_multi_key_base_url_placeholder">Leave blank to use the provider URL</string>
     <string name="provider_multi_key_base_url_hint">When set, requests for this key go to this address only — handy for per-key proxies</string>
     <string name="provider_multi_key_strategy">Selection Strategy</string>
