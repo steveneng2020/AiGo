@@ -104,6 +104,7 @@ internal fun MessageActionsBottomSheet(
 
             if (onSetContextStartClick != null) {
                 MessageActionItem(
+                    isDestructive = false,
                     icon = FeatherIcons.Flag,
                     title = stringResource(R.string.chat_action_context_start),
                     onClick = {
@@ -114,6 +115,7 @@ internal fun MessageActionsBottomSheet(
             }
             if (onClearContextStartClick != null) {
                 MessageActionItem(
+                    isDestructive = false,
                     icon = FeatherIcons.RotateCcw,
                     title = stringResource(R.string.chat_action_context_start_clear),
                     onClick = {

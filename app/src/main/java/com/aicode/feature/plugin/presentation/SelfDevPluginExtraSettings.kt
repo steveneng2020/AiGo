@@ -25,21 +25,32 @@ internal fun SelfDevPluginExtraSettings(
 ) {
     SettingsGroup {
         SettingsRow(
+            enabled = true,
+            modifier = androidx.compose.ui.Modifier,
+            iconKey = null,
+            onClick = null,
             icon = FeatherIcons.Eye,
             title = stringResource(R.string.plugins_block_title),
             subtitle = stringResource(R.string.plugins_block_subtitle),
-            trailing = { AppSwitch(checked = blocked, onCheckedChange = onSetBlocked) }
+            trailing = { AppSwitch(checked = blocked, onCheckedChange = onSetBlocked, modifier = androidx.compose.ui.Modifier, enabled = true) }
         )
         SettingsDivider()
         SettingsRow(
+            enabled = true,
+            modifier = androidx.compose.ui.Modifier,
+            iconKey = null,
+            onClick = null,
             icon = FeatherIcons.Eye,
             title = stringResource(R.string.plugins_drawer_visible_title),
             subtitle = stringResource(R.string.plugins_drawer_visible_subtitle),
-            trailing = { AppSwitch(checked = drawerVisible, onCheckedChange = onSetDrawerVisible) }
+            trailing = { AppSwitch(checked = drawerVisible, onCheckedChange = onSetDrawerVisible, modifier = androidx.compose.ui.Modifier, enabled = true) }
         )
         if (onExport != null) {
             SettingsDivider()
             SettingsRow(
+                enabled = true,
+                modifier = androidx.compose.ui.Modifier,
+                iconKey = null,
                 icon = FeatherIcons.Share,
                 title = stringResource(R.string.plugins_export_share_title),
                 subtitle = stringResource(R.string.plugins_export_share_subtitle),

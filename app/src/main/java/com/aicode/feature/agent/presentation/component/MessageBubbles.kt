@@ -393,6 +393,7 @@ internal fun AgentMessageItem(
                             UserMessageBubble(
                                 text = message.content,
                                 maxWidth = maxUserBubbleWidth,
+                                modifier = Modifier,
                                 interjection = message.isUserInterjection
                             )
                         } else {
