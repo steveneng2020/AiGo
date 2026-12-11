@@ -3,6 +3,7 @@ package com.aicode.feature.agent.domain.prompt
 import android.content.Context
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.container.ContainerInstaller
+import com.aicode.feature.agent.domain.role.RoleRepository
 import com.aicode.feature.workspace.domain.ProjectAicodeRoot
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -55,7 +56,8 @@ data class PromptFragment(
 class PromptFragmentCatalog @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val containerInstaller: ContainerInstaller,
-    private val projectAicodeRoot: ProjectAicodeRoot
+    private val projectAicodeRoot: ProjectAicodeRoot,
+    private val roleRepository: RoleRepository
 ) {
 
     private val globalDir: File get() = File(containerInstaller.aicodeDir, CUSTOM_DIR)
@@ -103,33 +105,36 @@ class PromptFragmentCatalog @Inject constructor(
      * [identityOverride] 非空时替换 00-identity 的正文；由当前角色提供，
      * 使「选中哪个角色就用哪份身份」真正生效。
      */
-    fun renderStatic(projectRoot: String?, identityOverride: String? = null): String =
-        list(projectRoot)
+    fun renderStatic(projectRoot: String?, identityOverride: String? = null): String {
+        val identity = identityOverride ?: roleRepository.current().identity
+        return list(projectRoot)
             .mapNotNull { fragment ->
-                val raw = if (fragment.number == 0 && !identityOverride.isNullOrBlank()) {
-                    identityOverride
+                val raw = if (fragment.number == 0 && !identity.isNullOrBlank()) {
+                    identity
                 } else {
                     fragment.content
                 }
                 raw.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() }
             }
             .joinToString("\n\n")
+    }
 
     /** 「仅自定义片段」模式：只取项目层与全局层的自定义片段正文；角色身份同样参与。 */
     fun renderCustomOnly(projectRoot: String?, identityOverride: String? = null): String {
+        val identity = identityOverride ?: roleRepository.current().identity
         val fragments = list(projectRoot)
             .filter { it.source == PromptFragmentSource.PROJECT || it.source == PromptFragmentSource.GLOBAL }
         val body = fragments.mapNotNull { fragment ->
-            val raw = if (fragment.number == 0 && !identityOverride.isNullOrBlank()) {
-                identityOverride
+            val raw = if (fragment.number == 0 && !identity.isNullOrBlank()) {
+                identity
             } else {
                 fragment.content
             }
             raw.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() }
         }
-        val identity = identityOverride?.trim()?.takeIf { it.isNotEmpty() }
-        return if (identity != null && fragments.none { it.number == 0 }) {
-            (listOf(identity) + body).joinToString("\n\n")
+        val roleIdentity = identity?.trim()?.takeIf { it.isNotEmpty() }
+        return if (roleIdentity != null && fragments.none { it.number == 0 }) {
+            (listOf(roleIdentity) + body).joinToString("\n\n")
         } else {
             body.joinToString("\n\n")
         }

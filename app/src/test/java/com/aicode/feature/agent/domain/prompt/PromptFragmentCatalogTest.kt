@@ -3,6 +3,8 @@ package com.aicode.feature.agent.domain.prompt
 import android.content.Context
 import android.content.res.AssetManager
 import com.aicode.feature.agent.domain.container.ContainerInstaller
+import com.aicode.feature.agent.domain.role.Role
+import com.aicode.feature.agent.domain.role.RoleRepository
 import com.aicode.feature.workspace.domain.ProjectAicodeRoot
 import io.mockk.every
 import io.mockk.mockk
@@ -49,7 +51,9 @@ class PromptFragmentCatalogTest {
         val projectRoot = mockk<ProjectAicodeRoot>()
         every { projectRoot.forPath(any()) } returns File(workspaceDir, ".aicode")
 
-        catalog = PromptFragmentCatalog(context, installer, projectRoot)
+        val roles = mockk<RoleRepository>()
+        every { roles.current() } returns Role(id = "test", name = "Test", identity = "")
+        catalog = PromptFragmentCatalog(context, installer, projectRoot, roles)
     }
 
     @After

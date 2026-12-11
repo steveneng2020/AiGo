@@ -56,6 +56,7 @@ REQUIRED = [
     "scripts/check_readme_parity.py",
     "scripts/check_workflows.py",
     "scripts/check_selfdev_placement.py",
+    "scripts/check_development_rules.py",
     "scripts/check_plugin_contracts.py",
     "scripts/check_upstream_links.py",
     "scripts/check_stale_build_artifacts.py",
@@ -152,6 +153,7 @@ def main() -> int:
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),
         ("workflow YAML", [sys.executable, "scripts/check_workflows.py"]),
         ("selfdev placement", [sys.executable, "scripts/check_selfdev_placement.py"]),
+        ("development rules", [sys.executable, "scripts/check_development_rules.py"]),
         # 刻意不收 parse-changelog.py：它是数据输出工具（打 JSON 给别处消费），
         # 不产生判定结论，当门禁项本身就不对（2026-12-08 审计 D 的 P1-2）。
         # CHANGELOG 格式坏了会先被 check_changelog_ready / claims 拦住。
