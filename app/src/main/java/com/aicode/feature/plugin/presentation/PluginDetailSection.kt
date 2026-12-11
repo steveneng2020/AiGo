@@ -72,6 +72,7 @@ import com.aicode.feature.settings.presentation.component.SettingsRow
 import com.aicode.feature.settings.presentation.component.openUrl
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Eye
+import compose.icons.feathericons.Share
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.Code
 import compose.icons.feathericons.Github
@@ -106,7 +107,8 @@ internal fun PluginDetailSection(
     blocked: Boolean = false,
     onSetBlocked: (Boolean) -> Unit = {},
     drawerVisible: Boolean = true,
-    onSetDrawerVisible: (Boolean) -> Unit = {}
+    onSetDrawerVisible: (Boolean) -> Unit = {},
+    onExportPlugin: (() -> Unit)? = null
 ) {
     val languageTag = currentLanguageTag()
     val configPage = plugin.content.configPage
@@ -235,6 +237,15 @@ private fun PluginNativeConfigContent(
                 subtitle = stringResource(R.string.plugins_drawer_visible_subtitle),
                 trailing = { AppSwitch(checked = drawerVisible, onCheckedChange = onSetDrawerVisible) }
             )
+            if (onExportPlugin != null) {
+                SettingsDivider()
+                SettingsRow(
+                    icon = FeatherIcons.Share,
+                    title = stringResource(R.string.plugins_export_share_title),
+                    subtitle = stringResource(R.string.plugins_export_share_subtitle),
+                    onClick = onExportPlugin
+                )
+            }
         }
 
         if (plugin.content.shizuku != null || plugin.content.overlay != null ||

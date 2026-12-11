@@ -266,6 +266,10 @@ class PluginManager internal constructor(
     /** 插件专属数据目录，对应桥里的 `data://` 根。 */
     fun dataDirFor(pluginId: String): File = File(dataRoot, pluginId)
 
+    /** 已安装插件的程序目录（导出/分享用）；不存在时返回 null。 */
+    fun installedDirFor(pluginId: String): File? =
+        File(installedDir, pluginId).takeIf { it.isDirectory }
+
     /** 开发者侧载目录，容器内对应 `~/.aicode/plugin-dev`。 */
     val devDir: File
         get() = File(rootDir.parentFile ?: rootDir, DEV_DIR).apply { mkdirs() }

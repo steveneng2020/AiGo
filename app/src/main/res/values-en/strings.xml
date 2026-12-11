@@ -2504,6 +2504,8 @@
     <string name="plugins_unofficial_acknowledge">I have read and understand these risks</string>
     <string name="plugins_unofficial_continue">Continue</string>
 
+    <string name="plugins_export_share_title">Export and share</string>
+    <string name="plugins_export_share_subtitle">Package the plugin to share or install on another device</string>
     <string name="plugins_drawer_visible_title">Show in chat drawer</string>
     <string name="plugins_drawer_visible_subtitle">Hide from the drawer only; capabilities and settings stay available</string>
     <string name="plugins_block_title">Block plugin</string>

@@ -528,6 +528,8 @@ fun SettingsScreen(
     val pluginsLoaded by pluginsViewModel.loaded.collectAsStateWithLifecycle()
     val blockedPluginIds by pluginsViewModel.blockedPluginIds.collectAsStateWithLifecycle()
     val hiddenInDrawerPluginIds by pluginsViewModel.hiddenInDrawerPluginIds.collectAsStateWithLifecycle()
+    val pluginContext = androidx.compose.ui.platform.LocalContext.current
+    val exportPluginScope = androidx.compose.runtime.rememberCoroutineScope()
     val pluginsRefreshing by pluginsViewModel.refreshing.collectAsStateWithLifecycle()
     val pluginDependencyStates by pluginsViewModel.dependencyStates.collectAsStateWithLifecycle()
     val pluginLanguageServerInstallStates by
@@ -1939,7 +1941,22 @@ fun SettingsScreen(
                         blocked = plugin.id in blockedPluginIds,
                         onSetBlocked = { pluginsViewModel.setBlocked(plugin.id, it) },
                         drawerVisible = plugin.id !in hiddenInDrawerPluginIds,
-                        onSetDrawerVisible = { pluginsViewModel.setHiddenInDrawer(plugin.id, !it) }
+                        onSetDrawerVisible = { pluginsViewModel.setHiddenInDrawer(plugin.id, !it) },
+                        onExportPlugin = {
+                            exportPluginScope.launch {
+                                val uri = pluginsViewModel.exportPlugin(plugin.id, plugin.record.version)
+                                if (uri != null) {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "application/zip"
+                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    pluginContext.startActivity(
+                                        android.content.Intent.createChooser(send, pluginContext.getString(R.string.plugins_export_share_title))
+                                    )
+                                }
+                            }
+                        }
                     )
                 }
                 SettingsSection.PluginStoreDetail -> selectedStoreItem?.let { item ->

@@ -191,7 +191,8 @@ class PluginsViewModel @Inject constructor(
     private val hostApiDispatcher: com.aicode.feature.plugin.runtime.PluginHostApiDispatcher,
     private val languageServerInstaller: LanguageServerInstaller,
     private val dependencyCoordinator: PluginDependencyCoordinator,
-    private val blockRepository: SelfDevPluginBlockRepository
+    private val blockRepository: SelfDevPluginBlockRepository,
+    private val pluginExporter: com.aicode.feature.plugin.data.SelfDevPluginExporter
 ) : ViewModel() {
 
     val plugins: StateFlow<List<InstalledPlugin>> = manager.plugins
@@ -507,6 +508,9 @@ class PluginsViewModel @Inject constructor(
     fun setBlocked(id: String, blocked: Boolean) {
         viewModelScope.launch(Dispatchers.IO) { blockRepository.setBlocked(id, blocked) }
     }
+
+    suspend fun exportPlugin(id: String, version: String): android.net.Uri? =
+        pluginExporter.export(id, version)
 
     fun setHiddenInDrawer(id: String, hidden: Boolean) {
         viewModelScope.launch(Dispatchers.IO) { blockRepository.setHiddenInDrawer(id, hidden) }

@@ -2526,6 +2526,8 @@
     <string name="plugins_unofficial_acknowledge">我已阅读并理解上述风险</string>
     <string name="plugins_unofficial_continue">继续</string>
 
+    <string name="plugins_export_share_title">导出并分享</string>
+    <string name="plugins_export_share_subtitle">打包插件文件，可发微信或导入其他设备</string>
     <string name="plugins_drawer_visible_title">在聊天页抽屉显示</string>
     <string name="plugins_drawer_visible_subtitle">关闭后只从抽屉隐藏，插件能力与设置项保留</string>
     <string name="plugins_block_title">屏蔽插件</string>

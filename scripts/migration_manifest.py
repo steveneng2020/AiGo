@@ -445,11 +445,15 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="插件导出分享",
-        status="未移植",
-        detail="把已装插件打包成文件，可发微信或导入其他设备",
+        status="已移植",
+        detail="2026-12-11 自研：插件程序目录打包 zip，经 FileProvider 走系统分享；不导出插件数据目录（可能含登录凭据）",
         source="PluginPackageExporter",
         priority="P2",
         effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/plugin/data/SelfDevPluginExporter.kt",
+            "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt",
+        ),
     ),
     Feature(
         name="插件上传发布",

@@ -67,5 +67,8 @@ private fun createSandboxedWebView(context: android.content.Context): WebView =
         settings.allowContentAccess = false
         settings.domStorageEnabled = false
         settings.blockNetworkLoads = true
+        // 让 WebView 不吞掉纵向滑动：消息列表在它外面滚动，HTML 只做静态展示。
+        isNestedScrollingEnabled = true
+        overScrollMode = android.view.View.OVER_SCROLL_NEVER
         webViewClient = WebViewClient()
     }
