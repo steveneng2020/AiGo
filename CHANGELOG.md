@@ -59,7 +59,7 @@
 
 ### 新增
 
-- **星驰 GPT-6-Sol 模型支持**：供应商地址是 `api.xingchiapi.com`、模型是 `gpt-6-sol` 时，自动改用 Responses 端点并带服务端要求的身份头，模型连通性测试也走同一套判断。此前这类请求会因端点与身份不匹配被拒。 <!-- isXingchiSolResponsesModel,withXingchiSolRoutingHeaders -->
+- **星驰公益 GPT-6-Sol 请求被拒（仅影响配置了星驰公益的用户）**：供应商地址是 `api.xingchiapi.com`、模型是 `gpt-6-sol` 时，自动改用 Responses 端点并带服务端要求的身份头，模型连通性测试也走同一套判断。此前这类请求会因端点与身份不匹配被拒；其他供应商与模型不受影响。 <!-- isXingchiSolResponsesModel,withXingchiSolRoutingHeaders -->
 
 ### 改进
 

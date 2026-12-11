@@ -17,6 +17,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -87,6 +88,8 @@ def build_md() -> Path:
         f"- 生成时间：{now}",
         f"- 总体进度：已移植 **{counts['已移植']}** / 部分移植 **{counts['部分移植']}** / "
         f"未移植 **{counts['未移植']}** / 已移除 **{counts['已移除']}**，共 {total} 项",
+        # 给门禁比对内容用：manifest 改了但文档没重生成时能确定性发现。
+        f"<!-- migration-manifest-sha256: {hashlib.sha256(Path(__file__).with_name('migration_manifest.py').read_bytes()).hexdigest()} -->",
         "",
         "> 本清单由 `scripts/gen_migration_doc.py` 从 `scripts/migration_manifest.py` 生成，"
         "并与源码对账（`scripts/verify_manifest.py`）。状态含义：✅ 完整可用；🟡 有基础实现但缺关键能力；❌ 完全没有。",
