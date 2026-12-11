@@ -12,6 +12,19 @@ fun isXingchiSolResponsesModel(baseUrl: String, model: String): Boolean {
         prefix.equals("xingchiapi", ignoreCase = true)
 }
 
+fun resolveXingchiSolResponsesUrl(baseUrl: String, useFullUrl: Boolean): String {
+    val base = baseUrl.trim().trimEnd('/')
+    if (base.endsWith("/responses")) return base
+    if (useFullUrl) {
+        return when {
+            base.endsWith("/chat/completions") -> base.removeSuffix("/chat/completions") + "/responses"
+            base.endsWith("/v1") -> "$base/responses"
+            else -> joinUrl(base, "v1/responses")
+        }
+    }
+    return joinUrl(base, "v1/responses")
+}
+
 fun withXingchiSolRoutingHeaders(
     baseUrl: String,
     model: String,

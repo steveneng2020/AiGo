@@ -988,9 +988,20 @@ class AgentRunManager @Inject constructor(
 
     suspend fun withSessionRewind(sessionId: String, rewind: suspend () -> Unit): Boolean {
         val session = sessionUseCase.getSessionById(sessionId) ?: return false
-        val runContext = resolveRunContext(session) ?: return false
+        val runContext = resolveRunContext(session) ?: run {
+            FileLogger.w(TAG, "回滚失败：会话 $sessionId 无可用运行上下文")
+            return false
+        }
+        // 同会话已有回滚在跑时，等它结束再继续；直接丢弃会让用户第一次点击看似无效。
+        if (sessionId in rewindingSessions.value) {
+            FileLogger.i(TAG, "会话 $sessionId 已有回滚在跑，等待其结束")
+            withTimeoutOrNull(5_000) { rewindingSessions.first { sessionId !in it } }
+        }
         val jobs = synchronized(sessionJobs) {
-            if (sessionId in rewindingSessions.value) return false
+            if (sessionId in rewindingSessions.value) {
+                FileLogger.w(TAG, "回滚失败：等待同会话回滚超时")
+                return false
+            }
             rewindingSessions.update { it + sessionId }
             _queuedRequests.update { it - sessionId }
             localJobs[sessionId].orEmpty().toList()

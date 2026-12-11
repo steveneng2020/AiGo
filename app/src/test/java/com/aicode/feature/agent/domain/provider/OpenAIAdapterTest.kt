@@ -115,6 +115,18 @@ class OpenAIAdapterTest {
         assertTrue(!isXingchiSolResponsesModel("http://127.0.0.1:8080", "other/gpt-6.1-sol"))
         assertTrue(!isXingchiSolResponsesModel("https://api.xingchiapi.com", "gpt-5.6-sol"))
         assertEquals(
+            "http://127.0.0.1:5425/v1/responses",
+            resolveXingchiSolResponsesUrl("http://127.0.0.1:5425/v1", useFullUrl = true)
+        )
+        assertEquals(
+            "http://127.0.0.1:5425/v1/responses",
+            resolveXingchiSolResponsesUrl("http://127.0.0.1:5425/v1/chat/completions", useFullUrl = true)
+        )
+        assertEquals(
+            "https://api.xingchiapi.com/v1/responses",
+            resolveXingchiSolResponsesUrl("https://api.xingchiapi.com/v1/responses", useFullUrl = true)
+        )
+        assertEquals(
             mapOf("X-Token" to "token"),
             withXingchiSolRoutingHeaders("https://api.example.com", "gpt-6.1-sol", mapOf("X-Token" to "token"))
         )

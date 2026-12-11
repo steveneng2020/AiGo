@@ -5,6 +5,7 @@ import com.aicode.R
 import com.aicode.core.util.toUserMessage
 import com.aicode.feature.agent.domain.provider.isXingchiSolResponsesModel
 import com.aicode.feature.agent.domain.provider.joinUrl
+import com.aicode.feature.agent.domain.provider.resolveXingchiSolResponsesUrl
 import com.aicode.feature.agent.domain.provider.withXingchiSolRoutingHeaders
 import com.aicode.feature.settings.domain.model.ProviderType
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -243,7 +244,12 @@ class ModelApiService @Inject constructor(
                     // Responses API 的请求体是 `input` 格式，必须同时切到 v1/responses 端点；
                     // 仍打到 chat/completions 会被服务端以「missing field `messages`」拒绝。
                     val path = if (useResponsesEndpoint) "v1/responses" else "v1/chat/completions"
-                    val u = if (useFullUrl) baseUrl else joinUrl(baseUrl, path)
+                    val u = when {
+                        isXingchiSolResponsesModel(baseUrl, model) ->
+                            resolveXingchiSolResponsesUrl(baseUrl, useFullUrl)
+                        useFullUrl -> baseUrl
+                        else -> joinUrl(baseUrl, path)
+                    }
                     if (useResponsesEndpoint) {
                         u to """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}]}"""
                     } else {

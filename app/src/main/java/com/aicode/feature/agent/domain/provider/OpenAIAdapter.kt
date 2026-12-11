@@ -127,6 +127,9 @@ class OpenAIAdapter @Inject constructor(
      * 「missing field `messages`」拒绝，故必须同步切端点。useFullUrl 时直接用用户填的完整 baseUrl。
      */
     private fun resolveApiUrl(): String {
+        if (isXingchiSolResponsesModel(baseUrl, model)) {
+            return resolveXingchiSolResponsesUrl(baseUrl, useFullUrl)
+        }
         if (useFullUrl) return baseUrl
         val path = if (shouldUseResponsesApi()) "v1/responses" else defaultProviderApiPath(ProviderType.OPENAI)
         return joinUrl(baseUrl, path)
