@@ -54,6 +54,7 @@ internal fun SelfDevPluginExtraSettings(
                 icon = FeatherIcons.Share,
                 title = stringResource(R.string.plugins_export_share_title),
                 subtitle = stringResource(R.string.plugins_export_share_subtitle),
+                trailing = null,
                 onClick = onExport
             )
         }

@@ -38,6 +38,9 @@ internal fun SelfDevArcColorRow(
         ?: SelfDevArcPalette.options.first()
 
     SettingsRow(
+        enabled = true,
+        modifier = Modifier,
+        iconKey = null,
         icon = FeatherIcons.Droplet,
         title = stringResource(R.string.selfdev_arc_color_title),
         subtitle = stringResource(current.labelRes),
@@ -68,17 +71,21 @@ internal fun SelfDevArcColorRow(
                 androidx.compose.foundation.layout.Column {
                     SelfDevArcPalette.options.forEach { option ->
                         SettingsRow(
-                            title = stringResource(option.labelRes),
-                            onClick = {
-                                onSelect(option.id)
-                                showDialog = false
-                            },
+                            enabled = true,
+                            modifier = Modifier,
+                            iconKey = null,
+                            icon = null,
+                            subtitle = null,
                             trailing = {
                                 Box(
                                     modifier = Modifier
                                         .size(18.dp)
                                         .background(option.color(), CircleShape)
                                 )
+                            },
+                            onClick = {
+                                onSelect(option.id)
+                                showDialog = false
                             }
                         )
                     }
