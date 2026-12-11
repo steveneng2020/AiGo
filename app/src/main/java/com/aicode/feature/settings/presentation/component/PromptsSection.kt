@@ -133,6 +133,7 @@ internal fun PromptsSection(
                     onOpenFragment = onOpenFragment,
                     onDeleteFragment = onDeleteFragment,
                     onReorder = onReorder,
+                    onToggleFragment = onToggleFragment,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -182,6 +183,7 @@ private fun PromptList(
     onOpenFragment: (PromptFragment) -> Unit,
     onDeleteFragment: (Int) -> Unit,
     onReorder: (List<PromptFragment>) -> Unit,
+    onToggleFragment: (PromptFragment, Boolean) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var localFragments by remember { mutableStateOf(fragments) }

@@ -143,7 +143,9 @@ internal fun PluginDetailSection(
                 backupGranted = backupGranted,
                 onSetBackupGranted = onSetBackupGranted,
                 chatDisplayGrants = chatDisplayGrants,
-                onSetChatDisplayGranted = onSetChatDisplayGranted
+                onSetChatDisplayGranted = onSetChatDisplayGranted,
+                blocked = blocked,
+                onSetBlocked = onSetBlocked
             )
         } else {
             // Tab 1: 插件自己的专属 WebView 配置页面
@@ -178,7 +180,9 @@ private fun PluginNativeConfigContent(
     backupGranted: Boolean = false,
     onSetBackupGranted: (Boolean) -> Unit = {},
     chatDisplayGrants: Map<String, PluginChatDisplayGrant> = emptyMap(),
-    onSetChatDisplayGranted: (Boolean) -> Unit = {}
+    onSetChatDisplayGranted: (Boolean) -> Unit = {},
+    blocked: Boolean = false,
+    onSetBlocked: (Boolean) -> Unit = {}
 ) {
     val manifest = plugin.manifest
     val context = LocalContext.current
@@ -216,7 +220,7 @@ private fun PluginNativeConfigContent(
 
         SettingsGroup {
             SettingsRow(
-                icon = FeatherIcons.EyeOff,
+                icon = FeatherIcons.Eye,
                 title = stringResource(R.string.plugins_block_title),
                 subtitle = stringResource(R.string.plugins_block_subtitle),
                 trailing = { AppSwitch(checked = blocked, onCheckedChange = onSetBlocked) }

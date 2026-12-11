@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.aicode.R
 import com.aicode.core.theme.Brand
 import com.aicode.core.theme.Spacing
+import com.aicode.core.theme.semanticColors
 import com.aicode.core.theme.PanelTokens
 import com.aicode.core.ui.PanelSection
 import com.aicode.core.ui.PanelSectionHeader

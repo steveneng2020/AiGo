@@ -67,7 +67,7 @@ data class ChatSession(
     val fastMode: Boolean = false,
     val providerId: String? = null,
     val model: String? = null,
-    val totalInputTokens: Int = 0,
+    val totalInputTokens: Long = 0L,
     val totalOutputTokens: Int = 0,
     val lastInputTokens: Int = 0,
     val isPinned: Boolean = false,
