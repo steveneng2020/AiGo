@@ -46,8 +46,8 @@ object PanelTokens {
     val cardMinWidth = 256.dp
     val cardMaxWidth = 328.dp
 
-    /** 用量面板铺满屏宽时的比例：保留两侧细边，不贴满物理边缘。 */
-    const val popupWidthFraction = 0.96f
+    /** 用量面板铺满屏宽时的比例：1.0 表示真正满屏，左右由定位器居中。 */
+    const val popupWidthFraction = 1f
     /** 浮层与窗口边缘的最小留白。 */
     val popupMargin = 12.dp
     /**

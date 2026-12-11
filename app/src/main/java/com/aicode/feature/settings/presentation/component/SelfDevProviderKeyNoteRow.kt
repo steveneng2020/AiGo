@@ -19,6 +19,7 @@ internal fun SelfDevProviderKeyNoteRow(
         label = stringResource(R.string.provider_key_note),
         value = note,
         onValueChange = onNoteChange,
-        placeholder = stringResource(R.string.provider_key_note_placeholder)
+        placeholder = stringResource(R.string.provider_key_note_placeholder),
+        trailing = null
     )
 }

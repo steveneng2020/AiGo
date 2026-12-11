@@ -52,15 +52,15 @@ fun AnchorPopup(
     val density = LocalDensity.current
     // 用调用方测得的锚点矩形定位：系统给 PopupPositionProvider 的 anchorBounds
     // 是宿主容器的矩形，不是触发控件的矩形，直接拿来算会与控件位置无关。
-    val positionProvider = remember(density, anchor) {
-        AnchorPopupPositionProvider(density, anchor)
+    val positionProvider = remember(density, anchor, fillWidth) {
+        AnchorPopupPositionProvider(density, anchor, centerHorizontally = fillWidth)
     }
     Popup(
         popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
-        PanelCard(fillWidth = fillWidth) { content() }
+        PanelCard(modifier = Modifier, fillWidth = fillWidth) { content() }
     }
 }
 
@@ -143,7 +143,9 @@ class AnchorPopupPositionProvider(
      * （实测 (0,1846,1080,2400)），拿它当锚点算出来的位置与按钮毫无关系；
      * 消息统计行的浮层则拿到整条消息内容的矩形（top 可能是大负数）。
      */
-    private val target: IntRect
+    private val target: IntRect,
+    /** 铺满屏宽时水平居中，避免贴右侧锚点导致左右留白不等。 */
+    private val centerHorizontally: Boolean = false
 ) : PopupPositionProvider {
 
     private val marginPx = with(density) { PanelTokens.popupMargin.roundToPx() }
@@ -159,12 +161,16 @@ class AnchorPopupPositionProvider(
         val ab = if (target == IntRect.Zero) anchorBounds else target
         val minX = marginPx
         val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(minX)
-        val preferredX = if (layoutDirection == LayoutDirection.Rtl) {
-            ab.right - popupContentSize.width
+        val x = if (centerHorizontally) {
+            ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0)
         } else {
-            ab.left
+            val preferredX = if (layoutDirection == LayoutDirection.Rtl) {
+                ab.right - popupContentSize.width
+            } else {
+                ab.left
+            }
+            preferredX.coerceIn(minX, maxX)
         }
-        val x = preferredX.coerceIn(minX, maxX)
 
         // 锚点可能已经滚出屏幕（LazyColumn 回收后 onGloballyPositioned 不再更新，
         // 残留的矩形 top/bottom 会变成大负数或超出窗口）。此时「贴着锚点」已无意义：
