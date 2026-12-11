@@ -25,8 +25,8 @@ import kotlinx.coroutines.flow.map
  * 注意 2000M = 2.0e9 已接近 Int 上限（2.147e9）。保持 Int 是为了不动 DataStore
  * 的 intPreferencesKey 类型（改 Long 需要做数据迁移）；再加档位时先改类型。
  */
-private const val MAX_THRESHOLD = 2_000_000_000L
-private const val MIN_THRESHOLD = 50_000_000L
+private const val MAX_THRESHOLD = 5_000_000_000L
+private const val MIN_THRESHOLD = 100_000_000L
 
 private val Context.handoffDataStore: DataStore<Preferences> by preferencesDataStore("handoff_prefs")
 
@@ -57,7 +57,7 @@ class HandoffSettingsRepository @Inject constructor(
 
     /** 默认阈值 60M，与截图一致。 */
     companion object {
-        const val DEFAULT_THRESHOLD = 60_000_000L
+        const val DEFAULT_THRESHOLD = 100_000_000L
     }
 
     val enabledFlow: Flow<Boolean> = context.handoffDataStore.data.map { it[Keys.ENABLED] ?: false }
