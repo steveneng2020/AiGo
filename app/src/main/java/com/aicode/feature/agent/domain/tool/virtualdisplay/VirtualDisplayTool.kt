@@ -1,5 +1,7 @@
 package com.aicode.feature.agent.domain.tool.virtualdisplay
 
+import android.util.Base64
+import com.aicode.feature.agent.domain.model.AgentImage
 import com.aicode.feature.agent.domain.root.RootDisabledException
 import com.aicode.feature.agent.domain.root.RootUnavailableException
 import com.aicode.feature.agent.domain.tool.AgentTool
