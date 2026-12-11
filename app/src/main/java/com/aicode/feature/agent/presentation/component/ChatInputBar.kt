@@ -184,6 +184,8 @@ internal fun ChatInputBar(
     onUploadFile: () -> Unit,
     onUploadImage: () -> Unit,
     onTakePhoto: () -> Unit,
+    /** 宿主接手已选文件（例如从已安装应用提取的 APK）。 */
+    onPickedFiles: (List<android.net.Uri>) -> Unit = {},
     slashCommands: List<SlashCommand> = emptyList(),
     fileMentionState: FileMentionState = FileMentionState.Idle,
     onFileMentionOpen: () -> Unit = {},
@@ -779,7 +781,7 @@ internal fun ChatInputBar(
             onDismiss = { showInstalledAppPicker = false },
             onPicked = { uri ->
                 showInstalledAppPicker = false
-                onPickedAttachments(listOf(uri))
+                onPickedFiles(listOf(uri))
             }
         )
     }

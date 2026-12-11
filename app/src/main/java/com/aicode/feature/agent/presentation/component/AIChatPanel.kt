@@ -1623,6 +1623,7 @@ fun AIChatPanel(
                 canUploadFiles = canUploadFiles,
                 canUploadImages = canUploadImages,
                 onUploadFile = { filePicker.launch(arrayOf("*/*")) },
+                onPickedFiles = { handlePickedAttachments(it, images = false) },
                 onUploadImage = {
                     imagePicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)

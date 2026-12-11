@@ -150,7 +150,10 @@ internal fun PluginDetailSection(
                 chatDisplayGrants = chatDisplayGrants,
                 onSetChatDisplayGranted = onSetChatDisplayGranted,
                 blocked = blocked,
-                onSetBlocked = onSetBlocked
+                onSetBlocked = onSetBlocked,
+                drawerVisible = drawerVisible,
+                onSetDrawerVisible = onSetDrawerVisible,
+                onExportPlugin = onExportPlugin
             )
         } else {
             // Tab 1: 插件自己的专属 WebView 配置页面
@@ -187,7 +190,10 @@ private fun PluginNativeConfigContent(
     chatDisplayGrants: Map<String, PluginChatDisplayGrant> = emptyMap(),
     onSetChatDisplayGranted: (Boolean) -> Unit = {},
     blocked: Boolean = false,
-    onSetBlocked: (Boolean) -> Unit = {}
+    onSetBlocked: (Boolean) -> Unit = {},
+    drawerVisible: Boolean = true,
+    onSetDrawerVisible: (Boolean) -> Unit = {},
+    onExportPlugin: (() -> Unit)? = null
 ) {
     val manifest = plugin.manifest
     val context = LocalContext.current
