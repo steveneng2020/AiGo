@@ -402,6 +402,9 @@ internal fun AgentMessageItem(
                                 )
                             }
                             // 用户消息：右对齐浅色药丸 + 深色文字（不再整块主题色反白）。
+                            if (!hasContent && !hasAttachments) {
+                                return@Column
+                            }
                             Surface(
                                 shape = RoundedCornerShape(ChatStyle.bubbleCorner),
                                 color = chatUserBubbleColor(),

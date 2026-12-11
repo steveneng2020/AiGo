@@ -389,6 +389,8 @@ private fun buildTurnProcessItems(
             continue
         }
         when {
+            // USER（含插话）永远常显，不折进轮过程：折进去后只剩标签、正文被折叠头藏住。
+            message.role == MessageRole.USER -> Unit
             message.isPersistentInTurn() -> Unit
             message.id == resultId -> {
                 if (!message.reasoning.isNullOrEmpty()) {
@@ -424,7 +426,9 @@ private fun buildTurnPersistentItems(
 ): List<ChatRenderItem> {
     val out = ArrayList<ChatRenderItem>()
     for (message in messages) {
-        if (message.id == resultId) {
+        if (message.role == MessageRole.USER) {
+            messageRenderItems(message).forEach { out += it }
+        } else if (message.id == resultId) {
             messageRenderItems(message).forEach { out += it.copy(reasoningVisible = false) }
         } else if (message.role == MessageRole.ASSISTANT && !message.isSystemCardInTurn() &&
             message.content.hasVisibleContent()
