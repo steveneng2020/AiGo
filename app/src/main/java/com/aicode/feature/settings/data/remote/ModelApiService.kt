@@ -251,7 +251,8 @@ class ModelApiService @Inject constructor(
                         else -> joinUrl(baseUrl, path)
                     }
                     if (useResponsesEndpoint) {
-                        u to """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}]}"""
+                        // 部分 Responses 实现（星驰）只接受流式，非流式直接 400；测试统一带 stream。
+                        u to """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}],"stream":true}"""
                     } else {
                         u to """{"model":${model.jsonStr()},"max_completion_tokens":1,"messages":[{"role":"user","content":"hi"}]}"""
                     }
