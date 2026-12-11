@@ -14,6 +14,8 @@ import com.aicode.feature.settings.presentation.SettingsViewModel
 /** 用量面板和上下文指示器共用的当前会话数据。 */
 data class SessionContextUsageState(
     val sessionStats: SessionStatsUi?,
+    /** 该会话的统计正在聚合，面板应显示加载中而不是一排 0。 */
+    val sessionStatsLoading: Boolean,
     val tokenEstimated: Boolean,
     val tokenEstimatePending: Boolean,
     val compactionThresholdPercent: Int,
@@ -44,6 +46,7 @@ fun SessionContextUsageBinding(
     val contextUsages by viewModel.contextUsages.collectAsStateWithLifecycle()
     val rewindContextUsages by viewModel.rewindContextUsages.collectAsStateWithLifecycle()
     val sessionStats by viewModel.sessionStats.collectAsStateWithLifecycle()
+    val sessionStatsLoading by viewModel.sessionStatsLoading.collectAsStateWithLifecycle()
     val compactionThresholdPercent = settingsViewModel?.compactionThresholdPercent
         ?.collectAsStateWithLifecycle()?.value ?: 85
 
@@ -66,6 +69,7 @@ fun SessionContextUsageBinding(
     content(
         SessionContextUsageState(
             sessionStats = sessionStats[sessionId],
+            sessionStatsLoading = sessionId in sessionStatsLoading,
             tokenEstimated = contextUsage?.estimated ?: false,
             tokenEstimatePending = rewindContextUsage is RewindContextUsage.Calculating,
             compactionThresholdPercent = compactionThresholdPercent,

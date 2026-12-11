@@ -308,6 +308,8 @@ internal fun formatPanelDuration(ms: Long): String {
 @Composable
 fun ContextUsagePanel(
     stats: SessionStatsUi,
+    /** 统计正在加载：只展示已拿到的上下文用量，其余显示“加载中”，避免把占位 0 当结果。 */
+    loading: Boolean = false,
     contextInputTokens: Int,
     contextBudget: Int,
     /** 标称上下文窗口（1M / 128K），用于展示分母；为 0 时回退到预算。 */
@@ -410,6 +412,16 @@ fun ContextUsagePanel(
             }
         }
         // 打开即全文，不折叠。下面按分组顺序平铺：
+        if (loading) {
+            Text(
+                text = stringResource(R.string.context_stats_loading),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.semanticColors.subtleText,
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.lg)
+            )
+            return
+        }
+
         // Token 用量（含上下文用量行）→ 会话统计 → 自动压缩。
         Spacer(Modifier.height(Spacing.sm))
 

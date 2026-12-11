@@ -202,6 +202,7 @@ internal fun ChatInputBar(
     compactionThresholdPercent: Int = 85,
     /** 会话累计用量：面板打开时展示，由 SessionContextUsageBinding 传入。 */
     sessionStats: SessionStatsUi? = null,
+    sessionStatsLoading: Boolean = false,
     /** 面板打开时再拉一次：冷启动或刚切会话时缓存可能还是空的。 */
     onRefreshSessionStats: () -> Unit = {},
     /** 输入框左侧用量图标是否可点（宿主未提供数据时置 false）。 */
@@ -730,6 +731,7 @@ internal fun ChatInputBar(
         ) {
             ContextUsagePanel(
                 stats = sessionStats ?: SessionStatsUi(),
+                loading = sessionStatsLoading,
                 contextInputTokens = contextTokens,
                 contextBudget = contextInputBudget,
                 contextWindow = contextWindowSize,

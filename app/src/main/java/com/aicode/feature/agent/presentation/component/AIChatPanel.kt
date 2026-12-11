@@ -1664,6 +1664,7 @@ fun AIChatPanel(
                 // 用量面板的数据与回调：面板本体在 ChatInputBar 内部（需要用到
                 // 用量图标自己的窗口坐标来定位浮层，宿主拿不到那个坐标）。
                 sessionStats = contextUsage.sessionStats,
+                sessionStatsLoading = contextUsage.sessionStatsLoading,
                 onRefreshSessionStats = contextUsage.onRefreshSessionStats,
                 contextUsageEnabled = true,
                 // 剪贴板图片提示条：截图后图片进剪贴板，输入框上方出现一键插入提示。

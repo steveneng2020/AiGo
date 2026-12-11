@@ -1104,6 +1104,7 @@
     <string name="editor_save_conflict_cancel">Cancel</string>
 
     <!-- Chat Message Bubbles -->
+    <string name="context_stats_loading">Loading stats…</string>
     <string name="chat_turn_timing">First token %1$s · Gen %2$s · Tools %3$s</string>
     <string name="chat_copied">Copied</string>
     <string name="chat_copy">Copy</string>

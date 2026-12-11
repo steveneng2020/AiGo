@@ -3658,6 +3658,10 @@ class AIAgentViewModel @Inject constructor(
     val sessionStats: StateFlow<Map<String, com.aicode.feature.agent.presentation.component.SessionStatsUi>> =
         _sessionStats.asStateFlow()
 
+    /** 正在聚合统计的会话：面板据此显示“加载中”而不是一排 0。 */
+    private val _sessionStatsLoading = MutableStateFlow<Set<String>>(emptySet())
+    val sessionStatsLoading: StateFlow<Set<String>> = _sessionStatsLoading.asStateFlow()
+
     /**
      * 重新聚合指定会话的用量统计。
      *
@@ -3666,7 +3670,10 @@ class AIAgentViewModel @Inject constructor(
      */
     fun refreshSessionStats(sessionId: String) {
         viewModelScope.launch {
-            val stats = runCatching {
+            _sessionStatsLoading.update { it + sessionId }
+            var stats: com.aicode.feature.agent.presentation.component.SessionStatsUi? = null
+            try {
+                stats = runCatching {
                 // 每项单独容错：任何一个附属查询失败都不应该把整块统计清零。
                 val summary = runCatching {
                     llmCallRecordDao.getSessionSummary(sessionId).first()
@@ -3729,8 +3736,12 @@ class AIAgentViewModel @Inject constructor(
                     subagentOutputTokens = subagent?.outputTokens ?: 0L,
                     nonIncrementalMissTokens = missTokens
                 )
-            }.getOrNull() ?: return@launch
-            _sessionStats.value = _sessionStats.value + (sessionId to stats)
+                }.getOrNull()
+            } finally {
+                _sessionStatsLoading.update { it - sessionId }
+            }
+            val ready = stats ?: return@launch
+            _sessionStats.value = _sessionStats.value + (sessionId to ready)
         }
     }
 }

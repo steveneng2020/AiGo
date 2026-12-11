@@ -1127,6 +1127,7 @@
     <string name="editor_save_conflict_cancel">取消</string>
 
     <!-- Chat Message Bubbles -->
+    <string name="context_stats_loading">统计加载中…</string>
     <string name="chat_turn_timing">首 token %1$s · 生成 %2$s · 工具 %3$s</string>
     <string name="chat_copied">已复制</string>
     <string name="chat_copy">复制</string>
