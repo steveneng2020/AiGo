@@ -101,7 +101,9 @@ internal fun PluginDetailSection(
     backupGranted: Boolean = false,
     onSetBackupGranted: (Boolean) -> Unit = {},
     chatDisplayGrants: Map<String, PluginChatDisplayGrant> = emptyMap(),
-    onSetChatDisplayGranted: (Boolean) -> Unit = {}
+    onSetChatDisplayGranted: (Boolean) -> Unit = {},
+    blocked: Boolean = false,
+    onSetBlocked: (Boolean) -> Unit = {}
 ) {
     val languageTag = currentLanguageTag()
     val configPage = plugin.content.configPage
@@ -211,6 +213,15 @@ private fun PluginNativeConfigContent(
             languageTag = languageTag,
             onToggleEnabled = onToggleEnabled
         )
+
+        SettingsGroup {
+            SettingsRow(
+                icon = FeatherIcons.EyeOff,
+                title = stringResource(R.string.plugins_block_title),
+                subtitle = stringResource(R.string.plugins_block_subtitle),
+                trailing = { AppSwitch(checked = blocked, onCheckedChange = onSetBlocked) }
+            )
+        }
 
         if (plugin.content.shizuku != null || plugin.content.overlay != null ||
             plugin.content.backup != null || plugin.content.modelAccess != null ||

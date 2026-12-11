@@ -85,7 +85,8 @@ internal fun PromptsSection(
     onDeleteFragment: (Int) -> Unit,
     onReorder: (List<PromptFragment>) -> Unit,
     onToggleBuiltinDisabled: (Boolean) -> Unit,
-    onBatchDeleteFragments: (List<Int>) -> Unit
+    onBatchDeleteFragments: (List<Int>) -> Unit,
+    onToggleFragment: (PromptFragment, Boolean) -> Unit = { _, _ -> }
 ) {
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     // 内置来源的片段删不了，也就不参与多选：勾选框置灰、全选也不会选中它们。
@@ -241,6 +242,8 @@ private fun PromptList(
                         selectionMode = selection.isActive,
                         selected = selection.isSelected(fragment.number.toString()),
                         onToggleSelect = { selection.toggle(fragment.number.toString()) },
+                        enabled = fragment.enabled,
+                        onToggleEnabled = { onToggleFragment(fragment, it) },
                         dragModifier = if (selection.isActive) {
                             Modifier
                         } else {
@@ -277,7 +280,9 @@ private fun PromptRow(
     dragModifier: Modifier,
     selectionMode: Boolean = false,
     selected: Boolean = false,
-    onToggleSelect: () -> Unit = {}
+    onToggleSelect: () -> Unit = {},
+    enabled: Boolean = true,
+    onToggleEnabled: (Boolean) -> Unit = {}
 ) {
     val sortDescription = stringResource(R.string.prompts_sort_long_press)
     val row: @Composable () -> Unit = {
@@ -329,6 +334,10 @@ private fun PromptRow(
             }
 
             Spacer(modifier = Modifier.width(Spacing.sm))
+            if (fragment.file != null) {
+                AppSwitch(checked = enabled, onCheckedChange = onToggleEnabled)
+                Spacer(modifier = Modifier.width(Spacing.sm))
+            }
             SourceBadge(fragment.source)
             Spacer(modifier = Modifier.width(Spacing.xs))
             Icon(

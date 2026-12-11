@@ -22,7 +22,9 @@ data class PromptFragment(
     /** 生效层文件；来源为内置时为 null。 */
     val file: File?,
     /** 正文开头的 `<!-- ... -->` 注释，作为列表摘要。 */
-    val description: String
+    val description: String,
+    /** 逐条开关：关闭后不参与系统提示词注入；内置片段恒为 true。 */
+    val enabled: Boolean = true
 ) {
     val stableReorderKey: String
         get() = "$title:${content.hashCode()}"
@@ -72,7 +74,7 @@ class PromptFragmentCatalog @Inject constructor(
     fun writableDir(projectRoot: String?): File = projectDir(projectRoot) ?: globalDir
 
     /** 按编号升序列出所有生效片段。 */
-    fun list(projectRoot: String?): List<PromptFragment> {
+    fun list(projectRoot: String?, includeDisabled: Boolean = false): List<PromptFragment> {
         val builtin = builtinFiles()
         val project = numberedFragments(projectDir(projectRoot))
         val global = numberedFragments(globalDir)
@@ -83,13 +85,21 @@ class PromptFragmentCatalog @Inject constructor(
         }
         val all = numbers.sorted().mapNotNull { resolve(it, builtin, project, global) }
         // 「完全禁用内置提示词」时列表只保留自定义来源，与注入结果一致。
-        return if (isBuiltinDisabled()) {
+        val visible = if (isBuiltinDisabled()) {
             all.filter {
                 it.source == PromptFragmentSource.PROJECT || it.source == PromptFragmentSource.GLOBAL
             }
         } else {
             all
         }
+        // 设置页需要看到已关闭的条目才能重新打开；注入路径用默认 false。
+        return if (includeDisabled) visible else visible.filter { it.enabled }
+    }
+
+    /** 切换单个片段的启用状态；内置片段没有可写文件，返回 false。 */
+    fun setFragmentEnabled(fragment: PromptFragment, enabled: Boolean): Boolean {
+        val file = fragment.file ?: return false
+        return PromptFragmentResolver.setDisabled(file, !enabled)
     }
 
     fun fragment(number: Int, projectRoot: String?): PromptFragment? = resolve(
@@ -199,8 +209,10 @@ class PromptFragmentCatalog @Inject constructor(
                 if (globalDir != dir) deleteOverridesFor(number, globalDir)
             }
             reordered.forEachIndexed { index, fragment ->
-                File(dir, "%02d-%s.md".format(numbers[index], sanitizeTitle(fragment.title)))
-                    .writeText(fragment.content)
+                val wasDisabled = fragment.file?.let { PromptFragmentResolver.isDisabled(it) } ?: false
+                val target = File(dir, "%02d-%s.md".format(numbers[index], sanitizeTitle(fragment.title)))
+                target.writeText(fragment.content)
+                if (wasDisabled) PromptFragmentResolver.setDisabled(target, true)
             }
             true
         } catch (e: Exception) {
@@ -212,6 +224,7 @@ class PromptFragmentCatalog @Inject constructor(
     /** 删除某编号的覆盖（仅当生效层可写），删后自动回退到下一层。 */
     fun deleteOverride(number: Int, projectRoot: String?): Boolean {
         val file = fragment(number, projectRoot)?.takeIf { it.editable }?.file ?: return false
+        PromptFragmentResolver.disabledMarker(file).takeIf { it.isFile }?.delete()
         return file.delete()
     }
 
@@ -227,7 +240,10 @@ class PromptFragmentCatalog @Inject constructor(
         var deleted = 0
         dirs.forEach { dir ->
             dir.listFiles()?.forEach { file ->
-                if (file.isFile && PromptFragmentResolver.parseNumber(file.name) != null && file.delete()) {
+                if (file.isFile && file.name.endsWith(PromptFragmentResolver.DISABLED_SUFFIX)) {
+                    if (file.delete()) Unit
+                } else if (file.isFile && PromptFragmentResolver.parseNumber(file.name) != null && file.delete()) {
+                    PromptFragmentResolver.disabledMarker(file).takeIf { it.isFile }?.delete()
                     deleted++
                 }
             }
@@ -281,7 +297,15 @@ class PromptFragmentCatalog @Inject constructor(
 
     private fun readFragment(file: File, number: Int, source: PromptFragmentSource): PromptFragment? =
         readText(file)?.let { content ->
-            PromptFragment(number, titleOf(file.name), source, content, file, extractDescription(content))
+            PromptFragment(
+                number,
+                titleOf(file.name),
+                source,
+                content,
+                file,
+                extractDescription(content),
+                enabled = !PromptFragmentResolver.isDisabled(file)
+            )
         }
 
     /** 目录顶层 `<两位数字>-<名称>.md`，按编号去重（同编号取字典序首个）。 */

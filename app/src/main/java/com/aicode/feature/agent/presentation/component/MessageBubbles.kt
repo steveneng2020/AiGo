@@ -98,7 +98,13 @@ internal data class TurnUsage(
     val inputTokens: Int = 0,
     val outputTokens: Int = 0,
     val cachedInputTokens: Int = 0,
-    val outputTokensPerSecond: Int? = null
+    val outputTokensPerSecond: Int? = null,
+    /** 本轮首次内容 token 延迟；取轮内第一条有记录的助手消息。 */
+    val ttfbMillis: Int? = null,
+    /** 本轮模型生成耗时合计（各步 generationWindowMillis 求和）。 */
+    val generationMillis: Long = 0,
+    /** 本轮工具执行耗时合计（工具结果时间 − 对应助手 tool_use 时间）。 */
+    val toolMillis: Long = 0
 )
 
 /**
@@ -166,6 +172,18 @@ internal fun computeTurnUsage(
     messages: List<AgentUIMessage>,
     lastTurnFinished: Boolean
 ): Map<String, TurnUsage> = splitTurns(messages, lastTurnFinished).associate { turn ->
+    // 工具耗时只能从消息时间戳推算：工具结果落库时刻 − 同一轮里最近一条助手消息时刻。
+    // 它是近似值（含少量落库延迟），所以只在气泡里作参考，不写进统计表。
+    val toolMessages = messages.filter {
+        it.role == MessageRole.TOOL &&
+            it.timestamp >= turn.startMillis && it.timestamp <= turn.endMessage.timestamp
+    }
+    val toolMillis = toolMessages.sumOf { tool ->
+        val callAt = turn.assistantMessages
+            .filter { it.timestamp <= tool.timestamp }
+            .maxOfOrNull { it.timestamp } ?: turn.startMillis
+        (tool.timestamp - callAt).coerceAtLeast(0)
+    }
     turn.endMessage.id to turn.assistantMessages.let { calls ->
         val outputCalls = calls.filter { it.outputTokens > 0 }
         val hasCompleteTiming = outputCalls.isNotEmpty() && outputCalls.all {
@@ -181,7 +199,10 @@ internal fun computeTurnUsage(
                 (totalOutputTokens.toDouble() * 1000 / generationWindowMillis)
                     .roundToInt()
                     .coerceAtLeast(1)
-            } else null
+            } else null,
+            ttfbMillis = calls.firstNotNullOfOrNull { it.ttfbMillis },
+            generationMillis = generationWindowMillis,
+            toolMillis = toolMillis
         )
     }
 }
@@ -454,7 +475,22 @@ internal fun AgentMessageItem(
                     formatCacheHitRate(it.inputTokens, it.cachedInputTokens)
                 }
                 val outputRate = turnUsage?.outputTokensPerSecond
-                val durationText = taskDurationMs?.let { formatTaskDuration(it) }
+                val timingDetail = turnUsage?.takeIf {
+                    it.ttfbMillis != null || it.generationMillis > 0 || it.toolMillis > 0
+                }?.let { usage ->
+                    val ttfb = usage.ttfbMillis?.let { ms ->
+                        "${((ms + 50) / 100) / 10.0}s"
+                    } ?: "—"
+                    stringResource(
+                        R.string.chat_turn_timing,
+                        ttfb,
+                        usage.generationMillis.takeIf { it > 0 }?.let { formatTaskDuration(it) } ?: "—",
+                        usage.toolMillis.takeIf { it > 0 }?.let { formatTaskDuration(it) } ?: "—"
+                    )
+                }
+                val durationText = taskDurationMs?.let { millis ->
+                    listOfNotNull(formatTaskDuration(millis), timingDetail).joinToString(" · ")
+                }
                 val hasMeta = isUser || tokenStats != null || cacheHitRate != null ||
                     outputRate != null || durationText != null
                 val actionsVisible = isUser || showActions

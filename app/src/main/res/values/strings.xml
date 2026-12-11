@@ -1127,6 +1127,7 @@
     <string name="editor_save_conflict_cancel">取消</string>
 
     <!-- Chat Message Bubbles -->
+    <string name="chat_turn_timing">首 token %1$s · 生成 %2$s · 工具 %3$s</string>
     <string name="chat_copied">已复制</string>
     <string name="chat_copy">复制</string>
     <string name="chat_task_duration">本轮总耗时 %1$s</string>
@@ -2513,6 +2514,8 @@
     <string name="plugins_unofficial_acknowledge">我已阅读并理解上述风险</string>
     <string name="plugins_unofficial_continue">继续</string>
 
+    <string name="plugins_block_title">屏蔽插件</string>
+    <string name="plugins_block_subtitle">从聊天抽屉与插件入口隐藏；插件能力保持启用</string>
     <string name="plugins_permissions_section">权限</string>
     <string name="plugins_shizuku_section">Shizuku</string>
     <string name="plugins_backup_section">备份与还原事件</string>

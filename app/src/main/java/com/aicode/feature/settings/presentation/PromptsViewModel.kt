@@ -48,7 +48,7 @@ class PromptsViewModel @Inject constructor(
             val projectRoot = workspaceRepository.currentPath()
             val loaded = withContext(Dispatchers.IO) {
                 PromptsUiState(
-                    fragments = catalog.list(projectRoot),
+                    fragments = catalog.list(projectRoot, includeDisabled = true),
                     builtinDisabled = catalog.isBuiltinDisabled(),
                     hasWorkspace = projectRoot.isNotBlank(),
                     loading = false
@@ -117,13 +117,20 @@ class PromptsViewModel @Inject constructor(
         viewModelScope.launch {
             val projectRoot = workspaceRepository.currentPath()
             val refreshed = withContext(Dispatchers.IO) {
-                if (catalog.reorder(renumbered, projectRoot)) catalog.list(projectRoot) else null
+                if (catalog.reorder(renumbered, projectRoot)) catalog.list(projectRoot, includeDisabled = true) else null
             }
             if (refreshed != null) {
                 _state.update { it.copy(fragments = refreshed) }
             } else {
                 refresh()
             }
+        }
+    }
+
+    fun setFragmentEnabled(fragment: PromptFragment, enabled: Boolean) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { catalog.setFragmentEnabled(fragment, enabled) }
+            refresh()
         }
     }
 

@@ -1597,6 +1597,9 @@ fun AIChatPanel(
                 value = inputText,
                 onValueChange = viewModel::updateInputDraft,
                 onSend = sendMessage,
+                lastAssistantText = remember(messages) {
+                    messages.lastOrNull { it.role == MessageRole.ASSISTANT }?.content.orEmpty().take(2000)
+                },
                 enterToSend = settingsViewModel?.enterToSend?.collectAsStateWithLifecycle()?.value ?: false,
                 onStop = { viewModel.stopAgent() },
                 isBusy = isBusy,

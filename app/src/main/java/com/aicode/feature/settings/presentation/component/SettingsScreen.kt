@@ -526,6 +526,7 @@ fun SettingsScreen(
     val pluginsViewModel: PluginsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val plugins by pluginsViewModel.plugins.collectAsStateWithLifecycle()
     val pluginsLoaded by pluginsViewModel.loaded.collectAsStateWithLifecycle()
+    val blockedPluginIds by pluginsViewModel.blockedPluginIds.collectAsStateWithLifecycle()
     val pluginsRefreshing by pluginsViewModel.refreshing.collectAsStateWithLifecycle()
     val pluginDependencyStates by pluginsViewModel.dependencyStates.collectAsStateWithLifecycle()
     val pluginLanguageServerInstallStates by
@@ -1632,7 +1633,8 @@ fun SettingsScreen(
                         onDeleteFragment = promptsViewModel::deleteFragment,
                         onReorder = promptsViewModel::reorderFragments,
                         onToggleBuiltinDisabled = promptsViewModel::setBuiltinDisabled,
-                        onBatchDeleteFragments = promptsViewModel::deleteFragments
+                        onBatchDeleteFragments = promptsViewModel::deleteFragments,
+                        onToggleFragment = { fragment, enabled -> promptsViewModel.setFragmentEnabled(fragment, enabled) }
                     )
                     if (showResetPrompts) {
                         AlertDialog(
@@ -1930,7 +1932,9 @@ fun SettingsScreen(
                         backupGranted = plugin.id in backupGrantedPluginIds,
                         onSetBackupGranted = { pluginsViewModel.setBackupGranted(plugin, it) },
                         chatDisplayGrants = chatDisplayGrants,
-                        onSetChatDisplayGranted = { pluginsViewModel.setChatDisplayGranted(plugin, it) }
+                        onSetChatDisplayGranted = { pluginsViewModel.setChatDisplayGranted(plugin, it) },
+                        blocked = plugin.id in blockedPluginIds,
+                        onSetBlocked = { pluginsViewModel.setBlocked(plugin.id, it) }
                     )
                 }
                 SettingsSection.PluginStoreDetail -> selectedStoreItem?.let { item ->

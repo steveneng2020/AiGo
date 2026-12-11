@@ -19,12 +19,21 @@ import com.aicode.core.theme.Spacing
  * 不依赖模型额外请求；以后接入上下文生成时替换本文件即可。
  */
 @Composable
-internal fun SelfDevChatSuggestionChips(onPick: (String) -> Unit) {
-    val suggestions = listOf(
-        stringResource(R.string.selfdev_suggestion_explain) to stringResource(R.string.selfdev_suggestion_explain_prompt),
-        stringResource(R.string.selfdev_suggestion_fix) to stringResource(R.string.selfdev_suggestion_fix_prompt),
-        stringResource(R.string.selfdev_suggestion_test) to stringResource(R.string.selfdev_suggestion_test_prompt)
-    )
+internal fun SelfDevChatSuggestionChips(
+    contextText: String = "",
+    onPick: (String) -> Unit
+) {
+    val explain = stringResource(R.string.selfdev_suggestion_explain) to stringResource(R.string.selfdev_suggestion_explain_prompt)
+    val fix = stringResource(R.string.selfdev_suggestion_fix) to stringResource(R.string.selfdev_suggestion_fix_prompt)
+    val test = stringResource(R.string.selfdev_suggestion_test) to stringResource(R.string.selfdev_suggestion_test_prompt)
+    // 只按上下文重排/取舍，不额外发请求：报错优先修复，代码优先解释与测试。
+    val hasError = Regex("(?i)error|exception|failed|traceback|错误|报错|异常").containsMatchIn(contextText)
+    val hasCode = contextText.contains("```")
+    val suggestions = when {
+        hasError -> listOf(fix, explain, test)
+        hasCode -> listOf(explain, test, fix)
+        else -> listOf(explain, fix, test)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

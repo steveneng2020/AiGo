@@ -1104,6 +1104,7 @@
     <string name="editor_save_conflict_cancel">Cancel</string>
 
     <!-- Chat Message Bubbles -->
+    <string name="chat_turn_timing">First token %1$s · Gen %2$s · Tools %3$s</string>
     <string name="chat_copied">Copied</string>
     <string name="chat_copy">Copy</string>
     <string name="chat_task_duration">Total time %1$s</string>
@@ -2491,6 +2492,8 @@
     <string name="plugins_unofficial_acknowledge">I have read and understand these risks</string>
     <string name="plugins_unofficial_continue">Continue</string>
 
+    <string name="plugins_block_title">Block plugin</string>
+    <string name="plugins_block_subtitle">Hide from the chat drawer and plugin entries; plugin capabilities stay enabled</string>
     <string name="plugins_permissions_section">Permissions</string>
     <string name="plugins_shizuku_section">Shizuku</string>
     <string name="plugins_backup_section">Backup &amp; restore events</string>

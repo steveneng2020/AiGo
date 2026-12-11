@@ -199,10 +199,11 @@ fun AppNavigation(
     val projectToolsViewModel: ProjectToolsViewModel = hiltViewModel()
     val pluginsViewModel: PluginsViewModel = hiltViewModel()
     val installedPlugins by pluginsViewModel.plugins.collectAsStateWithLifecycle()
+    val blockedPluginIds by pluginsViewModel.blockedPluginIds.collectAsStateWithLifecycle()
     val pluginLanguageTag = currentLanguageTag()
     // 入口直接从已加载的插件快照算，不在组合期读盘；顺序按插件显示名，重装后仍稳定。
-    val pluginSlotEntries = remember(installedPlugins, pluginLanguageTag) {
-        installedPlugins.filter { it.isActive }
+    val pluginSlotEntries = remember(installedPlugins, pluginLanguageTag, blockedPluginIds) {
+        installedPlugins.filter { it.isActive && it.record.id !in blockedPluginIds }
             .sortedBy { it.displayName(pluginLanguageTag) }
             .flatMap { plugin ->
                 plugin.content.uiEntries.map { entry ->

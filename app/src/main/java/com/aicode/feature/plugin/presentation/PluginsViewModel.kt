@@ -21,6 +21,7 @@ import com.aicode.feature.plugin.data.PluginDevSettingsRepository
 import com.aicode.feature.plugin.data.PluginOverlayPermissionRepository
 import com.aicode.feature.plugin.data.PluginShizukuPermissionRepository
 import com.aicode.feature.plugin.data.PluginStoreSettingsRepository
+import com.aicode.feature.plugin.data.SelfDevPluginBlockRepository
 import com.aicode.feature.plugin.data.index.PluginIndexSourceRepository
 import com.aicode.feature.plugin.domain.PluginManifestParser
 import com.aicode.feature.plugin.domain.ManifestParseResult
@@ -189,10 +190,15 @@ class PluginsViewModel @Inject constructor(
     private val httpService: PluginHttpService,
     private val hostApiDispatcher: com.aicode.feature.plugin.runtime.PluginHostApiDispatcher,
     private val languageServerInstaller: LanguageServerInstaller,
-    private val dependencyCoordinator: PluginDependencyCoordinator
+    private val dependencyCoordinator: PluginDependencyCoordinator,
+    private val blockRepository: SelfDevPluginBlockRepository
 ) : ViewModel() {
 
     val plugins: StateFlow<List<InstalledPlugin>> = manager.plugins
+
+    /** 被屏蔽的插件：抽屉与列表不展示，但插件能力保持启用。 */
+    val blockedPluginIds: StateFlow<Set<String>> = blockRepository.blockedIds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     val loaded: StateFlow<Boolean> = manager.isLoaded
 
@@ -492,6 +498,10 @@ class PluginsViewModel @Inject constructor(
                 is PluginPreviewResult.Failed -> PluginImportState.Failed(result.errors)
             }
         }
+    }
+
+    fun setBlocked(id: String, blocked: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) { blockRepository.setBlocked(id, blocked) }
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
