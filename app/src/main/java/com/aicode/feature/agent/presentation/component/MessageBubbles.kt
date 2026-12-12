@@ -388,6 +388,22 @@ internal fun AgentMessageItem(
                                 )
                             }
                         } else if (isUser) {
+                            // 插话分两层说明，位置固定：
+                            //   1. 气泡上方：「用户在工作期间插入了一条消息」——讲这条是怎么来的；
+                            //   2. 气泡内首行：「用户中途插话，具体内容如下：」——讲这是什么内容。
+                            // 说明行必须 fillMaxWidth：外层 Row 按内容宽度测量子项，
+                            // 不给宽度的 Text 只能拿到极窄可用宽度，中文会被逐字竖排。
+                            if (message.isUserInterjection) {
+                                Text(
+                                    text = stringResource(R.string.chat_bg_user_interjection),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = Spacing.xs)
+                                )
+                            }
                             // 与设置页预览共用同一个气泡组件：描边/投影/底色/插话标识完全同源，
                             // 避免“预览有黑描边、聊天里没有”的样式漂移。
                             UserMessageBubble(
@@ -433,7 +449,25 @@ internal fun AgentMessageItem(
                     SelfDevInlineMedia(message.content)
                 }
                 if ((isUser || message.role == MessageRole.ASSISTANT) && hasAttachments) {
-                    MessageAttachmentList(attachments = message.attachments)
+                    // 插话的图片/文件紧贴气泡：附件自己那道 top padding 归零。
+                    MessageAttachmentList(
+                        attachments = message.attachments,
+                        topPadding = if (message.isUserInterjection) 0.dp else Spacing.xs
+                    )
+                }
+                // 插话的确认文案统一排在最后：带附件时在文件/图片下方，不带的就在气泡下方。
+                // 放在附件之前会让「已打断…并优先处理」卡在气泡与图片中间，把两者拆开。
+                if (isUser && message.isUserInterjection) {
+                    Text(
+                        text = stringResource(R.string.chat_interjection_ack),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = Spacing.xs)
+                    )
                 }
                 // 气泡下方的元信息行（工具消息不显示）：用户消息每条都常驻「时间 + 复制/回退/更多」，
                 // 助手消息只挂整段会话最新的一条，避免每条回复下面都吊一排按钮把聊天记录割碎。

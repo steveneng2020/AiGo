@@ -24,7 +24,7 @@ import com.aicode.R
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.ChevronRight
+import compose.icons.feathericons.Check
 import compose.icons.feathericons.Droplet
 
 /** 用量弧颜色选择：一个设置行 + 预设色对话框。 */
@@ -46,20 +46,12 @@ internal fun SelfDevArcColorRow(
         subtitle = stringResource(current.labelRes),
         onClick = { showDialog = true },
         trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(14.dp)
-                        .background(current.color(), CircleShape)
-                )
-                Spacer(Modifier.width(Spacing.xs))
-                androidx.compose.material3.Icon(
-                    imageVector = FeatherIcons.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.semanticColors.subtleText,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            // SettingsRow 在 onClick 非空时已自动画行尾箭头，这里只放色块。
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .background(current.color(), CircleShape)
+            )
         }
     )
 
@@ -78,11 +70,22 @@ internal fun SelfDevArcColorRow(
                             title = stringResource(option.labelRes),
                             subtitle = null,
                             trailing = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .background(option.color(), CircleShape)
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .background(option.color(), CircleShape)
+                                    )
+                                    if (option.id == colorId) {
+                                        Spacer(Modifier.width(Spacing.xs))
+                                        androidx.compose.material3.Icon(
+                                            imageVector = FeatherIcons.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
                             },
                             onClick = {
                                 onSelect(option.id)

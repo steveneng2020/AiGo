@@ -327,6 +327,10 @@ class SelfDevelopedWiringTest {
      *
      * 失效表现：事后回看分不清哪句是正常提问、哪句是打断运行说的。
      * 数据层一直有标记（AgentUiModels 的 isUserInterjection），但 UI 曾整段丢失。
+     *
+     * 三层缺一不可：气泡上方说明「怎么来的」、气泡内首行说明「是什么内容」、
+     * 末行确认「AI 已收到并优先处理」。2026-12-12 真机验收发现只剩中间一层——
+     * 上方行在 7ccfefea 重写用户气泡时漏搬，确认文案在上游合并时被覆盖。
      */
     @Test
     fun `插话消息必须有视觉标识`() {
@@ -334,6 +338,21 @@ class SelfDevelopedWiringTest {
             "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
             "message.isUserInterjection",
             "MessageBubbles 必须判断 isUserInterjection，否则插话和普通提问长得一样"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+            "R.string.chat_bg_user_interjection",
+            "插话气泡上方必须有「用户在工作期间插入了一条消息」说明行"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+            "R.string.chat_interjection_ack",
+            "插话末行必须有「已打断当前回复，正在优先处理」确认文案，否则插话像丢进去没下文"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+            "topPadding = if (message.isUserInterjection) 0.dp else Spacing.xs",
+            "插话附件必须紧贴气泡（top padding 归零），否则图片与气泡被双倍间距拆开"
         )
     }
 

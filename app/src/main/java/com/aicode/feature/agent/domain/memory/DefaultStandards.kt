@@ -113,6 +113,13 @@ object DefaultStandards {
 
 【不要派的情况】
 - 一句话能答完的问题、单文件小改动——派发本身的成本高于自己做完。
+
+【子代理不可用时】
+- task create 被上游网关拦住（如 HTTP 403）时，必须当轮明确告知用户
+  「监督层不可用，改由主会话 60~90 秒自行采样」，并给出实测依据
+  （日志字节数、/proc/<pid>/stat 的 utime+stime 增量）；不得静默自行采样。
+- 登记里的 supervise_task_id 必须是本轮真实创建过的子代理，复用早已失败的历史 ID 视为未派。
+- 每轮长任务都要重新尝试派，网关可能已恢复；恢复后以子代理汇报为准。
 """.trim()
         ),
         Standard(
@@ -348,6 +355,14 @@ object DefaultStandards {
 - 用户提醒某个规范没被遵守时，除了当次改正，还要判断：这条约束是否该升级成门禁
   （若可机器判定），或补进门禁的报错信息里。
 - 反复违反同一条规范，说明手册写得不够具体或没有兜底，要修手册而不是道歉了事。
+
+【举一反三：用户报一个缺陷时的必做动作】
+1. 同模式全仓查：弄清丢失机制（合并覆盖 / 重写漏搬 / 参数漏传），用可重复的扫描查全部同类。
+2. 给出实测结果：同类项数量与判定依据，不逐个功能目测。
+3. 把检查落成门禁或接线断言，否则同类问题会再演一次。
+   本次落地：check_lost_string_refs.py（字符串在、引用没了 = 功能被回退）
+   + SelfDevelopedWiringTest 插话三层断言。
+4. 修完立刻验证扫描能跑、判定口径正确。
 """.trim()
         ),
         Standard(
@@ -383,6 +398,10 @@ scripts/check_upstream_reuse.py 对每个 chore(upstream): 同步 <hash> 提交�
 2. 品牌名：上游写 AiCode，本项目是 AiGo。逐处改，不整段替换。
 3. 上游改签名却漏改调用点：已多次遇到（LazyGroupItem、createAndUpsertSession）。
    合完必须全仓搜该函数名确认调用点齐全。
+4. 功能文案的字符串引用：字符串还在 strings.xml、R.string.<name> 引用却没了，
+   几乎一定是实现被合并覆盖（实例：插话的 chat_interjection_ack 被上游合并覆盖、
+   chat_bg_user_interjection 在重写气泡时漏搬，编译与单测全过，真机才发现）。
+   合完扫一遍改动过的功能文案引用；门禁 check_lost_string_refs.py 已兜底。
 """.trim()
         ),
         Standard(

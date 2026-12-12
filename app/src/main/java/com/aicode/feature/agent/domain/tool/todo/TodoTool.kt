@@ -122,8 +122,8 @@ class TodoTool @Inject constructor(
         }
 
         todoItemDao.deleteBySession(sessionId)
-        // 已完成项立即从清单移除：不留下“已完成”条目，避免 0/8 这类陈旧进度一直挂着。
-        entities.removeAll { it.status == com.aicode.feature.agent.domain.model.TodoStatus.COMPLETED.name }
+        // 完成项要保留：删掉它，“0/N 完成”就永远不涨，用户看不到进度；
+        // 整轮结束后由调用方传空清单清空（工具说明已写明）。
         if (entities.isNotEmpty()) {
             todoItemDao.upsertAll(entities)
         }

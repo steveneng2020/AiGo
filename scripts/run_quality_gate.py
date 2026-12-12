@@ -70,6 +70,7 @@ REQUIRED = [
     "scripts/check_doc_apk_refs.py",
     "scripts/check_self_developed_wiring.py",
     "scripts/check_default_arg_wiring.py",
+    "scripts/check_lost_string_refs.py",
     "scripts/parse-changelog.py",
     "scripts/snapshot_tree.py",
 ]
@@ -154,6 +155,8 @@ def main() -> int:
         ("doc apk references", [sys.executable, "scripts/check_doc_apk_refs.py", "--quiet"]),
         ("self-developed wiring", [sys.executable, "scripts/check_self_developed_wiring.py", "--quiet"]),
         ("default-arg wiring contract", [sys.executable, "scripts/check_default_arg_wiring.py", "--quiet"]),
+        # 字符串还在、引用没了 = 功能被回退（2026-12-12 插话三层排布被合并覆盖就是这样丢的）。
+        ("lost string references", [sys.executable, "scripts/check_lost_string_refs.py"]),
         ("upstream links", [sys.executable, "scripts/check_upstream_links.py", "--tree", tree]),
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),
