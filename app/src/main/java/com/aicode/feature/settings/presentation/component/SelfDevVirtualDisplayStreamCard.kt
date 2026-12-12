@@ -49,12 +49,14 @@ internal fun SelfDevVirtualDisplayStreamCard(
 ) {
     SettingsGroup {
         SettingsRow(
+            modifier = Modifier,
             icon = FeatherIcons.Monitor,
             title = stringResource(R.string.settings_root_stream_title),
             subtitle = stringResource(R.string.settings_root_stream_summary),
             enabled = enabled,
             trailing = {
                 AppSwitch(
+                    modifier = Modifier,
                     checked = streaming,
                     onCheckedChange = onToggleStream,
                     enabled = enabled,
@@ -116,6 +118,7 @@ internal fun SelfDevVirtualDisplayStreamCard(
             }
         }
         SettingsRow(
+            modifier = Modifier,
             title = stringResource(R.string.settings_root_stream_handback),
             subtitle = stringResource(R.string.settings_root_stream_handback_summary),
             enabled = enabled,

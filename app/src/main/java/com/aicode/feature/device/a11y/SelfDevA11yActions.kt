@@ -120,7 +120,7 @@ private fun findNodeByDescription(
     if (node == null || depth > 20) return null
     if (node.contentDescription?.toString() == description) return node
     for (i in 0 until node.childCount) {
-        findNodeByDescription(node.getChild(i), description, depth + 1)?.let { return it }
+        findNodeByDescription(node.getChild(i), description, depth = depth + 1)?.let { return it }
     }
     return null
 }
