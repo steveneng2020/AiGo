@@ -71,6 +71,7 @@ import com.aicode.feature.agent.domain.workflow.AgentWorkflow
 import com.aicode.feature.agent.domain.workflow.AgentWorkflowRegistry
 import com.aicode.feature.agent.domain.workflow.SessionRef
 import com.aicode.feature.agent.domain.workflow.WorkflowDescriptor
+import com.aicode.feature.handoff.domain.HandoffSeedBuilder
 import com.aicode.feature.plugin.domain.session.ExternalAttachmentContext
 import com.aicode.feature.plugin.domain.session.ExternalMessageBlock
 import com.aicode.feature.plugin.domain.session.ExternalSessionGroup
@@ -1907,16 +1908,6 @@ class AIAgentViewModel @Inject constructor(
     }
 
     private companion object {
-        /**
-         * 交接后新会话首条消息的开场白。
-         *
-         * 写成常量而不是取 R.string：它会被写进数据库成为消息正文，
-         * 之后即使切语言也不会变，用资源反而造成「历史消息语言不一致」。
-         */
-        const val INJECTED_PREAMBLE =
-            "你正在接手一个已有工作的会话。前情摘要见下方的交接文档，" +
-                "请先核对现状（读相关文件、检查 git status）再继续，不要重复已完成的工作。"
-
         const val TAG = "AIAgentViewModel"
         const val MAX_CACHED_TURN_KEY_SESSIONS = 8
         const val MAX_REASONING_SCROLL_STATES = 24
@@ -3605,7 +3596,7 @@ class AIAgentViewModel @Inject constructor(
             val handoffRef = _workspaceFocus.value.ref
             try {
                 val entities = agentMessageDao.getMessagesBySessionOnce(sessionId)
-                val transcript = buildTranscript(entities)
+                val transcript = HandoffSeedBuilder.transcript(entities)
                 val summaryText = entities.filter { it.isContextSummary }
                     .joinToString("\n\n") { it.content.trim() }
                     .takeIf { it.isNotBlank() }
@@ -3654,7 +3645,7 @@ class AIAgentViewModel @Inject constructor(
                 val newId = createAndUpsertSession(_workspaceFocus.value.ref!!, _currentWorkspace.value)
                 sessionUseCase.inheritHandoffConfig(newId, pending.sourceSessionId)
                 val entities = agentMessageDao.getMessagesBySessionOnce(pending.sourceSessionId)
-                val injected = buildHandoffSeed(doc, editedText, entities)
+                val injected = HandoffSeedBuilder.build(doc.relativePath, editedText, entities)
                 agentMessageDao.insert(
                     com.aicode.feature.agent.data.local.entity.AgentMessageEntity(
                         id = java.util.UUID.randomUUID().toString(),
@@ -3678,45 +3669,6 @@ class AIAgentViewModel @Inject constructor(
 
     fun cancelPendingHandoff() {
         _pendingHandoff.value = null
-    }
-
-    /** 把历史实体拼成纯文本转录，供摘要模型使用。 */
-    private fun buildTranscript(
-        entities: List<com.aicode.feature.agent.data.local.entity.AgentMessageEntity>
-    ): String = buildString {
-        entities.forEach { m ->
-            val role = when (m.role.uppercase()) {
-                "USER" -> "用户"
-                "ASSISTANT" -> "助手"
-                "TOOL" -> "工具(${m.toolName ?: "?"})"
-                else -> m.role
-            }
-            val text = m.content.trim()
-            if (text.isNotEmpty()) {
-                append("$role：")
-                appendLine(text.take(4_000))
-                appendLine()
-            }
-        }
-    }
-
-    /** 新会话的首条消息：交接说明 + 文档全文 + 最近 3 轮原文。 */
-    private fun buildHandoffSeed(
-        doc: com.aicode.feature.handoff.domain.HandoffDocument,
-        documentText: String,
-        entities: List<com.aicode.feature.agent.data.local.entity.AgentMessageEntity>
-    ): String = buildString {
-        appendLine(INJECTED_PREAMBLE)
-        appendLine()
-        appendLine("交接文档：${doc.relativePath}")
-        appendLine()
-        appendLine("---")
-        appendLine(documentText)
-        appendLine("---")
-        appendLine()
-        appendLine("## 最近 3 轮原文（供核对细节）")
-        appendLine()
-        appendLine(buildTranscript(entities.takeLast(6)))
     }
 
     private val _sessionStats =
