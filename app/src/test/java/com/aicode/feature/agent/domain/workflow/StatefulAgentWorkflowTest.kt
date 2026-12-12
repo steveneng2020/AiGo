@@ -16,6 +16,13 @@ import com.aicode.feature.agent.domain.provider.ProviderInstanceFactory
 import com.aicode.feature.agent.domain.provider.RetryErrorInfo
 import com.aicode.feature.agent.domain.provider.RetryErrorKind
 import com.aicode.feature.agent.domain.provider.StreamApiException
+import com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao
+import com.aicode.feature.agent.data.local.entity.ToolExecutionRecordEntity
+import com.aicode.feature.agent.domain.permission.ToolPermissionPolicyEngine
+import com.aicode.feature.agent.domain.tool.AgentTool
+import com.aicode.feature.agent.domain.tool.StreamingAgentTool
+import com.aicode.feature.agent.domain.tool.ToolResult
+import com.aicode.feature.agent.domain.tool.ToolStreamEvent
 import com.aicode.feature.agent.domain.tool.ToolCall
 import com.aicode.feature.agent.domain.tool.ToolRegistry
 import com.aicode.feature.settings.data.remote.ModelMetadataService
@@ -69,6 +76,7 @@ class StatefulAgentWorkflowTest {
     private val notificationCenter = mockk<com.aicode.feature.agent.domain.notification.AgentNotificationCenter>(relaxed = true)
     private val eventInjector = mockk<com.aicode.feature.agent.domain.notification.AgentEventInjector>(relaxed = true)
     private val observations = mockk<com.aicode.feature.plugin.runtime.PluginObservationEvents>(relaxed = true)
+    private val toolRecords = mockk<ToolExecutionRecordDao>(relaxed = true)
     private val workflow = StatefulAgentWorkflow(
         toolRegistry = tools,
         aiProviderRepository = providers,
@@ -87,7 +95,7 @@ class StatefulAgentWorkflowTest {
         messagePersistenceUseCase = mockk(relaxed = true),
         checkpointManager = checkpoints,
         llmCallRecordDao = mockk(relaxed = true),
-        toolExecutionRecordDao = mockk(relaxed = true),
+        toolExecutionRecordDao = toolRecords,
         agentNotificationCenter = notificationCenter,
         eventInjector = eventInjector,
         fileAccess = mockk(relaxed = true),
@@ -135,6 +143,56 @@ class StatefulAgentWorkflowTest {
             }
         }
         return events
+    }
+
+    private abstract class StreamTool : AgentTool(), StreamingAgentTool
+
+    private suspend fun runRecordedTool(tool: AgentTool, success: Boolean): List<AgentEvent> {
+        every { tool.name } returns "sample"
+        every { tools.getTool("sample") } returns tool
+        every { prompts.resolvePrompt(any()) } returns ""
+        every { outputStore.process(any(), any(), any()) } answers { thirdArg() }
+        every { eventInjector.inject(any(), any()) } answers { firstArg() }
+        coEvery { hooks.beforeToolCall(any(), any(), any(), any(), any(), any(), any(), any()) } returns
+            com.aicode.feature.plugin.runtime.ToolBeforeHookResult()
+        coEvery { policy.evaluate(tool, "sample", any(), any()) } returns
+            ToolPermissionPolicyEngine.EvalResult(ToolPermissionPolicyEngine.Verdict.ALLOW, emptyList())
+        val call = ToolCall("call-1", "sample", emptyMap())
+        every { provider.completeStream(any(), any(), any(), any(), any(), any()) } returnsMany listOf(
+            flowOf(AIStreamChunk.Final(AIResponse("", toolCalls = listOf(call)))),
+            flowOf(AIStreamChunk.Final(AIResponse("done")))
+        )
+        val records = mutableListOf<ToolExecutionRecordEntity>()
+        coEvery { toolRecords.insert(capture(records)) } returns Unit
+        val events = collectEvents(context.copy(sessionId = "timed"))
+        val record = records.single()
+        assertEquals("timed", record.sessionId)
+        assertEquals("sample", record.toolName)
+        assertEquals(success, record.success)
+        assertTrue(record.startedAt > 0 && record.durationMillis >= 0)
+        assertEquals(!success, events.filterIsInstance<AgentEvent.ToolCallFinished>().single().isError)
+        return events
+    }
+
+    @Test
+    fun syncToolRecordsOneSuccess() = runTest {
+        val tool = mockk<AgentTool>(relaxed = true)
+        coEvery { tool.executeWithContext(any(), any()) } returns
+            ToolResult.Success(kotlinx.serialization.json.JsonPrimitive("ok"))
+        runRecordedTool(tool, success = true)
+        coVerify(exactly = 1) { tool.executeWithContext(any(), any()) }
+    }
+
+    @Test
+    fun streamProgressIsDeliveredButOnlyFinalErrorIsRecorded() = runTest {
+        val tool = mockk<StreamTool>(relaxed = true)
+        every { tool.executeStream(any(), any()) } returns flowOf(
+            ToolStreamEvent.Progress("working"),
+            ToolStreamEvent.Completed(ToolResult.Error("failed"))
+        )
+        val events = runRecordedTool(tool, success = false)
+        assertEquals("working\n", events.filterIsInstance<AgentEvent.ToolCallProgress>().single().accumulated)
+        coVerify(exactly = 0) { tool.executeWithContext(any(), any()) }
     }
 
     @Test

@@ -118,7 +118,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val messagePersistenceUseCase: MessagePersistenceUseCase,
     private val checkpointManager: CheckpointManager,
     private val llmCallRecordDao: LlmCallRecordDao,
-    private val toolExecutionRecordDao: com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao,
+    toolExecutionRecordDao: com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao,
     private val agentNotificationCenter: AgentNotificationCenter,
     private val eventInjector: AgentEventInjector,
     private val fileAccess: FileAccessProvider,
@@ -126,6 +126,8 @@ class StatefulAgentWorkflow @Inject constructor(
     private val pluginObservations: PluginObservationEvents,
     @param:ApplicationContext private val appContext: Context
 ) : AgentWorkflow {
+
+    private val toolRecorder = SelfDevToolExecutionRecorder(toolExecutionRecordDao)
 
     private companion object {
         const val TAG = "StatefulAgentWorkflow"
@@ -1679,17 +1681,9 @@ class StatefulAgentWorkflow @Inject constructor(
             // 工具实现在此被调用；工作流本身在主线程收集，故统一切到 IO——避免远程模式下工具里的
             // 同步文件/网络 IO 阻塞主线程。依赖主线程的工具（浏览器）在自身实现内已切回 Main。
             withContext(Dispatchers.IO) {
-                val startedAt = System.currentTimeMillis()
-                val result = tool.executeWithContext(toolCall.arguments, context)
-                toolExecutionRecordDao.insert(
-                    com.aicode.feature.agent.data.local.entity.ToolExecutionRecordEntity(
-                        sessionId = context.sessionId,
-                        toolName = name,
-                        startedAt = startedAt,
-                        durationMillis = System.currentTimeMillis() - startedAt,
-                        success = result is ToolResult.Success
-                    )
-                )
+                val result = toolRecorder.measure(context.sessionId, name) {
+                    tool.executeWithContext(toolCall.arguments, context)
+                }
                 val attachments = if (name == "sendFile" || name == "generateImage") extractAttachments(result) else emptyList()
                 val images = if (result is ToolResult.Success) result.images else emptyList()
                 val transportResult = if (attachments.isNotEmpty()) stripAttachments(result) else result
@@ -1891,36 +1885,28 @@ class StatefulAgentWorkflow @Inject constructor(
         return try {
             // 同 runToolSync：流式工具也可能在主线程收集上下文里被驱动，统一切 IO。
             withContext(Dispatchers.IO) {
-                val startedAt = System.currentTimeMillis()
-                val live = StringBuilder()
-                var lastEmitMs = 0L
-                var finalResult: ToolResult? = null
-                tool.executeStream(toolCall.arguments, context).collect { ev ->
-                    when (ev) {
-                        is ToolStreamEvent.Progress -> {
-                            live.append(ev.chunk).append('\n')
-                            if (live.length > LIVE_TAIL_CHARS) {
-                                live.delete(0, live.length - LIVE_TAIL_CHARS)
+                val result = toolRecorder.measure(context.sessionId, toolCall.name) {
+                    val live = StringBuilder()
+                    var lastEmitMs = 0L
+                    var finalResult: ToolResult? = null
+                    tool.executeStream(toolCall.arguments, context).collect { ev ->
+                        when (ev) {
+                            is ToolStreamEvent.Progress -> {
+                                live.append(ev.chunk).append('\n')
+                                if (live.length > LIVE_TAIL_CHARS) {
+                                    live.delete(0, live.length - LIVE_TAIL_CHARS)
+                                }
+                                val now = System.currentTimeMillis()
+                                if (now - lastEmitMs >= PROGRESS_INTERVAL_MS) {
+                                    lastEmitMs = now
+                                    onEvent(AgentEvent.ToolCallProgress(toolCall.id, toolCall.name, live.toString()))
+                                }
                             }
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmitMs >= PROGRESS_INTERVAL_MS) {
-                                lastEmitMs = now
-                                onEvent(AgentEvent.ToolCallProgress(toolCall.id, toolCall.name, live.toString()))
-                            }
+                            is ToolStreamEvent.Completed -> finalResult = ev.result
                         }
-                        is ToolStreamEvent.Completed -> finalResult = ev.result
                     }
+                    finalResult ?: ToolResult.Error("流式工具未返回结果", "MISSING_STREAM_RESULT")
                 }
-                val result = finalResult ?: ToolResult.Error("流式工具未返回结果", "MISSING_STREAM_RESULT")
-                toolExecutionRecordDao.insert(
-                    com.aicode.feature.agent.data.local.entity.ToolExecutionRecordEntity(
-                        sessionId = context.sessionId,
-                        toolName = toolCall.name,
-                        startedAt = startedAt,
-                        durationMillis = System.currentTimeMillis() - startedAt,
-                        success = result is ToolResult.Success
-                    )
-                )
                 val processed = toolOutputStore.process(toolCall.name, toolCall.id, result)
                 val images = if (result is ToolResult.Success) result.images else emptyList()
                 ToolRunResult(processed.toTransportString(), processed is ToolResult.Error, images = images)
