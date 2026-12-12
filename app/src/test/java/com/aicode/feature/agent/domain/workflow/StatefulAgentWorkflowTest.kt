@@ -88,7 +88,6 @@ class StatefulAgentWorkflowTest {
         checkpointManager = checkpoints,
         llmCallRecordDao = mockk(relaxed = true),
         toolExecutionRecordDao = mockk(relaxed = true),
-        suggestionStore = mockk(relaxed = true),
         agentNotificationCenter = notificationCenter,
         eventInjector = eventInjector,
         fileAccess = mockk(relaxed = true),

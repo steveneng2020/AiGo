@@ -208,13 +208,6 @@ interface AgentWorkflow {
      */
     suspend fun generateTitle(sessionId: String, request: String): String?
 
-    /** 根据本轮对话生成 3 条追问建议；默认不生成。 */
-    suspend fun generateSuggestions(
-        sessionId: String,
-        userMessage: String,
-        assistantMessage: String
-    ): List<String> = emptyList()
-
     suspend fun generateTitle(context: AgentContext, request: String): String? =
         generateTitle(requireNotNull((context.turn?.sessionRef as? SessionRef.Room)?.opaqueId), request)
 

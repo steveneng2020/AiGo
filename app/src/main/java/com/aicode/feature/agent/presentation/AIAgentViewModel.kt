@@ -192,7 +192,6 @@ class AIAgentViewModel @Inject constructor(
     private val agentMessageDao: AgentMessageDao,
     private val llmCallRecordDao: com.aicode.feature.agent.data.local.dao.LlmCallRecordDao,
     private val toolExecutionRecordDao: com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao,
-    private val suggestionStore: com.aicode.feature.agent.domain.suggestion.SelfDevSuggestionStore,
     private val handoffSettings: com.aicode.feature.handoff.domain.HandoffSettingsRepository,
     private val handoffDocumentGenerator: com.aicode.feature.handoff.domain.HandoffDocumentGenerator,
     private val chatSessionDao: ChatSessionDao,
@@ -245,10 +244,6 @@ class AIAgentViewModel @Inject constructor(
     private val _currentSessionId = MutableStateFlow<String?>(null)
     val currentSessionId: StateFlow<String?> = _currentSessionId.asStateFlow()
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val currentSuggestions: StateFlow<List<String>> = _currentSessionId
-        .flatMapLatest { id -> if (id == null) kotlinx.coroutines.flow.flowOf(emptyList()) else suggestionStore.suggestionsFlow(id) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val _isLoadingSessions = MutableStateFlow(false)
     val isLoadingSessions: StateFlow<Boolean> = _isLoadingSessions.asStateFlow()
     private var restoreSavedSessionOnInitialWorkspace = false

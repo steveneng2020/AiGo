@@ -119,7 +119,6 @@ class StatefulAgentWorkflow @Inject constructor(
     private val checkpointManager: CheckpointManager,
     private val llmCallRecordDao: LlmCallRecordDao,
     private val toolExecutionRecordDao: com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao,
-    private val suggestionStore: com.aicode.feature.agent.domain.suggestion.SelfDevSuggestionStore,
     private val agentNotificationCenter: AgentNotificationCenter,
     private val eventInjector: AgentEventInjector,
     private val fileAccess: FileAccessProvider,
@@ -1790,34 +1789,6 @@ class StatefulAgentWorkflow @Inject constructor(
         if (!config.isEnabled || !config.hasUsableApiKey) return null
         return createStandaloneProvider(config.copy(selectedModel = model), sessionId)
     }
-
-    /**
-     * 为新建会话生成标题：默认跟随当前聊天模型，配置了标题总结专用模型则用之。
-     * 提示词来自 [SystemPromptProvider] 的 `agent/title-generator.md`。
-     * 生成失败或取不到标题时返回 null（调用方保留临时标题）。
-     */
-    override suspend fun generateSuggestions(
-        sessionId: String,
-        userMessage: String,
-        assistantMessage: String
-    ): List<String> = runCatching {
-        if (assistantMessage.isBlank()) return@runCatching emptyList()
-        val provider = getEffectiveProvider(sessionId)
-        val prompt = "根据下面的对话，给出 3 条用户可能想继续追问的短句。每行一条，不要编号、不要引号，每条不超过 30 字。"
-        val conversation = "用户：${userMessage.take(2000)}\n\n助手：${assistantMessage.take(4000)}"
-        val response = provider.complete(
-            systemPrompt = prompt,
-            messages = listOf(AgentMessage.UserMessage(content = conversation)),
-            tools = emptyList()
-        )
-        val suggestions = response.content.lines()
-            .map { it.trim().trimStart('-', '*', '·').trim() }
-            .filter { it.length in 2..60 }
-            .distinct()
-            .take(3)
-        suggestionStore.update(sessionId, suggestions)
-        suggestions
-    }.getOrDefault(emptyList())
 
     override suspend fun generateTitle(sessionId: String, request: String): String? = runCatching {
         val provider = resolveTitleFallbackProvider(sessionId) ?: getEffectiveProvider(sessionId)
