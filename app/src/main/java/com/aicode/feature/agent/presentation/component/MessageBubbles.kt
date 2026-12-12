@@ -351,6 +351,19 @@ internal fun AgentMessageItem(
                 // 助手消息左对齐，用户消息右对齐
                 horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
             ) {
+                if (isUser && message.isUserInterjection) {
+                    // 说明行必须放在气泡上方的独立行：放进下面的 Row 会让 fillMaxWidth
+                    // 占满横向空间，气泡被挤到零宽而看不见，只留正文溢出叠在附件上。
+                    Text(
+                        text = stringResource(R.string.chat_bg_user_interjection),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = Spacing.xs)
+                    )
+                }
                 if (hasContent || message.role == MessageRole.TOOL) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically
@@ -374,22 +387,6 @@ internal fun AgentMessageItem(
                                 )
                             }
                         } else if (isUser) {
-                            // 插话分两层说明，位置固定：
-                            //   1. 气泡上方：「用户在工作期间插入了一条消息」——讲这条是怎么来的；
-                            //   2. 气泡内首行：「用户中途插话，具体内容如下：」——讲这是什么内容。
-                            // 说明行必须 fillMaxWidth：外层 Row 按内容宽度测量子项，
-                            // 不给宽度的 Text 只能拿到极窄可用宽度，中文会被逐字竖排。
-                            if (message.isUserInterjection) {
-                                Text(
-                                    text = stringResource(R.string.chat_bg_user_interjection),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = Spacing.xs)
-                                )
-                            }
                             // 与设置页预览共用同一个气泡组件：描边/投影/底色/插话标识完全同源，
                             // 避免“预览有黑描边、聊天里没有”的样式漂移。
                             UserMessageBubble(
