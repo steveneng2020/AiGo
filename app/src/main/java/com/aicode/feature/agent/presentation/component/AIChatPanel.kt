@@ -1614,18 +1614,6 @@ fun AIChatPanel(
                 value = inputText,
                 onValueChange = viewModel::updateInputDraft,
                 onSend = sendMessage,
-                suggestions = viewModel.currentSuggestions.collectAsStateWithLifecycle().value,
-                onSendSuggestion = { text ->
-                    viewModel.enqueueAgentRequest(
-                        request = text,
-                        currentFile = currentFile,
-                        selectedCode = selectedCode,
-                        projectRoot = projectRoot
-                    )
-                },
-                lastAssistantText = remember(messages) {
-                    messages.lastOrNull { it.role == MessageRole.ASSISTANT }?.content.orEmpty().take(2000)
-                },
                 enterToSend = settingsViewModel?.enterToSend?.collectAsStateWithLifecycle()?.value ?: false,
                 onStop = { viewModel.stopAgent() },
                 isBusy = isBusy,

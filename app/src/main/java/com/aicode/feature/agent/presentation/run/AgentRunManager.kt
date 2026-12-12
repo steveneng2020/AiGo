@@ -2449,15 +2449,6 @@ class AgentRunManager @Inject constructor(
             scope.launch { todoReminderStore.refresh(sessionId) }
             if (!isSubSession) {
                 maybePromptHandoff(sessionId)
-                scope.launch {
-                    runCatching {
-                        val entities = agentMessageDao.getMessagesBySessionOnce(sessionId)
-                        val user = entities.lastOrNull { it.role == "USER" }?.content.orEmpty()
-                        val assistant = entities.lastOrNull { it.role == "ASSISTANT" }?.content.orEmpty()
-                        val workflowId = chatSessionDao.getById(sessionId)?.workflowId
-                        workflowRegistry.resolve(workflowId).generateSuggestions(sessionId, user, assistant)
-                    }.onFailure { FileLogger.w(TAG, "生成追问建议失败: ${it.message}") }
-                }
             }
 
             sessionUseCase.touch(sessionId, messagePersistenceUseCase.nextTimestamp())

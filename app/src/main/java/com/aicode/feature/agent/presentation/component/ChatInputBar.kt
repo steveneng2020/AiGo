@@ -186,9 +186,6 @@ internal fun ChatInputBar(
     onTakePhoto: () -> Unit,
     /** 宿主接手已选文件（例如从已安装应用提取的 APK）。 */
     onPickedFiles: (List<android.net.Uri>) -> Unit = {},
-    /** 模型生成的追问建议；非空时优先展示并点击直接发送。 */
-    suggestions: List<String> = emptyList(),
-    onSendSuggestion: (String) -> Unit = {},
     slashCommands: List<SlashCommand> = emptyList(),
     fileMentionState: FileMentionState = FileMentionState.Idle,
     onFileMentionOpen: () -> Unit = {},
@@ -231,8 +228,6 @@ internal fun ChatInputBar(
     onDashboardExpandedChange: (Boolean) -> Unit = {},
     todoItems: List<TodoItem> = emptyList(),
     sessionId: String = "",
-    /** 最近一条助手消息，用于决定快捷建议的排序；空串时用默认顺序。 */
-    lastAssistantText: String = "",
     onTodoExpandedChange: (Boolean) -> Unit = {},
     forceCollapseDashboard: Boolean = false,
     /** 消息列表正在滚动时内容区淡出到 40%，停止滚动恢复；用于长列表阅读时降低底部干扰（同 git 页 tab 栏）。 */
@@ -356,13 +351,6 @@ internal fun ChatInputBar(
                     .padding(bottom = Spacing.md)
                     .padding(bottom = imeInset)
             ) {
-            if (!isBusy && value.isBlank() && pendingAttachments.isEmpty()) {
-                if (suggestions.isNotEmpty()) {
-                    SelfDevGeneratedSuggestionChips(suggestions = suggestions, onSend = onSendSuggestion)
-                } else {
-                    SelfDevChatSuggestionChips(contextText = lastAssistantText, onPick = onValueChange)
-                }
-            }
             if (filteredCommands.isNotEmpty()) {
                 Surface(
                     modifier = Modifier
