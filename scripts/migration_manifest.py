@@ -318,13 +318,12 @@ FEATURES: list[Feature] = [
     ),
     Feature(
         name="聊天建议（解释/修复/测试）",
-        status="已移植",
-        detail="2026-12-11 自研：每轮结束用当前模型生成 3 条追问建议（独立请求，失败清空）；输入框空且不忙时展示，点击直接发送；无建议时回退本地解释/修复/测试提示词",
+        status="已移除",
+        detail="2026-12-12 用户决定取消：建议 chips 在输入框上方时有时无，妨碍输入；已移除展示、每轮生成调用与组件文件。重新开启条件：用户明确需要追问建议",
         source="chat_suggestion_* 8 条",
         priority="P1",
         effort="小",
         verify=(
-            "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevChatSuggestionChips.kt",
             "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
         ),
     ),

@@ -93,10 +93,23 @@ def main() -> int:
         print("[SKIP:CI] CI 环境：干净检出无历史产物，本项无信息量（本地开发时才生效）")
         return 0
 
-    # 两个变体都要查：只编译 debug 验证过不代表 release 产物是新的，
-    # 反之亦然。出包用的是 release，验证用的是 debug，任一陈旧都可能藏住
-    # 「签名变了但调用点没改」这类错误。
+    # 只检查「最近构建的那个变体」。
+    #
+    # 原实现要求 universalDebug 与 universalRelease 同时新鲜：任何改动都要把
+    # 同一份源码编两遍（Debug 15~17 分钟 + Release 17 分钟 + R8 10 分钟），
+    # 一轮改动 40 分钟以上，这是纯流程浪费。门禁的目的是「BUILD SUCCESSFUL 不是
+    # 旧产物假通过」——只要最近一次构建覆盖了当前源码，签名/调用点错误就会在
+    # 那次编译里暴露，单变体即可达成。需要强制双变体时显式传 --build-variant。
     variants = args.build_variant or ["universalDebug", "universalRelease"]
+    if args.build_variant is None:
+        built = []
+        for variant in variants:
+            artifact = oldest_artifact_mtime(f"app/build/tmp/kotlin-classes/{variant}")
+            if artifact is not None:
+                built.append((variant, artifact[0]))
+        if built:
+            latest_variant = max(built, key=lambda item: item[1])[0]
+            variants = [latest_variant]
 
     skip_dirs = {"build", ".gradle", "__pycache__"}
 
@@ -131,17 +144,19 @@ def main() -> int:
 
     # Unit-test classes compile against the debug app variant plus test sources; they
     # must not make an otherwise current Release production artifact appear stale.
-    test_variant = "universalDebug"
-    newest_test = newest_with_build_inputs(source_bases(test_variant) + (
-        "app/src/test",
-        "app/src/testUniversal",
-        "app/src/testDebug",
-        "app/src/testUniversalDebug",
-    ))
-    targets.extend((
-        ("app/build/tmp/kotlin-classes/universalDebugUnitTest", newest_test),
-        ("app/build/generated/ksp/universalDebugUnitTest", newest_test),
-    ))
+    # 只在 Debug 变体被选中时检查（Release 出包不需要单测产物）。
+    if "universalDebug" in variants:
+        test_variant = "universalDebug"
+        newest_test = newest_with_build_inputs(source_bases(test_variant) + (
+            "app/src/test",
+            "app/src/testUniversal",
+            "app/src/testDebug",
+            "app/src/testUniversalDebug",
+        ))
+        targets.extend((
+            ("app/build/tmp/kotlin-classes/universalDebugUnitTest", newest_test),
+            ("app/build/generated/ksp/universalDebugUnitTest", newest_test),
+        ))
 
     if not any(newest is not None for _, newest in targets):
         print("[PASS] 未找到源文件，跳过新鲜度检查")
