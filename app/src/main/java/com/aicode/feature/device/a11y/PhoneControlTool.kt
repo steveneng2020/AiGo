@@ -1,8 +1,12 @@
 package com.aicode.feature.device.a11y
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
+import com.aicode.feature.agent.domain.a11y.A11yNodeLocator
+import com.aicode.feature.agent.domain.a11y.A11yOperationStack
+import com.aicode.feature.agent.domain.a11y.A11ySemanticAction
 import com.aicode.feature.agent.domain.model.AgentImage
 import com.aicode.feature.agent.domain.tool.AgentTool
 import com.aicode.feature.agent.domain.tool.ParameterType
@@ -13,6 +17,7 @@ import com.aicode.feature.agent.domain.tool.ToolResult
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -24,11 +29,17 @@ import kotlinx.serialization.json.jsonPrimitive
  * 只在无障碍服务已连接时可用；所有写操作都走 ASK 权限，不静默执行。
  */
 @Singleton
-class PhoneControlTool @Inject constructor() : AgentTool() {
+class PhoneControlTool @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : AgentTool() {
+    private val opStack by lazy { A11yOperationStack(context) }
+
     override val name = "PhoneControl"
     override val description =
         "通过无障碍服务控制手机：screenshot（截图）、uiTree（读取当前界面节点）、" +
-            "click（按坐标点击）、inputText（向焦点输入框写入文本）、back/home/recents（全局导航）。" +
+            "click（按坐标点击）、inputText（向焦点输入框写入文本）、back/home/recents（全局导航）、" +
+            "nodeClick（按 id/text 语义定位并点击）、nodeText（按语义定位并写入文本）、" +
+            "undo（撤销最近一次文本写入）、lastOps（查看最近操作栈）。" +
             "需在设置中开启 AiGo 无障碍服务。"
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.EXECUTE_COMMANDS)
@@ -37,9 +48,10 @@ class PhoneControlTool @Inject constructor() : AgentTool() {
         "action" to ToolParameter(
             name = "action",
             type = ParameterType.STRING,
-            description = "screenshot / uiTree / click / inputText / back / home / recents",
+            description = "screenshot / uiTree / click / inputText / back / home / recents / nodeClick / nodeText / undo / lastOps",
             required = true
         ),
+        "id" to ToolParameter(name = "id", type = ParameterType.STRING, description = "nodeClick/nodeText 的 resourceId 定位", required = false),
         "x" to ToolParameter(name = "x", type = ParameterType.INTEGER, description = "click 的横坐标", required = false),
         "y" to ToolParameter(name = "y", type = ParameterType.INTEGER, description = "click 的纵坐标", required = false),
         "text" to ToolParameter(name = "text", type = ParameterType.STRING, description = "inputText 要写入的文本", required = false)
@@ -88,7 +100,64 @@ class PhoneControlTool @Inject constructor() : AgentTool() {
                 if (service.performGlobalAction(globalAction)) ToolResult.Success(JsonPrimitive("已执行 $action"))
                 else ToolResult.Error("全局动作失败", "GLOBAL_ACTION_FAILED")
             }
+            "nodeClick" -> {
+                val locator = buildLocator(args)
+                    ?: return ToolResult.Error("nodeClick 需要 id 或 text 定位", "INVALID_ARGS")
+                val node = service.a11yFindNode(locator)
+                val ok = node != null && service.a11yClickNode(node)
+                val action = A11ySemanticAction(A11ySemanticAction.Kind.CLICK, locator = locator)
+                opStack.push(action, ok, if (ok) null else "node_not_found")
+                if (ok) ToolResult.Success(JsonPrimitive("已点击节点 ${locator.describe()}"))
+                else ToolResult.Error("找不到可点击节点：${locator.describe()}", "NODE_NOT_FOUND")
+            }
+            "nodeText" -> {
+                val text = args["text"]?.jsonPrimitive?.contentOrNull
+                    ?: return ToolResult.Error("nodeText 需要 text", "INVALID_ARGS")
+                val locator = buildLocator(args)
+                    ?: return ToolResult.Error("nodeText 需要 id 或 text 定位", "INVALID_ARGS")
+                val node = service.a11yFindNode(locator)
+                val previous = node?.let { service.a11ySetTextNode(it, text) }
+                val ok = previous != null
+                opStack.push(
+                    A11ySemanticAction(
+                        A11ySemanticAction.Kind.SET_TEXT,
+                        locator = locator,
+                        text = text,
+                        previousText = previous
+                    ),
+                    ok,
+                    if (ok) null else "node_not_found"
+                )
+                if (ok) ToolResult.Success(JsonPrimitive("已写入 ${locator.describe()}"))
+                else ToolResult.Error("找不到可写入节点：${locator.describe()}", "NODE_NOT_FOUND")
+            }
+            "undo" -> {
+                val action = opStack.popUndoable()
+                    ?: return ToolResult.Error("没有可撤销的文本写入", "NOTHING_TO_UNDO")
+                val node = action.locator?.let { service.a11yFindNode(it) }
+                val ok = node != null && service.a11ySetTextNode(node, action.previousText.orEmpty()) != null
+                opStack.push(
+                    A11ySemanticAction(
+                        A11ySemanticAction.Kind.SET_TEXT,
+                        locator = action.locator,
+                        text = action.previousText.orEmpty(),
+                        previousText = action.text
+                    ),
+                    ok,
+                    if (ok) null else "undo_failed"
+                )
+                if (ok) ToolResult.Success(JsonPrimitive("已撤销：${action.describe()}"))
+                else ToolResult.Error("撤销失败，节点已不在", "UNDO_FAILED")
+            }
+            "lastOps" -> ToolResult.Success(JsonPrimitive(opStack.snapshot().joinToString("\n")))
             else -> ToolResult.Error("未知 action：$action", "UNKNOWN_ACTION")
         }
+    }
+
+    private fun buildLocator(args: Map<String, JsonElement>): A11yNodeLocator? {
+        val id = args["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val text = args["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        if (id == null && text == null) return null
+        return A11yNodeLocator(resourceId = id, text = text)
     }
 }

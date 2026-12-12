@@ -2885,6 +2885,13 @@
     <string name="settings_root_skip_confirm">跳过逐次确认</string>
     <string name="settings_root_skip_confirm_summary">关闭时每次 root 调用都需要你点一下确认</string>
     <string name="settings_root_group_virtual_display">虚拟屏</string>
+    <string name="settings_root_stream_title">实时画面预览</string>
+    <string name="settings_root_stream_summary">连续取帧，默认低帧省电</string>
+    <string name="settings_root_stream_waiting">等待第一帧…</string>
+    <string name="settings_root_stream_fps">帧率</string>
+    <string name="settings_root_stream_quality">清晰度</string>
+    <string name="settings_root_stream_handback">交回虚拟屏</string>
+    <string name="settings_root_stream_handback_summary">台前处理完后把任务搬回虚拟屏</string>
     <string name="settings_root_vd_hint">在后台建一块独立屏幕，AI 可在上面静默操作应用，不打扰主屏</string>
     <string name="settings_root_vd_need_root">需先启用 root</string>
     <string name="settings_root_vd_status_idle">未启动</string>

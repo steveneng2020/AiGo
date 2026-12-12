@@ -485,6 +485,54 @@ class VirtualDisplayController @Inject constructor(
         }
     }
 
+    /**
+     * 开实时帧流：子进程在独立线程里逐帧写 LocalSocket。
+     *
+     * 与 [captureTo] 共用 [captureLock]：两者都从同一个 ImageReader 取帧，
+     * 并发会让截图命令拿不到新帧。
+     */
+    suspend fun startStream(
+        socketName: String,
+        fps: Int = 2,
+        quality: Float = 0.75f,
+    ) = withContext(Dispatchers.IO) {
+        captureLock.withLock {
+            val current = session
+                ?: throw VirtualDisplayUnavailableException("虚拟屏未就绪，请先创建")
+            if (current.closed.get()) {
+                throw VirtualDisplayUnavailableException("虚拟屏已关闭，请重新创建")
+            }
+            runCatching {
+                current.writer.write("stream_start $socketName $fps $quality\n")
+                current.writer.flush()
+            }.onFailure {
+                throw VirtualDisplayUnavailableException("启动实时流失败：${it.message}")
+            }
+        }
+    }
+
+    suspend fun stopStream() = withContext(Dispatchers.IO) {
+        captureLock.withLock {
+            val current = session ?: return@withLock
+            runCatching {
+                current.writer.write("stream_stop\n")
+                current.writer.flush()
+            }
+        }
+    }
+
+    /**
+     * 读主屏真实尺寸与密度，供建屏「原地延续」：虚拟屏画幅与用户当前视野一致，
+     * 应用迁过去时才不会重排。root 不可用或解析失败时返回 null。
+     */
+    suspend fun displayMetrics(): VirtualDisplaySupport.Metrics? = withContext(Dispatchers.IO) {
+        val sizeOut = runCatching { rootManager.execute(listOf("wm", "size"), AM_TIMEOUT_MS) }
+            .getOrNull()?.takeIf { it.exitCode == 0 }?.output ?: return@withContext null
+        val densityOut = runCatching { rootManager.execute(listOf("wm", "density"), AM_TIMEOUT_MS) }
+            .getOrNull()?.takeIf { it.exitCode == 0 }?.output
+        VirtualDisplaySupport.parseWmMetrics(sizeOut, densityOut)
+    }
+
 
     /**
      * 把虚拟屏上的任务迁回物理主屏。
@@ -505,7 +553,7 @@ class VirtualDisplayController @Inject constructor(
 
         // 优先由 App 进程用 root 执行 `am` 迁移。反射走 ActivityTaskManager 的 binder
         // 调用在本机（HyperOS / Android 15）会卡住不返回；`am` 在验收时 1 秒内完成。
-        moveViaRootAm(current.displayId, packageName)?.let { taskId ->
+        moveViaRootAm(current.displayId, packageName, targetDisplayId = 0)?.let { taskId ->
             FileLogger.d(TAG, "已迁回主屏 taskId=$taskId pkg=${packageName.orEmpty()}")
             return@withContext
         }
@@ -534,11 +582,40 @@ class VirtualDisplayController @Inject constructor(
     }
 
     /**
+     * 把虚拟屏上的任务迁到指定 display（0 = 主屏）。
+     *
+     * 「台前呈现」与「交回虚拟屏」共用这一条：前者 target=0，后者 target=虚拟屏 displayId。
+     * 只走 `am display move-stack`；bridge 的回退实现只支持主屏，不适用于回到副屏。
+     *
+     * @throws VirtualDisplayUnavailableException 未建屏、找不到任务或迁移失败
+     */
+    suspend fun moveToDisplay(targetDisplayId: Int, packageName: String? = null) =
+        withContext(Dispatchers.IO) {
+            val current = session
+                ?: throw VirtualDisplayUnavailableException("虚拟屏未就绪，请先创建")
+            if (current.closed.get()) {
+                throw VirtualDisplayUnavailableException("虚拟屏已关闭，请重新创建")
+            }
+            val taskId = moveViaRootAm(current.displayId, packageName, targetDisplayId)
+                ?: throw VirtualDisplayUnavailableException(
+                    "迁移到 display $targetDisplayId 失败：没找到可迁移的任务"
+                )
+            FileLogger.d(
+                TAG,
+                "已迁到 display $targetDisplayId taskId=$taskId pkg=${packageName.orEmpty()}"
+            )
+        }
+
+    /**
      * 用 `am` 子命令找并迁移任务，成功返回 taskId。
      *
      * 失败一律返回 null，由调用方退回桥进程的旧实现。
      */
-    private suspend fun moveViaRootAm(displayId: Int, packageName: String?): Int? {
+    private suspend fun moveViaRootAm(
+        displayId: Int,
+        packageName: String?,
+        targetDisplayId: Int = 0,
+    ): Int? {
         val stackList = runCatching {
             rootManager.execute(listOf("am", "stack", "list"), AM_TIMEOUT_MS)
         }.getOrNull()?.takeIf { it.exitCode == 0 }?.output ?: return null
@@ -547,17 +624,17 @@ class VirtualDisplayController @Inject constructor(
 
         runCatching {
             rootManager.execute(
-                listOf("am", "display", "move-stack", taskId.toString(), "0"),
+                listOf("am", "display", "move-stack", taskId.toString(), targetDisplayId.toString()),
                 AM_TIMEOUT_MS,
             )
         }.getOrNull()?.takeIf { it.exitCode == 0 } ?: return null
 
-        // 命令是异步生效的，轮询确认真的到了主屏，避免把「还在搬」当成功。
+        // 命令是异步生效的，轮询确认真的到了目标屏，避免把「还在搬」当成功。
         repeat(10) {
             val confirmed = runCatching {
                 rootManager.execute(listOf("am", "stack", "list"), AM_TIMEOUT_MS)
             }.getOrNull()?.output?.let { taskDisplayId(it, taskId) }
-            if (confirmed == 0) return taskId
+            if (confirmed == targetDisplayId) return taskId
             Thread.sleep(100)
         }
         return null

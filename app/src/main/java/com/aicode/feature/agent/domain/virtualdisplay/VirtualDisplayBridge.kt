@@ -7,11 +7,15 @@ import android.hardware.display.VirtualDisplay
 import android.hardware.display.VirtualDisplayConfig
 import android.media.Image
 import android.media.ImageReader
+import android.net.LocalServerSocket
+import android.net.LocalSocket
 import android.os.Looper
 import android.os.Process
 import android.system.Os
 import android.view.Display
 import java.io.BufferedReader
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
@@ -58,6 +62,11 @@ object VirtualDisplayBridge {
     const val RESULT_PREFIX = "AIGO_VD_RESULT:"
     const val CAPTURE_PREFIX = "AIGO_VD_CAPTURE:"
     const val MOVE_PREFIX = "AIGO_VD_MOVE:"
+    const val STREAM_PREFIX = "AIGO_VD_STREAM:"
+
+    /** `stream_start <socketName> <fps> <quality>`；quality 为 0.2~1.0 的缩放比。 */
+    private const val STREAM_COMMAND = "stream_start"
+    private const val STREAM_STOP_COMMAND = "stream_stop"
 
     /** READY 行上附带此标记时表示 IME 隔离没设上。 */
     const val NO_IME_ISOLATION = "NO_IME_ISOLATION"
@@ -77,6 +86,12 @@ object VirtualDisplayBridge {
 
     @Volatile
     private var retainedReader: ImageReader? = null
+
+    @Volatile
+    private var streamThread: Thread? = null
+
+    @Volatile
+    private var streamServer: LocalServerSocket? = null
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -162,11 +177,20 @@ object VirtualDisplayBridge {
                         val target = line.removePrefix(MOVE_COMMAND).trim()
                         moveToMainDisplay(displayId, target.ifBlank { null })
                     }
+                    line.startsWith(STREAM_COMMAND) -> {
+                        val args = line.removePrefix(STREAM_COMMAND).trim().split(' ')
+                        val name = args.getOrNull(0).orEmpty()
+                        val fps = args.getOrNull(1)?.toIntOrNull() ?: 2
+                        val quality = args.getOrNull(2)?.toFloatOrNull() ?: 0.75f
+                        startStream(imageReader, width, height, name, fps, quality)
+                    }
+                    line == STREAM_STOP_COMMAND -> stopStream()
                 }
             }
         } catch (_: Throwable) {
             // 管道断开，走下面的 finally
         } finally {
+            stopStream()
             runCatching { retainedDisplay?.release() }
             retainedDisplay = null
             runCatching { retainedReader?.close() }
@@ -197,20 +221,7 @@ object VirtualDisplayBridge {
         }
 
         try {
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val plane = img.planes[0]
-            val rowBytes = width * 4
-            if (plane.rowStride == rowBytes) {
-                bitmap.copyPixelsFromBuffer(plane.buffer)
-            } else {
-                val padded = ByteArray(plane.rowStride * height)
-                plane.buffer.get(padded)
-                val compact = ByteArray(rowBytes * height)
-                for (y in 0 until height) {
-                    System.arraycopy(padded, y * plane.rowStride, compact, y * rowBytes, rowBytes)
-                }
-                bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(compact))
-            }
+            val bitmap = imageToBitmap(img, width, height)
 
             FileOutputStream(path).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -225,6 +236,116 @@ object VirtualDisplayBridge {
             runCatching { img.close() }
         }
         System.out.flush()
+    }
+
+    /**
+     * 开实时流：独立线程取最新帧、缩放、JPEG 编码后写 LocalSocket。
+     *
+     * 必须独立线程：stdin 主循环是单线程顺序处理，把帧循环放进去会让
+     * release / capture 永久阻塞。
+     */
+    private fun startStream(
+        imageReader: ImageReader,
+        width: Int,
+        height: Int,
+        socketName: String,
+        fps: Int,
+        quality: Float,
+    ) {
+        stopStream()
+        if (socketName.isBlank()) {
+            println("${STREAM_PREFIX}ERR:empty_socket_name")
+            System.out.flush()
+            return
+        }
+        val clampedFps = fps.coerceIn(1, 10)
+        val clampedQuality = quality.coerceIn(0.2f, 1.0f)
+        val server = runCatching { LocalServerSocket(socketName) }.getOrNull()
+        if (server == null) {
+            println("${STREAM_PREFIX}ERR:bind_failed")
+            System.out.flush()
+            return
+        }
+        streamServer = server
+        val thread = Thread {
+            var client: LocalSocket? = null
+            try {
+                client = server.accept()
+                val out = BufferedOutputStream(client.outputStream)
+                val interval = 1000L / clampedFps
+                var seq = 0
+                while (!Thread.currentThread().isInterrupted) {
+                    val started = System.currentTimeMillis()
+                    val image = runCatching { imageReader.acquireLatestImage() }.getOrNull()
+                    if (image != null) {
+                        try {
+                            val bitmap = imageToBitmap(image, width, height)
+                            val targetW = (width * clampedQuality).toInt().coerceAtLeast(1)
+                            val targetH = (height * clampedQuality).toInt().coerceAtLeast(1)
+                            val frame = if (targetW != width || targetH != height) {
+                                Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+                            } else {
+                                bitmap
+                            }
+                            val buffer = ByteArrayOutputStream(64 * 1024)
+                            frame.compress(Bitmap.CompressFormat.JPEG, 70, buffer)
+                            val jpeg = buffer.toByteArray()
+                            out.write(
+                                VirtualDisplayStreamProtocol.encodeHeader(
+                                    frame.width, frame.height, seq++, jpeg.size
+                                )
+                            )
+                            out.write(jpeg)
+                            out.flush()
+                            if (frame !== bitmap) frame.recycle()
+                            bitmap.recycle()
+                        } catch (_: Throwable) {
+                            // 单帧编码/写出失败不终止流；客户端断开会在下一帧抛 IOException。
+                        } finally {
+                            runCatching { image.close() }
+                        }
+                    }
+                    val elapsed = System.currentTimeMillis() - started
+                    if (elapsed < interval) Thread.sleep(interval - elapsed)
+                }
+            } catch (_: Throwable) {
+                // 客户端断开或服务端被关闭
+            } finally {
+                runCatching { client?.close() }
+                runCatching { server.close() }
+            }
+        }
+        thread.isDaemon = true
+        thread.start()
+        streamThread = thread
+        println("${STREAM_PREFIX}OK")
+        System.out.flush()
+    }
+
+    private fun stopStream() {
+        streamThread?.interrupt()
+        streamThread = null
+        runCatching { streamServer?.close() }
+        streamServer = null
+    }
+
+    /** RGBA_8888 帧转 Bitmap；planes[0].rowStride 可能大于 width*4，先按行压紧。 */
+    private fun imageToBitmap(image: Image, width: Int, height: Int): Bitmap {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val plane = image.planes[0]
+        val rowBytes = width * 4
+        if (plane.rowStride == rowBytes) {
+            bitmap.copyPixelsFromBuffer(plane.buffer)
+        } else {
+            val padded = ByteArray(plane.rowStride * height)
+            plane.buffer.get(padded)
+            val compact = ByteArray(rowBytes * height)
+            for (y in 0 until height) {
+                System.arraycopy(padded, y * plane.rowStride, compact, y * rowBytes, rowBytes)
+            }
+            bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(compact))
+        }
+        return bitmap
     }
 
 

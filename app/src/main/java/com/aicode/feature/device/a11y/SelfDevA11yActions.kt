@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
+import com.aicode.feature.agent.domain.a11y.A11yNodeLocator
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -82,4 +83,73 @@ internal fun AiGoAccessibilityService.a11yInputText(text: String): Boolean {
         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
     }
     return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+}
+
+/**
+ * 按语义定位器找节点：resourceId > text > contentDescription。
+ *
+ * 返回 null 时调用方应回退到坐标点击（[A11yNodeLocator.bounds]）。
+ */
+internal fun AiGoAccessibilityService.a11yFindNode(locator: A11yNodeLocator): AccessibilityNodeInfo? {
+    val root = rootInActiveWindow ?: return null
+    val byId = locator.resourceId?.takeIf { it.isNotBlank() }
+    if (byId != null) {
+        val nodes = runCatching { root.findAccessibilityNodeInfosByViewId(byId) }.getOrNull()
+        val first = nodes?.firstOrNull()
+        if (first != null) return first
+    }
+    val byText = locator.text?.takeIf { it.isNotBlank() }
+    if (byText != null) {
+        val nodes = runCatching { root.findAccessibilityNodeInfosByText(byText) }.getOrNull()
+        val first = nodes?.firstOrNull()
+        if (first != null) return first
+    }
+    val byDesc = locator.contentDescription?.takeIf { it.isNotBlank() }
+    if (byDesc != null) {
+        val found = findNodeByDescription(root, byDesc)
+        if (found != null) return found
+    }
+    return null
+}
+
+private fun findNodeByDescription(
+    node: AccessibilityNodeInfo?,
+    description: String,
+    depth: Int = 0,
+): AccessibilityNodeInfo? {
+    if (node == null || depth > 20) return null
+    if (node.contentDescription?.toString() == description) return node
+    for (i in 0 until node.childCount) {
+        findNodeByDescription(node.getChild(i), description, depth + 1)?.let { return it }
+    }
+    return null
+}
+
+/** 节点点击：优先 ACTION_CLICK，不可点则点其 bounds 中心。 */
+internal fun AiGoAccessibilityService.a11yClickNode(node: AccessibilityNodeInfo): Boolean {
+    var current: AccessibilityNodeInfo? = node
+    var depth = 0
+    while (current != null && depth < 6) {
+        if (current.isClickable) {
+            return current.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
+        current = current.parent
+        depth++
+    }
+    val bounds = Rect().also { node.getBoundsInScreen(it) }
+    if (bounds.isEmpty) return false
+    return a11yClickAt(bounds.exactCenterX(), bounds.exactCenterY())
+}
+
+/** 向指定节点写入文本，返回写入前的文本（供撤销）。null 表示失败。 */
+internal fun AiGoAccessibilityService.a11ySetTextNode(
+    node: AccessibilityNodeInfo,
+    text: String,
+): String? {
+    val previous = node.text?.toString()
+    val args = Bundle().apply {
+        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+    }
+    val ok = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    return if (ok) previous.orEmpty() else null
 }

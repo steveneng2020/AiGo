@@ -106,6 +106,10 @@ internal fun RootSection(viewModel: RootViewModel = hiltViewModel()) {
         displayPreview = preview,
         displayBusy = displayBusy,
         displayError = displayError,
+        streamFrame = viewModel.streamFrame.collectAsStateWithLifecycle().value,
+        streaming = viewModel.streamEnabled.collectAsStateWithLifecycle().value,
+        streamFps = viewModel.streamFps.collectAsStateWithLifecycle().value,
+        streamQuality = viewModel.streamQuality.collectAsStateWithLifecycle().value,
         onToggleEnabled = viewModel::setEnabled,
         onToggleSkipConfirm = viewModel::setSkipConfirm,
         onTogglePrivateData = viewModel::setPrivateDataAllowed,
@@ -115,6 +119,12 @@ internal fun RootSection(viewModel: RootViewModel = hiltViewModel()) {
         onReleaseDisplay = viewModel::releaseDisplay,
         onLaunchDisplay = viewModel::launchOnDisplay,
         onPresentToMain = viewModel::presentToMain,
+        onToggleStream = { checked ->
+            if (checked) viewModel.startStream() else viewModel.stopStream()
+        },
+        onSetStreamFps = viewModel::setStreamFps,
+        onSetStreamQuality = viewModel::setStreamQuality,
+        onHandBack = viewModel::handBackToDisplay,
     )
 }
 
@@ -128,6 +138,14 @@ internal fun RootSectionContent(
     displayPreview: android.graphics.Bitmap?,
     displayBusy: Boolean,
     displayError: String?,
+    streamFrame: android.graphics.Bitmap?,
+    streaming: Boolean,
+    streamFps: Int,
+    streamQuality: Float,
+    onToggleStream: (Boolean) -> Unit,
+    onSetStreamFps: (Int) -> Unit,
+    onSetStreamQuality: (Float) -> Unit,
+    onHandBack: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
     onToggleSkipConfirm: (Boolean) -> Unit,
     onTogglePrivateData: (Boolean) -> Unit,
@@ -217,11 +235,19 @@ internal fun RootSectionContent(
             busy = displayBusy,
             error = displayError,
             preview = displayPreview,
+            streamFrame = streamFrame,
+            streaming = streaming,
+            streamFps = streamFps,
+            streamQuality = streamQuality,
             onCreate = onCreateDisplay,
             onCapture = onCaptureDisplay,
             onRelease = onReleaseDisplay,
             onLaunch = onLaunchDisplay,
             onPresentToMain = onPresentToMain,
+            onToggleStream = onToggleStream,
+            onSetStreamFps = onSetStreamFps,
+            onSetStreamQuality = onSetStreamQuality,
+            onHandBack = onHandBack,
         )
 
         RootWarningCard()
@@ -309,11 +335,19 @@ private fun VirtualDisplayGroup(
     busy: Boolean,
     error: String?,
     preview: android.graphics.Bitmap?,
+    streamFrame: android.graphics.Bitmap?,
+    streaming: Boolean,
+    streamFps: Int,
+    streamQuality: Float,
     onCreate: () -> Unit,
     onCapture: () -> Unit,
     onRelease: () -> Unit,
     onLaunch: (String) -> Unit,
     onPresentToMain: () -> Unit,
+    onToggleStream: (Boolean) -> Unit,
+    onSetStreamFps: (Int) -> Unit,
+    onSetStreamQuality: (Float) -> Unit,
+    onHandBack: () -> Unit,
 ) {
     val active = state as? VirtualDisplayController.Snapshot.Active
     var launchDialog by remember { mutableStateOf(false) }
@@ -391,6 +425,20 @@ private fun VirtualDisplayGroup(
                 onClick = onCapture
             )
         }
+    }
+
+    if (active != null) {
+        SelfDevVirtualDisplayStreamCard(
+            enabled = !busy,
+            frame = streamFrame,
+            streaming = streaming,
+            fps = streamFps,
+            quality = streamQuality,
+            onToggleStream = onToggleStream,
+            onFpsChange = onSetStreamFps,
+            onQualityChange = onSetStreamQuality,
+            onHandBack = onHandBack,
+        )
     }
 
     if (active != null && !active.imeIsolated) {

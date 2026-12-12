@@ -66,6 +66,7 @@ class VirtualDisplayTool @Inject constructor(
         const val MAX_HISTORY = 50
         const val ACTION_LAUNCH = "launch"
         const val ACTION_PRESENT = "present_to_user"
+        const val ACTION_HANDBACK = "hand_back"
         const val ACTION_RELEASE = "release"
         const val ACTION_STATUS = "status"
 
@@ -82,7 +83,8 @@ class VirtualDisplayTool @Inject constructor(
             "适合「静默打开某个应用做一件事」的场景。需要设备已 root 且已开启 Root 权限。" +
             "动作：create 创建（可选 word 尺寸）、tap 点击、swipe 滑动、" +
             "input_text 输入文字、press_key 发送按键、launch 在虚拟屏上启动应用、" +
-            "capture 截图、present_to_user 把任务迁回主屏交给用户、release 释放。" +
+            "capture 截图、stream 连续帧、history 操作历史、present_to_user 把任务迁回主屏交给用户、" +
+            "hand_back 把任务从主屏交回虚拟屏、release 释放。" +
             "建屏后必须先 launch 一个应用，否则屏上是空的。" +
             "遇到收银台、验证码、需要用户本人确认的界面时，用 present_to_user 把任务连同状态搬到主屏，不要自己硬猜。";
 
@@ -93,13 +95,22 @@ class VirtualDisplayTool @Inject constructor(
         "action" to ToolParameter(
             name = "action",
             type = ParameterType.STRING,
-            description = "create / tap / swipe / input_text / press_key / capture / stream / history / present_to_user / release",
+            description = "create / tap / swipe / input_text / press_key / capture / stream / history / present_to_user / hand_back / release",
             required = true,
             enum = listOf(
                 ACTION_CREATE, ACTION_TAP, ACTION_SWIPE, ACTION_INPUT_TEXT,
-                ACTION_PRESS_KEY, ACTION_LAUNCH, ACTION_CAPTURE, ACTION_PRESENT,
+                ACTION_PRESS_KEY, ACTION_LAUNCH, ACTION_CAPTURE, ACTION_STREAM,
+                ACTION_HISTORY, ACTION_PRESENT, ACTION_HANDBACK,
                 ACTION_RELEASE, ACTION_STATUS,
             ),
+        ),
+        "frames" to ToolParameter(
+            name = "frames", type = ParameterType.INTEGER,
+            description = "stream 的帧数（2~8，默认 4）", required = false,
+        ),
+        "interval_ms" to ToolParameter(
+            name = "interval_ms", type = ParameterType.INTEGER,
+            description = "stream 的帧间隔毫秒（100~2000，默认 500）", required = false,
         ),
         "x" to ToolParameter(
             name = "x", type = ParameterType.INTEGER,
@@ -209,6 +220,7 @@ class VirtualDisplayTool @Inject constructor(
                 ACTION_PRESS_KEY -> pressKey(args)
                 ACTION_LAUNCH -> launch(args)
                 ACTION_PRESENT -> presentToUser(args)
+                ACTION_HANDBACK -> handBack(args)
                 ACTION_CAPTURE -> capture()
                 ACTION_STREAM -> stream(args)
                 ACTION_HISTORY -> history()
@@ -330,6 +342,17 @@ class VirtualDisplayTool @Inject constructor(
                 else "虚拟屏上的任务已迁到主屏，接下来由用户接手。"
             )
         )
+    }
+
+    /** 把主屏上的任务交回虚拟屏：用户在台前处理完（验证码/授权）后继续后台流程。 */
+    private suspend fun handBack(args: Map<String, JsonElement>): ToolResult {
+        val pkg = args["package_name"]?.jsonPrimitive?.contentOrNull?.trim()?.ifBlank { null }
+        val displayId = (controller.snapshot.value as? VirtualDisplayController.Snapshot.Active)
+            ?.displayId
+            ?: return ToolResult.Error("虚拟屏未就绪", code = "DISPLAY_NOT_READY")
+        controller.moveToDisplay(displayId, pkg)
+        record("hand_back", pkg ?: "当前任务")
+        return ToolResult.Success(JsonPrimitive("已将 ${pkg ?: "任务"} 交回虚拟屏"))
     }
 
     private suspend fun capture(): ToolResult {

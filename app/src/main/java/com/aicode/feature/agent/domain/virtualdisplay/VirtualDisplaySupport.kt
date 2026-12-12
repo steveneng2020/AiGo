@@ -104,4 +104,32 @@ object VirtualDisplaySupport {
     const val MAX_SIZE = 4096
     const val MIN_DPI = 120
     const val MAX_DPI = 960
+
+    /** 主屏实际画幅与密度，用于建屏时「原地延续」。 */
+    data class Metrics(val width: Int, val height: Int, val densityDpi: Int)
+
+    /**
+     * 解析 `wm size` / `wm density` 输出。
+     *
+     * 有 `Override` 时优先用它：用户/测试改过分辨率时，应用看到的画幅是 Override，
+     * 虚拟屏要与之一致，否则应用迁过去会重排。
+     */
+    fun parseWmMetrics(sizeOutput: String, densityOutput: String?): Metrics? {
+        val size = pickWmValue(sizeOutput, "size") ?: return null
+        val parts = size.split('x')
+        if (parts.size != 2) return null
+        val width = parts[0].trim().toIntOrNull() ?: return null
+        val height = parts[1].trim().toIntOrNull() ?: return null
+        val density = densityOutput?.let { pickWmValue(it, "density") }?.toIntOrNull()
+            ?: DEFAULT_DPI
+        if (width !in MIN_SIZE..MAX_SIZE || height !in MIN_SIZE..MAX_SIZE) return null
+        if (density !in MIN_DPI..MAX_DPI) return null
+        return Metrics(width, height, density)
+    }
+
+    private fun pickWmValue(output: String, label: String): String? {
+        val override = Regex("Override ${label}:\\s*(\\S+)").find(output)?.groupValues?.getOrNull(1)
+        if (!override.isNullOrBlank() && override != "null") return override
+        return Regex("Physical ${label}:\\s*(\\S+)").find(output)?.groupValues?.getOrNull(1)
+    }
 }
