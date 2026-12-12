@@ -6,9 +6,8 @@ BUILD SUCCESSFUL 而不真正编译。如果工作区里有「签名变了但调
 （合并上游后最常见：上游改了函数签名却漏改全部调用点），旧产物会让构建假通过，
 等到出 release 包才炸。
 
-本脚本不编译任何东西，只比对「最旧的编译产物」与「最新的源文件/构建脚本」的
-mtime：产物比源码旧，说明上次编译没有覆盖当前源码，此时任何 BUILD SUCCESSFUL
-都不能当作验证证据。
+本脚本不编译任何东西，比对产物目录或增量编译记录与最新源码/构建脚本的 mtime。
+增量编译可在不改动顶层目录条目的情况下更新类文件和模块元数据。
 
 退出码 1（失败）的条件：
   - 存在源码/构建脚本比 kotlin-classes 产物新
@@ -55,22 +54,25 @@ def newest_source_mtime(bases: tuple[str, ...], skip_dirs: set[str]) -> tuple[fl
     return newest
 
 
-def oldest_artifact_mtime(rel_dir: str) -> tuple[float, int] | None:
-    """返回 (目录 mtime, 文件数)。目录不存在返回 None。
-
-    用**目录自身的 mtime**，而不是目录内最旧的那个文件：
-    增量构建只重写发生变化的文件，未变文件的时间戳会保留成很久以前——
-    KSP 生成的 DAO Impl 就是这样，内容没变就一直是上周的时间。
-    拿「最旧文件」去比会永远误报，真正能说明「这批产物是刚跑过的」
-    是目录条目被写过的时刻。
-    """
+def artifact_mtime(rel_dir: str) -> tuple[float, int] | None:
+    """返回 (产物时间, 文件数)。不存在或空目录返回 None。"""
     root = ROOT / rel_dir
     if not root.is_dir():
         return None
     count = sum(1 for p in root.rglob("*") if p.is_file())
     if count == 0:
         return None
-    return root.stat().st_mtime, count
+    stamp = root.stat().st_mtime
+    if root.parent.name == 'kotlin-classes':
+        # Kotlin IC 只改子目录里的 class，顶层目录时间仍是首次全编译时间。
+        # 必须同时有该变体的编译历史和模块元数据；不能靠一个新 class 放行。
+        variant = root.name
+        task = 'compile' + variant[0].upper() + variant[1:] + 'Kotlin'
+        history = ROOT / 'app/build/kotlin' / task / 'cacheable/last-build.bin'
+        module = root / 'META-INF' / f'app_{variant}.kotlin_module'
+        if all(p.is_file() and p.stat().st_size for p in (history, module)):
+            stamp = max(stamp, min(history.stat().st_mtime, module.stat().st_mtime))
+    return stamp, count
 
 
 def main() -> int:
@@ -78,7 +80,7 @@ def main() -> int:
     parser.add_argument(
         "--build-variant",
         action="append",
-        help="要检查的构建变体目录名，可重复传。默认同时检查 universalDebug 与 universalRelease。",
+        help="要检查的构建变体目录名，可重复传。默认只查最近构建的 Universal 变体。",
     )
     parser.add_argument(
         "--quiet", action="store_true", help="通过时不打印详情"
@@ -104,7 +106,7 @@ def main() -> int:
     if args.build_variant is None:
         built = []
         for variant in variants:
-            artifact = oldest_artifact_mtime(f"app/build/tmp/kotlin-classes/{variant}")
+            artifact = artifact_mtime(f"app/build/tmp/kotlin-classes/{variant}")
             if artifact is not None:
                 built.append((variant, artifact[0]))
         if built:
@@ -142,9 +144,7 @@ def main() -> int:
             (f"app/build/generated/ksp/{variant}", newest_variant),
         ))
 
-    # Unit-test classes compile against the debug app variant plus test sources; they
-    # must not make an otherwise current Release production artifact appear stale.
-    # 只在 Debug 变体被选中时检查（Release 出包不需要单测产物）。
+    # 保留原 Debug 门禁；Release 不依赖 Debug 单测产物。
     if "universalDebug" in variants:
         test_variant = "universalDebug"
         newest_test = newest_with_build_inputs(source_bases(test_variant) + (
@@ -158,6 +158,16 @@ def main() -> int:
             ("app/build/generated/ksp/universalDebugUnitTest", newest_test),
         ))
 
+    # 普通 assemble 不生成 Release 单测产物；已有时检查测试源码自身。
+    # 仅生产实现改变而 ABI 未变时，Gradle 可合法复用单测字节码；依赖是否
+    # 需重编由 fast_release.py 实际请求的 Gradle 单测编译任务判定。
+    if "universalRelease" in variants:
+        newest_release_test = newest_source_mtime((
+            "app/src/test", "app/src/testUniversal", "app/src/testRelease",
+            "app/src/testUniversalRelease",
+        ), skip_dirs)
+        targets.append(("app/build/tmp/kotlin-classes/universalReleaseUnitTest", newest_release_test))
+
     if not any(newest is not None for _, newest in targets):
         print("[PASS] 未找到源文件，跳过新鲜度检查")
         return 0
@@ -167,7 +177,7 @@ def main() -> int:
     for rel, newest_src in targets:
         if newest_src is None:
             continue
-        artifact = oldest_artifact_mtime(rel)
+        artifact = artifact_mtime(rel)
         if artifact is None:
             if not args.quiet:
                 print(f"-- {rel}: 不存在（该变体尚未编译过）")
@@ -186,10 +196,7 @@ def main() -> int:
         for p in problems:
             print(f"  - {p}")
         print()
-        print("  处理：重跑一次真实编译前先删掉对应产物目录，例如")
-        for v in variants:
-            print(f"    rm -rf app/build/tmp/kotlin-classes/{v}")
-            print(f"    rm -rf app/build/generated/ksp/{v}")
+        print("  处理：先重跑对应变体的编译，核对任务输出；仍有疑问再用 --rerun-tasks 全量验证。")
         print("  合并上游后尤其必须这样做：上游可能改了函数签名而漏改调用点，")
         print("  旧产物会让这类错误到出包才暴露（实例：8f4a17c5 删除 LazyGroupItem 的 index/lastIndex 参数；")
         print("  DefaultModelsSection 后续调用改为无参。上游签名或调用点变动必须全仓核对）。")

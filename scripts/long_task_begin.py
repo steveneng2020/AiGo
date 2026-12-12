@@ -32,6 +32,7 @@ CN = timezone(timedelta(hours=8))
 # ── 长任务判定规则（与规范手册「子代理.md」第一节一致）────────────────────
 # 1. 类别命中：这些模式的命令一律需要监督
 LONG_PATTERNS = [
+    (r"\bfast_release\.py\b", "本机 Universal Release 编译和打包"),
     (r"\bgradlew?\b.*\b(compile|assemble|test|bundle)\w*", "Gradle 构建/测试"),
     (r"\bgradlew?\b", "Gradle（任何调用都可能触发全量）"),
     (r"\bpip3?\s+install\b", "Python 依赖安装"),

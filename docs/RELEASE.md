@@ -131,6 +131,23 @@ npm run preview                  # 本地预览
 
 ## 三、日常发版
 
+### 本地迭代：一次编译并验证 Universal Release（不发布）
+
+仅适用于已配置 AiGo 正式签名的 Android PRoot 本机，需 Python 3.11+、JDK 17、Android SDK 36、Build Tools 35.0.0、完整 Git 历史及离线依赖。按长任务规范先派监督者、登记任务，结束时按结果闭环。
+
+```bash
+# 在仓库根目录，传入不带 v 的目标版本名
+python3 scripts/fast_release.py 1.0.0-rc3
+# 性能验收：先在同一目录建库，再实际修改业务 Kotlin 代码后执行
+python3 scripts/fast_release.py 1.0.0-rc3 --benchmark
+```
+
+- 同一次 Gradle 调用执行 `:app:compileUniversalReleaseUnitTestKotlin` 和 `:app:assembleUniversalRelease`，复用 Release 主编译。**只编译单测源码，不执行单测**；不替代下方发版前置检查、Debug 测试或 CI。
+- 仅本入口启用 Kotlin Build Tools API。保留 `app/build`、`.gradle`，不要在迭代间 `clean`；切回普通 Gradle 入口即回退，之后可能要重建增量历史。不要与其他 Gradle 构建并发，锁只在本脚本实例间有效。
+- 按当前 Kotlin 2.2.21 验证。KSP/Hilt 聚合可能扩大重编范围，R8 仍处理整个应用。变更公共 API、注解、插件版本或大量资源时，应重新看任务报告，不能按局部改码耗时外推。增量编译与全量编译的 Compose 字节码可能不同；发布前仍需执行完整门禁和功能验收，不以包名、版本号相同替代验收。
+- 脚本检查签名有效性及正式证书指纹、包名和版本、两套容器镜像及原生库、R8 mapping 标识、构建前后 HEAD 和工作树快照。输出 APK 路径和 SHA-256，不归档、不上传。正式证书若轮换，须独立核实并更新脚本内的公开指纹。
+- 20 分钟是**已有增量历史、局部改码**的目标，不是冷启动保证。耗时含快照、构建与验包，不含排队、静态门禁和测试执行。达到 1200 秒仍完成验包，但报告超时并返回 2。`--benchmark` 禁用 Gradle 任务输出缓存，不清除 Kotlin 增量历史；主编译、R8、打包任一未实跑就拒绝该样本。结合实际源码差异和 `build/reports/profile/`、`build/reports/kotlin-build/` 复核，不能把无改动构建当作成绩。
+
 ### 为什么要手动触发而不是 push tag
 
 **本仓库是 fork。GitHub 对 fork 仓库的 push（含 tag push）事件不启动 workflow**，这是平台行为，无法用仓库设置绕过（除非脱离 fork 网络，那会破坏与上游的血缘）。
