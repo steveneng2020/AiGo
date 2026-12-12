@@ -207,20 +207,6 @@ internal fun computeTurnUsage(
     }
 }
 
-/** 任务耗时格式化：不足 1 分钟显示 `12s`，不足 1 小时显示 `2:05`，更长显示 `1:02:05`。 */
-internal fun formatTaskDuration(millis: Long): String {
-    val totalSeconds = ((millis + 500) / 1000).coerceAtLeast(1)
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    val paddedSeconds = seconds.toString().padStart(2, '0')
-    return when {
-        hours > 0 -> "$hours:${minutes.toString().padStart(2, '0')}:$paddedSeconds"
-        minutes > 0 -> "$minutes:$paddedSeconds"
-        else -> "${seconds}s"
-    }
-}
-
 /**
  * 单条消息的缓存命中率：命中缓存的输入 / 总输入（inputTokens 含缓存命中部分），与设置页 Token 统计同口径。
  * 无输入统计或本次未命中缓存时返回 null（不占位，避免把「渠道不报缓存数据」误示为 0% 命中）。

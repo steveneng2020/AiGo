@@ -316,16 +316,6 @@ internal fun splitChatTurns(messages: List<AgentUIMessage>): Pair<List<AgentUIMe
 }
 
 /**
- * 该消息在整轮折叠里是否「常显」——不参与过程折叠，无论轮展开与否都显示。
- *
- * 仅限带附件的工具（sendFile / generateImage 产出的文件行）：文件就是结果本身，折进
- * 「N 次工具调用」或整轮折叠等于把产出物藏起来。后台通知与压缩卡片是过程性提示，
- * 随过程一起折叠（见 [isSystemCardInTurn]）。
- */
-private fun AgentUIMessage.isPersistentInTurn(): Boolean =
-    role == MessageRole.TOOL && attachments.isNotEmpty()
-
-/**
  * 系统注入的卡片型消息（后台通知条 / 压缩标记·摘要·失败）：折进轮过程，且不得被选为
  * 轮「结果」或轮末耗时锚点——压缩摘要是 ASSISTANT 角色，不排除会顶掉真正的回复正文。
  */

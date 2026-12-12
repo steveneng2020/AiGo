@@ -122,8 +122,11 @@ class TodoTool @Inject constructor(
         }
 
         todoItemDao.deleteBySession(sessionId)
-        // 完成项要保留：删掉它，“0/N 完成”就永远不涨，用户看不到进度；
-        // 整轮结束后由调用方传空清单清空（工具说明已写明）。
+        // 完成项要保留，计数才能显示「已完成/总数」；全部完成时自动清空。
+        if (isAllTodosCompleted(entities)) {
+            FileLogger.d(TAG, "todo 全部完成，已自动清空（${entities.size} 项）")
+            return listTodos(sessionId)
+        }
         if (entities.isNotEmpty()) {
             todoItemDao.upsertAll(entities)
         }
