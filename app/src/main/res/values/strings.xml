@@ -649,12 +649,6 @@
     <string name="selfdev_arc_color_orange">橙色</string>
     <string name="selfdev_arc_color_purple">紫色</string>
     <string name="selfdev_arc_color_red">红色</string>
-    <string name="selfdev_suggestion_explain">解释代码</string>
-    <string name="selfdev_suggestion_explain_prompt">请解释下面这段代码：</string>
-    <string name="selfdev_suggestion_fix">修复报错</string>
-    <string name="selfdev_suggestion_fix_prompt">请修复这个报错：</string>
-    <string name="selfdev_suggestion_test">写测试</string>
-    <string name="selfdev_suggestion_test_prompt">为这段代码写单元测试：</string>
     <string name="chat_add_attachment">添加附件</string>
     <string name="chat_take_photo">拍照</string>
     <string name="chat_reasoning_effort">思考强度</string>

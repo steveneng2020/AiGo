@@ -106,7 +106,7 @@ internal fun AiGoAccessibilityService.a11yFindNode(locator: A11yNodeLocator): Ac
     }
     val byDesc = locator.contentDescription?.takeIf { it.isNotBlank() }
     if (byDesc != null) {
-        val found = findNodeByDescription(root, byDesc)
+        val found = findNodeByDescription(root, byDesc, depth = 0)
         if (found != null) return found
     }
     return null

@@ -626,12 +626,6 @@
     <string name="selfdev_arc_color_orange">Orange</string>
     <string name="selfdev_arc_color_purple">Purple</string>
     <string name="selfdev_arc_color_red">Red</string>
-    <string name="selfdev_suggestion_explain">Explain</string>
-    <string name="selfdev_suggestion_explain_prompt">Explain this code: </string>
-    <string name="selfdev_suggestion_fix">Fix error</string>
-    <string name="selfdev_suggestion_fix_prompt">Fix this error: </string>
-    <string name="selfdev_suggestion_test">Write tests</string>
-    <string name="selfdev_suggestion_test_prompt">Write unit tests for this code: </string>
     <string name="chat_add_attachment">Add attachment</string>
     <string name="chat_take_photo">Take photo</string>
     <string name="chat_reasoning_effort">Reasoning effort</string>
