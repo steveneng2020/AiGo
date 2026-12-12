@@ -1,6 +1,7 @@
 package com.aicode.feature.agent.domain.checkpoint
 
 import android.content.Context
+import com.aicode.R
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.data.local.dao.CheckpointDao
 import com.aicode.feature.agent.data.local.entity.CheckpointEntity
@@ -9,10 +10,13 @@ import com.aicode.feature.agent.data.local.entity.DETACHED_FILE_SNAPSHOT
 import com.aicode.feature.agent.domain.tool.FileVersionRegistry
 import com.aicode.feature.agent.domain.tool.WorkspaceFileLock
 import com.aicode.feature.workspace.domain.FileAccessProvider
+import com.aicode.feature.workspace.domain.FileReadTooLargeException
+import com.aicode.feature.workspace.domain.sha256Fingerprint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -102,33 +106,45 @@ class CheckpointManager @Inject constructor(
             return@withContext
         }
 
+        val exists = fileAccess.exists(filePath)
+        val changeType = if (exists) "MODIFY" else "CREATE"
+
+        // 快照必须按有界字节读取：指纹与快照内容都来自同一批原始字节，
+        // 避免先 fingerprint/readFile 各整读一次导致大文件 OOM。
+        // 超限在创建快照文件、写 DB 之前直接失败，原文件保持原样。
+        val fingerprint: String?
+        val snapshotBytes: ByteArray
+        if (exists) {
+            val bytes = try {
+                fileAccess.readBytes(filePath, MAX_SNAPSHOT_BYTES)
+            } catch (e: FileReadTooLargeException) {
+                throw IOException(
+                    context.getString(
+                        R.string.checkpoint_snapshot_too_large,
+                        MAX_SNAPSHOT_BYTES / 1024 / 1024,
+                        filePath
+                    ),
+                    e
+                )
+            }
+            fingerprint = sha256Fingerprint(bytes)
+            snapshotBytes = bytes
+        } else {
+            fingerprint = null
+            snapshotBytes = ByteArray(0) // 标示创建空记录
+        }
+
         val snapshotDir = File(baseCheckpointDir, "$sessionId/$checkpointId")
         if (!snapshotDir.exists()) {
             snapshotDir.mkdirs()
         }
 
-        val exists = fileAccess.exists(filePath)
-        val changeType = if (exists) "MODIFY" else "CREATE"
+        // sidecar 是格式标记：旧快照没有该标记，仍按 UTF-8 文本读取。
+        // 不修改 Room schema，也不依赖源文件扩展名，避免旧格式误判。
         val snapshotFileName = "${UUID.randomUUID()}_${File(filePath).name}"
         val snapshotFile = File(snapshotDir, snapshotFileName)
-
-        // 记下拍摄时的内容指纹，供回滚前判断「这文件在快照之后是否被别人改过」。
-        // 算不出来（文件过大、IO 异常）就留 null，回滚时按「未知版本」放行——
-        // 版本信息是锦上添花，不能因为它拿不到就让快照本身失败。
-        val fingerprint = if (exists) {
-            runCatching { fileAccess.fingerprint(filePath) }
-                .onFailure { FileLogger.w(TAG, "快照指纹计算失败，按未知版本记录: $filePath", it) }
-                .getOrNull()
-        } else {
-            null
-        }
-
-        if (changeType == "MODIFY") {
-            val originalContent = fileAccess.readFile(filePath)
-            snapshotFile.writeText(originalContent)
-        } else {
-            snapshotFile.writeText("") // 标示创建空记录
-        }
+        snapshotFile.writeBytes(snapshotBytes)
+        File(snapshotFile.path + BYTE_SNAPSHOT_MARKER_SUFFIX).writeText(BYTE_SNAPSHOT_FORMAT)
 
         val snapshotEntity = CheckpointFileSnapshotEntity(
             id = UUID.randomUUID().toString(),
@@ -221,10 +237,17 @@ class CheckpointManager @Inject constructor(
                         continue
                     }
 
-                    val snapshotContent = snapshotFile.readText()
+                    val isByteSnapshot = File(snapshotFile.path + BYTE_SNAPSHOT_MARKER_SUFFIX).isFile
+                    val snapshotBytes = if (isByteSnapshot) snapshotFile.readBytes() else null
+                    val snapshotContent = if (isByteSnapshot) null else snapshotFile.readText()
                     // 文件在快照后被删除时 currentFp == null，同样按快照恢复。
+                    // 新快照以原始字节恢复；无标记的旧快照继续沿用文本格式。
                     fileLock.withLock(displayPath) {
-                        fileAccess.writeFile(snapshot.filePath, snapshotContent, overwrite = true)
+                        if (snapshotBytes != null) {
+                            fileAccess.writeBytes(snapshot.filePath, snapshotBytes, overwrite = true)
+                        } else {
+                            fileAccess.writeFile(snapshot.filePath, snapshotContent.orEmpty(), overwrite = true)
+                        }
                     }
                     // 回滚是一次「外部写入」：所有会话手上的版本都过期了
                     fileAccess.fingerprint(snapshot.filePath)
@@ -287,5 +310,10 @@ class CheckpointManager @Inject constructor(
 
     private companion object {
         const val TAG = "CheckpointManager"
+
+        // 与 RemoteSftpFileAccess 的远程整文件上限一致：8 MiB。
+        const val MAX_SNAPSHOT_BYTES = 8L * 1024 * 1024
+        const val BYTE_SNAPSHOT_MARKER_SUFFIX = ".format"
+        const val BYTE_SNAPSHOT_FORMAT = "raw-bytes-v1"
     }
 }

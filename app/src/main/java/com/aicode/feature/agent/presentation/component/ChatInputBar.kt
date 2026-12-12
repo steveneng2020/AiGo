@@ -57,8 +57,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -79,6 +77,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -88,7 +87,6 @@ import com.aicode.R
 import com.aicode.core.theme.Brand
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
-import com.aicode.core.ui.AnchorPopup
 import com.aicode.core.theme.ThemeIcon
 import com.aicode.core.theme.ThemeIconRole
 import com.aicode.core.theme.semanticColors
@@ -115,17 +113,13 @@ import com.aicode.feature.agent.presentation.QueuedRequest
 import com.aicode.feature.settings.data.remote.ModelTestResult
 import com.aicode.feature.settings.domain.model.AIProviderConfig
 import com.aicode.feature.settings.domain.model.ModelMetadata
-import com.aicode.feature.settings.domain.model.modelMetadataKey
 import com.aicode.feature.settings.domain.model.ProviderDashboardState
 import com.aicode.feature.settings.domain.model.ProviderType
 import com.aicode.core.ui.ExpandableChevronIcon
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.Activity
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.ArrowUp
 import compose.icons.feathericons.Check
-import compose.icons.feathericons.ChevronDown
-import compose.icons.feathericons.ChevronUp
 import compose.icons.feathericons.Copy
 import compose.icons.feathericons.Pause
 import compose.icons.feathericons.Play
@@ -243,11 +237,9 @@ internal fun ChatInputBar(
     val canSend = hasContent
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showInstalledAppPicker by remember { mutableStateOf(false) }
-    // 上下文用量浮层：用 AnchorPopup 而不是 Dialog。
-    // 对话框会压暗整屏并强制走「关闭」按钮，面板本身也失去宽度区间与滚动能力。
+    // 用量图标和发送键外圈共用同一弹层，始终以图标在窗口中的矩形定位。
     var showContextUsagePanel by remember { mutableStateOf(false) }
-    // 触发按钮在窗口中的矩形期，浮层靠它决定向上还是向下弹。
-    var usageAnchor by remember { mutableStateOf(androidx.compose.ui.unit.IntRect.Zero) }
+    var usageAnchor by remember { mutableStateOf(IntRect.Zero) }
     var showFullScreenInput by remember { mutableStateOf(false) }
     // TextField 的 String 重载在整串替换时会保留旧 selection 下标（点快捷命令补全时光标会停在中间），
     // 这里自持 TextFieldValue：外部改值时把光标移到末尾。
@@ -684,7 +676,7 @@ internal fun ChatInputBar(
                         // 上下文用量入口：紧跟推理档位文字，与左侧图标同间距。
                         // 放在加权区内，靠左贴住档位；右侧 + 与发送键保持原有位置。
                         Spacer(Modifier.width(Spacing.xs))
-                        ContextUsageIconButton(
+                        SelfDevContextUsageButton(
                             progress = tokenProgress,
                             thresholdPercent = compactionThresholdPercent,
                             enabled = contextUsageEnabled,
@@ -717,34 +709,22 @@ internal fun ChatInputBar(
         }
     }
 
-    // 上下文用量浮层。
-    //
-    // 用 AnchorPopup 而不是 Dialog：面板有 3 组十几行明细，固定在屏幕中间会盖住
-    // 用户正在看的消息，且失去「贴着用量图标弹出」的空间关联。Popup 浮在内容之上，
-    // 展开收起都不改变任何布局高度。
     if (showContextUsagePanel) {
-        // 每次打开都拉一次：统计缓存只在调用结束时刷新，冷启动或刚切会话时可能还是空的。
-        LaunchedEffect(Unit) { onRefreshSessionStats() }
-        AnchorPopup(
+        SelfDevContextUsagePopup(
             anchor = usageAnchor,
-            onDismiss = { showContextUsagePanel = false },
-            fillWidth = true,
-            onDoubleTap = { showContextUsagePanel = false }
-        ) {
-            ContextUsagePanel(
-                stats = sessionStats ?: SessionStatsUi(),
-                loading = sessionStatsLoading,
-                contextInputTokens = contextTokens,
-                contextBudget = contextInputBudget,
-                contextWindow = contextWindowSize,
-                contextEstimated = tokenEstimated,
-                thresholdPercent = compactionThresholdPercent,
-                onThresholdChange = onCompactionThresholdChange,
-                compacting = isCompacting,
-                canCompact = !isCompacting,
-                onCompact = onCompactContext
-            )
-        }
+            stats = sessionStats,
+            loading = sessionStatsLoading,
+            contextTokens = contextTokens,
+            contextInputBudget = contextInputBudget,
+            contextWindowSize = contextWindowSize,
+            tokenEstimated = tokenEstimated,
+            compactionThresholdPercent = compactionThresholdPercent,
+            onCompactionThresholdChange = onCompactionThresholdChange,
+            isCompacting = isCompacting,
+            onCompactContext = onCompactContext,
+            onRefreshSessionStats = onRefreshSessionStats,
+            onDismiss = { showContextUsagePanel = false }
+        )
     }
 
     if (showAttachmentSheet) {
@@ -884,74 +864,6 @@ private fun FullScreenInputDialog(
                     )
                 )
             }
-        }
-    }
-}
-
-/**
- * 上下文用量入口：输入框下方 `+` 左侧的彩色小方块。
- *
- * 形状与尺寸照搬 AiMax：外层 36dp 触摸区（与相邻 IconButton 一致，保证点得中），
- * 内层 18dp 可见方块（等于相邻文件夹 / 立方体图标的可见字形，
- * 不能用 36dp 当基准——本按钮的底色就是全部可见面积、没有透明边距）。
- *
- * 颜色随用量三档切换，与右侧发送键外圈的用量弧**同源**（都来自 [progress]）：
- * 低于阈值 85% 为蓝，接近阈值为琥珀，达到阈值为红。
- */
-@Composable
-internal fun ContextUsageIconButton(
-    progress: Float,
-    thresholdPercent: Int,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    /** 按钮在窗口中的矩形，供浮层定位。未测量到时浮层不显示。 */
-    onBoundsChange: (androidx.compose.ui.unit.IntRect) -> Unit = {}
-) {
-    val pct = progress.coerceIn(0f, 1f) * 100
-    // 达到阈值的 85% 即转琥珀，给用户留出「还来得及手动清理」的缓冲。
-    val colors = when {
-        pct >= thresholdPercent -> listOf(Color(0xFFEF4444), Color(0xFFDC2626))
-        pct >= thresholdPercent * 0.85f -> listOf(Color(0xFFF59E0B), Color(0xFFD97706))
-        else -> listOf(Color(0xFF2563EB), Color(0xFF1D4ED8))
-    }
-    val label = stringResource(
-        if (pct >= thresholdPercent) R.string.context_btn_warn else R.string.context_btn_normal,
-        pct.toInt()
-    )
-    Box(
-        modifier = Modifier
-            // 外层是触摸区，保持 36dp 与旁边 IconButton 一致。
-            .size(36.dp)
-            // 把自身在窗口中的真实矩形报给宿主：Popup 的 anchorBounds 是宿主容器
-            // 而非触发控件，直接拿来定位会与按钮位置无关。
-            .onGloballyPositioned { coords ->
-                val r = coords.boundsInWindow()
-                onBoundsChange(
-                    androidx.compose.ui.unit.IntRect(
-                        left = r.left.toInt(),
-                        top = r.top.toInt(),
-                        right = r.right.toInt(),
-                        bottom = r.bottom.toInt()
-                    )
-                )
-            }
-            .clickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(Brush.linearGradient(colors)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = FeatherIcons.Activity,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = if (enabled) 1f else 0.5f),
-                modifier = Modifier.size(10.dp)
-            )
         }
     }
 }

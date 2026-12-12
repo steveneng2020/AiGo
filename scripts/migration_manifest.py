@@ -50,13 +50,22 @@ FEATURES: list[Feature] = [
         verify=("app/src/main/java/com/aicode/feature/agent/domain/workflow/HistoricalImageStripper.kt",),
     ),
     Feature(
+        name="顶栏设备内存胶囊",
+        status="已移植",
+        detail="显示整机内存占用率，每 3 秒刷新，点击查看已用、总量和可用内存；由 SelfDevMemoryChip 独立承载",
+        source="SelfDevMemoryChip.kt",
+        priority="P1",
+        effort="小",
+        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevMemoryChip.kt",),
+    ),
+    Feature(
         name="上下文用量入口图标",
         status="已移植",
-        detail="输入框 + 左侧 18dp 渐变色块，蓝/琥珀/红三档跟随用量，与发送键外圈圆环同源",
-        source="ContextUsageIconButton",
+        detail="输入框左侧渐变入口与发送键外圈共用用量弹层；入口及锚点/弹层实现已抽至 SelfDevContextUsageButton.kt",
+        source="SelfDevContextUsageButton.kt",
         priority="P0",
         effort="小",
-        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",),
+        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevContextUsageButton.kt",),
     ),
     Feature(
         name="完整版上下文用量面板",
@@ -67,6 +76,7 @@ FEATURES: list[Feature] = [
         effort="大",
         verify=(
             "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt",
+            "app/src/main/java/com/aicode/feature/agent/presentation/SessionStatsStateHolder.kt",
             "app/src/main/java/com/aicode/core/theme/PanelTokens.kt",
             "app/src/main/java/com/aicode/core/ui/PanelSection.kt",
         ),
@@ -339,15 +349,12 @@ FEATURES: list[Feature] = [
     # ══════════════════ P2 专项 ══════════════════
     Feature(
         name="后台虚拟屏",
-        status="部分移植",
+        status="已移植",
         detail=(
-            "已做纯 root 路径：app_process 以 root 起 VirtualDisplayBridge，"
-            "反射 ActivityThread.systemMain() 拿系统 Context 创建 TRUSTED 虚拟屏，"
-            "用 input -d 点击/滑动/输入；截图由 root 子进程内 ImageReader 取最新帧"
-            "（虚拟屏 id 不在物理显示集合，screencap -d 对虚拟屏无效）。"
-            "不依赖无障碍与 LSPosed——Eta 原版靠 LSPosed 把 ContentProvider 注入 system_server "
-            "传递 Surface，本项目改为不传 Surface、按需取帧。"
-            "未做：实时画面流、Eta 的空间路由策略（原地延续/台前呈现）、无障碍操作栈"
+            "纯 root app_process 桥接创建 TRUSTED 虚拟屏，支持启动、输入、截图、连续帧、"
+            "操作历史，以及 present_to_user/hand_back 的台前呈现与后台恢复。"
+            "已接入无障碍语义操作与空间路由，实时画面流和用户接管入口已有独立实现；"
+            "跨 ROM 无障碍兼容性继续按真机专项验证。"
         ),
         source="Eta virtualdisplay/ 6 文件 + ShellProcessSupervisor + BoundedRootCommandExecutor",
         priority="P1",
@@ -633,7 +640,7 @@ CATEGORIES: dict[str, list[Feature]] = {
         if f.name in {"聊天气泡样式自定义", "内联 HTML 渲染", "内联视频播放",
                       "内联网页卡片", "图片保存到相册", "消息导航器",
                       "App 图标切换（眼镜/扳手）", "统一面板设计令牌",
-                      "锚点弹层", "Beta 水印", "赞助页"}
+                      "锚点弹层", "Beta 水印", "赞助页", "顶栏设备内存胶囊"}
     ],
     "插件": [
         f for f in FEATURES

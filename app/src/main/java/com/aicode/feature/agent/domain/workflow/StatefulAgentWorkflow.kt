@@ -238,7 +238,7 @@ class StatefulAgentWorkflow @Inject constructor(
 
     private suspend fun getEffectiveProvider(sessionId: String?): AIProvider {
         val config = resolveProviderConfig(sessionId)
-            ?: throw IllegalStateException("尚未配置 AI 供应商，请到设置中添加并选择一个")
+            ?: throw IllegalStateException(appContext.getString(R.string.chat_select_model_first))
         if (!config.hasUsableApiKey) throw IllegalStateException("「${config.name}」未填写 API Key")
         if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
         return createStandaloneProvider(config, sessionId)
@@ -255,7 +255,7 @@ class StatefulAgentWorkflow @Inject constructor(
             val selected = findProviderConfig(turn.providerId!!)
             selected?.takeIf { it.isEnabled && it.hasUsableApiKey }
                 ?.copy(selectedModel = turn.model?.takeIf { it.isNotBlank() } ?: selected.effectiveModel)
-        } ?: throw IllegalStateException("尚未配置 AI 供应商，请到设置中添加并选择一个")
+        } ?: throw IllegalStateException(appContext.getString(R.string.chat_select_model_first))
         if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
         return config
     }
@@ -307,7 +307,7 @@ class StatefulAgentWorkflow @Inject constructor(
 
     override suspend fun compactSession(sessionId: String, onEvent: suspend (AgentEvent) -> Unit): Boolean {
         val config = resolveProviderConfig(sessionId)
-            ?: throw IllegalStateException("尚未配置 AI 供应商，请到设置中添加并选择一个")
+            ?: throw IllegalStateException(appContext.getString(R.string.chat_select_model_first))
         if (!config.hasUsableApiKey) throw IllegalStateException("「${config.name}」未填写 API Key")
         if (config.effectiveModel.isBlank()) throw IllegalStateException("「${config.name}」未选择模型")
         val provider = createStandaloneProvider(config, sessionId)

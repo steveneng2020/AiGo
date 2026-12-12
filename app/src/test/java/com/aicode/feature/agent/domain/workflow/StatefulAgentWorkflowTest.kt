@@ -77,6 +77,7 @@ class StatefulAgentWorkflowTest {
     private val eventInjector = mockk<com.aicode.feature.agent.domain.notification.AgentEventInjector>(relaxed = true)
     private val observations = mockk<com.aicode.feature.plugin.runtime.PluginObservationEvents>(relaxed = true)
     private val toolRecords = mockk<ToolExecutionRecordDao>(relaxed = true)
+    private val appContext = mockk<android.content.Context>(relaxed = true)
     private val workflow = StatefulAgentWorkflow(
         toolRegistry = tools,
         aiProviderRepository = providers,
@@ -101,7 +102,7 @@ class StatefulAgentWorkflowTest {
         fileAccess = mockk(relaxed = true),
         pluginHookDispatcher = hooks,
         pluginObservations = observations,
-        appContext = mockk(relaxed = true)
+        appContext = appContext
     )
 
     @Before
@@ -125,6 +126,21 @@ class StatefulAgentWorkflowTest {
         coEvery {
             compactor.compactIfNeeded(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
         } answers { CompactionResult(firstArg(), compacted = false) }
+    }
+
+    @Test
+    fun missingModelPromptsSelectionBeforeUsageEstimateOrCompaction() = runTest {
+        coEvery { defaultSettings.getDefaultProviderId() } returns ""
+        coEvery { defaultSettings.getDefaultModel() } returns ""
+        coEvery { sessions.getSessionById(any()) } returns null
+        every { appContext.getString(com.aicode.R.string.chat_select_model_first) } returns "Select a model"
+        val estimate = runCatching { workflow.estimateContextUsage(context, emptyList()) }.exceptionOrNull()
+        val compact = runCatching { workflow.compactSession("no-model") {} }.exceptionOrNull()
+        for (error in listOf(estimate, compact)) {
+            assertTrue(error is IllegalStateException)
+            assertEquals("Select a model", error?.message)
+        }
+        coVerify(exactly = 0) { factory.create(any(), any()) }
     }
 
     @After

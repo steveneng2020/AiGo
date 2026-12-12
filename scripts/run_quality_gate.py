@@ -213,14 +213,14 @@ def main() -> int:
 
     if args.compile:
         print("\n== smoke compile ==", flush=True)
-        ok, output = _run(["./gradlew", ":app:compileUniversalDebugKotlin"])
+        ok, output = _run(["sh", "gradlew", ":app:compileUniversalDebugKotlin"])
         if not ok:
             print(output[-4000:])
             failures.append("smoke compile")
 
     if args.tests:
         print("\n== unit tests ==", flush=True)
-        ok, output = _run(["./gradlew", ":app:testUniversalDebugUnitTest"])
+        ok, output = _run(["sh", "gradlew", ":app:testUniversalDebugUnitTest"])
         if not ok:
             print(output[-4000:])
             failures.append("unit tests")

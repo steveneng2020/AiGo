@@ -77,6 +77,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.R
 import com.aicode.core.theme.Spacing
+import com.aicode.core.util.FileLogger
 import com.aicode.core.ui.ImageViewerHost
 import com.aicode.core.ui.LocalImageViewer
 import com.aicode.core.ui.readableContentMaxWidth
@@ -147,6 +148,8 @@ private const val CALIBRATE_TAIL_MS = 1_200L
 
 /** 滚动到底部按钮直径（dp）。 */
 private const val SCROLL_TO_BOTTOM_BTN_SIZE = 34
+
+private const val ATTACHMENT_LOG_TAG = "AIChatPanelAttachment"
 
 /** 连续新消息的入场错开间隔（ms）与总上限：一次插入很多卡片时不能让最后一张等好几秒。 */
 private const val MESSAGE_ENTRY_STAGGER_MS = 90L
@@ -695,6 +698,15 @@ fun AIChatPanel(
                         viewModel.addAttachmentDraft(uploaded, targetSessionId)
                         successCount += 1
                     }.onFailure { error ->
+                        // URI 路径、查询参数和异常消息都可能包含用户文件名，只记录来源和失败类别。
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+                            FileLogger.w(
+                                ATTACHMENT_LOG_TAG,
+                                "读取选中文件失败 scheme=${uri.scheme} authority=${uri.host} " +
+                                    "mime=$mime error=${error.javaClass.name}"
+                            )
+                        }
                         failures += (error.message ?: uploadFallbackError(context))
                     }
                 }

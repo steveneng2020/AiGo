@@ -3671,99 +3671,17 @@ class AIAgentViewModel @Inject constructor(
         _pendingHandoff.value = null
     }
 
-    private val _sessionStats =
-        MutableStateFlow<Map<String, com.aicode.feature.agent.presentation.component.SessionStatsUi>>(emptyMap())
+    private val sessionStatsHolder = SessionStatsStateHolder(
+        agentMessageDao, llmCallRecordDao, toolExecutionRecordDao
+    ) { message, cause -> FileLogger.w(TAG, message, cause) }
+
     val sessionStats: StateFlow<Map<String, com.aicode.feature.agent.presentation.component.SessionStatsUi>> =
-        _sessionStats.asStateFlow()
+        sessionStatsHolder.sessionStats
+    val sessionStatsLoading: StateFlow<Set<String>> = sessionStatsHolder.sessionStatsLoading
 
-    /** 正在聚合统计的会话：面板据此显示“加载中”而不是一排 0。 */
-    private val _sessionStatsLoading = MutableStateFlow<Set<String>>(emptySet())
-    val sessionStatsLoading: StateFlow<Set<String>> = _sessionStatsLoading.asStateFlow()
-
-    /**
-     * 重新聚合指定会话的用量统计。
-     *
-     * 每次模型调用结束与压缩完成后调用；聚合查询是同步的一次性读取（`.first()`），
-     * 放在 viewModelScope 里跑，不让它挡主线程。
-     */
+    /** 在 ViewModel 生命周期内异步刷新指定会话的累计用量统计。 */
     fun refreshSessionStats(sessionId: String) {
-        viewModelScope.launch {
-            _sessionStatsLoading.update { it + sessionId }
-            var stats: com.aicode.feature.agent.presentation.component.SessionStatsUi? = null
-            try {
-                stats = runCatching {
-                // 每项单独容错：任何一个附属查询失败都不应该把整块统计清零。
-                val summary = runCatching {
-                    llmCallRecordDao.getSessionSummary(sessionId).first()
-                }.onFailure {
-                    FileLogger.w(TAG, "会话统计 summary 查询失败: $sessionId", it)
-                }.getOrNull() ?: return@launch
-                val ttfbSamples = runCatching {
-                    llmCallRecordDao.getSessionTtfbSamples(sessionId).first()
-                }.onFailure {
-                    FileLogger.w(TAG, "会话统计 ttfb 样本查询失败: $sessionId", it)
-                }.getOrDefault(0)
-                val subagent = runCatching {
-                    llmCallRecordDao.getSubagentSummary(sessionId).first()
-                }.onFailure {
-                    FileLogger.w(TAG, "会话统计子代理查询失败: $sessionId", it)
-                }.getOrNull()
-                val missTokens = runCatching {
-                    llmCallRecordDao.getNonIncrementalMissTokens(sessionId).first()
-                }.onFailure {
-                    FileLogger.w(TAG, "会话统计缓存未命中查询失败: $sessionId", it)
-                }.getOrDefault(0L)
-                val exactToolMillis = runCatching {
-                    toolExecutionRecordDao.getSessionToolMillis(sessionId)
-                }.onFailure {
-                    FileLogger.w(TAG, "会话统计工具耗时查询失败: $sessionId", it)
-                }.getOrDefault(0L)
-                val toolMillis = if (exactToolMillis > 0L) exactToolMillis else runCatching {
-                    llmCallRecordDao.getSessionToolMillis(sessionId).first()
-                }.getOrDefault(0L)
-                com.aicode.feature.agent.presentation.component.SessionStatsUi(
-                    calls = summary.calls,
-                    chatCalls = summary.chatCalls,
-                    compactionCalls = summary.compactionCalls,
-                    inputTokens = summary.inputTokens,
-                    outputTokens = summary.outputTokens,
-                    cachedInputTokens = summary.cachedInputTokens,
-                    cacheCreationTokens = summary.cacheCreationTokens,
-                    errors = summary.errors,
-                    cancelledCalls = summary.cancelledCalls,
-                    // 轮数从消息表算（排除压缩锚点/摘要）；calls 是模型调用次数，即步数。
-                    turns = runCatching { agentMessageDao.getUserTurnCount(sessionId) }
-                        .onFailure { FileLogger.w(TAG, "会话统计轮数查询失败: $sessionId", it) }
-                        .getOrDefault(0),
-                    avgTtfbMillis = summary.avgTtfbMillis,
-                    avgHeadersMillis = summary.avgHeadersMillis,
-                    avgTtfbWithHeadersMillis = summary.avgTtfbWithHeadersMillis,
-                    avgDurationMillis = summary.avgDurationMillis,
-                    totalDurationMillis = summary.totalDurationMillis,
-                    toolMillis = toolMillis,
-                    retryCount = summary.retryCount,
-                    maxContextTokens = summary.maxContextTokens,
-                    lastCompactionInputTokens = summary.lastCompactionInputTokens,
-                    lastCompactionCachedTokens = summary.lastCompactionCachedTokens,
-                    compactionOutputTokens = summary.compactionOutputTokens,
-                    compactionInputTokens = summary.compactionInputTokens,
-                    decodeMillis = summary.decodeMillis,
-                    decodeTokens = summary.decodeTokens,
-                    ttfbSamples = ttfbSamples,
-                    reasoningTokens = summary.reasoningTokens,
-                    subagentCount = subagent?.subagentCount ?: 0,
-                    subagentPromptTokens = subagent?.promptTokens ?: 0L,
-                    subagentCachedTokens = subagent?.cachedTokens ?: 0L,
-                    subagentOutputTokens = subagent?.outputTokens ?: 0L,
-                    nonIncrementalMissTokens = missTokens
-                )
-                }.getOrNull()
-            } finally {
-                _sessionStatsLoading.update { it - sessionId }
-            }
-            val ready = stats ?: return@launch
-            _sessionStats.value = _sessionStats.value + (sessionId to ready)
-        }
+        viewModelScope.launch { sessionStatsHolder.refreshSessionStats(sessionId) }
     }
 }
 

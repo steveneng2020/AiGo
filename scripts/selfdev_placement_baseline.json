@@ -1,5 +1,5 @@
 {
-  "_comment": "自研成块豁免基线（check_selfdev_placement.py）。每项必须带 plan（迁出计划/理由）。生成：2026-12-09",
+  "_comment": "自研成块豁免基线；files 为原有37项门禁豁免，classification 用于审计展示；audit_only 仅给基线外差异分类，不构成豁免。",
   "active_threshold": 10,
   "changed_lines_threshold": 30,
   "files": [
@@ -7,223 +7,312 @@
       "path": "app/src/main/res/values-en/strings.xml",
       "upstream_commits_90d": 202,
       "local_changed_lines": 416,
-      "plan": "品牌文案逐处改是铁律要求（不整段替换），每处独立可解；strings 不抽离"
+      "plan": "品牌文案逐处改是铁律要求（不整段替换），每处独立可解；strings 不抽离",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/res/values/strings.xml",
       "upstream_commits_90d": 202,
       "local_changed_lines": 362,
-      "plan": "品牌文案逐处改是铁律要求（不整段替换）；新增自研条目尽量集中放块尾"
+      "plan": "品牌文案逐处改是铁律要求（不整段替换）；新增自研条目尽量集中放块尾",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
       "upstream_commits_90d": 85,
       "local_changed_lines": 226,
-      "plan": "ViewModel 是上游核心，自研交接/统计接口待抽独立 UseCase；下 2 轮迁出"
+      "plan": "ViewModel 是上游核心，自研交接/统计接口待抽独立 UseCase；下 2 轮迁出",
+      "classification": "needs_split"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
       "upstream_commits_90d": 83,
       "local_changed_lines": 145,
-      "plan": "交接 UI 已抽 HandoffDialogs；剪贴板监听已抽 ClipboardImageHint，统计/上下文用量绑定已抽 SessionContextUsageBinding。AIChatPanel 保留与消息列表共用的状态和输入栏接线（2026-12-10）"
+      "plan": "交接 UI 已抽 HandoffDialogs；剪贴板监听已抽 ClipboardImageHint，统计/上下文用量绑定已抽 SessionContextUsageBinding。AIChatPanel 保留与消息列表共用的状态和输入栏接线（2026-12-10）",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/editor/presentation/CodeEditorScreen.kt",
       "upstream_commits_90d": 16,
       "local_changed_lines": 138,
-      "plan": "保留上游 CodeEditorScreen 已内联的 AiGo EditorSymbolBar（IME符号栏需要 editorRef、当前光标和底栏布局）；本地相对上游差异为输入法/符号栏布局和helper迁移。上游63ce694c贡献 EditorShortcutBar 后，可评估将 AiGo 符号栏抽独立文件并与快捷分组合并；合并63ce694c时按最小适配保留两种栏。"
+      "plan": "保留上游 CodeEditorScreen 已内联的 AiGo EditorSymbolBar（IME符号栏需要 editorRef、当前光标和底栏布局）；本地相对上游差异为输入法/符号栏布局和helper迁移。上游63ce694c贡献 EditorShortcutBar 后，可评估将 AiGo 符号栏抽独立文件并与快捷分组合并；合并63ce694c时按最小适配保留两种栏。",
+      "classification": "needs_split"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
       "upstream_commits_90d": 82,
       "local_changed_lines": 561,
-      "plan": "自研 RootSection/RolesSection 已独立文件，本文件是聚合入口，参数多为转发"
+      "plan": "自研 RootSection/RolesSection 已独立文件，本文件是聚合入口，参数多为转发",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/settings/presentation/SettingsViewModel.kt",
       "upstream_commits_90d": 63,
       "local_changed_lines": 35,
-      "plan": "自研 compactionThreshold 已最小侵入，保持观察"
+      "plan": "自研 compactionThreshold 已最小侵入，保持观察",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/chat.md",
       "upstream_commits_90d": 54,
       "local_changed_lines": 228,
-      "plan": "文档站要放行上游更新（刻意不设 merge=ours），差异为自研功能说明，冲突成本低"
+      "plan": "文档站要放行上游更新（刻意不设 merge=ours），差异为自研功能说明，冲突成本低",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt",
       "upstream_commits_90d": 50,
       "local_changed_lines": 101,
-      "plan": "上游核心流程，本地改动为上下文压缩/统计挂钩，需跟上游演化重解"
+      "plan": "上游核心流程，本地改动为上下文压缩/统计挂钩，需跟上游演化重解",
+      "classification": "needs_split"
     },
     {
       "path": "docs-site/docs/guide/plugins.md",
       "upstream_commits_90d": 50,
       "local_changed_lines": 159,
-      "plan": "同 chat.md：文档站差异为自研功能说明"
+      "plan": "同 chat.md：文档站差异为自研功能说明",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsViewModel.kt",
       "upstream_commits_90d": 41,
       "local_changed_lines": 48,
-      "plan": "待评估抽独立 ViewModel"
+      "plan": "待评估抽独立 ViewModel",
+      "classification": "needs_split"
     },
     {
       "path": "app/src/main/java/com/aicode/AIEditorApp.kt",
       "upstream_commits_90d": 32,
       "local_changed_lines": 41,
-      "plan": "启动入口，少量挂钩；跟随上游"
+      "plan": "启动入口，少量挂钩；跟随上游",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/test/java/com/aicode/feature/plugin/domain/PluginManifestParserTest.kt",
       "upstream_commits_90d": 30,
       "local_changed_lines": 44,
-      "plan": "测试文件，冲突可解"
+      "plan": "测试文件，冲突可解",
+      "classification": "needs_split"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
       "upstream_commits_90d": 28,
       "local_changed_lines": 182,
-      "plan": "会话统计与上下文状态已抽到SessionContextUsageBinding；ChatInputBar保留用量弹层UI以使用图标窗口坐标定位，后续如移动须保留锚点约束（2026-12-10）"
+      "plan": "会话统计与上下文状态已抽到SessionContextUsageBinding；ChatInputBar保留用量弹层UI以使用图标窗口坐标定位，后续如移动须保留锚点约束（2026-12-10）",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/overview.md",
       "upstream_commits_90d": 28,
       "local_changed_lines": 134,
-      "plan": "文档站差异，冲突成本低"
+      "plan": "文档站差异，冲突成本低",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/backup/data/BackupManagerImpl.kt",
       "upstream_commits_90d": 26,
       "local_changed_lines": 87,
-      "plan": "备份自研逻辑挂钩，跟随上游重解"
+      "plan": "备份自研逻辑挂钩，跟随上游重解",
+      "classification": "needs_split"
     },
     {
       "path": "docs-site/docs/guide/providers.md",
       "upstream_commits_90d": 23,
       "local_changed_lines": 187,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/.vitepress/config.ts",
       "upstream_commits_90d": 21,
       "local_changed_lines": 50,
-      "plan": "文档站配置差异"
+      "plan": "文档站配置差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/StatusBubbles.kt",
       "upstream_commits_90d": 20,
       "local_changed_lines": 32,
-      "plan": "上游文件，小挂钩"
+      "plan": "上游文件，小挂钩",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/subagent.md",
       "upstream_commits_90d": 20,
       "local_changed_lines": 187,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
       "upstream_commits_90d": 19,
       "local_changed_lines": 222,
-      "plan": "交接候选管理挂钩在 run 层，需跟随上游"
+      "plan": "交接候选管理挂钩在 run 层，需跟随上游",
+      "classification": "needs_split"
     },
     {
       "path": "README.md",
       "upstream_commits_90d": 18,
       "local_changed_lines": 102,
-      "plan": "品牌与功能差异，文字冲突可解"
+      "plan": "品牌与功能差异，文字冲突可解",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/files.md",
       "upstream_commits_90d": 18,
       "local_changed_lines": 156,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "README.en.md",
       "upstream_commits_90d": 17,
       "local_changed_lines": 88,
-      "plan": "同 README.md"
+      "plan": "同 README.md",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/domain/container/LinuxContainerEngine.kt",
       "upstream_commits_90d": 17,
       "local_changed_lines": 92,
-      "plan": "容器引擎自研增强，跟随上游重解"
+      "plan": "容器引擎自研增强，跟随上游重解",
+      "classification": "needs_split"
     },
     {
       "path": "docs-site/docs/guide/general.md",
       "upstream_commits_90d": 17,
       "local_changed_lines": 73,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/domain/container/RemoteSshConnection.kt",
       "upstream_commits_90d": 16,
       "local_changed_lines": 156,
-      "plan": "SSH 自研重连增强；上游 094c9dce 同区域，合并时重解"
+      "plan": "SSH 自研重连增强；上游 094c9dce 同区域，合并时重解",
+      "classification": "needs_split"
     },
     {
       "path": "docs-site/docs/guide/remote-ssh.md",
       "upstream_commits_90d": 16,
       "local_changed_lines": 128,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/build.gradle.kts",
       "upstream_commits_90d": 15,
       "local_changed_lines": 98,
-      "plan": "构建配置，合并时重解（已设 merge=ours）"
+      "plan": "构建配置，合并时重解（已设 merge=ours）",
+      "classification": "needs_split"
     },
     {
       "path": "docs-site/docs/guide/custom-prompts.md",
       "upstream_commits_90d": 15,
       "local_changed_lines": 242,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt",
       "upstream_commits_90d": 14,
       "local_changed_lines": 321,
-      "plan": "触摸锁/交接菜单挂钩；候选迁出（下一批）"
+      "plan": "触摸锁/交接菜单挂钩；候选迁出（下一批）",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "CLAUDE.md",
       "upstream_commits_90d": 13,
       "local_changed_lines": 122,
-      "plan": "工作流差异，内容型冲突可解"
+      "plan": "工作流差异，内容型冲突可解",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/browser.md",
       "upstream_commits_90d": 13,
       "local_changed_lines": 116,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/container.md",
       "upstream_commits_90d": 12,
       "local_changed_lines": 244,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/skills.md",
       "upstream_commits_90d": 12,
       "local_changed_lines": 118,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "plugins/schema/plugin.schema.json",
       "upstream_commits_90d": 12,
       "local_changed_lines": 614,
-      "plan": "插件清单 schema 自研扩展；合并时重解"
+      "plan": "插件清单 schema 自研扩展；合并时重解",
+      "classification": "needs_split"
     },
     {
       "path": "docs-site/docs/guide/sync.md",
       "upstream_commits_90d": 10,
       "local_changed_lines": 118,
-      "plan": "文档站差异"
+      "plan": "文档站差异",
+      "classification": "reasonable_wiring"
+    }
+  ],
+  "audit_only": [
+    {
+      "path": "app/src/main/assets/plugin-ui/aicode.js",
+      "classification": "reasonable_wiring",
+      "plan": "插件 UI 资源承载自研界面整合；保留在对应资源包内，避免扩大豁免。"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/prompt/SystemPromptProvider.kt",
+      "classification": "reasonable_wiring",
+      "plan": "系统提示词适配属于提示词提供器职责；持续观察上游变化，必要时拆独立片段。"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt",
+      "classification": "needs_split",
+      "plan": "上游高频协议适配器有较大自研差异；后续评估将转换逻辑下沉为独立组件。"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+      "classification": "reasonable_wiring",
+      "plan": "消息气泡渲染的当前改动与消息展示状态耦合；新功能优先独立组件。"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/plugin/domain/PluginManifestParser.kt",
+      "classification": "needs_split",
+      "plan": "manifest解析器差异超过阈值；将新增规则优先抽为独立校验器，合并上游时重点复核。"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt",
+      "classification": "reasonable_wiring",
+      "plan": "插件商店页面接线属于现有展示区职责；新增块优先拆为独立组件。"
+    },
+    {
+      "path": "app/src/test/java/com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflowTest.kt",
+      "classification": "reasonable_wiring",
+      "plan": "对应工作流行为回归测试必须覆盖被测流程；后续新增场景保留在专属测试类。"
+    },
+    {
+      "path": "docs-site/docs/advanced/plugin/manifest.md",
+      "classification": "reasonable_wiring",
+      "plan": "插件manifest文档需与现有上游章节同步；文本性差异可直接合并复核。"
+    },
+    {
+      "path": "plugins/sdk/types/aicode.d.ts",
+      "classification": "reasonable_wiring",
+      "plan": "SDK 类型声明是公开接口定义所在文件；遵循接口组织，不作为豁免。"
+    },
+    {
+      "path": "plugins/sdk/types/host.d.ts",
+      "classification": "reasonable_wiring",
+      "plan": "Host SDK 类型声明必须与接口共同发布；保持类型定义聚合，避免另设豁免。"
     }
   ]
 }

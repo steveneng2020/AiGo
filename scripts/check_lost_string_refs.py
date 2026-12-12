@@ -38,7 +38,8 @@ BASELINE = ROOT / 'scripts' / 'dead_strings_baseline.json'
 
 
 def git_grep(pattern: str, paths: list[str]) -> set[str]:
-    r = subprocess.run(['git', 'grep', '-h', '-o', '-E', pattern, '--', *paths],
+    # 新组件尚未暂存时也必须计入，忽略规则继续生效。
+    r = subprocess.run(['git', 'grep', '--untracked', '--exclude-standard', '-h', '-o', '-E', pattern, '--', *paths],
                        cwd=ROOT, capture_output=True, text=True)
     return set(r.stdout.split())
 

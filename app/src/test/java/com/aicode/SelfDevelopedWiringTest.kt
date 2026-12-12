@@ -42,6 +42,14 @@ class SelfDevelopedWiringTest {
         "com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
     private val appNav = "com/aicode/AppNavigation.kt"
     private val mainActivity = "com/aicode/MainActivity.kt"
+    private val memoryChip =
+        "com/aicode/feature/agent/presentation/component/SelfDevMemoryChip.kt"
+    private val contextUsageButton =
+        "com/aicode/feature/agent/presentation/component/SelfDevContextUsageButton.kt"
+    private val statsStateHolder =
+        "com/aicode/feature/agent/presentation/SessionStatsStateHolder.kt"
+    private val agentRunManager =
+        "com/aicode/feature/agent/presentation/run/AgentRunManager.kt"
     private val workflow =
         "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt"
 
@@ -110,6 +118,52 @@ class SelfDevelopedWiringTest {
             "ViewModel 必须暴露 sessionStats")
         assertContains(agentViewModel, "fun refreshSessionStats",
             "ViewModel 必须有 refreshSessionStats 实现")
+    }
+
+    @Test
+    fun `聊天顶栏必须接入独立设备内存组件`() {
+        assertContains(chatHeader, "SelfDevMemoryChip()",
+            "顶栏必须实际挂载内存胶囊组件")
+        assertContains(memoryChip, "delay(3_000)",
+            "设备内存展示必须保留三秒刷新周期")
+        assertContains(memoryChip, "R.string.memory_chip_label",
+            "设备内存胶囊必须使用资源字符串")
+    }
+
+    @Test
+    fun `上下文用量按钮与弹层必须独立且共享正确锚点`() {
+        assertContains(chatInputBar, "SelfDevContextUsageButton(",
+            "输入栏必须挂载独立用量入口")
+        assertContains(chatInputBar, "onBoundsChange = { usageAnchor = it }",
+            "入口必须回报锚点坐标")
+        assertContains(chatInputBar, "onSendRingClick = { showContextUsagePanel = true }",
+            "发送键外圈必须共用用量弹层")
+        assertContains(chatInputBar, "SelfDevContextUsagePopup(",
+            "输入栏必须挂载独立弹层")
+        assertContains(chatInputBar, "anchor = usageAnchor",
+            "弹层锚点必须使用入口坐标")
+        assertContains(contextUsageButton, "LaunchedEffect(Unit) { onRefreshSessionStats() }",
+            "展开用量面板必须刷新会话统计")
+    }
+
+    @Test
+    fun `会话统计状态必须由 ViewModel 委托独立状态持有者`() {
+        assertContains(agentViewModel, "sessionStatsHolder.refreshSessionStats(sessionId)",
+            "ViewModel 刷新入口必须委托统计状态持有者")
+        assertContains(statsStateHolder, "class SessionStatsStateHolder",
+            "必须存在独立统计状态持有者")
+    }
+
+    @Test
+    fun `强制插话必须保留队列请求并由优先策略调度`() {
+        assertContains(agentRunManager, "interjectionTurnPolicy.promote(sessionId, req.id)",
+            "点击插话必须只提升原队列请求，不得复制或提前移除")
+        assertContains(agentRunManager, "interjectionTurnPolicy.next(sessionId, queue)",
+            "生产队列消费必须查询插话优先策略")
+        assertContains(agentRunManager, "interjectionSettlingSessions",
+            "旧轮取消和部分消息结算期间不得消费普通队列")
+        assertContains(agentRunManager, "userMessageIsInterjection = prioritized != null",
+            "被优先消费的请求必须保留插话身份并按原请求上下文执行")
     }
 
     // ── 3. 交接 Handoff ─────────────────────────────────────────

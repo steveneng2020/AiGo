@@ -93,18 +93,21 @@ grep -c "touchLockHoldMs\|onTouchLockHoldMsChange\|onConfigureTouchLockDuration"
 
 ---
 
-### 3. 会话用量统计 sessionStats（状态绑定已独立，弹层留在输入栏）
+### 3. 会话用量统计与设备内存组件
 
 **锚点位置**
 
 | 文件 | 锚点 |
 |:--|:--|
-| `feature/agent/presentation/AIAgentViewModel.kt` | `private val _sessionStats` + `val sessionStats: StateFlow<Map<String, SessionStatsUi>>` |
-| 同上 | `fun refreshSessionStats(sessionId: String)` |
+| `feature/agent/presentation/AIAgentViewModel.kt` | `sessionStatsHolder` 暴露统计及加载状态流，`refreshSessionStats` 在 `viewModelScope` 委托刷新 |
+| `feature/agent/presentation/SessionStatsStateHolder.kt` | DAO 聚合、附属查询降级、取消清理及统计状态管理 |
 | `feature/agent/presentation/component/SessionContextUsageBinding.kt` | `viewModel.sessionStats.collectAsStateWithLifecycle()`、`contextUsages` 与 `rewindContextUsages` 收集；预算、阈值与上下文 token 计算 |
 | 同上 | `onRefreshSessionStats`、`onCompactionThresholdChange`、`onCompactContext` 的绑定 |
 | `feature/agent/presentation/component/AIChatPanel.kt` | `SessionContextUsageBinding(...)` 调用点及 `ChatInputBar(...)` 调用里传 9 个参数：`sessionStats` / `onRefreshSessionStats` / `contextUsageEnabled` / `contextTokens` / `contextInputBudget` / `contextWindowSize` / `onCompactionThresholdChange` / `isCompacting` / `onCompactContext` |
-| `feature/agent/presentation/component/ChatInputBar.kt` | 这 9 个参数定义，以及用量图标坐标锚定的浮层渲染（弹层不能移出此组件，否则失去锚点） |
+| `feature/agent/presentation/component/ChatInputBar.kt` | 保留共享弹层状态与 `usageAnchor`；挂载 `SelfDevContextUsageButton` 和 `SelfDevContextUsagePopup`，图标与发送键外圈共同打开弹层 |
+| `feature/agent/presentation/component/SelfDevContextUsageButton.kt` | 图标通过 `boundsInWindow()` 上报坐标；弹层使用传入锚点，每次打开刷新统计 |
+| `feature/agent/presentation/component/ChatHeaderComponents.kt` | `SelfDevMemoryChip()` 的实际挂载 |
+| `feature/agent/presentation/component/SelfDevMemoryChip.kt` | 三秒刷新整机内存占用，点击展示详情 |
 
 **合并后自检**
 ```bash
@@ -245,7 +248,7 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 | 防线 | 覆盖 | 强项 | 弱点 |
 |:--|--:|:--|:--|
 | `check_self_developed_wiring.py`（门禁，21 项之一） | 29 锚点 | 精确字面量，覆盖状态绑定定义及 `AIChatPanel` 调用接线 | 只查字面量存在，不查语义 |
-| `SelfDevelopedWiringTest`（单测） | 24 个 `@Test` 方法 | 语义断言与精确调用参数检查，含 ViewModel 刷新函数、行为钩子、状态绑定与弹层参数 | 要跑 Gradle，较慢 |
+| `SelfDevelopedWiringTest`（单测） | 随独立组件同步的 `@Test` 方法 | 语义断言与精确调用参数检查，含 ViewModel 刷新函数、行为钩子、状态绑定与弹层参数 | 要跑 Gradle，较慢 |
 | 本清单（人工） | 9 个功能 | 能表达「为什么这样接」和结构意图 | 靠人记得看 |
 
 **两者内容并非完全重合**：Python 门禁检查关键字面锚点，Kotlin 测试另外验证 ViewModel 刷新函数、行为钩子与弹层参数接线；同一断言在两处互为兜底。测试文件目前有 24 个 `@Test` 方法。
