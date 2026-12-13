@@ -11,7 +11,6 @@ import com.aicode.feature.agent.domain.tool.FileVersionRegistry
 import com.aicode.feature.agent.domain.tool.WorkspaceFileLock
 import com.aicode.feature.workspace.domain.FileAccessProvider
 import com.aicode.feature.workspace.domain.FileReadTooLargeException
-import com.aicode.feature.workspace.domain.sha256Fingerprint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -96,7 +95,7 @@ class CheckpointManager @Inject constructor(
         // 「用户代码」。它们一旦被 CREATE 快照记下，回滚时就会按「本会话新建的文件」
         // 整批删掉——用户看到的就是「恢复代码与对话之后，对话里的图片没了」。
         // 这类目录无论如何都不应被回滚动到，直接在入口拦掉。
-        if (isAppOwnedPath(filePath)) {
+        if (CheckpointSnapshotStorage.isAppOwnedPath(filePath)) {
             FileLogger.d(TAG, "跳过应用数据目录的快照: $filePath")
             return@withContext
         }
@@ -112,26 +111,17 @@ class CheckpointManager @Inject constructor(
         // 快照必须按有界字节读取：指纹与快照内容都来自同一批原始字节，
         // 避免先 fingerprint/readFile 各整读一次导致大文件 OOM。
         // 超限在创建快照文件、写 DB 之前直接失败，原文件保持原样。
-        val fingerprint: String?
-        val snapshotBytes: ByteArray
-        if (exists) {
-            val bytes = try {
-                fileAccess.readBytes(filePath, MAX_SNAPSHOT_BYTES)
-            } catch (e: FileReadTooLargeException) {
-                throw IOException(
-                    context.getString(
-                        R.string.checkpoint_snapshot_too_large,
-                        MAX_SNAPSHOT_BYTES / 1024 / 1024,
-                        filePath
-                    ),
-                    e
-                )
-            }
-            fingerprint = sha256Fingerprint(bytes)
-            snapshotBytes = bytes
-        } else {
-            fingerprint = null
-            snapshotBytes = ByteArray(0) // 标示创建空记录
+        val original = try {
+            CheckpointSnapshotStorage.capture(fileAccess, filePath, exists)
+        } catch (e: FileReadTooLargeException) {
+            throw IOException(
+                context.getString(
+                    R.string.checkpoint_snapshot_too_large,
+                    CheckpointSnapshotStorage.MAX_BYTES / 1024 / 1024,
+                    filePath
+                ),
+                e
+            )
         }
 
         val snapshotDir = File(baseCheckpointDir, "$sessionId/$checkpointId")
@@ -143,8 +133,7 @@ class CheckpointManager @Inject constructor(
         // 不修改 Room schema，也不依赖源文件扩展名，避免旧格式误判。
         val snapshotFileName = "${UUID.randomUUID()}_${File(filePath).name}"
         val snapshotFile = File(snapshotDir, snapshotFileName)
-        snapshotFile.writeBytes(snapshotBytes)
-        File(snapshotFile.path + BYTE_SNAPSHOT_MARKER_SUFFIX).writeText(BYTE_SNAPSHOT_FORMAT)
+        CheckpointSnapshotStorage.write(snapshotFile, original.bytes)
 
         val snapshotEntity = CheckpointFileSnapshotEntity(
             id = UUID.randomUUID().toString(),
@@ -152,7 +141,7 @@ class CheckpointManager @Inject constructor(
             filePath = filePath,
             snapshotRelativePath = "$sessionId/$checkpointId/$snapshotFileName",
             changeType = changeType,
-            fingerprint = fingerprint
+            fingerprint = original.fingerprint
         )
         checkpointDao.insertFileSnapshot(snapshotEntity)
         FileLogger.i(TAG, "快照: session=$sessionId cp=$checkpointId type=$changeType path=$filePath")
@@ -209,7 +198,7 @@ class CheckpointManager @Inject constructor(
 
                 // 旧版本存下的快照可能已经包含附件目录（那时还没有入口拦截）：
                 // 回滚时再拦一次，否则升级后第一次回滚依旧会把图删掉。
-                if (isAppOwnedPath(snapshot.filePath)) {
+                if (CheckpointSnapshotStorage.isAppOwnedPath(snapshot.filePath)) {
                     FileLogger.d(TAG, "还原跳过（应用数据目录）: $displayPath")
                     continue
                 }
@@ -237,17 +226,9 @@ class CheckpointManager @Inject constructor(
                         continue
                     }
 
-                    val isByteSnapshot = File(snapshotFile.path + BYTE_SNAPSHOT_MARKER_SUFFIX).isFile
-                    val snapshotBytes = if (isByteSnapshot) snapshotFile.readBytes() else null
-                    val snapshotContent = if (isByteSnapshot) null else snapshotFile.readText()
-                    // 文件在快照后被删除时 currentFp == null，同样按快照恢复。
-                    // 新快照以原始字节恢复；无标记的旧快照继续沿用文本格式。
+                    val content = CheckpointSnapshotStorage.read(snapshotFile)
                     fileLock.withLock(displayPath) {
-                        if (snapshotBytes != null) {
-                            fileAccess.writeBytes(snapshot.filePath, snapshotBytes, overwrite = true)
-                        } else {
-                            fileAccess.writeFile(snapshot.filePath, snapshotContent.orEmpty(), overwrite = true)
-                        }
+                        content.restore(fileAccess, snapshot.filePath)
                     }
                     // 回滚是一次「外部写入」：所有会话手上的版本都过期了
                     fileAccess.fingerprint(snapshot.filePath)
@@ -291,29 +272,7 @@ class CheckpointManager @Inject constructor(
         }
     }
 
-    /**
-     * 是否属于应用自身的数据目录（附件、记忆、规范、角色等）。
-     *
-     * 这些目录存的是「对话与配置」而不是「用户代码」，不应被代码回滚影响：
-     * 回滚它们的 CREATE 快照会直接删文件，而删除附件正是用户看到的
-     * 「恢复后图片丢了」。按路径片段判断：附件在 `<workspace>/.aicode/attachments/`，
-     * 但用户也可能把工作区设到别处，所以路径分隔符两侧都匹配。
-     */
-    private fun isAppOwnedPath(filePath: String): Boolean {
-        val normalized = filePath.replace('\\', '/')
-        return normalized.contains("/.aicode/attachments/") ||
-            normalized.contains("/.aicode/memory/") ||
-            normalized.contains("/.aicode/standards/") ||
-            normalized.contains("/.aicode/roles/") ||
-            normalized.contains("/.aicode/agents/")
-    }
-
     private companion object {
         const val TAG = "CheckpointManager"
-
-        // 与 RemoteSftpFileAccess 的远程整文件上限一致：8 MiB。
-        const val MAX_SNAPSHOT_BYTES = 8L * 1024 * 1024
-        const val BYTE_SNAPSHOT_MARKER_SUFFIX = ".format"
-        const val BYTE_SNAPSHOT_FORMAT = "raw-bytes-v1"
     }
 }

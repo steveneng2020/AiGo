@@ -30,7 +30,7 @@ import javax.inject.Singleton
  * - 静态基线：`prompts/` 顶层 `<NN>-<名称>.md`，可被 `prompts.custom/` 按数字身份覆盖或新增；
  * - 按需叶子：`prompts/agent/` 下的无数字片段（模式提醒、子代理基线、压缩/标题提示词），按精确同名覆盖。
  *
- * `prompts.custom/` 存在 [PromptFragmentResolver.DISABLE_BUILTIN_FILE] 时，主代理提示词只由自定义数字片段组成，
+ * `prompts.custom/` 存在 [PromptFragmentToggleStore.DISABLE_BUILTIN_FILE] 时，主代理提示词只由自定义数字片段组成，
  * 不再注入任何内置来源；此时用 `{{AICODE_*}}` 变量按需取回动态内容。
  */
 @Singleton
@@ -307,7 +307,7 @@ class SystemPromptProvider @Inject constructor(
     fun build(agentContext: AgentContext): String {
         agentContext.agentDefinition?.let { return buildForSubAgent(it, agentContext) }
 
-        if (PromptFragmentResolver.isBuiltinDisabled(customDir)) {
+        if (promptFragmentCatalog.isBuiltinDisabled()) {
             return buildCustomOnly(agentContext)
         }
 
@@ -343,7 +343,7 @@ class SystemPromptProvider @Inject constructor(
     }
 
     /**
-     * [PromptFragmentResolver.DISABLE_BUILTIN_FILE] 生效时：只输出 `prompts.custom/` 顶层的数字片段，
+     * [PromptFragmentToggleStore.DISABLE_BUILTIN_FILE] 生效时：只输出 `prompts.custom/` 顶层的数字片段，
      * 不注入任何内置来源；动态内容仅通过 `{{AICODE_*}}` 变量按需取回。
      */
     private fun buildCustomOnly(ctx: AgentContext): String {
@@ -351,7 +351,7 @@ class SystemPromptProvider @Inject constructor(
         if (content.isEmpty()) {
             FileLogger.w(
                 TAG,
-                "已启用 ${PromptFragmentResolver.DISABLE_BUILTIN_FILE}，但 $customDir 下没有 <两位数字>-<名称>.md 片段，系统提示词为空"
+                "已启用 ${PromptFragmentToggleStore.DISABLE_BUILTIN_FILE}，但 $customDir 下没有 <两位数字>-<名称>.md 片段，系统提示词为空"
             )
             return ""
         }
@@ -382,38 +382,40 @@ class SystemPromptProvider @Inject constructor(
         definition: AgentDefinition,
         agentContext: AgentContext
     ): String = buildString {
+        val standards = SubAgentStandards(standardsSource.build())
         if (InjectPart.MAIN_RULES in definition.inject) {
-            append(staticRuleSource.build(agentContext))
+            append(standards.render(staticRuleSource.build(agentContext)))
             append("\n\n")
         }
         if (InjectPart.BASE in definition.inject) {
-            append(subAgentBaseSource.build(agentContext))
+            append(standards.render(subAgentBaseSource.build(agentContext)))
             append("\n\n")
         }
 
         val memories = memoryListSource.build(agentContext)
         val projectRules = projectRuleSource.build(agentContext)
-        append(
+        val skills = activeSkillsSource.build(agentContext)
+        val workspace = workspaceSource.build(agentContext)
+        val environment = environmentSource.build(agentContext)
+        val date = currentDate()
+        append(standards.render(definition.prompt) { part ->
             renderVariables(
-                definition.prompt,
-                activeSkillsSource.build(agentContext),
-                memories.global,
-                memories.project,
-                // 可用子代理清单不注入子代理（无嵌套派发），此处恒为空，防止定义正文
-                // 里写 {{AICODE_SUBAGENTS}} 把清单漏给不该看到它的子代理
-                null,
-                // 规范手册对子代理同样生效：用户的约束不应因为派发了子代理就失效。
-                standardsSource.build(),
-                projectRules?.global,
-                projectRules?.project,
-                workspaceSource.build(agentContext),
-                environmentSource.build(agentContext),
-                currentDate()
+                text = part,
+                skills = skills,
+                memoryGlobal = memories.global,
+                memoryProject = memories.project,
+                subAgents = null,
+                standards = null,
+                projectRulesGlobal = projectRules?.global,
+                projectRulesProject = projectRules?.project,
+                workspace = workspace,
+                environment = environment,
+                date = date
             )
-        )
+        })
 
         if (InjectPart.SKILLS in definition.inject) {
-            activeSkillsSource.build(agentContext)?.let {
+            skills?.let {
                 append("\n\n")
                 append(it)
             }
@@ -425,29 +427,30 @@ class SystemPromptProvider @Inject constructor(
             }
         }
         if (InjectPart.PROJECT_RULES in definition.inject) {
-            val rules = projectRuleSource.build(agentContext)
-            listOfNotNull(rules?.global, rules?.project).takeIf { it.isNotEmpty() }?.let { parts ->
+            listOfNotNull(projectRules?.global, projectRules?.project).takeIf { it.isNotEmpty() }?.let { parts ->
                 append("\n\n")
                 append(parts.joinToString("\n\n"))
             }
         }
 
         append("\n\n")
-        append(
+        append(standards.render(resolvePrompt(SUBAGENT_CONTEXT_FILE)) { part ->
             renderVariables(
-                resolvePrompt(SUBAGENT_CONTEXT_FILE),
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                workspaceSource.build(agentContext),
-                environmentSource.build(agentContext),
-                currentDate(),
-                definition.name
+                text = part,
+                skills = null,
+                memoryGlobal = null,
+                memoryProject = null,
+                subAgents = null,
+                standards = null,
+                projectRulesGlobal = null,
+                projectRulesProject = null,
+                workspace = workspace,
+                environment = environment,
+                date = date,
+                subAgentName = definition.name
             )
-        )
+        })
+        standards.fallback()?.let { append("\n\n").append(it) }
     }
 
     /** 把片段里的 `{{AICODE_*}}` 占位符替换为真实内容；未出现的占位符保持原样，不影响 `{{INSTRUCTION}}` 等其它占位符。 */
@@ -540,7 +543,7 @@ class SystemPromptProvider @Inject constructor(
         const val MEMORY_GLOBAL_VAR = "{{AICODE_MEMORY_GLOBAL}}"
         const val MEMORY_PROJECT_VAR = "{{AICODE_MEMORY_PROJECT}}"
         const val SUBAGENTS_VAR = "{{AICODE_SUBAGENTS}}"
-        const val STANDARDS_VAR = "{{AICODE_STANDARDS}}"
+        const val STANDARDS_VAR = SubAgentStandards.PLACEHOLDER
         const val PROJECT_RULES_VAR = "{{AICODE_PROJECT_RULES}}"
         const val PROJECT_RULES_GLOBAL_VAR = "{{AICODE_PROJECT_RULES_GLOBAL}}"
         const val PROJECT_RULES_PROJECT_VAR = "{{AICODE_PROJECT_RULES_PROJECT}}"

@@ -28,9 +28,7 @@
   "applySystemBarInsets"
  ],
  "app/src/main/java/com/aicode/AppNavigation.kt:0|ProjectToolsDrawer": [
-  "modifier",
-  "onHandoff",
-  "onOpenGit"
+  "modifier"
  ],
  "app/src/main/java/com/aicode/AppNavigation.kt:0|TerminalScreen": [
   "embedded"
@@ -70,18 +68,8 @@
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ChatInputBar": [
   "clipboardImageAvailable",
-  "contextWindowSize",
-  "forceOpenModelSheet",
-  "isCompacting",
-  "isScrolling",
-  "modifier",
-  "onCompactContext",
-  "onCompactionThresholdChange",
-  "onModelSheetDismiss",
   "onRunModelTest",
-  "onSelectModelInOnboarding",
-  "sessionStats",
-  "tokenProgress"
+  "sessionStats"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ReasoningBubble": [
   "live",
@@ -378,40 +366,17 @@
   "subtitle",
   "trailing"
  ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|MenuItemRow": [
-  "enabled"
- ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|ModelLogoIcon": [
   "modifier"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|ThemeIcon": [
   "modifier"
  ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|WorkbenchMenuItem": [
-  "enabled",
-  "onLongClick"
- ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:1|ThemeIcon": [
   "modifier"
  ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:1|WorkbenchMenuItem": [
-  "enabled",
-  "onLongClick"
- ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:2|ThemeIcon": [
   "modifier"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:2|WorkbenchMenuItem": [
-  "enabled",
-  "onLongClick"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:3|WorkbenchMenuItem": [
-  "enabled",
-  "onLongClick"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:4|WorkbenchMenuItem": [
-  "enabled",
-  "onLongClick"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputAttachments.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
@@ -1248,9 +1213,6 @@
  "app/src/main/java/com/aicode/feature/editor/presentation/LspEditorUi.kt:3|StatusText": [
   "modifier"
  ],
- "app/src/main/java/com/aicode/feature/editor/presentation/LspEditorUi.kt:5|StatusText": [
-  "modifier"
- ],
  "app/src/main/java/com/aicode/feature/git/presentation/component/GitBranchesTab.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
   "modifier",
@@ -1726,13 +1688,13 @@
   "selected",
   "selectionMode"
  ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/ProjectToolsDrawer.kt:0|SettingsRow": [
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/WorkbenchQuickActions.kt:0|SettingsRow": [
   "enabled",
   "iconKey",
   "modifier",
   "trailing"
  ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/ProjectToolsDrawer.kt:1|SettingsRow": [
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/WorkbenchQuickActions.kt:1|SettingsRow": [
   "enabled",
   "iconKey",
   "modifier",
@@ -2012,6 +1974,11 @@
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ChangelogSectionCard.kt:0|ExpandableChevronIcon": [
   "contentDescription",
   "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/ChatBubbleStyleSettingsRow.kt:0|SettingsRow": [
+  "enabled",
+  "modifier",
+  "subtitle"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ChatBubbleStyleSheet.kt:0|UserMessageBubble": [
   "interjection",
@@ -3449,13 +3416,13 @@
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:12|SettingsRow": [
   "enabled",
   "modifier",
-  "subtitle",
-  "trailing"
+  "subtitle"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:13|SettingsRow": [
   "enabled",
   "modifier",
-  "subtitle"
+  "subtitle",
+  "trailing"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:14|SettingsRow": [
   "enabled",
@@ -3510,13 +3477,13 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:20|SettingsRow": [
   "enabled",
+  "iconKey",
   "modifier",
   "subtitle",
   "trailing"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:21|SettingsRow": [
   "enabled",
-  "iconKey",
   "modifier",
   "subtitle",
   "trailing"
@@ -3591,12 +3558,6 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:32|SettingsRow": [
   "enabled",
-  "modifier",
-  "subtitle",
-  "trailing"
- ],
- "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:33|SettingsRow": [
-  "enabled",
   "iconKey",
   "modifier",
   "subtitle",
@@ -3620,11 +3581,12 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:5|SettingsRow": [
   "enabled",
-  "modifier",
-  "subtitle"
+  "subtitle",
+  "trailing"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt:6|SettingsRow": [
   "enabled",
+  "modifier",
   "subtitle",
   "trailing"
  ],

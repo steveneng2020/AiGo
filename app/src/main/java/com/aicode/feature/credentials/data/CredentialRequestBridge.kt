@@ -147,16 +147,11 @@ class CredentialRequestBridge @Inject constructor(
             seenMutex.withLock { seen.remove(requestId) }
             return
         }
-        val saved = runCatching { credentialRepository.findForHost(host) }.getOrNull()
-        if (saved != null) {
+        val savedReply = SavedCredentialReply.forHost(credentialRepository, host)
+        if (savedReply != null) {
             containerEngine.incPromptInFlight()
             try {
-                if (writeRespAtomically(
-                        dir,
-                        requestId,
-                        "username=${saved.username}\npassword=${saved.token}\n"
-                    )
-                ) {
+                if (writeRespAtomically(dir, requestId, savedReply)) {
                     FileLogger.i(TAG, "已为 Git 返回已保存凭据 host=$host")
                 } else {
                     seenMutex.withLock { seen.remove(requestId) }

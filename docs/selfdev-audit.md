@@ -7,26 +7,75 @@
 ```bash
 python3 scripts/check_selfdev_placement.py --audit --upstream-ref b9b7028f
 python3 scripts/check_selfdev_placement.py --audit --upstream-ref b9b7028f --format json
-python3 -m unittest scripts.test_check_selfdev_placement
+python3 scripts/test_check_selfdev_placement.py
 ```
 
-`--audit` 是只读全量差异视图，不影响默认门禁。它呈现指定上游引用与当前工作树之间所有受控文件的差异，包括低频、小差异、二进制文件、豁免基线和本地新增文件。使用提交哈希固定引用可复现结果；活跃时间窗口默认从该引用的提交日期倒推 90 天，也可用 `--since YYYY-MM-DD` 固定起点。未跟踪新文件尚未进入 Git diff，所以需先暂存，或由其他直接读取工作树的检查覆盖。
+`--audit` 是只读全量差异视图，不影响默认门禁。它呈现指定上游引用与当前工作树之间所有受控文件的差异，包括低频、小差异、二进制文件、豁免基线和本地新增文件。使用提交哈希固定引用可复现结果；活跃时间窗口默认从该引用的提交日期倒推 90 天，也可用 `--since YYYY-MM-DD` 固定起点。未跟踪新文件不进入该统计，须另行直接读取文件并核对生产调用；本轮不暂存。固定上游引用只固定比较端，工作树变化后仍须重跑统计。
 
 ## 分类结论
 
-基于基线快照的审计曾得到 571 条路径（其中 569 条为 tracked diff）、37 项既有豁免和 10 项基线外高频大差异。该 10 项是审计对象，不是新豁免；各自应按下表分类，后续逐项处理。审核时注意：
+对照 `b9b7028f` 的本轮 tracked 快照：582 条路径，580 项 diff，37 项既有基线，10 项基线外高频大差异，233 项低频，26 项小差异，276 项已跟踪的本地新增。未跟踪的新生产组件和测试通过工作树快照及真实调用另外核对；这些路径数字不是功能数量。
+
+起点的 10 项基线外高频大差异仍作为复审集合，不因降到阈值内自动结案，也不是新豁免。审核时注意：
 
 - `plugins/sdk/types/host.d.ts`、`plugins/sdk/types/aicode.d.ts`：主要为未移植的上游运行时注册供应商定义差异，不等同自研遗漏。
 - `PluginStoreSection.kt`：重要差异为移除已决定不移植的商店热榜，不要为了搬迁而重写整页。
-- `PluginManifestParser.kt`：解析器与 manifest/schema 强耦合，入口本身已是边界；只有后续 provider 解析可明确独立时再抽取。
-- `OpenAIAdapter.kt`：供应商 URL 路由与兼容字段属于 adapter 接线职责，优先将可纯测策略独立，而非重构整个适配器。
+- `PluginManifestParser.kt`、`OpenAIAdapter.kt`：工作树已抽 provider 贡献解析和请求策略，见下表；宿主保留解析入口与协议接线，剩余差异继续复审，不重构整个宿主。
 - `SystemPromptProvider.kt`、`AgentModule.kt`：提示词组装与依赖注册分别是宿主接线点，保持差异小且有断言。
 - `MessageBubbles.kt`：保留说明行、附件和确认文案的布局组合；气泡主体和策略应保持独立模块。
-- `AIAgentViewModel.kt`：会话统计查询聚合在本轮已抽到 `SessionStatsStateHolder`；交接状态和 UI API 仍留薄编排接线。
+- `AIAgentViewModel.kt`：stats 聚合已在 `SessionStatsStateHolder`；统计 Flow、刷新生命周期及 UI API 是合理宿主接线，运行侧候选与文档确认分别由下表两个 coordinator 持有。
 - `SettingsScreen.kt`：聚合入口可保留组合接线；新增设置模块应优先独立文件。
 - 本地新增文件视为独立成块，但仍须检查调用方是否真的接线。
 
-本轮新增或补强的独立组件：`SelfDevMemoryChip`、`SelfDevContextUsageButton`（含弹层）、`SessionStatsStateHolder`。其生产调用由 `check_self_developed_wiring.py` 与 `SelfDevelopedWiringTest` 锁定。编辑器快捷栏独立分组/呈现文件属于功能自身边界，不应误列成上游高频宿主混入。
+已有独立组件：`SelfDevMemoryChip`、`SelfDevContextUsageButton`（含弹层）、`SessionStatsStateHolder`。生产接线的检查入口为 `check_self_developed_wiring.py` 与 `SelfDevelopedWiringTest`；接线存在不代替功能验收。编辑器快捷栏独立分组/呈现文件属于功能自身边界，不应误列成上游高频宿主混入。
+
+## 本轮拆分决定与状态
+
+上一批（含 `RequestBodyRecoveryPolicy`）全量验证：305 个 JUnit XML，2,828 tests / 0 failures / 0 errors / 23 skipped，26 项质量门禁通过。`MarkdownPreviewViewModelTest` 在该容器按类跳过，不能作为路径与预取行为通过的证据。随后 Markdown 预取、插件权限及附件组件这批的全量报告为 307 个 XML：2,842 项、0 失败、0 错误、23 跳过；预取纯 JVM 测试 4/4 通过，26 项门禁通过。最终合并工作树的 `:app:testUniversalDebugUnitTest` 于 16:24 完成，耗时 20 分 42 秒。323 份当次 JUnit XML 共记录 2,892 项，其中 2,866 项通过、26 项跳过、0 项失败、0 项错误。此次审计清单中待实施的拆分为 0。
+
+下列源码路径均相对 `app/src/main/java/com/aicode/`；“工作树已抽”指文件与生产调用均已读到，但尚未提交。各项的测试/编译状态单列于验证记录，不以抽取完成推定全部验收。
+
+| 宿主文件 | 状态与决定 |
+| --- | --- |
+| `feature/agent/domain/workflow/StatefulAgentWorkflow.kt` | **工作树已抽决策**至同目录 `RequestBodyRecoveryPolicy.kt`：是否先剥历史图、剥离后是否值得重试、超限时是否允许单次强制压缩；workflow 保留估算、状态推进、压缩执行与请求接线。第一道含字节评估与剥图后重新估算，估算实现委托独立 `RequestBodySizeEstimator`。 |
+| `feature/plugin/domain/PluginManifestParser.kt` | **工作树已抽**至同目录 `PluginProviderContributionParser.kt`（含贡献字段/URL 校验策略），宿主委托 `providerContributions.read`；manifest/schema 入口保留。 |
+| `feature/agent/domain/provider/OpenAIAdapter.kt` | `OpenAIRequestPolicy.serviceTier` 负责 Fast 模式的通用映射。Adapter 按配置选择 Chat Completions 或 Responses，解析 URL 并执行请求。通过本机网关选模型见 [Magpie 接入说明](magpie.md)。 |
+| `feature/plugin/presentation/PluginsViewModel.kt` | **工作树已抽** provider sync/removeAll 与失败处理至同目录 `SelfDevPluginProviderSync.kt`，宿主保留启停/安装生命周期触发，不另拆整个 ViewModel。 |
+| `feature/agent/presentation/AIAgentViewModel.kt` | **工作树已抽**：统计由 `SessionStatsStateHolder` 持有；`HandoffUiCoordinator` 持有预览、忙状态、通知和生成/确认/取消操作，宿主提供选中会话等回调。 |
+| `feature/agent/presentation/run/AgentRunManager.kt` | **运行侧候选已抽**：`HandoffCandidateCoordinator` 持有候选集和进程内已交接标记，委托原 `HandoffTrigger` 判断；Manager 保留主会话轮末触发、运行作用域、会话锁与持久化入口。7 项独立 JVM 测试通过，含异步查询晚返回时不能重新登记已交接会话。不持有 UI 文档确认状态。 |
+
+## 低频但真实自研主体
+
+低频仅指固定窗口内上游提交不足 10 次，不代表没有自研主体或已独立成块。以下是 `low_frequency` 中的持续复审子集，不是新增门禁分类/豁免；次数和差异行数是拆分前的审计快照，源码路径沿用上节前缀。
+
+| 文件（上游次数 / 差异行） | 状态与后续边界 |
+| --- | --- |
+| `feature/agent/domain/skill/SkillParser.kt`（2 / 91） | **工作树已抽** YAML 首次解析、修复重试与展示字段兜底到同目录 `SkillFrontmatterParser.kt`；SkillParser 保留目录/Frontmatter 边界、字段映射和序列化入口。`SkillParserTest` 及接线断言本轮通过。 |
+| `feature/agent/domain/memory/ProjectMemorySource.kt`（3 / 69） | **工作树已抽** 旧 key 计算与目录迁移到 `LegacyProjectMemoryMigration.kt`；数据源保留本地/私有目录选择及记忆读写。单测覆盖迁移、目标已存在不覆盖、legacy key。 |
+| `feature/agent/presentation/component/MessageAttachmentComponents.kt`（5 / 199） | **工作树已抽** `ImageAttachmentBlock.kt` 负责大图解码、呈现及保存/分享按钮，复用原有 `ImageAttachmentActions`。附件列表负责调用；尚无设备 UI 验收。 |
+| `feature/plugin/data/index/PluginIndexClient.kt`（8 / 241） | **工作树已抽**：`PluginRepoStatsRepository` 管理分页、锁、缓存及刷新回退，`PluginRepoStatsPolicy` 聚合共享 Release 模型，`PluginIndexClient` 只委托。 |
+| `feature/plugin/runtime/PluginProviderService.kt`（2 / 324） | **工作树已抽** `PluginProviderPolicy.kt` 承接插件提供商归属和入参边界。服务先检查插件活跃性，再验证归属、查仓储；模型及凭据读写仍在服务侧。 |
+| `feature/agent/presentation/component/ChatInputAttachments.kt`（6 / 138） | **工作树已抽**：队列缩略图、附件计数、剪贴板提示条独立；APK 选择/复制本已在 `SelfDevInstalledAppPicker`，面板只转发点击。 |
+| `feature/editor/presentation/MarkdownPreviewViewModel.kt`（4 / 141） | **工作树已抽** `MarkdownLocalAssetPrefetchPolicy.kt` 承接引用发现、单次解码、遍历去重、跨文档的 16 项总预算、深度、文本上限和并发限制。ViewModel 保留文件访问上下文、缓存与 WebView。普通 JVM 用例覆盖跨页限额、解码、外链过滤和深度/大小限制；WebView 集成仍需在支持 Robolectric 的环境或设备验证。 |
+
+## 单轮清单与计数口径
+
+对照 `b9b7028f` 的工作树和生产调用，不把同一功能横跨的 UI、DAO 和测试拆计，不把文档/schema/配置差异计为业务功能。原有三组（交接文档确认、附件应用入口、设置页）已迁出或核对为对既有组件的调用。扩大审查时逐名核对的 27 项为 15 项已独立、3 项接线、8 项主体在宿主、1 项轮末明细去留待定。这是复核样本，不是全仓功能总数。
+
+| 新识别的 8 项宿主职责 | 当前实际实现 |
+| --- | --- |
+| 上下文起点、历史缓存 | `SessionHistoryCache` / `HistoryReplayPolicy`；缓存命中时也核对回放起点 |
+| 提示词片段启停 | `PromptFragmentToggleStore`；覆盖、重排、启用与删除时一致处理禁用标记 |
+| 角色身份注入 | `RolePromptRenderer`；主流程按当前角色委托，不复制 00 号拼装规则 |
+| 会话统计 SQL 与投影 | `SessionCallStatsQueries`；Room DAO 继承接口，不改库表结构 |
+| 旧 Git 凭据合并、命中回填 | `LegacyCredentialMigration` / `SavedCredentialReply`；密文写入仍在仓储锁内 |
+| 检查点格式、路径保护与读取上限 | `CheckpointSnapshotStorage`；宿主保留快照冲突与会话隔离 |
+| 思考结束自动收起 | `ReasoningCollapsePolicy`；Compose 组件仍持有手动展开状态 |
+| 聊天滚动跟随 | `ChatFollowGesture`；手势策略与宿主滚动生命周期分开 |
+
+3 项接线：安装插件原已接通；工作台抽屉补 Git 导航及当前会话确认 handle；子代理模板用具名参数绑定运行上下文，规范由 `SubAgentStandards` 只注入一次。轮末明细不因暂未展示就删数据，原计算整体移到 `ChatTurnMetrics`。
+
+其他复核：备份用户目录归档在 `UserDirectoryBackupArchive`；设置气泡行、插件分享动作、队列附件计数、工作台快捷动作与菜单、气泡规则、剪贴板检测均独立。`LinuxContainerEngine` 和 `RemoteSshConnection` 在本次比较无文件差异；不拆上游。删除被替代的 `ContextUsageCard`、未调用的 `SelfDevTodoPolicy`；虚拟屏路由策略仅保留原测试契约，不将它接成新的自动跨屏能力。`needs_split` 是文件级执行计划，不是功能计数。
 
 ## 本轮需要特别关注
 

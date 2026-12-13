@@ -195,6 +195,10 @@ class PluginsViewModel @Inject constructor(
     private val pluginExporter: com.aicode.feature.plugin.data.SelfDevPluginExporter
 ) : ViewModel() {
 
+    private val pluginProviderSync = SelfDevPluginProviderSync(pluginProviderRegistrar) { message, cause ->
+        FileLogger.e(TAG, message, cause)
+    }
+
     val plugins: StateFlow<List<InstalledPlugin>> = manager.plugins
 
     /** 被屏蔽的插件：抽屉与列表不展示，但插件能力保持启用。 */
@@ -602,21 +606,9 @@ class PluginsViewModel @Inject constructor(
     }
 
     /** 提供商注册失败不影响安装/启停本身；插件页重新切换一次即可重试。 */
-    private suspend fun syncProviders(pluginId: String) {
-        try {
-            pluginProviderRegistrar.sync(pluginId)
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "同步插件提供商失败: $pluginId", e)
-        }
-    }
+    private suspend fun syncProviders(pluginId: String) = pluginProviderSync.sync(pluginId)
 
-    private suspend fun removeProviders(pluginId: String) {
-        try {
-            pluginProviderRegistrar.removeAll(pluginId)
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "移除插件提供商失败: $pluginId", e)
-        }
-    }
+    private suspend fun removeProviders(pluginId: String) = pluginProviderSync.removeAll(pluginId)
 
     /** 扫描开发目录：每个含 plugin.json 的子目录视为一个项目。 */
     private fun scanDevProjects(): List<PluginDevProject> {

@@ -1,7 +1,7 @@
 package com.aicode.feature.agent.presentation
 
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
-import com.aicode.feature.agent.data.local.dao.LlmCallRecordDao
+import com.aicode.feature.agent.data.local.dao.SessionCallStatsQueries
 import com.aicode.feature.agent.data.local.dao.ToolExecutionRecordDao
 import com.aicode.feature.agent.presentation.component.SessionStatsUi
 import kotlinx.coroutines.currentCoroutineContext
@@ -17,7 +17,7 @@ import kotlinx.coroutines.sync.withLock
 /** 按会话保存最近一次成功的统计，刷新协程的生命周期由调用方管理。 */
 internal class SessionStatsStateHolder(
     private val agentMessageDao: AgentMessageDao,
-    private val llmCallRecordDao: LlmCallRecordDao,
+    private val llmCallRecordDao: SessionCallStatsQueries,
     private val toolExecutionRecordDao: ToolExecutionRecordDao,
     private val logWarning: (String, Throwable) -> Unit
 ) {

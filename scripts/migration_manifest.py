@@ -240,11 +240,11 @@ FEATURES: list[Feature] = [
     Feature(
         name="剪贴板图片提示条",
         status="已移植",
-        detail="剪贴板有图时输入框上方出现提示，点一下直接插入附件。2026-12-07 核实：ChatInputAttachments 已在渲染该提示条，此前标未移植属过期",
+        detail="剪贴板有图时输入框上方出现提示；ChatInputBar 调用独立 ClipboardImageHint 提示条，点击后插入附件。",
         source="chat_clipboard_image_hint",
         priority="P1",
         effort="小",
-        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputAttachments.kt",),
+        verify=("app/src/main/java/com/aicode/feature/agent/presentation/component/ClipboardImageHintBar.kt",),
     ),
     Feature(
         name="上传 App（APK）",
@@ -260,7 +260,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="轮末耗时明细",
         status="已移植",
-        detail="2026-12-11 自研：气泡下方本轮总耗时后追加「首 token · 生成 · 工具」明细；数据取自消息自带的 ttfbMillis / generationWindowMillis 与工具消息时间戳，不新增表",
+        detail="2026-12-11 自研：独立 ChatTurnMetrics 保留本轮耗时、首 token、生成及工具耗时的计算。气泡展示总耗时；计算字段不等于都已展示，不新增表",
         source="chat_turn_detail_* + 迁移 73",
         priority="P1",
         effort="中",
@@ -272,10 +272,11 @@ FEATURES: list[Feature] = [
         name="工具执行耗时埋点",
         status="已移植",
         detail="2026-12-11 自研：独立表 tool_execution_records（迁移 75），同步与流式工具都记录耗时与成败；会话统计优先读该表，无数据时回退旧反推",
-        source="迁移 72_tool_execution_records",
+        source="迁移 75_add_tool_execution_records",
         priority="P1",
         effort="中",
-        verify=("app/src/main/java/com/aicode/feature/agent/data/local/dao/LlmCallRecordDao.kt",),
+        verify=("app/src/main/java/com/aicode/feature/agent/data/local/dao/SessionCallStatsQueries.kt",
+                "app/src/main/java/com/aicode/feature/agent/data/local/dao/ToolExecutionRecordDao.kt"),
     ),
     Feature(
         name="聊天气泡样式自定义",
@@ -579,7 +580,7 @@ FEATURES: list[Feature] = [
     Feature(
         name="会话快速模式 fastMode",
         status="已移植",
-        detail="单开关切换快速/标准通道。2026-12-11 复核：ChatSessionEntity.fastMode → OpenAIAdapter 请求体 service_tier=fast 链路完整，仅 OpenAI 系生效，Anthropic 路径忽略该开关（UI 也只在 OPENAI 类型显示）",
+        detail="单开关切换快速/标准通道。2026-12-11 复核：ChatSessionEntity.fastMode → OpenAIAdapter 快速模式发送 service_tier=auto，标准模式省略该字段，仅 OpenAI 系生效，Anthropic 路径忽略该开关（UI 也只在 OPENAI 类型显示）",
         source="迁移 68_add_session_fast_mode",
         priority="P2",
         effort="中",

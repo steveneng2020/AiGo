@@ -145,6 +145,68 @@ class PromptFragmentCatalogTest {
         assertEquals("A", after.first { it.number == 30 }.content)
     }
 
+    @Test
+    fun disabledEditMovesStateAndReuseOfOldPathIsEnabled() {
+        write(globalDir, "11-old.md", "old")
+        val path = workspaceDir.path
+        assertTrue(catalog.setFragmentEnabled(catalog.fragment(11, path)!!, false))
+        assertTrue(catalog.saveOverride(20, "new", "new", path, PromptFragmentSource.PROJECT, previousNumber = 11))
+        assertFalse(File(globalDir, "11-old.md.disabled").exists())
+        assertFalse(catalog.fragment(20, path)!!.enabled)
+        assertTrue(catalog.list(path).isEmpty())
+        assertTrue(catalog.saveOverride(11, "old", "fresh", path, PromptFragmentSource.GLOBAL))
+        assertEquals(listOf(11), catalog.list(path).map { it.number })
+        assertTrue(catalog.deleteOverride(20, path))
+        assertFalse(File(projectDir, "20-new.md.disabled").exists())
+    }
+
+    @Test
+    fun reorderMovesDisabledStateWithContentAndClearsStaleDestination() {
+        write(projectDir, "11-a.md", "A")
+        write(globalDir, "22-b.md", "B")
+        write(projectDir, "11-a.md.disabled", "")
+        write(projectDir, "11-b.md.disabled", "")
+        val path = workspaceDir.path
+        assertTrue(catalog.reorder(catalog.list(path, includeDisabled = true).reversed(), path))
+        assertEquals("B", catalog.renderStatic(path))
+        assertFalse(File(projectDir, "11-a.md.disabled").exists())
+        assertTrue(catalog.setFragmentEnabled(catalog.fragment(22, path)!!, true))
+        assertEquals("B\n\nA", catalog.renderStatic(path))
+    }
+
+    @Test
+    fun resetRemovesOnlyNumberedSidecarsAndPreservesGlobalSwitch() {
+        write(projectDir, "11-a.md", "A")
+        write(projectDir, "11-a.md.disabled", "")
+        write(globalDir, "22-orphan.md.disabled", "")
+        write(globalDir, "notes.disabled", "unrelated")
+        assertTrue(catalog.setBuiltinDisabled(true))
+        assertEquals(1, catalog.deleteAllCustom(workspaceDir.path))
+        assertTrue(projectDir.listFiles()!!.isEmpty())
+        assertEquals(setOf("notes.disabled", ".no-builtin"), globalDir.list()!!.toSet())
+    }
+
+    @Test
+    fun invalidMarkerPathsNeverReportSuccessfulEnable() {
+        val file = write(projectDir, "11-a.md", "A")
+        File(projectDir, "11-a.md.disabled").mkdir()
+        assertFalse(catalog.setFragmentEnabled(catalog.fragment(11, workspaceDir.path)!!, true))
+        File(globalDir, ".no-builtin").mkdir()
+        assertFalse(catalog.setBuiltinDisabled(false))
+        assertTrue(file.isFile)
+    }
+
+    @Test
+    fun roleRenderingPreservesBlankOverrideAndMissingSlotSemantics() {
+        write(localDir, BUILTIN_NAME, "local")
+        write(globalDir, "00-role.md", "<!-- summary --> Default")
+        assertEquals("Default\n\nlocal", catalog.renderStatic(null, "  "))
+        assertEquals("Role", catalog.renderCustomOnly(null, "<!-- summary --> Role"))
+        assertTrue(catalog.setFragmentEnabled(catalog.fragment(0, null)!!, false))
+        assertEquals("local", catalog.renderStatic(null, "Role"))
+        assertEquals("Role", catalog.renderCustomOnly(null, "Role"))
+    }
+
     private companion object {
         /** 让本地层可解析的内置文件名（编号 10）。 */
         const val BUILTIN_NAME = "10-builtin.md"

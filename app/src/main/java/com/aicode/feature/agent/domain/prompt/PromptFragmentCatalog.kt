@@ -30,10 +30,12 @@ data class PromptFragment(
         get() = "$title:${content.hashCode()}"
 
     val body: String
-        get() = content.replace(LEADING_COMMENT, "")
+        get() = stripDescription(content)
 
     companion object {
         private val LEADING_COMMENT = Regex("(?s)^\\s*<!--.*?-->\\s*")
+
+        internal fun stripDescription(content: String): String = content.replace(LEADING_COMMENT, "")
 
         fun composeContent(description: String, body: String): String =
             if (description.isBlank()) body else "<!-- ${description.trim().replace("-->", "-- >")} -->\n$body"
@@ -99,7 +101,7 @@ class PromptFragmentCatalog @Inject constructor(
     /** 切换单个片段的启用状态；内置片段没有可写文件，返回 false。 */
     fun setFragmentEnabled(fragment: PromptFragment, enabled: Boolean): Boolean {
         val file = fragment.file ?: return false
-        return PromptFragmentResolver.setDisabled(file, !enabled)
+        return PromptFragmentToggleStore.setEnabled(file, enabled)
     }
 
     fun fragment(number: Int, projectRoot: String?): PromptFragment? = resolve(
@@ -115,43 +117,15 @@ class PromptFragmentCatalog @Inject constructor(
      * [identityOverride] 非空时替换 00-identity 的正文；由当前角色提供，
      * 使「选中哪个角色就用哪份身份」真正生效。
      */
-    fun renderStatic(projectRoot: String?, identityOverride: String? = null): String {
-        val identity = identityOverride ?: roleRepository.current().identity
-        return list(projectRoot)
-            .mapNotNull { fragment ->
-                val raw = if (fragment.number == 0 && !identity.isNullOrBlank()) {
-                    identity
-                } else {
-                    fragment.content
-                }
-                raw.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() }
-            }
-            .joinToString("\n\n")
-    }
+    fun renderStatic(projectRoot: String?, identityOverride: String? = null): String =
+        RolePromptRenderer.render(list(projectRoot), identityOverride ?: roleRepository.current().identity, customOnly = false)
 
-    /** 「仅自定义片段」模式：只取项目层与全局层的自定义片段正文；角色身份同样参与。 */
-    fun renderCustomOnly(projectRoot: String?, identityOverride: String? = null): String {
-        val identity = identityOverride ?: roleRepository.current().identity
-        val fragments = list(projectRoot)
-            .filter { it.source == PromptFragmentSource.PROJECT || it.source == PromptFragmentSource.GLOBAL }
-        val body = fragments.mapNotNull { fragment ->
-            val raw = if (fragment.number == 0 && !identity.isNullOrBlank()) {
-                identity
-            } else {
-                fragment.content
-            }
-            raw.replace(LEADING_COMMENT, "").trim().takeIf { text -> text.isNotEmpty() }
-        }
-        val roleIdentity = identity?.trim()?.takeIf { it.isNotEmpty() }
-        return if (roleIdentity != null && fragments.none { it.number == 0 }) {
-            (listOf(roleIdentity) + body).joinToString("\n\n")
-        } else {
-            body.joinToString("\n\n")
-        }
-    }
+    /** 「仅自定义片段」模式只取可写层，缺少 00 时前置角色身份。 */
+    fun renderCustomOnly(projectRoot: String?, identityOverride: String? = null): String =
+        RolePromptRenderer.render(list(projectRoot), identityOverride ?: roleRepository.current().identity, customOnly = true)
 
     /** 是否存在「完全禁用内置提示词」标记（全局层）。 */
-    fun isBuiltinDisabled(): Boolean = PromptFragmentResolver.isBuiltinDisabled(globalDir)
+    fun isBuiltinDisabled(): Boolean = PromptFragmentToggleStore.isBuiltinDisabled(globalDir)
 
     /**
      * 保存某编号的覆盖。
@@ -176,16 +150,18 @@ class PromptFragmentCatalog @Inject constructor(
                 ?: writableDir(projectRoot)
         }
         return try {
+            val enabled = fragment(previousNumber ?: number, projectRoot)?.enabled ?: true
             if (previousNumber != null && previousNumber != number) {
-                deleteOverridesFor(previousNumber, project)
-                deleteOverridesFor(previousNumber, globalDir)
+                PromptFragmentToggleStore.removeNumber(project, previousNumber)
+                PromptFragmentToggleStore.removeNumber(globalDir, previousNumber)
             }
             if (!dir.exists()) dir.mkdirs()
-            deleteOverridesFor(number, dir)
-            if (project != null && project != dir) deleteOverridesFor(number, project)
-            if (globalDir != dir) deleteOverridesFor(number, globalDir)
-            File(dir, "%02d-%s.md".format(number, sanitizeTitle(title))).writeText(content)
-            true
+            PromptFragmentToggleStore.removeNumber(dir, number)
+            if (project != null && project != dir) PromptFragmentToggleStore.removeNumber(project, number)
+            if (globalDir != dir) PromptFragmentToggleStore.removeNumber(globalDir, number)
+            val file = File(dir, "%02d-%s.md".format(number, sanitizeTitle(title)))
+            file.writeText(content)
+            PromptFragmentToggleStore.setEnabled(file, enabled)
         } catch (e: Exception) {
             FileLogger.e(TAG, "写提示词覆盖失败: $number", e)
             false
@@ -204,15 +180,14 @@ class PromptFragmentCatalog @Inject constructor(
         return try {
             if (!dir.exists()) dir.mkdirs()
             numbers.forEach { number ->
-                deleteOverridesFor(number, dir)
-                if (project != null && project != dir) deleteOverridesFor(number, project)
-                if (globalDir != dir) deleteOverridesFor(number, globalDir)
+                PromptFragmentToggleStore.removeNumber(dir, number)
+                if (project != null && project != dir) PromptFragmentToggleStore.removeNumber(project, number)
+                if (globalDir != dir) PromptFragmentToggleStore.removeNumber(globalDir, number)
             }
             reordered.forEachIndexed { index, fragment ->
-                val wasDisabled = fragment.file?.let { PromptFragmentResolver.isDisabled(it) } ?: false
                 val target = File(dir, "%02d-%s.md".format(numbers[index], sanitizeTitle(fragment.title)))
                 target.writeText(fragment.content)
-                if (wasDisabled) PromptFragmentResolver.setDisabled(target, true)
+                if (!PromptFragmentToggleStore.setEnabled(target, fragment.enabled)) return false
             }
             true
         } catch (e: Exception) {
@@ -224,8 +199,7 @@ class PromptFragmentCatalog @Inject constructor(
     /** 删除某编号的覆盖（仅当生效层可写），删后自动回退到下一层。 */
     fun deleteOverride(number: Int, projectRoot: String?): Boolean {
         val file = fragment(number, projectRoot)?.takeIf { it.editable }?.file ?: return false
-        PromptFragmentResolver.disabledMarker(file).takeIf { it.isFile }?.delete()
-        return file.delete()
+        return PromptFragmentToggleStore.deleteFragment(file)
     }
 
     /**
@@ -237,37 +211,14 @@ class PromptFragmentCatalog @Inject constructor(
      */
     fun deleteAllCustom(projectRoot: String?): Int {
         val dirs = listOfNotNull(projectDir(projectRoot), globalDir).distinct()
-        var deleted = 0
-        dirs.forEach { dir ->
-            dir.listFiles()?.forEach { file ->
-                if (file.isFile && file.name.endsWith(PromptFragmentResolver.DISABLED_SUFFIX)) {
-                    if (file.delete()) Unit
-                } else if (file.isFile && PromptFragmentResolver.parseNumber(file.name) != null && file.delete()) {
-                    PromptFragmentResolver.disabledMarker(file).takeIf { it.isFile }?.delete()
-                    deleted++
-                }
-            }
-        }
+        val deleted = dirs.sumOf { PromptFragmentToggleStore.clearCustom(it) }
         FileLogger.i(TAG, "已清空自定义提示词，删除 $deleted 个文件")
         return deleted
     }
 
     /** 切换「完全禁用内置提示词」标记（全局层）。 */
-    fun setBuiltinDisabled(disabled: Boolean): Boolean {
-        return try {
-            val marker = File(globalDir, PromptFragmentResolver.DISABLE_BUILTIN_FILE)
-            if (disabled) {
-                if (!globalDir.exists()) globalDir.mkdirs()
-                marker.writeText("")
-            } else if (marker.isFile) {
-                marker.delete()
-            }
-            true
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "切换禁用内置提示词失败", e)
-            false
-        }
-    }
+    fun setBuiltinDisabled(disabled: Boolean): Boolean =
+        PromptFragmentToggleStore.setBuiltinDisabled(globalDir, disabled)
 
     private fun resolve(
         number: Int,
@@ -304,7 +255,7 @@ class PromptFragmentCatalog @Inject constructor(
                 content,
                 file,
                 extractDescription(content),
-                enabled = !PromptFragmentResolver.isDisabled(file)
+                enabled = !PromptFragmentToggleStore.isDisabled(file)
             )
         }
 
@@ -334,15 +285,6 @@ class PromptFragmentCatalog @Inject constructor(
 
     private fun readText(file: File): String? = runCatching { file.readText() }.getOrNull()
 
-    private fun deleteOverridesFor(number: Int, dir: File?): Boolean {
-        val files = dir?.listFiles { file ->
-            file.isFile && PromptFragmentResolver.parseNumber(file.name) == number
-        } ?: return false
-        var deleted = false
-        files.forEach { deleted = it.delete() || deleted }
-        return deleted
-    }
-
     private fun titleOf(fileName: String): String {
         val base = fileName.removeSuffix(".md")
         return base.substringAfter('-', missingDelimiterValue = base)
@@ -360,7 +302,6 @@ class PromptFragmentCatalog @Inject constructor(
         const val ASSET_DIR = "prompts"
         const val CUSTOM_DIR = "prompts.custom"
         const val LOCAL_DIR = "prompts"
-        val LEADING_COMMENT = Regex("(?s)^\\s*<!--.*?-->\\s*")
         val DESCRIPTION = Regex("^\\s*<!--\\s*(.*?)\\s*-->", RegexOption.DOT_MATCHES_ALL)
     }
 }

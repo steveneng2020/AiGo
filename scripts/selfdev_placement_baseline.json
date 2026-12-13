@@ -21,8 +21,8 @@
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
       "upstream_commits_90d": 85,
       "local_changed_lines": 226,
-      "plan": "ViewModel 是上游核心，自研交接/统计接口待抽独立 UseCase；下 2 轮迁出",
-      "classification": "needs_split"
+      "plan": "统计由 SessionStatsStateHolder、交接文档生命周期由 HandoffUiCoordinator 承载，宿主仅提供会话操作和公开状态。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
@@ -35,8 +35,8 @@
       "path": "app/src/main/java/com/aicode/feature/editor/presentation/CodeEditorScreen.kt",
       "upstream_commits_90d": 16,
       "local_changed_lines": 138,
-      "plan": "保留上游 CodeEditorScreen 已内联的 AiGo EditorSymbolBar（IME符号栏需要 editorRef、当前光标和底栏布局）；本地相对上游差异为输入法/符号栏布局和helper迁移。上游63ce694c贡献 EditorShortcutBar 后，可评估将 AiGo 符号栏抽独立文件并与快捷分组合并；合并63ce694c时按最小适配保留两种栏。",
-      "classification": "needs_split"
+      "plan": "对 b9b7028f 仅有显式 modifier 接线差异；上游 EditorShortcutBar 及独立执行器已承载符号栏。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
@@ -63,8 +63,8 @@
       "path": "app/src/main/java/com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt",
       "upstream_commits_90d": 50,
       "local_changed_lines": 101,
-      "plan": "上游核心流程，本地改动为上下文压缩/统计挂钩，需跟上游演化重解",
-      "classification": "needs_split"
+      "plan": "RequestBodyRecoveryPolicy 串起字节评估、剥图、重估与单次压缩决策，RequestBodySizeEstimator 计算字节；宿主保留事件、压缩调用与状态推进。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/plugins.md",
@@ -77,8 +77,8 @@
       "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsViewModel.kt",
       "upstream_commits_90d": 41,
       "local_changed_lines": 48,
-      "plan": "待评估抽独立 ViewModel",
-      "classification": "needs_split"
+      "plan": "ViewModel保留插件生命周期/UI状态编排；提供商sync/remove容错动作已抽SelfDevPluginProviderSync并由ViewModel调用。屏蔽、导出已有独立模块；其他差异需按实际业务逐项审计，不把整个ViewModel机械搬走。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "app/src/main/java/com/aicode/AIEditorApp.kt",
@@ -91,8 +91,8 @@
       "path": "app/src/test/java/com/aicode/feature/plugin/domain/PluginManifestParserTest.kt",
       "upstream_commits_90d": 30,
       "local_changed_lines": 44,
-      "plan": "测试文件，冲突可解",
-      "classification": "needs_split"
+      "plan": "清单契约的集成回归测试；并非混入生产宿主的功能。自研 provider 解析行为另有独立组件与测试。",
+      "classification": "upstream_difference"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
@@ -112,8 +112,8 @@
       "path": "app/src/main/java/com/aicode/feature/backup/data/BackupManagerImpl.kt",
       "upstream_commits_90d": 26,
       "local_changed_lines": 87,
-      "plan": "备份自研逻辑挂钩，跟随上游重解",
-      "classification": "needs_split"
+      "plan": "本地用户目录导出与还原策略已委托 UserDirectoryBackupArchive，宿主保留归档调用及文案。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/providers.md",
@@ -147,8 +147,8 @@
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
       "upstream_commits_90d": 19,
       "local_changed_lines": 222,
-      "plan": "交接候选管理挂钩在 run 层，需跟随上游",
-      "classification": "needs_split"
+      "plan": "轮末候选登记与稍后提醒由 HandoffCandidateCoordinator 持有。插话 by InterjectionTurnPolicy；会话任务和启停结算必须共享原 Manager 锁。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "README.md",
@@ -175,8 +175,8 @@
       "path": "app/src/main/java/com/aicode/feature/agent/domain/container/LinuxContainerEngine.kt",
       "upstream_commits_90d": 17,
       "local_changed_lines": 92,
-      "plan": "容器引擎自研增强，跟随上游重解",
-      "classification": "needs_split"
+      "plan": "此轮与 b9b7028f 的源码 blob 相同（d963fdc1），不重复拆上游容器生命周期。",
+      "classification": "upstream_difference"
     },
     {
       "path": "docs-site/docs/guide/general.md",
@@ -189,8 +189,8 @@
       "path": "app/src/main/java/com/aicode/feature/agent/domain/container/RemoteSshConnection.kt",
       "upstream_commits_90d": 16,
       "local_changed_lines": 156,
-      "plan": "SSH 自研重连增强；上游 094c9dce 同区域，合并时重解",
-      "classification": "needs_split"
+      "plan": "此轮与 b9b7028f 的源码 blob 相同（cae82f33），不重复拆上游 SSH 重连。",
+      "classification": "upstream_difference"
     },
     {
       "path": "docs-site/docs/guide/remote-ssh.md",
@@ -203,8 +203,8 @@
       "path": "app/build.gradle.kts",
       "upstream_commits_90d": 15,
       "local_changed_lines": 98,
-      "plan": "构建配置，合并时重解（已设 merge=ours）",
-      "classification": "needs_split"
+      "plan": "Android 构建版本、资源同步与插件配置是构建接线，不属于运行时自研功能。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/custom-prompts.md",
@@ -252,8 +252,8 @@
       "path": "plugins/schema/plugin.schema.json",
       "upstream_commits_90d": 12,
       "local_changed_lines": 614,
-      "plan": "插件清单 schema 自研扩展；合并时重解",
-      "classification": "needs_split"
+      "plan": "公开清单 schema 的声明必须与宿主解析契约一致，不独立复制另一套 schema。",
+      "classification": "reasonable_wiring"
     },
     {
       "path": "docs-site/docs/guide/sync.md",
@@ -276,8 +276,8 @@
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt",
-      "classification": "needs_split",
-      "plan": "上游高频协议适配器有较大自研差异；后续评估将转换逻辑下沉为独立组件。"
+      "classification": "reasonable_wiring",
+      "plan": "OpenAIRequestPolicy 承接 Fast 模式的 service tier 映射。Adapter 按配置选择协议、解析 URL 并执行请求。"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
@@ -286,8 +286,8 @@
     },
     {
       "path": "app/src/main/java/com/aicode/feature/plugin/domain/PluginManifestParser.kt",
-      "classification": "needs_split",
-      "plan": "manifest解析器差异超过阈值；将新增规则优先抽为独立校验器，合并上游时重点复核。"
+      "classification": "reasonable_wiring",
+      "plan": "本地独有contributes.providers规则已由PluginProviderContributionParser/Policy承载，主解析器仅在contributes解析点委托并收集结果；上游标准的executionBackends/workflows/sessions保持于Parser中，不重复迁出。Provider解析单测独立维护。"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt",

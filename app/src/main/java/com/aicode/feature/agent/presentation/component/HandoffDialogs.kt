@@ -28,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,11 +114,18 @@ fun HandoffDialogs(
     var busy by remember { mutableStateOf(false) }
     var thresholdError by remember { mutableStateOf<Pair<String, String>?>(null) }
     // 点「立即交接」后先记下目标会话，由确认弹窗决定是否真的执行。
-    var confirmSession by remember { mutableStateOf<String?>(null) }
+    var confirmSession by remember(currentSessionId) { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
 
     // 把触发入口交给外层：聊天列表项的「立即交接」菜单需要它。
-    handle.requestConfirm = { sid -> if (!busy) confirmSession = sid }
+    val confirmCurrent by rememberUpdatedState<(String) -> Unit> { sid ->
+        if (!busy && sid == currentSessionId && sid == viewModel.currentSessionId.value) confirmSession = sid
+    }
+    DisposableEffect(handle) {
+        val receiver: (String) -> Unit = { sid -> confirmCurrent(sid) }
+        handle.requestConfirm = receiver
+        onDispose { if (handle.requestConfirm === receiver) handle.requestConfirm = {} }
+    }
 
     fun performHandoff(sessionId: String, threshold: Boolean) {
         busy = true
@@ -208,7 +217,7 @@ fun HandoffDialogs(
                 TextButton(
                     enabled = !busy,
                     onClick = {
-                        performHandoff(sid, threshold = false)
+                        if (sid == viewModel.currentSessionId.value) performHandoff(sid, threshold = false)
                     }
                 ) {
                     Text(

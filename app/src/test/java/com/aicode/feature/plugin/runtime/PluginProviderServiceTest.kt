@@ -158,6 +158,7 @@ class PluginProviderServiceTest {
 
         val result = serviceFor().listModels(pluginId, providerParams()) as JsonObject
 
+        assertEquals(setOf("providerId", "models", "selectedModel"), result.keys)
         assertEquals(providerId, result.getValue("providerId").jsonPrimitive.content)
         assertEquals(
             JsonArray(listOf(JsonPrimitive("echo"), JsonPrimitive("echo-mini"))),
@@ -312,6 +313,7 @@ class PluginProviderServiceTest {
         assertEquals("local-token", stored.single().apiKey)
         assertEquals(listOf("echo"), stored.single().models)
         assertEquals("echo", stored.single().selectedModel)
+        assertEquals(setOf("providerId", "hasKey"), result.keys)
         assertTrue(result.getValue("hasKey").jsonPrimitive.content.toBoolean())
     }
 
@@ -366,10 +368,46 @@ class PluginProviderServiceTest {
     }
 
     @Test
+    fun invalidContextPrecedesCapacityButNotModelAvailability() = runTest {
+        stored += config(models = List(500) { "m$it" })
+        val service = serviceFor()
+        val params = buildJsonObject {
+            put("providerId", "echo")
+            put("model", "new")
+            put("contextTokens", 0)
+        }
+        val addFailure = runCatching { service.addModel(pluginId, params) }.exceptionOrNull()
+        val contextFailure = runCatching { service.setModelContext(pluginId, params) }.exceptionOrNull()
+        assertEquals("PARAM_INVALID", (addFailure as PluginHostException).code)
+        assertEquals("MODEL_NOT_AVAILABLE", (contextFailure as PluginHostException).code)
+        coVerify(exactly = 0) { providerRepository.updateModels(any(), any()) }
+    }
+
+    @Test
+    fun unauthorizedKeyWriteDoesNotReadProviderOrValidateKey() = runTest {
+        val service = serviceFor()
+        val failure = runCatching {
+            service.setApiKey(pluginId, providerParams("plugin:other.plugin:echo"))
+        }.exceptionOrNull()
+        assertEquals("PROVIDER_NOT_FOUND", (failure as PluginHostException).code)
+        coVerify(exactly = 0) { providerRepository.getProviderById(any()) }
+        coVerify(exactly = 0) { providerRepository.setProviderApiKey(any(), any()) }
+    }
+
+    @Test
+    fun declaredButNotRegisteredUsesRequestedIdInError() = runTest {
+        val failure = runCatching {
+            serviceFor().setApiKey(pluginId, providerParams(" echo "))
+        }.exceptionOrNull() as PluginHostException
+        assertEquals("PROVIDER_NOT_FOUND", failure.code)
+        assertEquals("provider not declared by this plugin: echo", failure.message)
+    }
+
+    @Test
     fun inactivePluginCannotModifyProviders() = runTest {
         stored += config()
         val failure = runCatching {
-            serviceFor(plugin(active = false)).listModels(pluginId, providerParams())
+            serviceFor(plugin(active = false)).listModels(pluginId, JsonObject(emptyMap()))
         }.exceptionOrNull()
 
         assertTrue(failure is PluginHostException)

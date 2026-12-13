@@ -11,24 +11,6 @@ import java.io.File
  */
 internal object PromptFragmentResolver {
 
-    /** 存在该文件即完全禁用内置提示词（仅主代理生效）。 */
-    const val DISABLE_BUILTIN_FILE = ".no-builtin"
-
-    /** 片段文件旁的禁用标记：`<片段文件名>.disabled`。 */
-    const val DISABLED_SUFFIX = ".disabled"
-
-    fun disabledMarker(file: File): File = File(file.parentFile, file.name + DISABLED_SUFFIX)
-
-    fun isDisabled(file: File): Boolean = disabledMarker(file).isFile
-
-    fun setDisabled(file: File, disabled: Boolean): Boolean = try {
-        val marker = disabledMarker(file)
-        if (disabled) marker.writeText("") else if (marker.isFile) marker.delete()
-        true
-    } catch (_: Exception) {
-        false
-    }
-
     private val NUMBERED = Regex("""^(\d{2})-(.+)\.md$""")
 
     /** 顶层数字片段的数字值；非两位数字前缀返回 null。 */
@@ -42,7 +24,7 @@ internal object PromptFragmentResolver {
     fun numberedFragments(dir: File): List<Pair<Int, File>> {
         val files = dir.listFiles() ?: return emptyList()
         val byNumber = LinkedHashMap<Int, File>()
-        files.filter { it.isFile && !it.name.endsWith(DISABLED_SUFFIX) }
+        files.filter { it.isFile }
             .sortedBy { it.name }
             .forEach { file ->
                 val number = parseNumber(file.name) ?: return@forEach
@@ -50,7 +32,4 @@ internal object PromptFragmentResolver {
             }
         return byNumber.entries.sortedBy { it.key }.map { it.key to it.value }
     }
-
-    /** `.no-builtin` 是否存在。 */
-    fun isBuiltinDisabled(dir: File): Boolean = File(dir, DISABLE_BUILTIN_FILE).isFile
 }

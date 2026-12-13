@@ -43,16 +43,6 @@ import com.aicode.feature.agent.data.remote.openai.OpenAIFunctionDefinition
 import com.aicode.feature.agent.data.remote.openai.OpenAIImagePart
 import com.aicode.feature.agent.data.remote.openai.StreamOptions
 
-/**
- * Fast 模式使用的 `service_tier`。
- *
- * 上游只接受 `auto` / `default` / `flex` / `scale` / `priority`；发 `"fast"` 会被直接 400
- * （`unknown variant 'fast'`）。Fast 模式本身是「牺牲部分推理深度换取更短首字延迟」，由
- * `reasoning_effort` 等字段落实，`service_tier` 只是为了让请求体过上游枚举校验。
- * 与上游 Nox 的修法一致（9033c682）。
- */
-private const val SERVICE_TIER_FAST = "auto"
-
 class OpenAIAdapter @Inject constructor(
     private val api: OpenAIApi,
     private val okHttpClient: OkHttpClient,
@@ -112,14 +102,7 @@ class OpenAIAdapter @Inject constructor(
     }
 
     private fun extraHeaders(): Map<String, String> =
-        withXingchiSolRoutingHeaders(
-            baseUrl,
-            model,
-            resolveCustomHeaders(customHeaders, logSessionId, apiKey)
-        )
-
-    private fun shouldUseResponsesApi(): Boolean =
-        useResponseApi || isXingchiSolResponsesModel(baseUrl, model)
+        resolveCustomHeaders(customHeaders, logSessionId, apiKey)
 
     /**
      * 目标端点：Responses API 开启时用 `v1/responses`，否则用 chat/completions 路径（[defaultProviderApiPath]）。
@@ -127,11 +110,8 @@ class OpenAIAdapter @Inject constructor(
      * 「missing field `messages`」拒绝，故必须同步切端点。useFullUrl 时直接用用户填的完整 baseUrl。
      */
     private fun resolveApiUrl(): String {
-        if (isXingchiSolResponsesModel(baseUrl, model)) {
-            return resolveXingchiSolResponsesUrl(baseUrl, useFullUrl)
-        }
         if (useFullUrl) return baseUrl
-        val path = if (shouldUseResponsesApi()) "v1/responses" else defaultProviderApiPath(ProviderType.OPENAI)
+        val path = if (useResponseApi) "v1/responses" else defaultProviderApiPath(ProviderType.OPENAI)
         return joinUrl(baseUrl, path)
     }
 
@@ -152,7 +132,7 @@ class OpenAIAdapter @Inject constructor(
         reasoningEffort: String?,
         fastMode: Boolean
     ): AIResponse {
-        if (shouldUseResponsesApi()) return completeViaResponses(systemPrompt, messages, tools, reasoningEffort, fastMode)
+        if (useResponseApi) return completeViaResponses(systemPrompt, messages, tools, reasoningEffort, fastMode)
 
         val openAIMessages = buildList {
             if (systemPrompt.isNotBlank()) {
@@ -183,7 +163,7 @@ class OpenAIAdapter @Inject constructor(
             tools = toolDefs,
             tool_choice = if (toolDefs != null) "auto" else null,
             stream = false,
-            service_tier = SERVICE_TIER_FAST.takeIf { fastMode },
+            service_tier = OpenAIRequestPolicy.serviceTier(fastMode),
             prompt_cache_key = if (chatCacheKeyEnabled) logSessionId else null,
         )
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", resolveApiUrl(), request)
@@ -277,7 +257,7 @@ class OpenAIAdapter @Inject constructor(
             request["tool_choice"] = "auto"
         }
         if (stream) request["stream"] = true
-        if (fastMode) request["service_tier"] = SERVICE_TIER_FAST
+        OpenAIRequestPolicy.serviceTier(fastMode)?.let { request["service_tier"] = it }
         // Responses 端点的思考字段：effort 走 reasoning.effort；厂商私有开关走 thinking / enable_thinking。
         when (val wire = responsesReasoningPlan(reasoningEffort).wire) {
             is ReasoningWire.Effort -> {
@@ -392,7 +372,7 @@ class OpenAIAdapter @Inject constructor(
         fastMode: Boolean,
         httpContext: AgentHttpRequestContext?
     ): Flow<AIStreamChunk> = channelFlow {
-        if (shouldUseResponsesApi()) {
+        if (useResponseApi) {
             if (useResponseWebSocket) {
                 streamViaResponsesWebSocket(systemPrompt, messages, tools, reasoningEffort, fastMode)
             } else {
@@ -430,7 +410,7 @@ class OpenAIAdapter @Inject constructor(
             tool_choice = if (toolDefs != null) "auto" else null,
             stream = true,
             stream_options = StreamOptions(include_usage = true),
-            service_tier = SERVICE_TIER_FAST.takeIf { fastMode },
+            service_tier = OpenAIRequestPolicy.serviceTier(fastMode),
             prompt_cache_key = if (chatCacheKeyEnabled) logSessionId else null,
         )
         val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "POST", resolveApiUrl(), request)

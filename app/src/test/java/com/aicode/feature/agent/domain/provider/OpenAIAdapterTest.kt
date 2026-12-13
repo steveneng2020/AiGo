@@ -83,66 +83,156 @@ class OpenAIAdapterTest {
         OpenAIToolCall(id = id, function = OpenAIFunctionCall(name = name, arguments = arguments))
 
     @Test
-    fun xingchiGpt6Sol_usesResponsesAndAddsCodexRoutingHeaders() = runTest {
+    fun responsesStream_preservesExplicitFullUrlAndResolvesCustomHeaders() = runTest {
         val api = api()
         val urlSlot = slot<String>()
         val headersSlot = slot<Map<String, String>>()
-        val requestSlot = slot<Map<String, Any?>>()
-        coEvery { api.createResponses(capture(urlSlot), any(), capture(headersSlot), capture(requestSlot)) } returns
+        val reqSlot = slot<Any>()
+        every { api.streamResponses(capture(urlSlot), any(), capture(headersSlot), capture(reqSlot), any()) } returns sseCall(
+            "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":[]}}"
+        )
+
+        val chunks = adapter(api).apply {
+            baseUrl = "https://gateway.example/custom/chat/completions?route=1"
+            useResponseApi = true
+            useFullUrl = true
+            customHeaders = mapOf("ORIGINATOR" to "local", "user-agent" to "AiGo", "X-Custom" to "Bearer {{API_KEY}}")
+        }.completeStream("", emptyList(), fastMode = true).toList()
+
+        assertEquals("https://gateway.example/custom/chat/completions?route=1", urlSlot.captured)
+        assertEquals(
+            mapOf("ORIGINATOR" to "local", "user-agent" to "AiGo", "X-Custom" to "Bearer k"),
+            headersSlot.captured
+        )
+        val request = reqSlot.captured as Map<*, *>
+        assertTrue(request.containsKey("input"))
+        assertEquals(true, request["stream"])
+        assertEquals("auto", request["service_tier"])
+        assertEquals(1, chunks.filterIsInstance<AIStreamChunk.Final>().size)
+    }
+
+    @Test
+    fun responsesWebSocketRequest_preservesFullUrlAndCustomHeaders() {
+        val adapter = adapter(api()).apply {
+            baseUrl = "https://gateway.example/custom/socket"
+            useResponseApi = true
+            useResponseWebSocket = true
+            useFullUrl = true
+            customHeaders = mapOf("User-Agent" to "AiGo", "OpenAI-Beta" to "custom-beta")
+        }
+        val method = OpenAIAdapter::class.java.getDeclaredMethod("webSocketRequest").apply { isAccessible = true }
+        val request = method.invoke(adapter) as okhttp3.Request
+
+        assertEquals("https://gateway.example/custom/socket", request.url.toString())
+        assertNull(request.header("originator"))
+        assertEquals("AiGo", request.header("User-Agent"))
+        assertEquals("custom-beta, responses_websockets=2026-02-06", request.header("OpenAI-Beta"))
+    }
+
+    @Test
+    fun responsesWebSocketPayload_usesServiceTierPolicyForBothModes() {
+        val adapter = adapter(api()).apply { useResponseApi = true }
+        val method = OpenAIAdapter::class.java.getDeclaredMethod(
+            "prepareResponsesSocketRequest",
+            String::class.java, List::class.java, List::class.java, String::class.java, Boolean::class.javaPrimitiveType
+        ).apply { isAccessible = true }
+        for (fastMode in listOf(false, true)) {
+            val state = method.invoke(adapter, "", emptyList<AgentMessage>(), emptyList<AgentTool>(), null, fastMode)
+            val request = state.javaClass.getDeclaredField("request").apply { isAccessible = true }.get(state) as Map<*, *>
+            assertEquals("response.create", request["type"])
+            assertTrue(!request.containsKey("stream"))
+            if (fastMode) assertEquals("auto", request["service_tier"])
+            else assertTrue(!request.containsKey("service_tier"))
+        }
+    }
+
+    @Test
+    fun complete_usesChatForFormerRoutingMatchesUntilResponsesIsEnabled() = runTest {
+        val api = api()
+        val urlSlot = slot<String>()
+        val headersSlot = slot<Map<String, String>>()
+        coEvery { api.createChatCompletion(capture(urlSlot), any(), capture(headersSlot), any()) } returns response()
+        coEvery { api.createResponses(capture(urlSlot), any(), capture(headersSlot), any()) } returns
+            com.google.gson.JsonObject().apply {
+                addProperty("status", "completed")
+                add("output", com.google.gson.JsonArray())
+            }
+        for ((url, modelId) in listOf(
+            "https://api.xingchiapi.com/v1" to "gpt-6-sol",
+            "https://gateway.example/v1" to "xingchi/gpt-6.1-sol",
+            "https://gateway.example/v1" to "xingchiapi/gpt-6.1-sol"
+        )) {
+            val adapter = adapter(api).apply {
+                baseUrl = url
+                model = modelId
+                useResponseApi = false
+                customHeaders = mapOf("User-Agent" to "AiGo")
+            }
+            adapter.complete("", emptyList())
+            assertEquals("$url/chat/completions", urlSlot.captured)
+            assertEquals(mapOf("User-Agent" to "AiGo"), headersSlot.captured)
+
+            adapter.useResponseApi = true
+            adapter.complete("", emptyList())
+            assertEquals("$url/responses", urlSlot.captured)
+            assertEquals(mapOf("User-Agent" to "AiGo"), headersSlot.captured)
+        }
+    }
+
+    @Test
+    fun responsesRetry_resolvesUrlAndHeadersAfterKeySwitch() = runTest {
+        val api = api()
+        val urls = mutableListOf<String>()
+        val headers = mutableListOf<Map<String, String>>()
+        coEvery { api.createResponses(capture(urls), any(), capture(headers), any()) } throws
+            retrofit2.HttpException(Response.error<com.google.gson.JsonObject>(401, "denied".toResponseBody(null))) andThen
             com.google.gson.JsonObject().apply {
                 addProperty("status", "completed")
                 add("output", com.google.gson.JsonArray())
             }
 
-        adapter(api).apply {
-            baseUrl = "https://api.xingchiapi.com"
-            model = "gpt-6.1-sol"
-            customHeaders = mapOf("originator" to "local", "User-Agent" to "AiGo")
-        }.complete("", emptyList())
+        val adapter = adapter(api).apply {
+            baseUrl = "https://first.example/v1"
+            useResponseApi = true
+            maxNetworkRetries = 1
+            customHeaders = mapOf("X-Token" to "{{API_KEY}}")
+            keySwitcher = { _, _, _ ->
+                KeySwitchOutcome(
+                    newEntry = com.aicode.feature.settings.domain.model.ProviderKey(value = "next"),
+                    newBaseUrl = "https://second.example/v1",
+                    newIndex = 2,
+                    total = 2
+                )
+            }
+        }
+        adapter.complete("", emptyList())
 
-        assertEquals("https://api.xingchiapi.com/v1/responses", urlSlot.captured)
-        assertEquals("codex_cli_rs", headersSlot.captured["originator"])
-        assertEquals("codex_cli_rs/0.20.0", headersSlot.captured["User-Agent"])
-        assertTrue(requestSlot.captured.containsKey("input"))
+        assertEquals(listOf("https://first.example/v1/responses", "https://second.example/v1/responses"), urls)
+        assertEquals(listOf(mapOf("X-Token" to "k"), mapOf("X-Token" to "next")), headers)
     }
 
     @Test
-    fun xingchiSolRouting_isLimitedToMatchingProviderAndModel() {
-        assertTrue(isXingchiSolResponsesModel("https://api.xingchiapi.com/v1", "gpt-6-sol"))
-        assertTrue(isXingchiSolResponsesModel("http://127.0.0.1:8080", "xingchi/gpt-6.1-sol"))
-        assertTrue(isXingchiSolResponsesModel("https://magpie.example", "xingchiapi/gpt-6.2-sol"))
-        assertTrue(!isXingchiSolResponsesModel("https://api.example.com", "gpt-6.1-sol"))
-        assertTrue(!isXingchiSolResponsesModel("http://127.0.0.1:8080", "other/gpt-6.1-sol"))
-        assertTrue(!isXingchiSolResponsesModel("https://api.xingchiapi.com", "gpt-5.6-sol"))
-        assertEquals(
-            "http://127.0.0.1:5425/v1/responses",
-            resolveXingchiSolResponsesUrl("http://127.0.0.1:5425/v1", useFullUrl = true)
+    fun reasoningProtocol_followsExplicitSettingForConfigAndRuntimeProvider() {
+        val config = AIProviderConfig(
+            id = "p1",
+            name = "Gateway",
+            type = ProviderType.OPENAI,
+            apiKey = "k",
+            baseUrl = "https://gateway.example",
+            defaultModel = "xingchi/gpt-6.1-sol",
+            useResponseApi = false
         )
-        assertEquals(
-            "http://127.0.0.1:5425/v1/responses",
-            resolveXingchiSolResponsesUrl("http://127.0.0.1:5425/v1/chat/completions", useFullUrl = true)
-        )
-        assertEquals(
-            "https://api.xingchiapi.com/v1/responses",
-            resolveXingchiSolResponsesUrl("https://api.xingchiapi.com/v1/responses", useFullUrl = true)
-        )
-        assertEquals(
-            mapOf("X-Token" to "token"),
-            withXingchiSolRoutingHeaders("https://api.example.com", "gpt-6.1-sol", mapOf("X-Token" to "token"))
-        )
-        assertEquals(
-            ReasoningProtocol.OPENAI_RESPONSES,
-            reasoningProtocolOf(
-                AIProviderConfig(
-                    id = "p1",
-                    name = "星驰",
-                    type = ProviderType.OPENAI,
-                    apiKey = "k",
-                    baseUrl = "https://api.xingchiapi.com",
-                    defaultModel = "gpt-6.1-sol"
-                )
-            )
-        )
+        val provider = adapter(api()).apply {
+            baseUrl = config.baseUrl
+            model = config.effectiveModel
+            useResponseApi = config.useResponseApi
+        }
+        assertEquals(ReasoningProtocol.OPENAI_CHAT, reasoningProtocolOf(config))
+        assertEquals(ReasoningProtocol.OPENAI_CHAT, reasoningProtocolOf(provider))
+
+        provider.useResponseApi = true
+        assertEquals(ReasoningProtocol.OPENAI_RESPONSES, reasoningProtocolOf(config.copy(useResponseApi = true)))
+        assertEquals(ReasoningProtocol.OPENAI_RESPONSES, reasoningProtocolOf(provider))
     }
 
     // ── Chat Completions 非流式：请求构造 ──────────────────────────────
@@ -470,10 +560,6 @@ class OpenAIAdapterTest {
         assertEquals("c1", msgs[assistantIdx + 1].tool_call_id)
     }
 
-    // 注意：Fast 模式发的 service_tier 是 "auto"，不是 "fast"。
-    // 上游枚举只认 auto/default/flex/scale/priority，发 "fast" 会被 400
-    // （unknown variant 'fast'）。Fast 的实际效果由 reasoning_effort 等字段落实。
-    // 下面 4 个 fastMode 用例都按 "auto" 断言，改 OpenAIAdapter 的常量时同步改这里。
     @Test
     fun complete_fastModeAddsServiceTier() = runTest {
         val api = api()
@@ -638,6 +724,31 @@ class OpenAIAdapterTest {
         adapter(api).completeStream("", emptyList(), fastMode = true).toList()
 
         assertEquals("auto", reqSlot.captured.service_tier)
+    }
+
+    @Test
+    fun streamChat_standardModeOmitsServiceTier() = runTest {
+        val api = api()
+        val reqSlot = slot<ChatCompletionRequest>()
+        every { api.streamChatCompletion(any(), any(), any(), capture(reqSlot), any()) } returns sseCall("data: [DONE]")
+
+        adapter(api).completeStream("", emptyList(), fastMode = false).toList()
+
+        assertNull(reqSlot.captured.service_tier)
+    }
+
+    @Test
+    fun responsesStream_standardModeOmitsServiceTier() = runTest {
+        val api = api()
+        val reqSlot = slot<Any>()
+        every { api.streamResponses(any(), any(), any(), capture(reqSlot), any()) } returns sseCall(
+            "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":[]}}"
+        )
+
+        adapter(api).apply { useResponseApi = true }
+            .completeStream("", emptyList(), fastMode = false).toList()
+
+        assertTrue(!(reqSlot.captured as Map<*, *>).containsKey("service_tier"))
     }
 
     @Test

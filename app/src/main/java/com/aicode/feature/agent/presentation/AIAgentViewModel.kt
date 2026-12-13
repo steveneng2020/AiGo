@@ -71,7 +71,8 @@ import com.aicode.feature.agent.domain.workflow.AgentWorkflow
 import com.aicode.feature.agent.domain.workflow.AgentWorkflowRegistry
 import com.aicode.feature.agent.domain.workflow.SessionRef
 import com.aicode.feature.agent.domain.workflow.WorkflowDescriptor
-import com.aicode.feature.handoff.domain.HandoffSeedBuilder
+import com.aicode.feature.handoff.presentation.HandoffUiCoordinator
+import com.aicode.feature.handoff.presentation.PendingHandoff
 import com.aicode.feature.plugin.domain.session.ExternalAttachmentContext
 import com.aicode.feature.plugin.domain.session.ExternalMessageBlock
 import com.aicode.feature.plugin.domain.session.ExternalSessionGroup
@@ -3535,13 +3536,6 @@ class AIAgentViewModel @Inject constructor(
 
 
     /**
-     * 刚完成的交接。
-     *
-     * 交接完会切到新会话，用户看到的是一段陌生的历史，很容易以为出了错。
-     * 在新会话顶部标一条「来源」，比在旧会话里弹 Toast 更管用——Toast 一闪就过，
-     * 而这条横幅会一直留在那里直到用户自己关掉。
-     */
-    /**
      * 当前设置的交接阈值，供提示文案显示。
      *
      * 用 StateFlow 而不是 suspend 读取：弹窗在 composition 里直接要用，
@@ -3555,9 +3549,6 @@ class AIAgentViewModel @Inject constructor(
     /** 达到交接阈值的会话集合，供界面决定是否弹提示。 */
     val handoffCandidates: StateFlow<Set<String>> get() = agentRunManager.handoffCandidates
 
-    private val _handoffNotice = MutableStateFlow<HandoffNotice?>(null)
-    val handoffNotice: StateFlow<HandoffNotice?> = _handoffNotice.asStateFlow()
-
     fun setContextStartFromMessage(message: com.aicode.feature.agent.presentation.AgentUIMessage) {
         val sid = _currentSessionId.value ?: return
         viewModelScope.launch { sessionUseCase.setContextStartAt(sid, message.timestamp) }
@@ -3568,108 +3559,37 @@ class AIAgentViewModel @Inject constructor(
         viewModelScope.launch { sessionUseCase.setContextStartAt(sid, 0L) }
     }
 
-    fun dismissHandoffNotice() {
-        _handoffNotice.value = null
-    }
-
     /** 用户选择「暂不」：本次不再提示。 */
     fun dismissHandoff(sessionId: String) = agentRunManager.dismissHandoffCandidate(sessionId)
 
     /** 用户选择「不再提醒」：涨到阈值的 1.2 倍才会再问。 */
     fun snoozeHandoff(sessionId: String) = agentRunManager.snoozeHandoff(sessionId)
 
-    private val _handoffInProgress = MutableStateFlow(false)
-    val handoffInProgress: StateFlow<Boolean> = _handoffInProgress.asStateFlow()
+    private val handoffUiCoordinator = HandoffUiCoordinator(
+        scope = viewModelScope,
+        workspace = { _workspaceFocus.value.let { HandoffUiCoordinator.Workspace(it.ref, it.path) } },
+        loadMessages = agentMessageDao::getMessagesBySessionOnce,
+        generateDocument = handoffDocumentGenerator::generate,
+        createSession = ::createAndUpsertSession,
+        inheritConfig = sessionUseCase::inheritHandoffConfig,
+        nextTimestamp = messagePersistenceUseCase::nextTimestamp,
+        insertMessage = agentMessageDao::insert,
+        markHandedOff = agentRunManager::markHandedOff,
+        selectSession = ::updateSelectedSessionId
+    )
 
-    private val _pendingHandoff = MutableStateFlow<com.aicode.feature.handoff.presentation.PendingHandoff?>(null)
-    val pendingHandoff: StateFlow<com.aicode.feature.handoff.presentation.PendingHandoff?> =
-        _pendingHandoff.asStateFlow()
+    val handoffInProgress: StateFlow<Boolean> = handoffUiCoordinator.inProgress
+    val pendingHandoff: StateFlow<PendingHandoff?> = handoffUiCoordinator.pendingHandoff
+    val handoffNotice: StateFlow<HandoffNotice?> = handoffUiCoordinator.notice
 
-    fun performHandoff(sessionId: String, onResult: (Boolean, String?) -> Unit) {
-        if (_handoffInProgress.value) {
-            onResult(false, "正在生成交接文档，请稍候")
-            return
-        }
-        viewModelScope.launch {
-            _handoffInProgress.value = true
-            val workspace = _currentWorkspace.value
-            val handoffRef = _workspaceFocus.value.ref
-            try {
-                val entities = agentMessageDao.getMessagesBySessionOnce(sessionId)
-                val transcript = HandoffSeedBuilder.transcript(entities)
-                val summaryText = entities.filter { it.isContextSummary }
-                    .joinToString("\n\n") { it.content.trim() }
-                    .takeIf { it.isNotBlank() }
-                    .orEmpty()
-                val doc = kotlinx.coroutines.withTimeout(180_000) {
-                    handoffDocumentGenerator.generate(
-                        workspacePath = workspace,
-                        transcript = transcript,
-                        summaryText = summaryText,
-                        sessionId = sessionId
-                    )
-                }
-                if (handoffRef == null) {
-                    onResult(
-                        false,
-                        "交接文档已生成：${doc.file.absolutePath}；当前工作区未绑定执行后端，无法自动创建新会话"
-                    )
-                    return@launch
-                }
-                _pendingHandoff.value = com.aicode.feature.handoff.presentation.PendingHandoff(
-                    sourceSessionId = sessionId,
-                    document = doc,
-                    text = doc.file.readText()
-                )
-                onResult(true, doc.relativePath)
-            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                FileLogger.w(TAG, "生成交接文档超时: $sessionId")
-                onResult(false, "生成交接文档超时（180 秒），请检查摘要模型或稍后重试")
-            } catch (e: Exception) {
-                FileLogger.e(TAG, "交接失败", e)
-                onResult(false, e.message)
-            } finally {
-                _handoffInProgress.value = false
-            }
-        }
-    }
+    fun performHandoff(sessionId: String, onResult: (Boolean, String?) -> Unit) =
+        handoffUiCoordinator.performHandoff(sessionId, onResult)
 
-    /** 用户在预览里确认：写回编辑后的正文，建新会话并注入。 */
-    fun confirmHandoff(editedText: String) {
-        val pending = _pendingHandoff.value ?: return
-        viewModelScope.launch {
-            _handoffInProgress.value = true
-            try {
-                val doc = pending.document
-                doc.file.writeText(editedText)
-                val newId = createAndUpsertSession(_workspaceFocus.value.ref!!, _currentWorkspace.value)
-                sessionUseCase.inheritHandoffConfig(newId, pending.sourceSessionId)
-                val entities = agentMessageDao.getMessagesBySessionOnce(pending.sourceSessionId)
-                val injected = HandoffSeedBuilder.build(doc.relativePath, editedText, entities)
-                agentMessageDao.insert(
-                    com.aicode.feature.agent.data.local.entity.AgentMessageEntity(
-                        id = java.util.UUID.randomUUID().toString(),
-                        sessionId = newId,
-                        role = "USER",
-                        content = injected,
-                        timestamp = messagePersistenceUseCase.nextTimestamp(),
-                    )
-                )
-                agentRunManager.markHandedOff(pending.sourceSessionId)
-                _pendingHandoff.value = null
-                updateSelectedSessionId(newId)
-                _handoffNotice.value = HandoffNotice(newId, doc.relativePath, doc.file.absolutePath)
-            } catch (e: Exception) {
-                FileLogger.e(TAG, "确认交接失败", e)
-            } finally {
-                _handoffInProgress.value = false
-            }
-        }
-    }
+    fun confirmHandoff(editedText: String) = handoffUiCoordinator.confirmHandoff(editedText)
 
-    fun cancelPendingHandoff() {
-        _pendingHandoff.value = null
-    }
+    fun cancelPendingHandoff() = handoffUiCoordinator.cancelPendingHandoff()
+
+    fun dismissHandoffNotice() = handoffUiCoordinator.dismissNotice()
 
     private val sessionStatsHolder = SessionStatsStateHolder(
         agentMessageDao, llmCallRecordDao, toolExecutionRecordDao

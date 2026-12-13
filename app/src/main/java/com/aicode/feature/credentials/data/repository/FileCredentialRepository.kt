@@ -1,7 +1,6 @@
 package com.aicode.feature.credentials.data.repository
 
 import android.content.Context
-import android.util.Base64
 import com.aicode.core.security.SecretCipher
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.credentials.domain.model.GitCredential
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
-import java.net.URLDecoder
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,7 +54,7 @@ class FileCredentialRepository @Inject constructor(
             GitCredential(id = host, host = host, username = credential.username.trim(), token = credential.token)
         writeFile(updated)
         _credentials.value = updated
-        FileLogger.i(TAG, "保存凭据 host=$host user=${credential.username}")
+        FileLogger.i(TAG, "保存凭据 host=$host")
     }
 
     override suspend fun delete(id: String) = mutex.withLock {
@@ -67,19 +65,7 @@ class FileCredentialRepository @Inject constructor(
     }
 
     suspend fun mergeLegacy(credentials: List<GitCredential>) = mutex.withLock {
-        val merged = _credentials.value.associateBy { it.host }.toMutableMap()
-        credentials.forEach { credential ->
-            val host = credential.host.trim().lowercase()
-            if (host.isNotEmpty() && merged[host] == null) {
-                merged[host] = GitCredential(
-                    id = host,
-                    host = host,
-                    username = credential.username.trim(),
-                    token = credential.token
-                )
-            }
-        }
-        val updated = merged.values.sortedBy { it.host }
+        val updated = LegacyCredentialMigration.merge(_credentials.value, credentials)
         writeFile(updated)
         _credentials.value = updated
     }
@@ -88,33 +74,16 @@ class FileCredentialRepository @Inject constructor(
         if (!file.isFile) return emptyList()
         return runCatching {
             val raw = file.readText()
-            val content = if (cipher.isEncryptedString(raw)) {
-                cipher.decryptString(raw)
+            if (cipher.isEncryptedString(raw)) {
+                LegacyCredentialMigration.parseStore(cipher.decryptString(raw))
             } else {
-                decodeLegacy(raw) ?: raw
+                LegacyCredentialMigration.parseLegacy(raw).orEmpty()
             }
-            if (cipher.isEncryptedString(raw) && content.isEmpty()) return emptyList()
-            parseContent(content)
         }.getOrElse {
-            FileLogger.w(TAG, "解析 git-credentials 失败: ${it.message}")
+            FileLogger.w(TAG, "解析 git-credentials 失败")
             emptyList()
         }
     }
-
-    private fun parseContent(content: String): List<GitCredential> = content.lineSequence().mapNotNull { line ->
-        val trimmed = line.trim()
-        if (trimmed.isEmpty()) return@mapNotNull null
-        val at = trimmed.lastIndexOf('@')
-        if (at < 0) return@mapNotNull null
-        val host = trimmed.substring(at + 1).trim().lowercase()
-        val rest = trimmed.substring(0, at).substringAfter("://", "")
-        val sep = rest.indexOf(':')
-        if (sep < 0) return@mapNotNull null
-        val username = URLDecoder.decode(rest.substring(0, sep), "UTF-8")
-        val token = URLDecoder.decode(rest.substring(sep + 1), "UTF-8")
-        if (host.isEmpty() || username.isEmpty()) null
-        else GitCredential(id = host, host = host, username = username, token = token)
-    }.toList()
 
     private fun writeFile(list: List<GitCredential>) {
         val content = buildString {
@@ -137,21 +106,11 @@ class FileCredentialRepository @Inject constructor(
         }
     }
 
-    private fun decodeLegacy(text: String): String? = runCatching {
-        val raw = text.trim()
-        if (raw.isEmpty()) return@runCatching null
-        val decoded = String(Base64.decode(raw.reversed(), Base64.DEFAULT), Charsets.UTF_8)
-        val roundTrip = Base64.encodeToString(decoded.toByteArray(Charsets.UTF_8), Base64.NO_WRAP).reversed()
-        decoded.takeIf { roundTrip == raw }
-    }.getOrNull()
-
     suspend fun migrateToEncrypted() = mutex.withLock {
         if (!credentialsFile.isFile) return@withLock
         val raw = runCatching { credentialsFile.readText() }.getOrNull() ?: return@withLock
         if (cipher.isEncryptedString(raw)) return@withLock
-        val legacy = decodeLegacy(raw) ?: raw
-        val parsed = parseContent(legacy)
-        if (legacy.isNotBlank() && parsed.isEmpty()) return@withLock
+        val parsed = LegacyCredentialMigration.parseLegacy(raw) ?: return@withLock
         writeFile(parsed)
         _credentials.value = parsed
         FileLogger.i(TAG, "已将旧版 git 凭据文件迁移为 Keystore 密文")

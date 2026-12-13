@@ -61,6 +61,37 @@ class SkillParserTest {
     }
 
     @Test
+    fun parseText_repairsYamlDescriptionWithInlineColon() {
+        val skill = SkillParser.parseText(
+            """---
+name: journal
+description: 记录日记: 早餐: 咖啡
+---
+正文""",
+            "fallback"
+        )
+
+        assertEquals("journal", skill.name)
+        assertEquals("记录日记: 早餐: 咖啡", skill.description)
+    }
+
+    @Test
+    fun parseText_extractsDisplayFieldsWhenYamlCannotBeRepaired() {
+        val skill = SkillParser.parseText(
+            """---
+name: journal
+description: 记录日记: 早餐: 咖啡
+invalid: [
+---
+正文""",
+            "fallback"
+        )
+
+        assertEquals("journal", skill.name)
+        assertEquals("记录日记: 早餐: 咖啡", skill.description)
+    }
+
+    @Test
     fun serialize_flattensMultilineDescription() {
         val skill = parseSerialized(
             name = "multi",

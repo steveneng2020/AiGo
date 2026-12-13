@@ -163,6 +163,8 @@ class PluginManifestParserTest {
         val m = success(json)
         assertEquals(1, m.providers.size)
         assertEquals("gateway", m.providers.single().id)
+        assertEquals("网关", m.providers.single().name.resolve("zh-CN"))
+        assertEquals("Gateway", m.providers.single().name.resolve("en"))
         assertEquals("http://127.0.0.1:18080/v1", m.providers.single().baseUrl)
     }
 

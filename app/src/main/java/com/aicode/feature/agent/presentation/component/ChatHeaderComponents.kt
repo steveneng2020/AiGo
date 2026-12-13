@@ -6,15 +6,12 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,15 +60,9 @@ import com.aicode.feature.plugin.domain.PluginUiEntryKind
 import com.aicode.feature.plugin.presentation.pluginPageIcon
 import com.aicode.feature.settings.presentation.component.ModelLogoIcon
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.Check
-import compose.icons.feathericons.GitBranch
-import compose.icons.feathericons.Lock
-import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.Menu
 import compose.icons.feathericons.MoreVertical
-import compose.icons.feathericons.Package
 import compose.icons.feathericons.Plus
-import compose.icons.feathericons.Terminal
 
 @Composable
 internal fun ChatHeader(
@@ -238,77 +228,17 @@ private fun WorkbenchMenuButton(
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            WorkbenchMenuItem(
-                iconKey = "navigation.terminal",
-                icon = FeatherIcons.Terminal,
-                label = stringResource(R.string.terminal_title),
-                subtitle = stringResource(R.string.workbench_terminal_summary),
-                active = terminalActive,
-                onClick = {
-                    expanded = false
-                    onNavigateToTerminal()
-                }
+            WorkbenchMenuItems(
+                terminalActive = terminalActive,
+                gitActive = gitActive,
+                onNavigateToTerminal = onNavigateToTerminal,
+                onNavigateToGit = onNavigateToGit,
+                onEnterTouchLock = onEnterTouchLock,
+                onConfigureTouchLockDuration = onConfigureTouchLockDuration,
+                onHandoffNow = onHandoffNow,
+                onInstallPlugin = onInstallPlugin,
+                onDismiss = { expanded = false }
             )
-            WorkbenchMenuItem(
-                iconKey = "navigation.git",
-                icon = FeatherIcons.GitBranch,
-                label = stringResource(R.string.git_title),
-                subtitle = stringResource(R.string.workbench_git_summary),
-                active = gitActive,
-                onClick = {
-                    expanded = false
-                    onNavigateToGit()
-                }
-            )
-            WorkbenchMenuItem(
-                iconKey = "chat.touchLock",
-                icon = FeatherIcons.Lock,
-                label = stringResource(R.string.chat_touch_lock),
-                subtitle = stringResource(R.string.chat_touch_lock_long_press_hint),
-                active = false,
-                onClick = {
-                    expanded = false
-                    onEnterTouchLock()
-                },
-                // 隐藏入口：长按「防误触」可调解锁时长。
-                // 不放设置页是因为它是防误触自身的参数，从同一处进入更直觉，
-                // 也不必为一个滑杆占掉设置页篇幅。
-                onLongClick = {
-                    expanded = false
-                    onConfigureTouchLockDuration()
-                }
-            )
-            // 「立即交接」只在有当前会话时出现：没有会话就没有可交接的内容。
-            // 放在与终端 / Git 同一个溢出菜单里，三个「对该会话的动作」排在一起，
-            // 不必先去抽屉里找。
-            if (onHandoffNow != null) {
-                WorkbenchMenuItem(
-                    iconKey = "chat.handoff",
-                    icon = FeatherIcons.RefreshCw,
-                    label = stringResource(R.string.handoff_now),
-                    subtitle = stringResource(R.string.workbench_handoff_summary),
-                    active = false,
-                    onClick = {
-                        expanded = false
-                        onHandoffNow()
-                    }
-                )
-            }
-            // 「安装插件」放在立即交接下方：两者都是“让 AI 能多做点事”的入口，
-            // 一件是加能力（插件），一件是把上下文交给下一轮（交接）。
-            if (onInstallPlugin != null) {
-                WorkbenchMenuItem(
-                    iconKey = "chat.installPlugin",
-                    icon = FeatherIcons.Package,
-                    label = stringResource(R.string.workbench_install_plugin),
-                    subtitle = stringResource(R.string.workbench_install_plugin_summary),
-                    active = false,
-                    onClick = {
-                        expanded = false
-                        onInstallPlugin()
-                    }
-                )
-            }
             if (pluginEntries.isNotEmpty()) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.xs))
                 pluginEntries.forEach { entry ->
@@ -331,145 +261,6 @@ private fun WorkbenchMenuButton(
             }
         }
     }
-}
-
-/** 菜单项尾部用勾表示右栏已打开，替代原先顶栏按钮的高亮。 */
-@Composable
-private fun WorkbenchMenuItem(
-    iconKey: String,
-    icon: ImageVector,
-    label: String,
-    active: Boolean,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-    /** 副标题：一句话说明这一项做什么，与参考实现的菜单一致。 */
-    subtitle: String? = null,
-    /** 传入时支持长按 —— 用于「防误触」的隐藏配置入口（解锁时长）。 */
-    onLongClick: (() -> Unit)? = null
-) {
-    if (onLongClick == null) {
-        // 无长按需求：直接用官方菜单项，样式与其余项完全一致。
-        MenuItemRow(
-            iconKey = iconKey,
-            icon = icon,
-            label = label,
-            subtitle = subtitle,
-            active = active,
-            onClick = onClick
-        )
-    } else {
-        // 需要长按（防误触的隐藏配置入口）：不能继续包 DropdownMenuItem。
-        //
-        // DropdownMenuItem 内部自带 clickable，会先消费手势，
-        // 外层再套 combinedClickable 的话 onLongClick 永远收不到——
-        // 之前就是这么写的，导致长按「防误触」毫无反应。
-        // 这里改为自己铺同样的 Row，手势只由 combinedClickable 一处接管。
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .combinedClickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                    onLongClick = onLongClick
-                )
-                // 水平内边距必须与 DropdownMenuItem 的默认值（16dp）一致。
-                // 这里写 12dp 会让「防误触」这一项的图标与文字比其余四项整体左移 4dp，
-                // 五项并排时开头对不齐。
-                // 顶部/底部仍用 8dp，与 DropdownMenuItem 的垂直内边距对齐。
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ThemeIcon(
-                key = iconKey,
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(12.dp))
-            // 主标题 + 副标题两行排版，与其余菜单项（DropdownMenuItem 分支）一致。
-            // 副标题原来放在行尾（右侧小字），与「立即交接」那种下方说明不统一，
-            // 且「长按可调解锁时长」六个字挤在右边会撑窄主标题。
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (active) {
-                Icon(
-                    FeatherIcons.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}
-
-/** 普通菜单项：与 [DropdownMenuItem] 的默认排版对齐（左图标 18dp、间距 12dp、最小高度 48dp）。 */
-@Composable
-private fun MenuItemRow(
-    iconKey: String,
-    icon: ImageVector,
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit,
-    subtitle: String? = null,
-    enabled: Boolean = true
-) {
-    DropdownMenuItem(
-        text = {
-            if (subtitle == null) {
-                Text(label)
-            } else {
-                // 有副标题时两行排版：主标题 bodyLarge、副标题 bodySmall 淡色，
-                // 菜单项高度靠 contentPadding 自然撞开，不另设固定高度。
-                Column {
-                    Text(label, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        leadingIcon = {
-            ThemeIcon(
-                key = iconKey,
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        trailingIcon = if (active) {
-            {
-                Icon(
-                    FeatherIcons.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        } else {
-            null
-        },
-        enabled = enabled,
-        onClick = onClick
-    )
 }
 
 @Composable

@@ -233,7 +233,7 @@ verify ──► build (matrix × 3) ──► release
 
 ```
 AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>-<主要更新>.apk
-例：AiGo-arm64-1.0.0-rc3-vc1556-20261211-星驰GPT6Sol.apk
+例：AiGo-arm64-1.0.0-rc1-vc1403-20261204-可切换的六套应用图标.apk
 ```
 
 主要更新取 `CHANGELOG.md` 该版本首条要点的短标题，去掉空格以便文件名可读；`<abi>` 用 `arm64` / `x86_64` / `universal`。

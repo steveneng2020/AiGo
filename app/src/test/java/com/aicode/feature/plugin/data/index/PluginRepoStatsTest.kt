@@ -8,7 +8,7 @@ import org.junit.Test
 
 class PluginRepoStatsTest {
 
-    private fun asset(name: String, downloads: Int = 0) = PluginIndexClient.GitHubAsset(
+    private fun asset(name: String, downloads: Int = 0) = GitHubAsset(
         name = name,
         browserDownloadUrl = "https://example.com/$name",
         downloadCount = downloads
@@ -17,10 +17,10 @@ class PluginRepoStatsTest {
     private fun release(
         tag: String,
         body: String = "",
-        assets: List<PluginIndexClient.GitHubAsset> = emptyList(),
+        assets: List<GitHubAsset> = emptyList(),
         draft: Boolean = false,
         prerelease: Boolean = false
-    ) = PluginIndexClient.GitHubRelease(
+    ) = GitHubRelease(
         tagName = tag,
         body = body,
         draft = draft,
@@ -36,14 +36,14 @@ class PluginRepoStatsTest {
             release("v0.9.0", draft = true, assets = listOf(asset("demo_0.9.0.zip", 500)))
         )
 
-        assertEquals(42L, PluginIndexClient.sumPluginDownloads("demo", releases))
+        assertEquals(42L, PluginRepoStatsPolicy.sumDownloads("demo", releases))
     }
 
     @Test
     fun returnsNullWhenNoPluginAssetExists() {
         val releases = listOf(release("v1.0.0", assets = listOf(asset("other_1.0.0.zip", 3))))
 
-        assertNull(PluginIndexClient.sumPluginDownloads("demo", releases))
+        assertNull(PluginRepoStatsPolicy.sumDownloads("demo", releases))
     }
 
     @Test
@@ -54,7 +54,7 @@ class PluginRepoStatsTest {
             release("v1.0.0", assets = listOf(asset("demo_1.0.0.zip")))
         )
 
-        val notes = PluginIndexClient.pluginReleaseNotes("demo", releases)
+        val notes = PluginRepoStatsPolicy.releaseNotes("demo", releases)
 
         assertEquals(listOf("v1.2.0", "v1.0.0"), notes.map { it.tag })
         assertEquals("new", notes.first().body)
@@ -62,24 +62,36 @@ class PluginRepoStatsTest {
 
     @Test
     fun changelogSkipsDraftsAndCapsBodyLength() {
-        val longBody = "x".repeat(PluginIndexClient.MAX_CHANGELOG_BODY_CHARS + 10)
+        val longBody = "x".repeat(PluginRepoStatsPolicy.MAX_CHANGELOG_BODY_CHARS + 10)
         val releases = listOf(
             release("v1.0.0", body = longBody, assets = listOf(asset("demo_1.0.0.zip"))),
             release("v0.9.0", body = "draft", draft = true, assets = listOf(asset("demo_0.9.0.zip")))
         )
 
-        val notes = PluginIndexClient.pluginReleaseNotes("demo", releases)
+        val notes = PluginRepoStatsPolicy.releaseNotes("demo", releases)
 
         assertEquals(1, notes.size)
-        assertEquals(PluginIndexClient.MAX_CHANGELOG_BODY_CHARS, notes.first().body.length)
+        assertEquals(PluginRepoStatsPolicy.MAX_CHANGELOG_BODY_CHARS, notes.first().body.length)
     }
 
     @Test
     fun assetVersionRequiresExactPluginPrefix() {
-        assertEquals("1.2.0", PluginIndexClient.pluginAssetVersion("demo", "demo_1.2.0.zip"))
-        assertNull(PluginIndexClient.pluginAssetVersion("demo", "demo-other_1.2.0.zip"))
-        assertNull(PluginIndexClient.pluginAssetVersion("demo", "demo_v1.2.0.zip"))
-        assertNull(PluginIndexClient.pluginAssetVersion("demo", "demo_1.2.0.tar.gz"))
+        assertEquals("1.2.0", PluginRepoStatsPolicy.assetVersion("demo", "demo_1.2.0.zip"))
+        assertNull(PluginRepoStatsPolicy.assetVersion("demo", "demo-other_1.2.0.zip"))
+        assertNull(PluginRepoStatsPolicy.assetVersion("demo", "demo_v1.2.0.zip"))
+        assertNull(PluginRepoStatsPolicy.assetVersion("demo", "demo_1.2.0.tar.gz"))
+    }
+
+    @Test
+    fun changelogLimitDoesNotTruncateDownloadTotals() {
+        val releases = (11 downTo 1).map { patch ->
+            release("v1.0.$patch", assets = listOf(asset("demo_1.0.$patch.zip", 1)))
+        }
+
+        val notes = PluginRepoStatsPolicy.releaseNotes("demo", releases)
+
+        assertEquals(releases.take(10).map { it.tagName }, notes.map { it.tag })
+        assertEquals(11L, PluginRepoStatsPolicy.sumDownloads("demo", releases))
     }
 
     @Test

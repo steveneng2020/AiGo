@@ -4,8 +4,6 @@ import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.container.ContainerInstaller
 import com.aicode.feature.workspace.domain.ProjectAicodeRoot
 import java.io.File
-import java.math.BigInteger
-import java.security.MessageDigest
 
 /**
  * 项目级记忆数据源。由 Repository 按当前会话的 projectRoot 动态创建。
@@ -35,50 +33,11 @@ class ProjectMemorySource(
         if (projectAicodeRoot.usesAppPrivateStorage()) {
             val base = File(containerInstaller.aicodeDir, "memory/projects")
             val target = File(base, projectAicodeRoot.projectKey(projectRoot))
-            migrateLegacyMemoryDir(base, target)
+            LegacyProjectMemoryMigration.migrate(base, target, projectRoot)
             target
         } else {
             File(projectRoot, ".aicode/memory")
         }
-    }
-
-    /**
-     * 把旧算法算出的记忆目录搬到新目录（`bb119b84` 之前的版本用）。
-     *
-     * 背景：远端项目的记忆目录标识原来是 `hash(path)`，后来统一成后端的
-     * `hash("host:port:path")`（与项目级 `.aicode` 配置目录同一套）。两个哈希
-     * 必然不同，于是升级后新目录为空、旧目录里用户写的记忆没人再读。
-     *
-     * 这里做一次性搬家：仅当**新目录不存在而旧目录存在**时执行，避免覆盖新数据；
-     * 搬家失败不阻止读取（宁可能读到旧目录，也不能让记忆看起来凭空消失），
-     * 只记一条 warning。旧目录路径用 [legacyProjectKey] 计算，不依赖后端。
-     */
-    private fun migrateLegacyMemoryDir(base: File, target: File) {
-        if (target.exists()) return
-        val legacy = File(base, legacyProjectKey(projectRoot))
-        if (!legacy.exists() || legacy == target) return
-        if (legacy.renameTo(target)) {
-            FileLogger.i(TAG, "项目记忆目录已迁移：${legacy.name} -> ${target.name}")
-        } else {
-            FileLogger.w(
-                TAG,
-                "项目记忆目录迁移失败，旧记忆仍在 ${legacy.absolutePath}，请手动改名到 ${target.name}"
-            )
-        }
-    }
-
-    /**
-     * 旧版（v1.0.0-rc2 及之前）的记忆目录标识：项目名 + 纯路径 MD5 前 8 位。
-     *
-     * **只用于迁移旧目录**，新写入一律走 [ProjectAicodeRoot.projectKey]（含后端身份）。
-     * 两者对远端项目必然算出不同名字，这正是需要迁移的原因。
-     */
-    private fun legacyProjectKey(workspacePath: String): String {
-        val name = workspacePath.trimEnd('/').substringAfterLast('/').ifBlank { "default" }
-        val digest = MessageDigest.getInstance("MD5")
-            .digest(workspacePath.toByteArray(Charsets.UTF_8))
-        val hash = BigInteger(1, digest).toString(16).padStart(32, '0').take(8)
-        return "$name-$hash"
     }
 
     override fun listMemories(): List<Memory> {

@@ -50,8 +50,37 @@ class SelfDevelopedWiringTest {
         "com/aicode/feature/agent/presentation/SessionStatsStateHolder.kt"
     private val agentRunManager =
         "com/aicode/feature/agent/presentation/run/AgentRunManager.kt"
+    private val pluginsViewModel =
+        "com/aicode/feature/plugin/presentation/PluginsViewModel.kt"
+    private val pluginProviderSync =
+        "com/aicode/feature/plugin/presentation/SelfDevPluginProviderSync.kt"
     private val workflow =
         "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt"
+    private val pluginManifestParser =
+        "com/aicode/feature/plugin/domain/PluginManifestParser.kt"
+    private val pluginProviderParser =
+        "com/aicode/feature/plugin/domain/PluginProviderContributionParser.kt"
+    private val skillParser =
+        "com/aicode/feature/agent/domain/skill/SkillParser.kt"
+    private val memorySource =
+        "com/aicode/feature/agent/domain/memory/ProjectMemorySource.kt"
+    private val byteEstimator =
+        "com/aicode/feature/agent/domain/workflow/RequestBodySizeEstimator.kt"
+    private val recoveryPolicy = "com/aicode/feature/agent/domain/workflow/RequestBodyRecoveryPolicy.kt"
+
+    @Test
+    fun `插件提供商同步必须由独立职责接线`() {
+        assertContains(pluginsViewModel, "SelfDevPluginProviderSync(pluginProviderRegistrar)",
+            "PluginsViewModel 必须接入独立的提供商同步职责")
+        assertContains(pluginsViewModel, "pluginProviderSync.sync(pluginId)",
+            "插件启用与安装后的提供商同步必须经过独立职责")
+        assertContains(pluginsViewModel, "pluginProviderSync.removeAll(pluginId)",
+            "插件停用与卸载后的提供商移除必须经过独立职责")
+        assertContains(pluginProviderSync, "registrar.sync(pluginId)",
+            "独立职责必须委托给现有 PluginProviderRegistrar")
+        assertContains(pluginProviderSync, "registrar.removeAll(pluginId)",
+            "独立职责必须委托提供商移除")
+    }
 
     // ── 1. 聊天气泡样式 ──────────────────────────────────────────
 
@@ -166,6 +195,53 @@ class SelfDevelopedWiringTest {
             "被优先消费的请求必须保留插话身份并按原请求上下文执行")
     }
 
+    @Test
+    fun `OpenAI 请求策略必须接通两种协议与所有 fast 载荷`() {
+        val adapter = "com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt"
+        assertContains(adapter, "if (useFullUrl) return baseUrl", "完整 URL 按用户配置使用")
+        assertContains(adapter, "if (useResponseApi) return completeViaResponses", "显式启用 Responses 时使用对应请求体")
+        assertContains(adapter, "resolveCustomHeaders(customHeaders, logSessionId, apiKey)", "使用用户配置的请求头")
+        assertCount(adapter, "service_tier = OpenAIRequestPolicy.serviceTier(fastMode)", 2,
+            "Chat 非流式和流式都必须发送兼容档位")
+        assertContains(adapter, "OpenAIRequestPolicy.serviceTier(fastMode)?.let { request[\"service_tier\"] = it }",
+            "Responses 共用载荷必须覆盖非流式、SSE 和 WebSocket")
+        assertNotContains(adapter, "SERVICE_TIER_FAST",
+            "fast 兼容决策必须由策略持有")
+    }
+
+    // ── 插件 provider manifest 策略接线 ────────────────────────
+
+    @Test
+    fun `provider manifest 规则必须由独立解析器承载并接入生产解析器`() {
+        assertContains(
+            pluginManifestParser,
+            "providerContributions.read(contributes[\"providers\"], \"contributes.providers\")",
+            "PluginManifestParser 必须把 provider 贡献委托给独立解析器"
+        )
+        assertContains(
+            pluginProviderParser,
+            "object PluginProviderContributionPolicy",
+            "provider 业务校验策略必须独立于上游标准解析器"
+        )
+        assertContains(
+            pluginProviderParser,
+            "PluginProviderContributionPolicy::normalizeBaseUrl",
+            "生产 provider 解析必须使用独立 URL policy"
+        )
+    }
+
+    @Test
+    fun `低频自研主体技能容错记忆迁移及请求字节估算都要保持接线`() {
+        assertContains(skillParser, "SkillFrontmatterParser.parseWithFallback(block)",
+            "SkillParser 必须把 YAML 容错委托给独立策略")
+        assertContains(memorySource, "LegacyProjectMemoryMigration.migrate(base, target, projectRoot)",
+            "ProjectMemorySource 必须委托给独立旧目录迁移策略")
+        assertContains(byteEstimator, "fun estimateRequestBytes(",
+            "独立字节估算必须保留可复用入口")
+        assertContains(recoveryPolicy, "RequestBodySizeEstimator.estimateRequestBytes(",
+            "StatefulAgentWorkflow 的请求预检必须调用独立估算器")
+    }
+
     // ── 3. 交接 Handoff ─────────────────────────────────────────
 
     @Test
@@ -224,7 +300,7 @@ class SelfDevelopedWiringTest {
             "必须有二次确认状态——交接不可撤销且会结束当前对话")
         assertContains(handoffDialogs, "confirmSession?.let",
             "必须根据确认状态渲染二次确认弹窗")
-        assertContains(handoffDialogs, "handle.requestConfirm = { sid -> if (!busy) confirmSession = sid }",
+        assertContains(handoffDialogs, "handle.requestConfirm = receiver",
             "确认句柄必须把请求转成弹窗状态")
         assertContains(chatPanel, "handoffDialogs.confirm(sid)",
             "立即交接入口必须转发到二次确认弹窗")
@@ -247,16 +323,14 @@ class SelfDevelopedWiringTest {
      */
     @Test
     fun `两道字节预检必须都存在`() {
-        assertCount(
-            workflow, "字节预检", 2,
-            "必须保留两道预检：第一道剥历史图片，第二道剥离后仍超限才压缩"
-        )
+        assertContains(workflow, "RequestBodyRecoveryPolicy.evaluateHistoricalImageRecovery(", "第一道：超限剥历史图片")
+        assertContains(workflow, "RequestBodyRecoveryPolicy.shouldAttemptForcedCompaction(", "第二道：单次强制压缩")
     }
 
     @Test
     fun `历史图片剥离必须有生产调用`() {
         assertContains(
-            workflow, "HistoricalImageStripper.strip",
+            recoveryPolicy, "HistoricalImageStripper.strip(messages)",
             "HistoricalImageStripper 必须有生产调用，否则就是死代码"
         )
     }
@@ -318,9 +392,9 @@ class SelfDevelopedWiringTest {
     @Test
     fun `记忆目录迁移逻辑必须保留`() {
         assertContains(
-            "com/aicode/feature/agent/domain/memory/ProjectMemorySource.kt",
-            "migrateLegacyMemoryDir",
-            "远端记忆目录迁移必须保留，否则升级后远端项目记忆读不到"
+            "com/aicode/feature/agent/domain/memory/LegacyProjectMemoryMigration.kt",
+            "legacyProjectKey",
+            "旧记忆目录 key 算法必须保留，否则升级后远端项目记忆读不到"
         )
     }
 
@@ -328,8 +402,8 @@ class SelfDevelopedWiringTest {
     fun `技能 YAML 容错逻辑必须保留`() {
         assertContains(
             "com/aicode/feature/agent/domain/skill/SkillParser.kt",
-            "tryRepairYaml",
-            "YAML 容错必须保留，否则含冒号的 description 会让技能解析失败"
+            "SkillFrontmatterParser.parseWithFallback(block)",
+            "YAML 容错必须从生产解析入口委托给独立策略，否则含冒号的 description 会让技能解析失败"
         )
     }
 

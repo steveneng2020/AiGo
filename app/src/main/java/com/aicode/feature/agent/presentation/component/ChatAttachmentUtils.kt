@@ -417,53 +417,8 @@ internal fun formatBytes(bytes: Long): String {
     }
 }
 
-/**
- * 剪贴板里是否有图片，用于输入框上方的「可插入截图」提示条。
- *
- * 不只看 MIME：部分 ROM（MIUI / HyperOS 的系统截图）只给 `text/uri-list`，
- * 真正的类型要从 Uri 问 ContentResolver，所以再逐个 item 兜一遍。
- */
-internal fun clipboardHasImage(context: Context): Boolean {
-    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-        ?: return false
-    val clip = manager.primaryClip ?: return false
-    if (clip.itemCount == 0) return false
-    if (clip.description.hasMimeType("image/*")) return true
-    for (i in 0 until clip.itemCount) {
-        val uri = clip.getItemAt(i).uri ?: continue
-        val type = context.contentResolver.getType(uri) ?: continue
-        if (type.startsWith("image/")) return true
-    }
-    return false
-}
+internal fun clipboardHasImage(context: Context): Boolean = ClipboardImageReader.hasImage(context)
 
-/** 取出剪贴板里的图片 Uri（取第一张）。没有则返回 null。 */
-internal fun clipboardImageUri(context: Context): Uri? {
-    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-        ?: return null
-    val clip = manager.primaryClip ?: return null
-    for (i in 0 until clip.itemCount) {
-        val uri = clip.getItemAt(i).uri ?: continue
-        val type = context.contentResolver.getType(uri)
-        if (type == null || type.startsWith("image/")) return uri
-    }
-    return null
-}
+internal fun clipboardImageUri(context: Context): Uri? = ClipboardImageReader.imageUri(context)
 
-/**
- * 剪贴板内容的「指纹」，用来判断提示条该不该出现。
- *
- * 只靠布尔量不够：插入图片或点 X 之后剪贴板里还是同一张图，
- * 下次回到前台再查就会把提示又拉起来。指纹由「时间戳 + 图片 Uri」组成，
- * 同一份内容只提示一次，用户重新截图（时间戳与 Uri 都变）才再提示。
- *
- * 没有图片时返回 null。
- */
-internal fun clipboardImageSignature(context: Context): String? {
-    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-        ?: return null
-    val clip = manager.primaryClip ?: return null
-    val uri = clipboardImageUri(context) ?: return null
-    // 时间戳能区分「同一路径被重新写入」，Uri 能区分不同文件；两者拼起来足够稳。
-    return "${clip.description.timestamp}@$uri"
-}
+internal fun clipboardImageSignature(context: Context): String? = ClipboardImageReader.signature(context)

@@ -1,7 +1,6 @@
 package com.aicode.feature.plugin.runtime
 
 import com.aicode.feature.plugin.domain.PluginHostException
-import com.aicode.feature.plugin.domain.PluginHostPaths
 import com.aicode.feature.plugin.domain.PluginManager
 import com.aicode.feature.settings.data.local.CustomModelMetadataStore
 import com.aicode.feature.settings.data.remote.ModelMetadataService
@@ -17,7 +16,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -60,12 +58,10 @@ class PluginProviderService @Inject constructor(
      */
     suspend fun addModel(pluginId: String, params: JsonObject): JsonElement {
         val config = requireOwnedProvider(pluginId, params)
-        val model = requireModel(params)
-        val contextTokens = optionalPositiveInt(params, "contextTokens")
+        val model = PluginProviderPolicy.requireModel(params)
+        val contextTokens = PluginProviderPolicy.optionalContextTokens(params)
         val existing = model in config.models
-        if (!existing && config.models.size >= MAX_MODELS_PER_PROVIDER) {
-            throw PluginHostException("MODEL_LIMIT", "provider has too many models")
-        }
+        PluginProviderPolicy.checkModelLimit(existing, config.models.size)
         val models = if (existing) config.models else config.models + model
         if (!existing) providerRepository.updateModels(config.id, models)
         val effectiveModel = config.effectiveModel
@@ -82,7 +78,7 @@ class PluginProviderService @Inject constructor(
     /** 删除一个模型；模型不存在视为成功，删除的正好是选中模型时回退到剩余模型。 */
     suspend fun deleteModel(pluginId: String, params: JsonObject): JsonElement {
         val config = requireOwnedProvider(pluginId, params)
-        val model = requireModel(params)
+        val model = PluginProviderPolicy.requireModel(params)
         if (model !in config.models) {
             customModelMetadataStore.remove(config.id, model)
             return modelsJson(config, model = model, removed = false)
@@ -109,12 +105,11 @@ class PluginProviderService @Inject constructor(
     /** 修改模型上下文窗口；自动识别不到的插件模型由插件自己给出准确值。 */
     suspend fun setModelContext(pluginId: String, params: JsonObject): JsonElement {
         val config = requireOwnedProvider(pluginId, params)
-        val model = requireModel(params)
+        val model = PluginProviderPolicy.requireModel(params)
         if (model !in config.models) {
             throw PluginHostException("MODEL_NOT_AVAILABLE", "model is not added to provider: $model")
         }
-        val contextTokens = optionalPositiveInt(params, "contextTokens")
-            ?: throw PluginHostException("PARAM_MISSING", "contextTokens is required")
+        val contextTokens = PluginProviderPolicy.requireContextTokens(params)
         applyModelContext(config, model, contextTokens)
         return buildJsonObject {
             put("providerId", config.id)
@@ -126,10 +121,7 @@ class PluginProviderService @Inject constructor(
     /** 设置插件提供商使用的单 Key；空串表示清除，值只加密落盘、不回显。 */
     suspend fun setApiKey(pluginId: String, params: JsonObject): JsonElement {
         val config = requireOwnedProvider(pluginId, params)
-        val apiKey = PluginHostPaths.requireString(params, "apiKey").filterNot { it.isWhitespace() }
-        if (apiKey.toByteArray(Charsets.UTF_8).size > MAX_API_KEY_BYTES) {
-            throw PluginHostException("TOO_LARGE", "apiKey too large")
-        }
+        val apiKey = PluginProviderPolicy.requireApiKey(params)
         providerRepository.setProviderApiKey(config.id, apiKey)
         val updated = providerRepository.getProviderById(config.id)
         return buildJsonObject {
@@ -146,46 +138,15 @@ class PluginProviderService @Inject constructor(
         pluginManager.ensureLoaded()
         val plugin = pluginManager.plugins.value.firstOrNull { it.id == pluginId && it.isActive }
             ?: throw PluginHostException("PLUGIN_INACTIVE", "plugin is not active: $pluginId")
-        val raw = PluginHostPaths.requireString(params, "providerId").trim()
-        if (raw.isEmpty()) throw paramInvalid("providerId is blank")
-        if (raw.length > MAX_PROVIDER_ID_CHARS) throw paramInvalid("providerId too long")
-        val localId = if (PluginProviderIds.isPluginId(raw)) {
-            if (PluginProviderIds.pluginIdOf(raw) != pluginId) throw providerNotFound(raw)
-            PluginProviderIds.localIdOf(raw) ?: throw providerNotFound(raw)
-        } else {
-            raw
-        }
-        if (plugin.content.providers.none { it.localId == localId }) {
-            throw providerNotFound(raw)
-        }
-        return providerRepository.getProviderById(PluginProviderIds.idOf(pluginId, localId))
-            ?: throw providerNotFound(raw)
+        val raw = PluginProviderPolicy.requireProviderId(params)
+        val id = PluginProviderPolicy.ownedProviderId(pluginId, raw, plugin.content.providers)
+        return providerRepository.getProviderById(id) ?: throw PluginProviderPolicy.providerNotFound(raw)
     }
 
     /** 把上下文窗口写入自定义元数据；先解析当前合并值，避免默认 false 覆盖自动识别的能力位。 */
     private suspend fun applyModelContext(config: AIProviderConfig, model: String, contextTokens: Int) {
         val current = modelMetadataService.resolve(config.id, config.type, model)
         customModelMetadataStore.put(config.id, model, current.copy(contextTokens = contextTokens))
-    }
-
-    private fun optionalPositiveInt(params: JsonObject, key: String): Int? {
-        val raw = params[key] ?: return null
-        if (raw is JsonNull) return null
-        val value = (raw as? JsonPrimitive)?.content?.trim()?.toIntOrNull()
-            ?: throw PluginHostException("PARAM_INVALID", "$key must be a positive integer")
-        if (value !in 1..MAX_CONTEXT_TOKENS) {
-            throw PluginHostException("PARAM_INVALID", "$key is out of range")
-        }
-        return value
-    }
-
-    private fun requireModel(params: JsonObject): String {
-        val model = PluginHostPaths.requireString(params, "model")
-            .filterNot { it == '\n' || it == '\r' || it == '\t' }
-            .trim()
-        if (model.isEmpty()) throw paramInvalid("model is blank")
-        if (model.length > MAX_MODEL_CHARS) throw paramInvalid("model too long")
-        return model
     }
 
     private fun modelsJson(
@@ -231,19 +192,5 @@ class PluginProviderService @Inject constructor(
             .filterValues { it.providerId == providerId && it.model == model }
             .keys
             .forEach { subagentTierSettingsRepository.clear(it) }
-    }
-
-    private fun providerNotFound(providerId: String): PluginHostException =
-        PluginHostException("PROVIDER_NOT_FOUND", "provider not declared by this plugin: $providerId")
-
-    private fun paramInvalid(message: String): PluginHostException =
-        PluginHostException("PARAM_INVALID", message)
-
-    private companion object {
-        const val MAX_MODELS_PER_PROVIDER = 500
-        const val MAX_MODEL_CHARS = 200
-        const val MAX_PROVIDER_ID_CHARS = 200
-        const val MAX_API_KEY_BYTES = 16 * 1024
-        const val MAX_CONTEXT_TOKENS = 10_000_000
     }
 }

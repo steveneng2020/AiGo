@@ -68,6 +68,7 @@ import com.aicode.core.util.ApkInstaller
 import com.aicode.feature.agent.presentation.AIAgentViewModel
 import com.aicode.feature.agent.presentation.AgentAttachment
 import com.aicode.feature.agent.presentation.component.AIChatPanel
+import com.aicode.feature.agent.presentation.component.rememberHandoffDialogsHandle
 import com.aicode.feature.agent.presentation.component.ChatDrawerContent
 import com.aicode.feature.agent.presentation.component.LocalChatAnimationsEnabled
 import com.aicode.feature.agent.presentation.component.chatImageLoader
@@ -292,6 +293,7 @@ fun AppNavigation(
     LaunchedEffect(drawerState.isOpen) {
         if (drawerState.isOpen) agentViewModel.refreshExternalSessions()
     }
+    val handoffDialogs = rememberHandoffDialogsHandle()
     val currentSessionId by agentViewModel.currentSessionId.collectAsStateWithLifecycle()
     val agentStates by agentViewModel.agentStates.collectAsStateWithLifecycle()
     val awaitingPermissionSessionIds by agentViewModel.awaitingPermissionSessionIds.collectAsStateWithLifecycle()
@@ -836,6 +838,7 @@ fun AppNavigation(
                     ) {
                         AIChatPanel(
                             viewModel = agentViewModel,
+                            handoffDialogs = handoffDialogs,
                             settingsViewModel = settingsViewModel,
                             workspaceViewModel = workspaceViewModel,
                             // 窄窗拉开 modal 抽屉；大屏则始终是常驻侧栏的开关：展开时收起，收起时展开。
@@ -1134,6 +1137,13 @@ fun AppNavigation(
             val activeTools by projectToolsViewModel.activePluginTools.collectAsStateWithLifecycle()
             val toolsMap = remember(activeTools) { activeTools.associateBy { it.key } }
 
+            val selected by agentViewModel.currentSessionState.collectAsStateWithLifecycle()
+            val handoffTarget = selected?.takeIf { session ->
+                val workspace = currentWorkspace
+                currentRoute == "chat" && (expanded || paneKind != WorkbenchPaneKind.EDITOR) &&
+                    activeExternalSession == null && session.id == currentSessionId && workspace != null &&
+                    workspace.available && groupForSession(session)?.ref == workspace.ref
+            }
             ProjectToolsDrawer(
                 workspacePath = projectToolsViewModel.currentWorkspacePath,
                 tools = tools,
@@ -1148,6 +1158,25 @@ fun AppNavigation(
                 onOpenAllTools = {
                     scope.launch { rightDrawerState.close() }
                     navController.navigate("plugin_all_tools")
+                },
+                onOpenGit = {
+                    scope.launch { rightDrawerState.close() }
+                    // 抽屉项是「打开」，宽屏 Git 已可见时只收起抽屉，不切走 Git。
+                    if (!expanded || paneKind != WorkbenchPaneKind.GIT) {
+                        openWorkbench(WorkbenchPaneKind.GIT)
+                    }
+                },
+                onHandoff = handoffTarget?.let { target ->
+                    {
+                        if (agentViewModel.currentSessionId.value == target.id &&
+                            agentViewModel.activeExternalSession.value == null &&
+                            groupForSession(target)?.ref == workspaceViewModel.current.value?.ref
+                        ) {
+                            handoffDialogs.confirm(target.id)
+                            scope.launch { rightDrawerState.close() }
+                        }
+                        Unit
+                    }
                 }
             )
         }

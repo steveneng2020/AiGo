@@ -50,20 +50,20 @@
 | 同上 | 属性：`val handoffThreshold: StateFlow<Long>`、`val handoffCandidates: StateFlow<Set<String>>` |
 | 同上 | 方法：`performHandoff` / `dismissHandoffNotice` / `snoozeHandoff` / `refreshSessionStats` |
 | 同上 | 顶层类：`data class HandoffNotice` |
-| 同上 | companion：`const val INJECTED_PREAMBLE` |
+| 同上 | 委托 `HandoffUiCoordinator` 的确认、取消与通知状态；种子内容在 `HandoffSeedBuilder` |
 | `feature/agent/presentation/component/HandoffDialogs.kt` | `HandoffNoticeBannerSlot(...)` 与 `HandoffDialogs(...)` 组件实现、确认状态、执行/关闭/延后回调 |
-| `feature/agent/presentation/component/AIChatPanel.kt` | `HandoffNoticeBannerSlot(...)` 和 `HandoffDialogs(...)` 调用点；`rememberHandoffDialogsHandle()` 及 `handle = handoffDialogs` 接线 |
+| `feature/agent/presentation/component/AIChatPanel.kt` | `HandoffNoticeBannerSlot(...)` 和 `HandoffDialogs(...)` 调用点；由导航传入同一个 handle，`handle = handoffDialogs` 接线 |
 | 同上 | `onHandoffNow = currentSessionId?.let { sid -> { ... } }` 传给 `ChatHeader`；立即交接入口调用 `handoffDialogs.confirm(sid)` |
-| `AppNavigation.kt` | `AIChatPanel(...)` 调用点传 `onOpenFile`（横幅「查看」用） |
+| `AppNavigation.kt` | `rememberHandoffDialogsHandle()` → `AIChatPanel(handoffDialogs = handoffDialogs, …)`；抽屉快捷入口仅触发 `handoffDialogs.confirm(target.id)`，Git 复用 `openWorkbench`。 |
 
 **合并后自检**
 ```bash
 grep -c "HandoffNoticeBannerSlot\|HandoffDialogs(\|handoffDialogs.confirm(sid)\|onHandoffNow" \
   app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt
 # 期望 >= 4
-grep -c "viewModel.performHandoff(sid)\|handle.requestConfirm =" \
+grep -c "viewModel.performHandoff(sessionId)\|handle.requestConfirm =" \
   app/src/main/java/com/aicode/feature/agent/presentation/component/HandoffDialogs.kt
-# 期望 >= 3
+# 确认入口与执行入口均须存在
 ```
 
 ---
@@ -146,25 +146,14 @@ grep -c "LocalChatBubbleStyle provides" \
 
 ---
 
-### 5. 413 字节预检（纯嵌入，风险最高）
+### 5. 413 字节预检
 
-**锚点位置**
-
-| 文件 | 锚点 |
+| 文件 | 应保留的生产调用 |
 |:--|:--|
-| `feature/agent/domain/workflow/StatefulAgentWorkflow.kt` | **第一道**：`val bytesBeforeStrip = ... estimateRequestBytes(...)` + `if (bytesBeforeStrip > MAX_REQUEST_BODY_BYTES) { ... HistoricalImageStripper.strip ... }` |
-| 同上 | **第二道**：`val requestBytes = ... estimateRequestBytes(...)` + `if (requestBytes > MAX_REQUEST_BODY_BYTES && !didAttemptOverflowRecovery) { ... compactIfNeeded ... }` |
-| 同上 | `private fun isContextOverflow(...)` 里调用 `isRequestTooLarge(error)` |
-| 同上 | `private fun isRequestTooLarge(error: Throwable): Boolean` |
-| `feature/agent/domain/workflow/HistoricalImageStripper.kt` | 整个文件（本方独有） |
-| `ModelContextPolicy.kt` | `const val MAX_REQUEST_BODY_BYTES` |
+| `feature/agent/domain/workflow/StatefulAgentWorkflow.kt` | 第一道调用 `RequestBodyRecoveryPolicy.evaluateHistoricalImageRecovery`；token 预算检查后才调用 `shouldAttemptForcedCompaction`。宿主执行强压缩以及 `isRequestTooLarge(error)` 判断。 |
+| `feature/agent/domain/workflow/RequestBodyRecoveryPolicy.kt` | 先用 `RequestBodySizeEstimator` 估算；仅对超限请求调用 `HistoricalImageStripper.strip`，确实变小才重试。 |
 
-**合并后自检**
-```bash
-grep -c "字节预检\|HistoricalImageStripper\.\|isRequestTooLarge(" \
-  app/src/main/java/com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt
-# 期望 >= 4（两道预检 + 413 判定 + 调用）
-```
+**合并后自检**：运行 `python3 scripts/check_self_developed_wiring.py`；再运行 `RequestBodyRecoveryPolicyTest` 验证边界与单次重试。
 
 **失效表现**：带图会话发纯文字就 413，压缩后还是 413，形成死循环。
 
@@ -174,9 +163,10 @@ grep -c "字节预检\|HistoricalImageStripper\.\|isRequestTooLarge(" \
 
 | 文件 | 锚点 |
 |:--|:--|
-| `feature/agent/domain/memory/ProjectMemorySource.kt` | `private fun migrateLegacyMemoryDir(base, target)` + 其调用点 |
+| `feature/agent/domain/memory/ProjectMemorySource.kt` | `LegacyProjectMemoryMigration.migrate(base, target, projectRoot)` |
+| `feature/agent/domain/memory/LegacyProjectMemoryMigration.kt` | `legacyProjectKey`、`if (target.exists()) return` |
 
-**自检**：`grep -c migrateLegacyMemoryDir ...` 期望 = 2（定义 + 调用）
+**自检**：检查生产迁移委托与独立旧 key 计算均存在；已由接线门禁及 `LegacyProjectMemoryMigrationTest` 覆盖。
 
 ---
 
@@ -184,9 +174,10 @@ grep -c "字节预检\|HistoricalImageStripper\.\|isRequestTooLarge(" \
 
 | 文件 | 锚点 |
 |:--|:--|
-| `feature/agent/domain/skill/SkillParser.kt` | `private fun tryRepairYaml(block: String)` + `val repaired = tryRepairYaml(block)` |
+| `feature/agent/domain/skill/SkillParser.kt` | `SkillFrontmatterParser.parseWithFallback(block)` |
+| `feature/agent/domain/skill/SkillFrontmatterParser.kt` | `repair(block)`、`extractDisplayFields(block)` |
 
-**自检**：`grep -c tryRepairYaml ...` 期望 = 2
+**自检**：检查生产 frontmatter 解析委托及独立修复/兜底策略；已由接线门禁和 `SkillParserTest` 覆盖。
 
 **历史**：修前 217 个技能里 198 个（91%）解析失败，修后全通过。
 

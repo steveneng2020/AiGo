@@ -286,6 +286,42 @@ class CheckpointManagerSessionIsolationTest {
     }
 
     @Test
+    fun unmarkedSnapshotStillRestoresAsLegacyText() = runTest {
+        val path = File(workspace, "legacy.bin").apply { writeText("current") }
+        val cp = manager.createCheckpoint("sessionA", "msgA", "legacy snapshot")
+        val relative = "sessionA/${cp.id}/old"
+        val old = File(filesDir, "checkpoints/$relative")
+        old.parentFile!!.mkdirs()
+        old.writeBytes(byteArrayOf(0xFF.toByte()))
+        dao.insertFileSnapshot(CheckpointFileSnapshotEntity(
+            id = "old", checkpointId = cp.id, filePath = path.path,
+            snapshotRelativePath = relative, changeType = "MODIFY", fingerprint = null
+        ))
+
+        assertEquals(1, manager.restoreCodeToCheckpoint("sessionA", cp.id).restored)
+        assertTrue("unmarked snapshot follows UTF-8 text semantics", "\uFFFD".toByteArray().contentEquals(path.readBytes()))
+    }
+
+    @Test
+    fun protectedDirectoriesAreSkippedForCaptureAndOldCreateRecords() = runTest {
+        val cp = manager.createCheckpoint("sessionA", "msgA", "protected directories")
+        for (dir in listOf("attachments", "memory", "standards", "roles", "agents")) {
+            val file = File(workspace, ".aicode/$dir/item").apply { parentFile!!.mkdirs(); writeText("keep") }
+            manager.beforeFileModified("sessionA", file.path)
+            assertEquals(0, dao.countSnapshot(cp.id, file.path))
+            dao.insertFileSnapshot(CheckpointFileSnapshotEntity(
+                id = dir, checkpointId = cp.id, filePath = file.path,
+                snapshotRelativePath = dir, changeType = "CREATE", fingerprint = null
+            ))
+        }
+        val result = manager.restoreCodeToCheckpoint("sessionA", cp.id)
+        assertEquals(0, result.restored)
+        for (snapshot in dao.getFileSnapshotsForCheckpoint(cp.id)) {
+            assertEquals("keep", File(snapshot.filePath).readText())
+        }
+    }
+
+    @Test
     fun oversizedFileFailsBeforeSnapshotAndLeavesSourceUntouched() = runTest {
         val maxBytes = 8L * 1024 * 1024
         val path = File(workspace, "huge.txt")

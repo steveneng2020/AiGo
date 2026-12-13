@@ -61,9 +61,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -224,6 +221,7 @@ private data class QuestionPanelState(
 @Composable
 fun AIChatPanel(
     viewModel: AIAgentViewModel,
+    handoffDialogs: HandoffDialogsHandle,
     onNavigateToTerminal: () -> Unit = {},
     onNavigateToGit: () -> Unit = {},
     onEnterTouchLock: () -> Unit = {},
@@ -276,9 +274,6 @@ fun AIChatPanel(
     val sessionTitle = currentSession?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.chat_new_session_btn)
     val sessionInputTokens = currentSession?.totalInputTokens ?: 0L
     val sessionOutputTokens = currentSession?.totalOutputTokens ?: 0
-    // 交接弹窗的状态已收进 HandoffDialogs（2026-12-08 审计 B 的问题 2）。
-    // 这里只保留一个 handle 供聊天列表项的「立即交接」菜单触发二次确认。
-    val handoffDialogs = rememberHandoffDialogsHandle()
     val messagesReady = messagesState.loaded && messagesState.sessionId == currentSessionId
     val runningTool by viewModel.runningTool.collectAsStateWithLifecycle()
     val isCompacting by viewModel.isCompacting.collectAsStateWithLifecycle()
@@ -1346,34 +1341,12 @@ fun AIChatPanel(
                             .fillMaxSize()
                             .nestedScroll(userScrollConnection)
                             .pointerInput(listState) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    pointerDown = true
-                                    // 按下即停跟随：手指落在 WebView/VideoView 等子视图上时，
-                                    // LazyColumn 收不到 onPreScroll，若等它来关 followBottom，
-                                    // 松手后贴底校准会把列表立刻拉回，表现为“滑不动”。
-                                    followBottom = false
-                                    var maxDistance = 0f
-                                    try {
-                                        do {
-                                            val event = awaitPointerEvent(PointerEventPass.Final)
-                                            event.changes.forEach { change ->
-                                                maxDistance = maxOf(
-                                                    maxDistance,
-                                                    (change.position - down.position).getDistance()
-                                                )
-                                            }
-                                        } while (event.changes.any { it.pressed })
-                                    } finally {
-                                        pointerDown = false
-                                    }
-                                    if (maxDistance > viewConfiguration.touchSlop) {
-                                        userScrollGesture = true
-                                    } else {
-                                        // 只是点按：恢复原本的跟随状态，不把“点一下”当成离底。
-                                        followBottom = isAtBottom
-                                    }
-                                }
+                                observeChatFollowGestures(
+                                    isAtBottom = { isAtBottom },
+                                    onPointerDownChanged = { pointerDown = it },
+                                    onFollowChanged = { followBottom = it },
+                                    onDrag = { userScrollGesture = true }
+                                )
                             },
                         contentPadding = PaddingValues(
                             start = Spacing.lg,

@@ -73,9 +73,9 @@ class PromptFragmentResolverTest {
     @Test
     fun isBuiltinDisabled_仅精确名命中() {
         File(dir, ".DS_Store").writeText("x")
-        assertFalse(PromptFragmentResolver.isBuiltinDisabled(dir))
+        assertFalse(PromptFragmentToggleStore.isBuiltinDisabled(dir))
 
         File(dir, ".no-builtin").writeText("")
-        assertTrue(PromptFragmentResolver.isBuiltinDisabled(dir))
+        assertTrue(PromptFragmentToggleStore.isBuiltinDisabled(dir))
     }
 }

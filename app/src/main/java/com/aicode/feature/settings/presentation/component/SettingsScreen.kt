@@ -528,8 +528,7 @@ fun SettingsScreen(
     val pluginsLoaded by pluginsViewModel.loaded.collectAsStateWithLifecycle()
     val blockedPluginIds by pluginsViewModel.blockedPluginIds.collectAsStateWithLifecycle()
     val hiddenInDrawerPluginIds by pluginsViewModel.hiddenInDrawerPluginIds.collectAsStateWithLifecycle()
-    val pluginContext = androidx.compose.ui.platform.LocalContext.current
-    val exportPluginScope = androidx.compose.runtime.rememberCoroutineScope()
+    val exportPluginScope = rememberCoroutineScope()
     val pluginsRefreshing by pluginsViewModel.refreshing.collectAsStateWithLifecycle()
     val pluginDependencyStates by pluginsViewModel.dependencyStates.collectAsStateWithLifecycle()
     val pluginLanguageServerInstallStates by
@@ -1944,16 +1943,8 @@ fun SettingsScreen(
                         onSetDrawerVisible = { pluginsViewModel.setHiddenInDrawer(plugin.id, !it) },
                         onExportPlugin = {
                             exportPluginScope.launch {
-                                val uri = pluginsViewModel.exportPlugin(plugin.id, plugin.record.version)
-                                if (uri != null) {
-                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                        type = "application/zip"
-                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    pluginContext.startActivity(
-                                        android.content.Intent.createChooser(send, pluginContext.getString(R.string.plugins_export_share_title))
-                                    )
+                                exportAndSharePlugin(context) {
+                                    pluginsViewModel.exportPlugin(plugin.id, plugin.record.version)
                                 }
                             }
                         }
@@ -2585,21 +2576,7 @@ internal fun SettingsMenu(
                 }
             )
             SettingsDivider()
-            // 聊天气泡放在终端设置与背景图之间：三者都是「外观」类，
-            // 且都进弹窗而不是跳二级页，连续排列时交互方式一致。
-            SettingsRow(
-                icon = FeatherIcons.MessageSquare,
-                iconKey = "settings.chatBubble",
-                title = stringResource(R.string.chat_bubble_title),
-                onClick = onOpenChatBubbleSheet,
-                trailing = {
-                    Text(
-                        text = stringResource(chatBubbleStyle.nameRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.semanticColors.subtleText
-                    )
-                }
-            )
+            ChatBubbleStyleSettingsRow(selected = chatBubbleStyle, onClick = onOpenChatBubbleSheet)
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Image,

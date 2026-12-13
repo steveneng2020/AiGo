@@ -27,22 +27,13 @@ class MessagePersistenceUseCase @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** agent_messages 表变更版本号：任何写路径（含 rewind 删除、压缩标记、冷启动清理）触发递增，
-     *  作为 [buildHistory] 缓存的失效信号。InvalidationTracker 监听表级变更，覆盖所有 DAO 写入。 */
-    private val dbVersion = java.util.concurrent.atomic.AtomicLong(0)
-    private val historyCache = HashMap<String, HistoryEntry>()
-
-    private class HistoryEntry(
-        val version: Long,
-        val pendingToolMarker: String,
-        val messages: List<AgentMessage>
-    )
+    private val historyCache = SessionHistoryCache()
 
     init {
         agentDatabase.invalidationTracker.addObserver(
             object : androidx.room.InvalidationTracker.Observer(arrayOf("agent_messages")) {
                 override fun onInvalidated(tables: Set<String>) {
-                    dbVersion.incrementAndGet()
+                    historyCache.invalidateAll()
                 }
             }
         )
@@ -139,10 +130,7 @@ class MessagePersistenceUseCase @Inject constructor(
     }
 
     fun invalidateHistory(sessionId: String) {
-        dbVersion.incrementAndGet()
-        synchronized(historyCache) {
-            historyCache.remove(sessionId)
-        }
+        historyCache.invalidate(sessionId)
     }
 
     suspend fun rewindConversation(sessionId: String, cutoff: Long) {
@@ -258,34 +246,16 @@ class MessagePersistenceUseCase @Inject constructor(
      * 丢弃任何一方缺失的悬挂项，避免回放出现孤儿 tool_use / tool_result 违反 API 约束。
      * 已被上下文压缩标记的消息（isCompacted=true）不参与回放。
      */
-    suspend fun buildHistory(sessionId: String, pendingToolMarker: String): List<AgentMessage> {
-        // 版本化缓存：agent_messages 表无变更且 marker 相同时直接复用上次重建结果，
-        // 避免工具循环中每轮 LLM 调用都全量读库 + 多次遍历 + JSON 解码。
-        // InvalidationTracker 覆盖所有写路径（含 rewind 删除、压缩标记、冷启动清理），不会漏失效。
-        val version = dbVersion.get()
-        synchronized(historyCache) {
-            historyCache[sessionId]?.let { cached ->
-                if (cached.version == version && cached.pendingToolMarker == pendingToolMarker) {
-                    return cached.messages
-                }
-            }
+    suspend fun buildHistory(sessionId: String, pendingToolMarker: String): List<AgentMessage> =
+        withContext(Dispatchers.IO) {
+            historyCache.getOrBuild(sessionId, pendingToolMarker, readContextStartAt = {
+                agentDatabase.chatSessionDao().getById(sessionId)?.contextStartAt ?: 0L
+            }) { policy -> buildHistoryUncached(sessionId, policy) }
         }
-        val messages = withContext(Dispatchers.IO) {
-            buildHistoryUncached(sessionId, pendingToolMarker)
-        }
-        synchronized(historyCache) {
-            historyCache[sessionId] = HistoryEntry(version, pendingToolMarker, messages)
-        }
-        return messages
-    }
 
-    private suspend fun buildHistoryUncached(sessionId: String, pendingToolMarker: String): List<AgentMessage> {
-        // 上下文起点：用户指定从某条消息开始发给模型，更早的历史只保留在界面上。
-        val contextStartAt = runCatching {
-            agentDatabase.chatSessionDao().getById(sessionId)?.contextStartAt ?: 0L
-        }.getOrDefault(0L)
+    private suspend fun buildHistoryUncached(sessionId: String, policy: HistoryReplayPolicy): List<AgentMessage> {
         val entities = agentMessageDao.getMessagesBySessionOnce(sessionId)
-            .filter { !it.isCompacted && !it.isContextExcluded && it.timestamp >= contextStartAt }
+            .filter(policy::includes)
             .let { orderHistoryEntities(it) }
 
         // 第一遍：求 assistant 声明的 toolCallId 与 tool 结果 toolCallId 的交集。
@@ -299,7 +269,7 @@ class MessagePersistenceUseCase @Inject constructor(
                 }
                 MessageRole.TOOL -> {
                     // 只有真正完成的结果才计入配对；执行中占位行（完成事件未回来的孤儿）不算。
-                    if (!e.content.startsWith(pendingToolMarker) &&
+                    if (!e.content.startsWith(policy.pendingToolMarker) &&
                         !e.content.startsWith(SessionUseCase.LEGACY_PENDING_TOOL_MARKER)
                     ) {
                         e.toolCallId?.let { resultIds.add(it) }

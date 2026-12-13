@@ -231,25 +231,7 @@ internal fun QueuedRequestPanel(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            // 附件数：排队消息的图在发送前不在对话里，
-                            // 不给个计数用户根本看不出自己带的图有没有排上队。
-                            val attachmentCount = req.inputAttachments.size
-                            if (attachmentCount > 0) {
-                                Spacer(Modifier.width(Spacing.xs))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        FeatherIcons.Image,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Text(
-                                        text = "$attachmentCount",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                            QueueAttachmentCount(req.inputAttachments.size)
                             Spacer(Modifier.weight(1f))
                             IconButton(
                                 onClick = { onInterjectQueued(req.id) },
@@ -285,60 +267,7 @@ internal fun QueuedRequestPanel(
                                 )
                             }
                         }
-                        // 排队消息的图片缩略图：排队期间这条消息还没落库，
-                        // 聊天区里不可能看到它的附件；只给数字角标仍然看不出图长什么样。
-                        // 在队列项下方直接铺一排缩略图，用户能确认自己带的是哪几张。
-                        val queuedImages = req.inputAttachments.filter { it.isImage && it.localPath.isNotBlank() }
-                        if (queuedImages.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 40.dp, end = Spacing.md, bottom = Spacing.xs),
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
-                            ) {
-                                queuedImages.take(MAX_QUEUED_THUMBNAILS).forEach { att ->
-                                    val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(
-                                        initialValue = com.aicode.core.ui.ThumbnailCache.peek(att.localPath),
-                                        att.localPath
-                                    ) {
-                                        if (value == null) {
-                                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                com.aicode.core.ui.ThumbnailCache.load(att.localPath)
-                                            }
-                                        }
-                                    }
-                                    val current = bmp
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    ) {
-                                        if (current != null) {
-                                            androidx.compose.foundation.Image(
-                                                bitmap = current,
-                                                contentDescription = att.fileName,
-                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        }
-                                    }
-                                }
-                                val hidden = queuedImages.size - MAX_QUEUED_THUMBNAILS
-                                if (hidden > 0) {
-                                    Box(
-                                        modifier = Modifier.size(44.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = "+$hidden",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        QueuedImageThumbnails(req.inputAttachments)
                     }
                 }
             }
@@ -348,9 +277,6 @@ internal fun QueuedRequestPanel(
 
 /** 队列行拖拽位移换算基准：内容高度（28dp）+ 上下 padding（Spacing.xs×2）。 */
 private val QueueRowHeight = 36.dp
-
-/** 排队项下最多铺几张缩略图，超出用「+N」表示。 */
-private const val MAX_QUEUED_THUMBNAILS = 5
 
 @Composable
 internal fun PendingAttachmentPreviewList(
@@ -623,56 +549,5 @@ private fun AttachmentSheetItem(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-    }
-}
-
-/**
- * 输入框上方的「剪贴板里有图片」提示条。
- *
- * 系统截图后图片会进剪贴板，这条提示让用户一键把它变成附件，
- * 省掉「点 + → 选图片 → 翻相册找刚截的图」这一步。
- *
- * 整行可点（插入图片），右侧 X 只收起提示不插入。
- */
-@Composable
-internal fun ClipboardImageHint(
-    onClick: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.xs)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(start = Spacing.sm, end = 2.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = FeatherIcons.Image,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(14.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = stringResource(R.string.chat_clipboard_image_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f)
-        )
-        // X 只收起提示、不插入：不想用这张图时不必等它自己消失
-        //（提示条只在回到聊天页/窗口重新获焦时重查，否则会一直挂着）。
-        IconButton(
-            onClick = onDismiss,
-            modifier = Modifier.size(28.dp)
-        ) {
-            Icon(
-                imageVector = FeatherIcons.X,
-                contentDescription = stringResource(R.string.chat_clipboard_image_dismiss),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                modifier = Modifier.size(14.dp)
-            )
-        }
     }
 }

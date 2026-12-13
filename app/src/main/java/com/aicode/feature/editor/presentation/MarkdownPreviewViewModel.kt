@@ -11,16 +11,11 @@ import com.aicode.feature.workspace.domain.FileAccessProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
-import java.nio.file.Paths
 import javax.inject.Inject
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -50,10 +45,6 @@ class MarkdownPreviewViewModel @Inject constructor(
 
         /** 工作区在容器内的根路径，与 [com.aicode.feature.workspace.domain.WorkspacePathMapper.CONTAINER_ROOT] 一致。 */
         private const val WS_ROOT = "~/workspace"
-        private const val MAX_MARKDOWN_PREFETCHES = 16
-        private const val MAX_MARKDOWN_PREFETCH_DEPTH = 2
-        private const val MAX_MARKDOWN_PREFETCH_TEXT_BYTES = 512 * 1024
-
         /** 深色模式下页面底色，与 github-markdown-css 的 dark 主题一致。 */
         private const val BG_DARK = "#0d1117"
         private const val BG_LIGHT = "#ffffff"
@@ -118,38 +109,20 @@ class MarkdownPreviewViewModel @Inject constructor(
      * 传入的是 WebViewAssetLoader 去掉注册前缀后的 suffix 路径，不带 `/local/`。
      * 归一化把 `..` 收在根内，避免请求跳出工作区。
      */
-    fun containerPathOf(relativePath: String): String? {
-        val decoded = runCatching {
-            Uri.decode(relativePath.replace("+", "%2B"))
-        }.getOrNull() ?: return null
-        return containerPathFromDecoded(decoded)
-    }
-
-    private fun containerPathFromDecoded(decoded: String): String? {
-        if (decoded.isEmpty() || decoded.startsWith('/')) return null
-        val normalized = runCatching { Paths.get("/$decoded").normalize().toString() }.getOrNull() ?: return null
-        val trimmed = normalized.trimStart('/')
-        if (trimmed.isEmpty()) return null
-        return "$WS_ROOT/$trimmed"
-    }
+    fun containerPathOf(relativePath: String): String? =
+        MarkdownLocalAssetPrefetchPolicy.containerPathOf(relativePath, WS_ROOT)
 
     /** 预览页内某个 URL 指向工作区文件时返回其容器路径；非本地 URL 返回 null。 */
     fun containerPathForUrl(url: Uri): String? {
         if (url.host != ASSET_HOST) return null
         val path = url.path ?: return null
         if (!path.startsWith(LOCAL_PREFIX)) return null
-        return containerPathOf(path.removePrefix(LOCAL_PREFIX))
+        return MarkdownLocalAssetPrefetchPolicy.containerPathFromDecoded(path.removePrefix(LOCAL_PREFIX), WS_ROOT)
     }
 
     /** 被预览文件所在目录相对工作区根的路径（无前后斜杠）；不在工作区内时退回工作区根。 */
-    private fun relativeDirOf(path: String): String {
-        val parent = fileAccess.parentPath(path)?.trimEnd('/') ?: return ""
-        return when {
-            parent == WS_ROOT -> ""
-            parent.startsWith("$WS_ROOT/") -> parent.removePrefix("$WS_ROOT/")
-            else -> ""
-        }
-    }
+    private fun relativeDirOf(path: String): String =
+        MarkdownLocalAssetPrefetchPolicy.relativeDirOf(fileAccess.parentPath(path), WS_ROOT)
 
     /**
      * 预览资源的读取缓存：path → 字节。
@@ -190,64 +163,26 @@ class MarkdownPreviewViewModel @Inject constructor(
     /** 单次读取的超时上界。超时返回 null，由调用方渲染 404 而不是让 WebView 线程一直挂着。 */
     private val assetReadTimeoutMs = 8_000L
 
-    private suspend fun prefetchLocalAssets(text: String, path: String, execution: CoroutineContext) {
-        val documents = mutableListOf(Triple(path, text, 0))
-        val visited = mutableSetOf<String>()
-        val semaphore = Semaphore(4)
-        val referencePattern = Regex("""!?\[[^]]*\]\(([^)]+)\)|<img\b[^>]*\bsrc=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-
-        coroutineScope {
-            var index = 0
-            while (index < documents.size && index < MAX_MARKDOWN_PREFETCHES) {
-                val (documentPath, documentText, depth) = documents[index++]
-                val baseDir = withContext(execution) { relativeDirOf(documentPath) }
-                val paths = referencePattern.findAll(documentText)
-                    .mapNotNull { match -> (match.groups[1]?.value ?: match.groups[2]?.value)?.trim() }
-                    .filter { uri ->
-                        uri.isNotEmpty() && !uri.startsWith('#') && !uri.startsWith('/') &&
-                            !uri.startsWith("//") && Uri.parse(uri).scheme == null
-                    }
-                    .mapNotNull { uri ->
-                        val target = Uri.decode(uri.substringBefore('#').substringBefore('?').replace("+", "%2B"))
-                        val relative = if (baseDir.isEmpty()) target else "$baseDir/$target"
-                        containerPathFromDecoded(relative)
-                    }
-                    .distinct()
-                    .filter { visited.add(it) }
-                    .take((MAX_MARKDOWN_PREFETCHES - visited.size).coerceAtLeast(0))
-                    .toList()
-
-                val fetched = paths.map { containerPath ->
-                    async {
-                        if (hasCachedAsset(containerPath)) return@async containerPath to null
-                        val bytes = runCatching {
-                            semaphore.withPermit {
-                                withTimeoutOrNull(assetReadTimeoutMs) {
-                                    withContext(execution) { fileAccess.readBytes(containerPath) }
-                                }
-                            }
-                        }.onFailure { FileLogger.w(TAG, "预取预览资源失败: $containerPath", it) }.getOrNull()
-                        if (bytes != null) putAsset(containerPath, bytes)
-                        containerPath to bytes
-                    }
-                }.awaitAll()
-
-                if (depth < MAX_MARKDOWN_PREFETCH_DEPTH) {
-                    fetched.forEach { (assetPath, bytes) ->
-                        if (bytes != null && bytes.size <= MAX_MARKDOWN_PREFETCH_TEXT_BYTES &&
-                            isMarkdown(assetPath) && documents.size < MAX_MARKDOWN_PREFETCHES
-                        ) {
-                            documents += Triple(assetPath, bytes.toString(Charsets.UTF_8), depth + 1)
-                        }
-                    }
+    private suspend fun prefetchLocalAssets(text: String, path: String, execution: CoroutineContext) =
+        MarkdownLocalAssetPrefetchPolicy.prefetch(text, path, WS_ROOT,
+            directoryOf = { withContext(execution) { relativeDirOf(it) } },
+            readAndCache = { asset ->
+                if (hasCachedAsset(asset)) null else try {
+                    withTimeoutOrNull(assetReadTimeoutMs) {
+                        withContext(execution) { fileAccess.readBytes(asset) }
+                    }?.also { bytes -> putAsset(asset, bytes) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    FileLogger.w(TAG, "预取预览资源失败: $asset", e)
+                    null
                 }
             }
-        }
-    }
+        )
 
     private inner class LocalAssetPathHandler(private val execution: CoroutineContext) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
-            val containerPath = containerPathOf(path)
+            val containerPath = MarkdownLocalAssetPrefetchPolicy.containerPathFromDecoded(path, WS_ROOT)
             FileLogger.v(TAG, "预览本地资源: $path -> ${containerPath ?: "null"}")
             if (containerPath == null) {
                 FileLogger.w(TAG, "预览资源路径无法解析: $path")
@@ -261,7 +196,7 @@ class MarkdownPreviewViewModel @Inject constructor(
                 return notFound()
             }
             // 预览页里点击本地 Markdown 链接时，直接把目标文件渲染成预览页（浏览器式导航）
-            if (isMarkdown(containerPath)) {
+            if (MarkdownLocalAssetPrefetchPolicy.isMarkdown(containerPath)) {
                 val html = buildHtmlInternal(bytes.toString(Charsets.UTF_8), currentDark)
                 return WebResourceResponse(
                     "text/html", "utf-8", 200, "OK", emptyMap(),
@@ -271,9 +206,6 @@ class MarkdownPreviewViewModel @Inject constructor(
             return WebResourceResponse(mimeOf(containerPath), null, ByteArrayInputStream(bytes))
         }
     }
-
-    private fun isMarkdown(path: String): Boolean =
-        path.substringAfterLast('.', "").lowercase() in setOf("md", "markdown")
 
     /** 已命中 `/local/` 但取不到内容：返回 404 而非 null，避免 WebView 当作未拦截而回退去访问网络。 */
     private fun notFound(): WebResourceResponse =

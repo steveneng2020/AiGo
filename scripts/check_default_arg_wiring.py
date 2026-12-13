@@ -89,9 +89,10 @@ def close_paren(src: str, open_idx: int) -> int:
 
 
 def kt_files() -> list[str]:
-    r = subprocess.run(['git', 'ls-files', SRC], cwd=ROOT,
-                       capture_output=True, text=True)
-    return [f for f in r.stdout.split() if f.endswith('.kt')]
+    # 候选工作树包含尚未 stage 的新组件；不能等到提交之后才检查迁出的调用。
+    r = subprocess.run(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', SRC],
+                       cwd=ROOT, capture_output=True, text=True, check=True)
+    return sorted({f for f in r.stdout.split('\0') if f.endswith('.kt') and (ROOT / f).is_file()})
 
 
 def declarations() -> dict[str, set[str]]:

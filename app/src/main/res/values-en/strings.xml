@@ -2759,11 +2759,6 @@
     <string name="touch_lock_hold_max_hint">5 s</string>
     <string name="touch_lock_unlock_hint">Hold the screen to exit touch lock</string>
     <string name="chat_touch_lock_long_press_hint">Hold to adjust unlock time</string>
-    <string name="context_usage_card_threshold">Compacts automatically at %1$d%%</string>
-    <string name="context_usage_card_estimated">Estimated; compacts automatically at %1$d%%</string>
-    <string name="context_usage_card_compact">Compact now</string>
-    <string name="context_usage_card_compacting">Compacting…</string>
-    <string name="context_usage_card_open">View context usage</string>
     <string name="plugin_text_action_desc">Plugin actions</string>
     <string name="project_tools_all_settings">All settings</string>
     <!-- Context usage button semantics -->
