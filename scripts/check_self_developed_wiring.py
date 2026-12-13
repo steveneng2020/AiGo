@@ -209,6 +209,20 @@ ANCHORS: list[tuple] = [
      'OpenAIRequestPolicy.serviceTier(fastMode)?.let { request["service_tier"] = it }',
      'Responses 共用载荷必须接入档位策略，覆盖非流式、SSE 与 WebSocket'),
 
+    # 压缩入口：忙时必须排队而不是静默丢弃；上游拒绝时压缩走流式。
+    ('feature/agent/presentation/AIAgentViewModel.kt',
+     'if (agentRunManager.isSessionRunning(sid))',
+     '手动压缩必须区分会话繁忙'),
+    ('feature/agent/presentation/AIAgentViewModel.kt',
+     'request = "/compress"',
+     '繁忙时复用 /compress 的排队语义'),
+    ('feature/agent/presentation/run/AgentRunManager.kt',
+     'content = context.getString(R.string.agent_compaction_busy)',
+     '无法排队时必须把原因写进对话'),
+    ('feature/agent/domain/workflow/ContextCompactor.kt',
+     'provider.completeStream(',
+     '压缩摘要必须走流式，兼容只接受流式的网关'),
+
     # ── 插件 provider manifest 规则独立且生产接线保留 ──
     ('feature/plugin/domain/PluginManifestParser.kt',
      'providerContributions.read(contributes["providers"], "contributes.providers")',

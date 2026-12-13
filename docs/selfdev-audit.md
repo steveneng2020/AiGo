@@ -2,7 +2,7 @@
 
 ## 基线与门禁口径
 
-本审计以 `1d8b46ff`（本轮开始时的 AiGo `origin/main`）与 `b9b7028f`（已核对的上游 `main`）为参考。默认 `scripts/check_selfdev_placement.py` 是提交门禁：只针对上游 90 天内活跃至少 10 次、且本地差异超过 30 行的上游既有文件，要求新增命中在提交中说明 `SelfDev-Placement`，或保留已审查的豁免计划。豁免基线仍为原有 37 项，没有为本轮审计增加豁免。
+本审计以 `1d8b46ff`（本轮开始时的 AiGo `origin/main`）与 `b9b7028f`（已核对的上游 `main`）为参考。默认 `scripts/check_selfdev_placement.py` 是提交门禁：只针对上游 90 天内活跃至少 10 次、且本地差异超过 30 行的上游既有文件，要求新增命中在提交中说明 `SelfDev-Placement`，或保留已审查的豁免计划。豁免基线现为 35 项：本轮核实 `LinuxContainerEngine` 与 `RemoteSshConnection` 已与上游逐字相同，删除其过期豁免；没有为本轮审计新增豁免。
 
 ```bash
 python3 scripts/check_selfdev_placement.py --audit --upstream-ref b9b7028f

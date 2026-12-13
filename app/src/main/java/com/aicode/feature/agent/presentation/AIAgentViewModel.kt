@@ -2536,6 +2536,16 @@ class AIAgentViewModel @Inject constructor(
     /** /compress —— 手动触发当前会话的上下文压缩。 */
     override fun compactCurrentSession() {
         val sid = _currentSessionId.value ?: return
+        if (agentRunManager.isSessionRunning(sid)) {
+            // 与 /compress 保持一致：忙时排队到本轮结束。直接调 compactSession 会
+            // 被 startCommand 拒绝，按钮点了却没有任何反应。
+            enqueueAgentRequest(
+                request = "/compress",
+                projectRoot = _currentWorkspace.value,
+                targetSessionId = sid
+            )
+            return
+        }
         agentRunManager.compactSession(sid)
     }
 

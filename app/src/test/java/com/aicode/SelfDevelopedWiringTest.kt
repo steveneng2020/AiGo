@@ -209,6 +209,30 @@ class SelfDevelopedWiringTest {
             "fast 兼容决策必须由策略持有")
     }
 
+    @Test
+    fun `手动压缩在会话繁忙时必须排队并说明原因`() {
+        assertContains(
+            "com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
+            "if (agentRunManager.isSessionRunning(sid))",
+            "忙时不能直接调 compactSession，否则会被 startCommand 静默丢弃"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
+            "request = \"/compress\"",
+            "忙时应复用 /compress 的排队路径"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
+            "content = context.getString(R.string.agent_compaction_busy)",
+            "无法排队时必须把原因写进对话"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/workflow/ContextCompactor.kt",
+            "provider.completeStream(",
+            "压缩摘要走流式，兼容只接受流式的网关"
+        )
+    }
+
     // ── 插件 provider manifest 策略接线 ────────────────────────
 
     @Test

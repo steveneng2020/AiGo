@@ -1,5 +1,5 @@
 {
-  "_comment": "自研成块豁免基线；files 为原有37项门禁豁免，classification 用于审计展示；audit_only 仅给基线外差异分类，不构成豁免。",
+  "_comment": "自研成块豁免基线；files 为当前门禁豁免（35 项），classification 用于审计展示；audit_only 仅给基线外差异分类，不构成豁免。",
   "active_threshold": 10,
   "changed_lines_threshold": 30,
   "files": [
@@ -172,25 +172,11 @@
       "classification": "reasonable_wiring"
     },
     {
-      "path": "app/src/main/java/com/aicode/feature/agent/domain/container/LinuxContainerEngine.kt",
-      "upstream_commits_90d": 17,
-      "local_changed_lines": 92,
-      "plan": "此轮与 b9b7028f 的源码 blob 相同（d963fdc1），不重复拆上游容器生命周期。",
-      "classification": "upstream_difference"
-    },
-    {
       "path": "docs-site/docs/guide/general.md",
       "upstream_commits_90d": 17,
       "local_changed_lines": 73,
       "plan": "文档站差异",
       "classification": "reasonable_wiring"
-    },
-    {
-      "path": "app/src/main/java/com/aicode/feature/agent/domain/container/RemoteSshConnection.kt",
-      "upstream_commits_90d": 16,
-      "local_changed_lines": 156,
-      "plan": "此轮与 b9b7028f 的源码 blob 相同（cae82f33），不重复拆上游 SSH 重连。",
-      "classification": "upstream_difference"
     },
     {
       "path": "docs-site/docs/guide/remote-ssh.md",
@@ -217,7 +203,7 @@
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt",
       "upstream_commits_90d": 14,
       "local_changed_lines": 321,
-      "plan": "触摸锁/交接菜单挂钩；候选迁出（下一批）",
+      "plan": "菜单已迁至 WorkbenchMenuItems.kt 并由 ChatHeaderComponents.kt 调用；宿主只保留触摸锁与标题栏接线",
       "classification": "reasonable_wiring"
     },
     {

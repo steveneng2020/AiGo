@@ -1053,7 +1053,15 @@ class AgentRunManager @Inject constructor(
                     finishCommand(sessionId, cancelled, followUp = null, owner = requireNotNull(coroutineContext[Job]))
                 }
             }
-            startCommand(sessionId, job)
+            // 同会话在跑另一轮时 startCommand 会取消任务并返回 false；
+            // 静默丢弃会让人以为按钮失效，必须把原因写进对话。
+            if (!startCommand(sessionId, job)) {
+                messagePersistenceUseCase.persist(
+                    sessionId = sessionId,
+                    role = MessageRole.ASSISTANT,
+                    content = context.getString(R.string.agent_compaction_busy)
+                )
+            }
         }
     }
 
