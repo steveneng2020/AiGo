@@ -208,7 +208,8 @@ internal fun PluginsSection(
                             storeViewModel.refresh()
                         },
                         onOpenDetail = onOpenDetail,
-                        onToggleEnabled = onToggleEnabled
+                        onToggleEnabled = onToggleEnabled,
+                        onUpdate = { item -> storeViewModel.install(item, confirmedUnofficial = item.official) }
                     )
                     pageCount == 3 && page == 1 -> DevPluginsPage(
                         projects = devProjects,
@@ -258,7 +259,8 @@ private fun InstalledPluginsPage(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onOpenDetail: (InstalledPlugin) -> Unit,
-    onToggleEnabled: (InstalledPlugin, Boolean) -> Unit
+    onToggleEnabled: (InstalledPlugin, Boolean) -> Unit,
+    onUpdate: (PluginStoreItem) -> Unit
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(InstalledPluginFilter.ALL) }
     val filteredPlugins = remember(plugins, searchQuery, selectedFilter, languageTag) {
@@ -332,10 +334,12 @@ private fun InstalledPluginsPage(
                     contentType = { _, _ -> "plugin-row" }
                 ) { _, plugin ->
                     LazyGroupItem {
+                        val updateItem = updates[plugin.id]
                         PluginRow(
                             plugin = plugin,
                             languageTag = languageTag,
-                            update = updates[plugin.id],
+                            update = updateItem,
+                            onUpdate = updateItem?.let { item -> { onUpdate(item) } },
                             onToggleEnabled = { onToggleEnabled(plugin, it) },
                             onClick = { onOpenDetail(plugin) }
                         )
@@ -594,6 +598,7 @@ private fun PluginRow(
     plugin: InstalledPlugin,
     languageTag: String,
     update: PluginStoreItem?,
+    onUpdate: (() -> Unit)? = null,
     onToggleEnabled: (Boolean) -> Unit,
     onClick: () -> Unit
 ) {
@@ -643,6 +648,7 @@ private fun PluginRow(
                 )
                 if (update != null) {
                     Spacer(modifier = Modifier.width(6.dp))
+                    // 直接点版本变化就更新，不用再进商店页找同一个插件。
                     Text(
                         text = stringResource(
                             R.string.plugins_update_version_transition,
@@ -651,7 +657,15 @@ private fun PluginRow(
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = if (onUpdate != null) {
+                            Modifier
+                                .clip(RoundedCornerShape(Radius.sm))
+                                .clickable(onClick = onUpdate)
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                        } else {
+                            Modifier
+                        }
                     )
                 }
             }
