@@ -65,7 +65,7 @@
 ### 优化
 
 - **运行中的手动压缩会排队**：任务忙时从上下文用量面板点手动压缩，会把 `/compress` 放入待发送队列；当前任务结束后自动处理，不会静默忽略。 <!-- MANUAL_COMPACTION_COMMAND,agent_compaction_busy -->
-- **上下文摘要改用流式请求**：适配只接受流式响应的模型网关，压缩请求与聊天使用兼容的流式路径。 <!-- finalChunk,ContextCompactor -->
+- **上下文摘要改用流式请求**：适配只接受流式响应的模型网关，压缩请求与聊天使用兼容的流式路径。 <!-- completeSummaryStream -->
 
 ### 上游同步
 
