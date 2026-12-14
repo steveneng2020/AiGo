@@ -331,6 +331,7 @@
   "enabled",
   "iconKey",
   "modifier",
+  "onClick",
   "subtitle",
   "trailing"
  ],
@@ -1590,12 +1591,6 @@
   "onClick",
   "subtitle"
  ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:1|McpPill": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:1|SettingsEmptyState": [
-  "hint"
- ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:1|SettingsRow": [
   "enabled",
   "iconKey",
@@ -1603,18 +1598,12 @@
   "onClick",
   "subtitle"
  ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:2|McpPill": [
-  "modifier"
- ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:2|SettingsRow": [
   "enabled",
   "iconKey",
   "modifier",
   "subtitle",
   "trailing"
- ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:3|McpPill": [
-  "modifier"
  ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:3|SettingsRow": [
   "enabled",

@@ -758,6 +758,9 @@ fun AppNavigation(
             pluginEntries = drawerPluginEntries,
             pluginLanguageTag = pluginLanguageTag,
             onPluginEntry = { entry -> runPluginEntry(entry, PluginEntryContext()) },
+            onPluginEntryLongPress = { entry ->
+                pluginsViewModel.setHiddenInDrawer(entry.pluginId, true)
+            },
             sessionPluginEntries = sessionPluginEntries,
             onSessionPluginEntry = { session, entry ->
                 runPluginEntry(entry, PluginEntryContext(sessionId = session.id))

@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -229,6 +230,8 @@ fun ChatDrawerContent(
     pluginEntries: List<PluginUiEntry> = emptyList(),
     pluginLanguageTag: String = "zh-CN",
     onPluginEntry: (PluginUiEntry) -> Unit = {},
+    /** 长按侧栏插件入口：与插件设置里的隐藏开关写同一份状态。 */
+    onPluginEntryLongPress: (PluginUiEntry) -> Unit = {},
     sessionPluginEntries: List<PluginUiEntry> = emptyList(),
     onSessionPluginEntry: (ChatSession, PluginUiEntry) -> Unit = { _, _ -> },
     filePluginEntries: List<PluginUiEntry> = emptyList(),
@@ -435,11 +438,20 @@ fun ChatDrawerContent(
                     ) {
                         pluginEntries.forEachIndexed { index, entry ->
                             if (index > 0) SettingsDivider()
-                            SettingsRow(
-                                icon = pluginPageIcon(entry.icon),
-                                title = entry.title.resolve(pluginLanguageTag),
-                                onClick = { onPluginEntry(entry) }
-                            )
+                            // 长按隐藏：包一层 combinedClickable，不动共享的 SettingsRow。
+                            Box(
+                                modifier = Modifier.combinedClickable(
+                                    onClick = { onPluginEntry(entry) },
+                                    onLongClick = { onPluginEntryLongPress(entry) }
+                                )
+                            ) {
+                                SettingsRow(
+                                    icon = pluginPageIcon(entry.icon),
+                                    title = entry.title.resolve(pluginLanguageTag),
+                                    // 点击与长按都由外层 combinedClickable 处理
+                                    onClick = null
+                                )
+                            }
                         }
                     }
                 }
