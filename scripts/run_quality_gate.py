@@ -68,6 +68,7 @@ REQUIRED = [
     "scripts/check_upstream_merge_plan.py",
     "scripts/test_check_upstream_merge_plan.py",
     "scripts/check_upstream_reuse.py",
+    "scripts/check_upstream_feature_gaps.py",
     "scripts/check_long_task_supervision.py",
     "scripts/check_doc_apk_refs.py",
     "scripts/check_self_developed_wiring.py",
@@ -155,6 +156,8 @@ def main() -> int:
         ("upstream commit decisions", [sys.executable, "scripts/check_upstream_merge_plan.py"]),
         ("upstream merge plan tests", [sys.executable, "scripts/test_check_upstream_merge_plan.py"]),
         ("upstream reuse minimal-diff", [sys.executable, "scripts/check_upstream_reuse.py", "--limit", "20"]),
+        # 已合入/已迁移的上游提交是否还有改动文件或新增字符串没落到当前树。
+        ("upstream feature gaps", [sys.executable, "scripts/check_upstream_feature_gaps.py"]),
         ("long task supervision", [sys.executable, "scripts/check_long_task_supervision.py", "--quiet"]),
         ("doc apk references", [sys.executable, "scripts/check_doc_apk_refs.py", "--quiet"]),
         ("self-developed wiring", [sys.executable, "scripts/check_self_developed_wiring.py", "--quiet"]),

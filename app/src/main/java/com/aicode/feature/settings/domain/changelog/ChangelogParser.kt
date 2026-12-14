@@ -64,6 +64,8 @@ object ChangelogParser {
     // 更新日记是给用户看的，实现标识符写在标题里会把每条都变成半句技术参数；
     // 改成 HTML 注释后渲染时不显示，而门禁仍能拿到「这条声明对应哪段源码」的证据。
     private val HIDDEN_EVIDENCE = Regex("\\s*<!--.*?-->\\s*")
+    // 版本之间的 Markdown 分隔线（`---`）：不参与内容，不能拼到上一条正文后面。
+    private val HORIZONTAL_RULE = Regex("^(?:-{3,}|\\*{3,}|_{3,})$")
 
     fun parse(markdown: String): List<ChangelogRelease> {
         val releases = mutableListOf<ChangelogRelease>()
@@ -112,6 +114,7 @@ object ChangelogParser {
 
             val trimmed = line.trim()
             if (trimmed.isEmpty()) return@forEach
+            if (HORIZONTAL_RULE.matches(trimmed)) return@forEach
 
             val bullet = BULLET.matchEntire(trimmed)
             if (bullet != null) {
