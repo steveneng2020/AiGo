@@ -2311,9 +2311,14 @@ fun SettingsScreen(
             devRootPath = pluginsViewModel.devRootPath,
             indexSourceText = pluginIndexSourceText,
             downloadMirror = pluginDownloadMirror,
+            plugins = plugins,
+            hiddenInDrawerIds = hiddenInDrawerPluginIds,
             onSetIndexSourceText = pluginsViewModel::setIndexSourceText,
             onSetDownloadMirror = pluginsViewModel::setDownloadMirror,
             onSetDevMode = pluginsViewModel::setDevMode,
+            onSetDrawerVisible = { pluginId, visible ->
+                pluginsViewModel.setHiddenInDrawer(pluginId, !visible)
+            },
             onDismiss = {
                 pluginsViewModel.savePluginSettings()
                 showPluginSettingsSheet = false

@@ -1038,9 +1038,12 @@ internal fun PluginSettingsSheet(
     devRootPath: String,
     indexSourceText: String,
     downloadMirror: String,
+    plugins: List<InstalledPlugin> = emptyList(),
+    hiddenInDrawerIds: Set<String> = emptySet(),
     onSetIndexSourceText: (String) -> Unit,
     onSetDownloadMirror: (String) -> Unit,
     onSetDevMode: (Boolean) -> Unit,
+    onSetDrawerVisible: (String, Boolean) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -1068,6 +1071,13 @@ internal fun PluginSettingsSheet(
                 downloadMirror = downloadMirror,
                 onSetIndexSourceText = onSetIndexSourceText,
                 onSetDownloadMirror = onSetDownloadMirror
+            )
+            Spacer(modifier = Modifier.height(Spacing.md))
+            SelfDevInstalledPluginVisibilitySection(
+                plugins = plugins,
+                hiddenIds = hiddenInDrawerIds,
+                languageTag = currentLanguageTag(),
+                onSetVisible = onSetDrawerVisible
             )
             Spacer(modifier = Modifier.height(Spacing.md))
             PluginDeveloperSection(
