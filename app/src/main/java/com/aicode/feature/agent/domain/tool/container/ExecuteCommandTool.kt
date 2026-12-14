@@ -105,9 +105,13 @@ class ExecuteCommandTool @Inject constructor(
             val workdir = workspaceRepository.currentPath()
             val timeoutMs = resolveTimeoutMs(args)
             FileLogger.d(TAG, "execute_command (timeout=${timeoutMs}ms): $command")
-            val output = commandEngine.runCommandSync(command, workdir, timeoutMs)
-            FileLogger.v(TAG, "execute_command 完成，输出 ${output.length} 字符")
-            ToolResult.Success(JsonPrimitive(output))
+            val result = commandEngine.runCommandSyncWithExit(command, workdir, timeoutMs)
+            FileLogger.v(TAG, "execute_command 完成，输出 ${result.output.length} 字符")
+            // 头尾限幅时把完整输出的落盘路径一并告诉模型，需要中段时直接读文件。
+            val text = result.overflowPath?.let { path ->
+                "${result.output}\n\n[完整输出已保存到 $path，可用 read 工具按行查看]"
+            } ?: result.output
+            ToolResult.Success(JsonPrimitive(text))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
