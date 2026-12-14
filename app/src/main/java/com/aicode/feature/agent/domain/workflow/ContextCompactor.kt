@@ -236,12 +236,12 @@ class ContextCompactor @Inject constructor(
         try {
             // 部分兼容网关（例如星驰）拒绝非流式请求，而聊天轮本来就走流式；
             // 压缩沿用同一路径，避免这条旁路调用被上游 400 拒绝。
-            val result = provider.completeStream(
+            val finalChunk = provider.completeStream(
                 systemPrompt = SUMMARY_SYSTEM,
                 messages = messages,
                 tools = emptyList()
-            ).filterIsInstance<AIStreamChunk.Final>().lastOrNull()?.response
-                ?: error("summary stream ended without a final response")
+            ).filterIsInstance<AIStreamChunk.Final>().lastOrNull()
+            val result = finalChunk?.response ?: error("summary stream ended without a final response")
             response = result
             check(result.content.isNotBlank() && !result.isAborted && !result.isTruncated && result.toolCalls.isEmpty()) {
                 "Incomplete summary response: ${result.stopReason ?: "empty or tool response"}"

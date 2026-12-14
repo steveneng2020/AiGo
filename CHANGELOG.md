@@ -60,12 +60,12 @@
 ### 新增
 
 - **插件商店热榜**：可以按近期趋势浏览插件，周期推荐也会标明推荐位；没有排行数据时仍可切回全部插件。 <!-- rankPluginStore,PluginStoreRankEntry,computeTrendingEntries -->
-- **插件运行时模型渠道**：插件可注册 OpenAI、Anthropic 或 Gemini 格式的服务，并维护模型元数据；旧版 OpenAI 静态 Provider 插件继续可用。 <!-- PluginProviderService,PluginProviderRegistrar -->
+- **插件运行时模型渠道**：插件可注册 OpenAI、Anthropic 或 Gemini 格式的服务，并维护模型元数据；旧版 OpenAI 静态 Provider 插件继续可用。 <!-- PluginProviderSpec,providerTypeOf -->
 
 ### 优化
 
-- **运行中的手动压缩会排队**：任务忙时从上下文用量面板点手动压缩，会把 `/compress` 放入待发送队列；当前任务结束后自动处理，不会静默忽略。 <!-- compactCurrentSession,AgentRunManager -->
-- **上下文摘要改用流式请求**：适配只接受流式响应的模型网关，压缩请求与聊天使用兼容的流式路径。 <!-- ContextCompactor,completeStream -->
+- **运行中的手动压缩会排队**：任务忙时从上下文用量面板点手动压缩，会把 `/compress` 放入待发送队列；当前任务结束后自动处理，不会静默忽略。 <!-- MANUAL_COMPACTION_COMMAND,agent_compaction_busy -->
+- **上下文摘要改用流式请求**：适配只接受流式响应的模型网关，压缩请求与聊天使用兼容的流式路径。 <!-- finalChunk,ContextCompactor -->
 
 ### 上游同步
 

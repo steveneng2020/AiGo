@@ -1910,6 +1910,7 @@ class AIAgentViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "AIAgentViewModel"
+        const val MANUAL_COMPACTION_COMMAND = "/compress"
         const val MAX_CACHED_TURN_KEY_SESSIONS = 8
         const val MAX_REASONING_SCROLL_STATES = 24
 
@@ -2540,7 +2541,7 @@ class AIAgentViewModel @Inject constructor(
             // 与 /compress 保持一致：忙时排队到本轮结束。直接调 compactSession 会
             // 被 startCommand 拒绝，按钮点了却没有任何反应。
             enqueueAgentRequest(
-                request = "/compress",
+                request = MANUAL_COMPACTION_COMMAND,
                 projectRoot = _currentWorkspace.value,
                 targetSessionId = sid
             )

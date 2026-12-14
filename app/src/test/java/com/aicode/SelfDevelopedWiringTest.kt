@@ -218,8 +218,13 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             "com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
-            "request = \"/compress\"",
-            "忙时应复用 /compress 的排队路径"
+            "const val MANUAL_COMPACTION_COMMAND = \"/compress\"",
+            "手动压缩必须使用固定 /compress 命令"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
+            "request = MANUAL_COMPACTION_COMMAND",
+            "忙时应将固定压缩命令放入排队路径"
         )
         assertContains(
             "com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
