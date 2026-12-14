@@ -31,6 +31,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +72,7 @@ import com.aicode.core.ui.decodeSampledBitmap
 import com.aicode.feature.agent.presentation.QueuedRequest
 import com.aicode.core.ui.ExpandableChevronIcon
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Paperclip
 import compose.icons.feathericons.Camera
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.ChevronDown
@@ -98,7 +101,8 @@ internal fun QueuedRequestPanel(
     onRemoveQueued: (String) -> Unit,
     onMoveQueued: (Int, Int) -> Unit,
     onEditQueued: (QueuedRequest) -> Unit,
-    onInterjectQueued: (String) -> Unit
+    onInterjectQueued: (String) -> Unit,
+    onAddAttachment: (QueuedRequest, Boolean) -> Unit = { _, _ -> }
 ) {
     // 按会话记忆展开状态，默认展开；弹窗/键盘叠加时联动强制收起（同待办面板）。
     var isExpanded by rememberSaveable(sessionId) { mutableStateOf(true) }
@@ -107,6 +111,7 @@ internal fun QueuedRequestPanel(
     val currentQueue by rememberUpdatedState(queuedRequests)
     val moveQueued by rememberUpdatedState(onMoveQueued)
     var draggingId by remember { mutableStateOf<String?>(null) }
+    var attachMenuId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val rowHeightPx = with(LocalDensity.current) { QueueRowHeight.toPx() }
 
@@ -243,6 +248,39 @@ internal fun QueuedRequestPanel(
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
+                            }
+                            // 排队后仍可补附件：图片/文件两种入口，复用输入框的上传链路。
+                            Box {
+                                IconButton(
+                                    onClick = { attachMenuId = req.id },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        FeatherIcons.Paperclip,
+                                        contentDescription = stringResource(R.string.chat_queue_add_attachment),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = attachMenuId == req.id,
+                                    onDismissRequest = { attachMenuId = null }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.chat_upload_image)) },
+                                        onClick = {
+                                            attachMenuId = null
+                                            onAddAttachment(req, true)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.chat_upload_file)) },
+                                        onClick = {
+                                            attachMenuId = null
+                                            onAddAttachment(req, false)
+                                        }
+                                    )
+                                }
                             }
                             IconButton(
                                 onClick = { onEditQueued(req) },

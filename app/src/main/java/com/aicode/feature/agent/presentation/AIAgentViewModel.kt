@@ -213,6 +213,7 @@ class AIAgentViewModel @Inject constructor(
     private val slashCommandRegistry: SlashCommandRegistry,
     private val fileMentionRepository: FileMentionRepository,
     private val checkpointManager: CheckpointManager,
+    private val requestDiagnostics: com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics,
     private val checkpointDao: CheckpointDao,
     private val backupManager: BackupManager,
     private val mcpManager: McpManager,
@@ -2247,6 +2248,24 @@ class AIAgentViewModel @Inject constructor(
     /** 编辑当前会话队列条目的文本（队列面板编辑）。 */
     fun updateQueuedRequest(id: String, newText: String) {
         _currentSessionId.value?.let { agentRunManager.updateQueuedRequest(it, id, newText) }
+    }
+
+    /** 最近几次主会话请求的诊断摘要，供用量面板的「请求诊断」查看。 */
+    fun recentRequestSnapshots(): List<com.aicode.feature.agent.domain.diagnostics.RequestSnapshot> =
+        requestDiagnostics.snapshots()
+
+    /** 给已排队的消息追加附件；传的是刚上传完的草稿附件。 */
+    internal fun appendQueuedAttachment(id: String, upload: com.aicode.feature.agent.presentation.component.PendingUploadAttachment) {
+        val sessionId = _currentSessionId.value ?: return
+        val attachment = AgentAttachment(
+            fileName = upload.fileName,
+            containerPath = upload.containerPath,
+            localPath = upload.localPath,
+            mimeType = upload.mimeType,
+            sizeBytes = upload.sizeBytes,
+            isImage = upload.image != null
+        )
+        agentRunManager.appendQueuedAttachments(sessionId, id, upload.image, attachment)
     }
 
     /**

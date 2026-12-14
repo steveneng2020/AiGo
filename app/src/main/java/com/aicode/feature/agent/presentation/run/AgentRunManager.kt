@@ -790,6 +790,29 @@ class AgentRunManager @Inject constructor(
         }
     }
 
+    /**
+     * 给已排队的消息追加附件：排队后仍可补图片或文件，不用删掉重发。
+     */
+    fun appendQueuedAttachments(
+        sessionId: String,
+        id: String,
+        image: AgentImage?,
+        attachment: AgentAttachment
+    ) {
+        _queuedRequests.update { all ->
+            val queue = all[sessionId] ?: return@update all
+            all + (
+                sessionId to queue.map { req ->
+                    if (req.id != id) req
+                    else req.copy(
+                        inputImages = if (image != null) req.inputImages + image else req.inputImages,
+                        inputAttachments = req.inputAttachments + attachment
+                    )
+                }
+                )
+        }
+    }
+
     fun updateQueuedRequest(sessionId: String, id: String, newText: String) {
         val text = newText.trim()
         if (text.isEmpty()) return

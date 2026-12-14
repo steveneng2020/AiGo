@@ -379,6 +379,21 @@ class PluginIndexClient @Inject constructor(
         DownloadedPluginPackage(file, asset)
     }
 
+    /**
+     * 把插件安装包下载到系统下载目录，返回可展示的位置；用户要自己留存或转发时用。
+     */
+    suspend fun downloadToDownloads(
+        asset: PluginReleaseAsset,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): String? = withContext(Dispatchers.IO) {
+        val packageFile = download(asset, onProgress)
+        try {
+            SelfDevPluginPackageSaver.save(context, asset.name, packageFile.file.readBytes())
+        } finally {
+            packageFile.file.delete()
+        }
+    }
+
     /** 配置了镜像加速时给 GitHub 地址加上前缀；其他主机的索引仓库保持原地址。 */
     private suspend fun accelerated(url: String): String {
         val mirror = storeSettings.downloadMirror.first().trim()

@@ -23,6 +23,7 @@ import com.aicode.feature.agent.domain.notification.PendingNotification
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aicode.feature.agent.domain.checkpoint.CheckpointManager
+import com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics
 import com.aicode.feature.agent.domain.permission.PermissionChoice
 import com.aicode.feature.agent.domain.permission.PermissionScope
 import com.aicode.feature.agent.domain.permission.ToolPermissionPolicyEngine
@@ -124,6 +125,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val fileAccess: FileAccessProvider,
     private val pluginHookDispatcher: PluginHookDispatcher,
     private val pluginObservations: PluginObservationEvents,
+    private val requestDiagnostics: SelfDevRequestDiagnostics,
     @param:ApplicationContext private val appContext: Context
 ) : AgentWorkflow {
 
@@ -948,6 +950,14 @@ class StatefulAgentWorkflow @Inject constructor(
                 val outputLimit = modelOutputLimit?.takeIf { it > 0 } ?: ModelContextPolicy.outputReserveTokens(modelMetadata)
                 provider.maxOutputTokens = outputLimit.coerceAtMost(contextWindow - predictedInput)
             }
+            // 请求上下文诊断：只记摘要，用于排查网关 400 / 上下文超限，不落库。
+            requestDiagnostics.record(
+                providerId = provider.providerId,
+                model = provider.model,
+                systemPrompt = systemPrompt,
+                messages = messagesToSend,
+                toolCount = tools.size
+            )
             try {
                 provider.completeStream(
                     systemPrompt = systemPrompt,

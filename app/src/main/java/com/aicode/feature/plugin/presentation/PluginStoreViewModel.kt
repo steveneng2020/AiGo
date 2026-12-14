@@ -191,6 +191,10 @@ class PluginStoreViewModel @Inject constructor(
     private val _refreshResult = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val refreshResult: SharedFlow<Int> = _refreshResult.asSharedFlow()
 
+    /** 安装包已保存到下载目录时发出可展示的位置。 */
+    private val _packageSaved = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val packageSaved: SharedFlow<String> = _packageSaved.asSharedFlow()
+
     /** 来源地址列表变化时才重新拉取；markFetched 等只改时间戳的写入不会触发加载。 */
     private var loadedUrls: List<String>? = null
     private var lastRankingProbePeriod: Long? = null
@@ -441,6 +445,49 @@ class PluginStoreViewModel @Inject constructor(
             compatible = client.isCompatible(plugin),
             official = PluginOfficialRepositories.isOfficial(plugin.repository)
         )
+    }
+
+    /**
+     * 只把安装包保存到系统下载目录，不安装：用户想自己留存或转发时需要。
+     */
+    fun downloadPackage(item: PluginStoreItem) {
+        if (!item.compatible) return
+        if (_state.value.installingItemKey != null) return
+        _state.update {
+            it.copy(installingItemKey = item.storeItemKey(), downloadProgress = null, error = null)
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val asset = client.resolveRelease(item.plugin)
+                val location = client.downloadToDownloads(asset) { downloadedBytes, totalBytes ->
+                    val progress = (downloadedBytes.toFloat() / totalBytes.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    _state.update { current ->
+                        if (current.installingItemKey == item.storeItemKey()) {
+                            current.copy(downloadProgress = progress)
+                        } else {
+                            current
+                        }
+                    }
+                }
+                _state.update { it.copy(installingItemKey = null, downloadProgress = null) }
+                if (location != null) _packageSaved.emit(location)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "下载插件包失败: ${item.plugin.id}", e)
+                _state.update {
+                    it.copy(
+                        installingItemKey = null,
+                        downloadProgress = null,
+                        error = PluginStoreError(
+                            code = PluginStoreErrorCode.DOWNLOAD_FAILED,
+                            detail = e.message,
+                            itemKey = item.storeItemKey()
+                        )
+                    )
+                }
+            }
+        }
     }
 
     fun install(item: PluginStoreItem, confirmedUnofficial: Boolean = false) {

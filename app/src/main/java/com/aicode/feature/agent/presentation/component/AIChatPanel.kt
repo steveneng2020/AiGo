@@ -663,14 +663,14 @@ fun AIChatPanel(
         viewModel.removeAttachmentDraft(index)
     }
 
-    fun handlePickedAttachments(uris: List<Uri>, images: Boolean) {
+    fun handlePickedAttachments(uris: List<Uri>, images: Boolean, queuedTargetId: String? = null) {
         if (uris.isEmpty()) return
         val useDraftCache = viewModel.currentSessionUsesPluginAttachmentWorkflow()
         if (projectRoot.isBlank() && !useDraftCache) {
             Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
             return
         }
-        if (!hasAttachmentSlots(pendingAttachments.size)) {
+        if (queuedTargetId == null && !hasAttachmentSlots(pendingAttachments.size)) {
             Toast.makeText(context, maxAttachmentMessage(context, MAX_PENDING_ATTACHMENTS), Toast.LENGTH_SHORT).show()
             return
         }
@@ -690,7 +690,11 @@ fun AIChatPanel(
                                 .toPendingAttachment()
                         }
                     }.onSuccess { uploaded ->
-                        viewModel.addAttachmentDraft(uploaded, targetSessionId)
+                        if (queuedTargetId != null) {
+                            viewModel.appendQueuedAttachment(queuedTargetId, uploaded)
+                        } else {
+                            viewModel.addAttachmentDraft(uploaded, targetSessionId)
+                        }
                         successCount += 1
                     }.onFailure { error ->
                         // URI 路径、查询参数和异常消息都可能包含用户文件名，只记录来源和失败类别。
@@ -721,11 +725,19 @@ fun AIChatPanel(
         }
     }
 
+    // 排队消息的附件目标：非空时本次选择结果追加到该队列项，而不是输入框草稿。
+    var queuedAttachmentTargetId by remember { mutableStateOf<String?>(null) }
+    var showRequestDiagnostics by remember { mutableStateOf(false) }
+    var requestDiagnosticsSnapshot by remember { mutableStateOf(emptyList<com.aicode.feature.agent.domain.diagnostics.RequestSnapshot>()) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        handlePickedAttachments(uris, images = false)
+        val target = queuedAttachmentTargetId
+        queuedAttachmentTargetId = null
+        handlePickedAttachments(uris, images = false, queuedTargetId = target)
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        handlePickedAttachments(uris, images = true)
+        val target = queuedAttachmentTargetId
+        queuedAttachmentTargetId = null
+        handlePickedAttachments(uris, images = true, queuedTargetId = target)
     }
 
     // 拍照：输出到 cache 临时文件（FileProvider 授权 uri），拍完按图片附件处理。
@@ -1640,6 +1652,17 @@ fun AIChatPanel(
                 onMoveQueued = { from, to -> viewModel.moveQueuedRequest(from, to) },
                 onEditQueued = { queuedEditing = it },
                 onInterjectQueued = { viewModel.interjectQueuedRequest(it) },
+                onShowRequestDiagnostics = { showRequestDiagnostics = true },
+                onAddQueuedAttachment = { req, images ->
+                    queuedAttachmentTargetId = req.id
+                    if (images) {
+                        imagePicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    } else {
+                        filePicker.launch(arrayOf("*/*"))
+                    }
+                },
                 dashboardState = currentDashboardState,
                 todoItems = currentTodoItems,
                 sessionId = currentSessionId.orEmpty(),
@@ -1801,6 +1824,18 @@ fun AIChatPanel(
                         viewModel.updateQueuedRequest(req.id, newContent)
                         queuedEditing = null
                     }
+                )
+            }
+
+            LaunchedEffect(showRequestDiagnostics) {
+                if (showRequestDiagnostics) {
+                    requestDiagnosticsSnapshot = viewModel.recentRequestSnapshots()
+                }
+            }
+            if (showRequestDiagnostics) {
+                SelfDevRequestDiagnosticsDialog(
+                    snapshots = requestDiagnosticsSnapshot,
+                    onDismiss = { showRequestDiagnostics = false }
                 )
             }
         }

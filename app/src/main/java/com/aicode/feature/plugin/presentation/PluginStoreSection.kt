@@ -568,6 +568,16 @@ internal fun PluginStoreDetailSection(
     viewModel: PluginStoreViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.packageSaved.collect { location ->
+            Toast.makeText(
+                context,
+                context.getString(R.string.plugins_store_download_saved, location),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
     val latest = state.items.firstOrNull {
         it.source.id == item.source.id && it.plugin.id == item.plugin.id
     } ?: item
@@ -658,6 +668,7 @@ internal fun PluginStoreDetailSection(
                 else confirmingUnofficialInstall = true
             },
             onCancel = viewModel::cancelInstall,
+            onDownloadPackage = { viewModel.downloadPackage(latest) },
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
@@ -957,6 +968,7 @@ private fun StoreInstallBar(
     error: PluginStoreError?,
     onInstall: () -> Unit,
     onCancel: () -> Unit,
+    onDownloadPackage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val busy = installing || packageInstalling
@@ -1042,6 +1054,16 @@ private fun StoreInstallBar(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = Spacing.lg)
                     )
+                }
+            }
+            if (item.compatible) {
+                // 只保存 zip，不安装：用户想自己留存或转发时用。
+                TextButton(
+                    onClick = onDownloadPackage,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.plugins_store_download_package))
                 }
             }
         }

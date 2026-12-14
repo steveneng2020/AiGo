@@ -102,6 +102,7 @@ class StatefulAgentWorkflowTest {
         fileAccess = mockk(relaxed = true),
         pluginHookDispatcher = hooks,
         pluginObservations = observations,
+        requestDiagnostics = com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics(),
         appContext = appContext
     )
 

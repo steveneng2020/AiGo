@@ -191,6 +191,10 @@ internal fun ChatInputBar(
     onMoveQueued: (Int, Int) -> Unit = { _, _ -> },
     onEditQueued: (QueuedRequest) -> Unit = {},
     onInterjectQueued: (String) -> Unit = {},
+    /** 给排队消息追加附件：第二参数为真表示图片，否则文件。 */
+    onAddQueuedAttachment: (QueuedRequest, Boolean) -> Unit = { _, _ -> },
+    /** 用量弹层里的「请求上下文诊断」入口。 */
+    onShowRequestDiagnostics: () -> Unit = {},
     tokenProgress: Float = 0f,
     tokenEstimated: Boolean = false,
     tokenEstimatePending: Boolean = false,
@@ -476,7 +480,8 @@ internal fun ChatInputBar(
                     onRemoveQueued = onRemoveQueued,
                     onMoveQueued = onMoveQueued,
                     onEditQueued = onEditQueued,
-                    onInterjectQueued = onInterjectQueued
+                    onInterjectQueued = onInterjectQueued,
+                    onAddAttachment = onAddQueuedAttachment
                 )
             }
 
@@ -723,6 +728,10 @@ internal fun ChatInputBar(
             isCompacting = isCompacting,
             onCompactContext = onCompactContext,
             onRefreshSessionStats = onRefreshSessionStats,
+            onShowRequestDiagnostics = {
+                showContextUsagePanel = false
+                onShowRequestDiagnostics()
+            },
             onDismiss = { showContextUsagePanel = false }
         )
     }

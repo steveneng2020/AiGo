@@ -470,6 +470,7 @@ object AgentModule {
         fileAccess: FileAccessProvider,
         pluginHookDispatcher: com.aicode.feature.plugin.runtime.PluginHookDispatcher,
         pluginObservations: com.aicode.feature.plugin.runtime.PluginObservationEvents,
+        requestDiagnostics: com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics,
         @ApplicationContext context: Context
     ): AgentWorkflow {
         return StatefulAgentWorkflow(
@@ -496,6 +497,7 @@ object AgentModule {
             fileAccess,
             pluginHookDispatcher,
             pluginObservations,
+            requestDiagnostics,
             context
         )
     }

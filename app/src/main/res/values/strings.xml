@@ -1143,6 +1143,12 @@
     <string name="chat_queue_remove">移除排队消息</string>
     <string name="chat_queue_edit">编辑排队消息</string>
     <string name="chat_queue_interject">打断当前回复，立即处理这条</string>
+    <string name="chat_queue_add_attachment">为排队消息添加附件</string>
+    <string name="plugins_store_download_package">下载安装包</string>
+    <string name="request_diagnostics_title">请求上下文诊断</string>
+    <string name="request_diagnostics_empty">本次启动还没有发出过模型请求。发一轮对话后再来看。</string>
+    <string name="request_diagnostics_summary">系统提示 %1$d 字符 · %2$d 条消息 · %3$d 个工具</string>
+    <string name="plugins_store_download_saved">已保存到 %1$s</string>
     <string name="chat_queue_drag">拖拽排序</string>
     <string name="chat_upload_file">上传文件</string>
     <string name="chat_upload_image">上传图片</string>

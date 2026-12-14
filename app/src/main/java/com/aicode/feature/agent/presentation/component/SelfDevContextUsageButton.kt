@@ -3,9 +3,13 @@ package com.aicode.feature.agent.presentation.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -107,6 +111,7 @@ internal fun SelfDevContextUsagePopup(
     isCompacting: Boolean,
     onCompactContext: () -> Unit,
     onRefreshSessionStats: () -> Unit,
+    onShowRequestDiagnostics: () -> Unit,
     onDismiss: () -> Unit
 ) {
     // 每次打开刷新一次；锚点尚未测量时由 AnchorPopup 延后显示，不影响刷新。
@@ -117,18 +122,27 @@ internal fun SelfDevContextUsagePopup(
         fillWidth = true,
         onDoubleTap = onDismiss
     ) {
-        ContextUsagePanel(
-            stats = stats ?: SessionStatsUi(),
-            loading = loading,
-            contextInputTokens = contextTokens,
-            contextBudget = contextInputBudget,
-            contextWindow = contextWindowSize,
-            contextEstimated = tokenEstimated,
-            thresholdPercent = compactionThresholdPercent,
-            onThresholdChange = onCompactionThresholdChange,
-            compacting = isCompacting,
-            canCompact = !isCompacting,
-            onCompact = onCompactContext
-        )
+        Column {
+            ContextUsagePanel(
+                stats = stats ?: SessionStatsUi(),
+                loading = loading,
+                contextInputTokens = contextTokens,
+                contextBudget = contextInputBudget,
+                contextWindow = contextWindowSize,
+                contextEstimated = tokenEstimated,
+                thresholdPercent = compactionThresholdPercent,
+                onThresholdChange = onCompactionThresholdChange,
+                compacting = isCompacting,
+                canCompact = !isCompacting,
+                onCompact = onCompactContext
+            )
+            // 排查模型请求（网关 400 / 上下文超限）时的入口，与用量同一弹层。
+            TextButton(
+                onClick = onShowRequestDiagnostics,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.request_diagnostics_title))
+            }
+        }
     }
 }

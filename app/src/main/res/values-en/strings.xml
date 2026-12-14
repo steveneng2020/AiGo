@@ -1120,6 +1120,12 @@
     <string name="chat_queue_remove">Remove from queue</string>
     <string name="chat_queue_edit">Edit queued message</string>
     <string name="chat_queue_interject">Interrupt current reply and handle this now</string>
+    <string name="chat_queue_add_attachment">Add attachment to queued message</string>
+    <string name="plugins_store_download_package">Download package</string>
+    <string name="request_diagnostics_title">Request context diagnostics</string>
+    <string name="request_diagnostics_empty">No model request yet in this session. Send a message first.</string>
+    <string name="request_diagnostics_summary">System prompt %1$d chars · %2$d messages · %3$d tools</string>
+    <string name="plugins_store_download_saved">Saved to %1$s</string>
     <string name="chat_queue_drag">Drag to reorder</string>
     <string name="chat_upload_file">Upload File</string>
     <string name="chat_upload_image">Upload Image</string>
