@@ -140,9 +140,17 @@ class TodoTool @Inject constructor(
         val total = items.size
         val completed = items.count { it.status == "COMPLETED" }
 
+        // 回执带出「还有几项未完成」与「最久多久没动」：模型每次碰 todo 都要看到没闭环的成本，
+        // 否则清单只存在数据库里，模型可以整轮无视。
+        val pending = items.filter { it.status == "PENDING" || it.status == "IN_PROGRESS" }
+        val now = System.currentTimeMillis()
+        val staleMinutes = pending.minOfOrNull { (now - it.updatedAt) / 60_000 } ?: 0
+
         return ToolResult.Success(JsonObject(mapOf(
             "total" to JsonPrimitive(total),
             "completed" to JsonPrimitive(completed),
+            "pending" to JsonPrimitive(pending.size),
+            "staleMinutes" to JsonPrimitive(if (pending.isEmpty()) 0 else staleMinutes),
             "items" to JsonArray(
                 items.map { entity ->
                     JsonObject(mapOf(

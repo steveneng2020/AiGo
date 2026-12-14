@@ -1987,6 +1987,7 @@ class AgentRunManager @Inject constructor(
         var runError: String? = null
         try {
             agentRunStateStore.started(sessionId)
+            val turnStartedAt = System.currentTimeMillis()
             var failed = false
             val historyStartedNs = System.nanoTime()
             FileLogger.memoryCheckpoint(
@@ -2377,7 +2378,7 @@ class AgentRunManager @Inject constructor(
 
             // 交接检测放在「本轮已成功」之后：轮次失败或中断时不该提示交接，
             // 用户正要重试，把他推到新会话只会更乱。
-            scope.launch { todoReminderStore.refresh(sessionId) }
+            scope.launch { todoReminderStore.refresh(sessionId, turnStartedAt) }
             if (!isSubSession) {
                 handoffCoordinator.checkAfterTurn(sessionId)
             }
