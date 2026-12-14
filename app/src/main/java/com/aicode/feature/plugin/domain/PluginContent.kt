@@ -206,7 +206,7 @@ data class PluginMcpServer(
     val key: String get() = "$pluginId:$localId:$originalName"
 }
 
-/** 已解析的插件提供商：宿主只读取兼容服务地址与模型，不接触上游协议。 */
+/** 已解析的旧版静态 Provider 声明，供升级后仍未更新的插件继续工作。 */
 data class PluginProviderDefinition(
     val pluginId: String,
     val localId: String,

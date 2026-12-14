@@ -605,7 +605,7 @@ class PluginsViewModel @Inject constructor(
         }
     }
 
-    /** 提供商注册失败不影响安装/启停本身；插件页重新切换一次即可重试。 */
+    /** 静态兼容 Provider 同步失败不能阻断插件安装或启停。 */
     private suspend fun syncProviders(pluginId: String) = pluginProviderSync.sync(pluginId)
 
     private suspend fun removeProviders(pluginId: String) = pluginProviderSync.removeAll(pluginId)

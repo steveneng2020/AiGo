@@ -132,8 +132,7 @@ def main() -> int:
         for p in problems:
             print(f"       {p}")
         print()
-        print("  更新日记是在构建时打进 APK 的，所以要先改好再出包。")
-        print("  改完再跑一次本脚本，通过后重新构建。")
+        print("  Release 正文由 CHANGELOG.md 生成；改完后重跑本脚本并确认版本章节与目标 tag 一致。")
         return 1
 
     if not args.quiet:

@@ -9,9 +9,9 @@ filter-branch 或重新初始化历史，与上游的 fork 关系就彻底断了
 以后再也无法用 merge 计算差异、无法追溯归属。
 
 本检查保证：
-1. `upstream/main` 存在时，`git merge-base main upstream/main` 必须成功；
-2. main 上必须存在合并提交（证明不是纯线性重写过的历史）；
-3. 若本地有 `sync/upstream` 书签分支，它必须是 upstream/main 的祖先。
+1. `upstream/main` 存在时，main 必须完整包含当前上游 tip，不能只靠 cherry-pick 或虚假 ours merge 抹掉差集；
+2. main 上必须存在真实的双亲合并提交；
+3. 若本地有 `sync/upstream` 书签分支，它必须是 upstream/main 的祖先。逐提交合入/排除/已移植决策由 `check_upstream_merge_plan.py` 单独校验。
 
 CI 没有 upstream ref 时打印 [SKIP:CI] 并退出 0。
 """
@@ -54,9 +54,14 @@ def main() -> int:
 
     ahead = git("rev-list", "--count", f"upstream/main..main").stdout.strip()
     behind = git("rev-list", "--count", f"main..upstream/main").stdout.strip()
-    print(f"[PASS] fork 祖先保持：merge-base {base[:12]}，main 领先 {ahead}，落后上游 {behind}")
-    if int(behind or 0) > 60:
-        print("[WARN] 落后上游超过 60 个提交，下一轮应做一次 `merge -s ours` 记录性合并")
+    if int(behind or 0) != 0:
+        print(f"[FAIL] main 落后 upstream/main {behind} 个提交")
+        print("  先逐项审核 upstream_merge_plan.json，再完成真实 merge；不能用 merge -s ours 隐藏差集。")
+        return 1
+    if base != git("rev-parse", "upstream/main").stdout.strip():
+        print("[FAIL] 当前 upstream/main 尚未成为 main 的祖先")
+        return 1
+    print(f"[PASS] fork 祖先保持：merge-base {base[:12]}，main 领先 {ahead}，落后上游 0")
     return 0
 
 

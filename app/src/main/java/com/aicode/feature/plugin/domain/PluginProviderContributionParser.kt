@@ -68,7 +68,7 @@ internal class PluginProviderContributionParser(
             } else {
                 LocalizedText.single("")
             }
-            val format = item["format"]?.stringOrNull()?.takeIf { it in PluginProviderFormats.ALL }
+            val format = item["format"]?.stringOrNull()?.takeIf { it == PluginProviderFormats.OPENAI }
             val baseUrl = item["baseUrl"]?.stringOrNull()?.trim()?.takeIf { it.isNotEmpty() }
                 ?.let(PluginProviderContributionPolicy::normalizeBaseUrl)
             if (name == null) { invalid("$itemPath.name"); ok = false }

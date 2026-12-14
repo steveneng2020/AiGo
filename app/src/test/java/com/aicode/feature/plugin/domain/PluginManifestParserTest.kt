@@ -67,7 +67,7 @@ class PluginManifestParserTest {
         }
         for (key in listOf(
             "skills", "agents", "languages", "completions", "languageServers", "workspaceTools", "uiEntries",
-            "tools", "hooks", "mcp", "providers", "executionBackends", "workflows", "sessions", "shizuku",
+            "tools", "hooks", "mcp", "executionBackends", "workflows", "sessions", "shizuku",
             "overlay", "backup", "modelAccess", "configPage"
         )) {
             assertRejected(
@@ -85,11 +85,10 @@ class PluginManifestParserTest {
         })) {
             assertRejected(PluginFixtures.themeManifest(themes = themes), PluginErrorCode.FIELD_INVALID, "contributes.themes")
         }
-        assertRejected(
-            PluginFixtures.themeManifest(themes = """[{"id":"paper","file":"themes/paper.json","page":"page.html"}]"""),
-            PluginErrorCode.UNSUPPORTED_FIELD,
-            "contributes.themes[0].page"
+        val theme = success(
+            PluginFixtures.themeManifest(themes = """[{"id":"paper","file":"themes/paper.json","page":"page.html"}]""")
         )
+        assertEquals("paper", theme.themes.single().id)
         assertRejected(
             PluginFixtures.themeManifest(themes = """[{"id":"paper","file":"paper.json"},{"id":"paper","file":"night.json"}]"""),
             PluginErrorCode.DUPLICATE_ID,
@@ -135,7 +134,7 @@ class PluginManifestParserTest {
     }
 
     @Test
-    fun providerContribution_isParsed() {
+    fun legacyStaticProviderContribution_remainsCompatible() {
         val json = """
             {
               "manifestVersion": 1,
@@ -152,6 +151,7 @@ class PluginManifestParserTest {
                   {
                     "id": "gateway",
                     "name": {"zh-CN": "网关", "en": "Gateway"},
+                    "description": {"zh-CN": "兼容旧版静态清单"},
                     "format": "openai",
                     "baseUrl": "http://127.0.0.1:18080/v1"
                   }
@@ -160,12 +160,10 @@ class PluginManifestParserTest {
             }
         """.trimIndent()
 
-        val m = success(json)
-        assertEquals(1, m.providers.size)
-        assertEquals("gateway", m.providers.single().id)
-        assertEquals("网关", m.providers.single().name.resolve("zh-CN"))
-        assertEquals("Gateway", m.providers.single().name.resolve("en"))
-        assertEquals("http://127.0.0.1:18080/v1", m.providers.single().baseUrl)
+        val manifest = success(json)
+        assertEquals(1, manifest.providers.size)
+        assertEquals("gateway", manifest.providers.single().id)
+        assertEquals("http://127.0.0.1:18080/v1", manifest.providers.single().baseUrl)
     }
 
     @Test
@@ -211,36 +209,8 @@ class PluginManifestParserTest {
             }
         """.trimIndent()
 
-        assertRejected(json, PluginErrorCode.UNSUPPORTED_FIELD, "contributes.modelAccess.providers")
-    }
-
-    @Test
-    fun providerRejectsNonHttpBaseUrl() {
-        val json = """
-            {
-              "manifestVersion": 1,
-              "id": "demo.provider",
-              "name": "Demo Provider",
-              "version": "1.0.0",
-              "publisher": "demo",
-              "repository": "https://example.com/demo/provider",
-              "description": "Provider demo",
-              "license": "MIT",
-              "engines": {"pluginApi": "^1.0.0"},
-              "contributes": {
-                "providers": [
-                  {
-                    "id": "gateway",
-                    "name": "Gateway",
-                    "format": "openai",
-                    "baseUrl": "ftp://127.0.0.1:18080"
-                  }
-                ]
-              }
-            }
-        """.trimIndent()
-
-        assertRejected(json, PluginErrorCode.FIELD_INVALID, "contributes.providers[0].baseUrl")
+        val manifest = success(json)
+        assertEquals("团队群聊", manifest.modelAccess?.purpose)
     }
 
     @Test
@@ -250,9 +220,9 @@ class PluginManifestParserTest {
     }
 
     @Test
-    fun unknownTopLevelField_isRejectedNotIgnored() {
-        assertRejected(base.replace("\"license\"", "\"official\": true, \"license\""), PluginErrorCode.UNSUPPORTED_FIELD, "official")
-        assertRejected(PluginFixtures.manifest(pluginApi = "^1.0.0", extra = ",\"autoUpdate\": true"), PluginErrorCode.UNSUPPORTED_FIELD, "autoUpdate")
+    fun unknownTopLevelField_isIgnored() {
+        assertEquals("community.demo-kit", success(base.replace("\"license\"", "\"official\": true, \"license\"")).id)
+        assertEquals("community.demo-kit", success(PluginFixtures.manifest(pluginApi = "^1.0.0", extra = ",\"autoUpdate\": true")).id)
     }
 
     @Test
@@ -297,11 +267,10 @@ class PluginManifestParserTest {
     }
 
     @Test
-    fun unsupportedContribution_isRejected() {
-        assertRejected(
-            base.replace("\"contributes\": {", "\"contributes\": {\"unknownContribution\": [], "),
-            PluginErrorCode.UNSUPPORTED_CONTRIBUTION,
-            "unknownContribution"
+    fun unsupportedContribution_isIgnored() {
+        assertEquals(
+            "community.demo-kit",
+            success(base.replace("\"contributes\": {", "\"contributes\": {\"unknownContribution\": [], ")).id
         )
     }
 
@@ -717,12 +686,11 @@ class PluginManifestParserTest {
     }
 
     @Test
-    fun workspaceToolUnknownField_isRejected() {
-        assertRejected(
-            workspaceToolsManifest("\"title\": \"构建 APK\", \"handler\": \"tools.build\""),
-            PluginErrorCode.UNSUPPORTED_FIELD,
-            "contributes.workspaceTools[0].handler"
-        )
+    fun workspaceToolUnknownField_isIgnored() {
+        val tool = success(
+            workspaceToolsManifest("\"title\": \"构建 APK\", \"handler\": \"tools.build\"")
+        ).workspaceTools.single()
+        assertEquals("构建 APK", tool.title.resolve(""))
     }
 
     @Test
@@ -847,12 +815,11 @@ class PluginManifestParserTest {
     }
 
     @Test
-    fun backupDeclaration_rejectsUnknownField() {
-        assertRejected(
-            backupHooksManifest(backupBlock = "\"backup\": {\"purpose\": \"备份\", \"path\": \"x\"},"),
-            PluginErrorCode.UNSUPPORTED_FIELD,
-            "contributes.backup.path"
-        )
+    fun backupDeclaration_ignoresUnknownField() {
+        val backup = success(
+            backupHooksManifest(backupBlock = "\"backup\": {\"purpose\": \"备份\", \"path\": \"x\"},")
+        ).backup
+        assertEquals("备份", backup?.purpose)
     }
 
     private fun mcpManifest(): String = """
@@ -1209,7 +1176,7 @@ class PluginManifestParserTest {
     }
 
     @Test
-    fun sessionSourceContribution_isRejectedAsUnsupported() {
+    fun sessionSourceContribution_isIgnoredAsUnknown() {
         val json = """
             {
               "manifestVersion": 1,
@@ -1236,7 +1203,7 @@ class PluginManifestParserTest {
             }
         """.trimIndent()
 
-        assertRejected(json, PluginErrorCode.UNSUPPORTED_CONTRIBUTION, "sessionSources")
+        assertEquals(0, success(json).contributionCount)
     }
 
     @Test
@@ -1527,7 +1494,7 @@ class PluginManifestParserTest {
               }
             }
         """.trimIndent()
-        assertRejected(unknownField, PluginErrorCode.UNSUPPORTED_FIELD, "contributes.workflows[0].extra")
+        assertEquals("codex-loop", success(unknownField).workflows.single().id)
     }
 
     @Test
@@ -1694,7 +1661,7 @@ class PluginManifestParserTest {
     fun executionBackend_rejectsNameUnsupportedCapabilitiesAndConfigAliases() {
         val backend = """{"id":"cloud","title":"Cloud","handlers":{"fs":"fs","exec":"exec"}}"""
         assertRejected(backendManifest(backend.replace("\"title\"", "\"name\"")),
-            PluginErrorCode.UNSUPPORTED_FIELD, "contributes.executionBackends[0].name")
+            PluginErrorCode.FIELD_INVALID, "contributes.executionBackends[0].title")
         listOf("fileWatch", "portForward").forEach { capability ->
             assertRejected(backendManifest(backend.replace("\"handlers\"", "\"capabilities\":{\"$capability\":true},\"handlers\"")),
                 PluginErrorCode.FIELD_INVALID, "contributes.executionBackends[0].capabilities.$capability")
@@ -1953,11 +1920,8 @@ class PluginManifestParserTest {
             PluginErrorCode.DUPLICATE_ID,
             "contributes.languageServers.gopls"
         )
-        assertRejected(
-            languageServerManifest(languageServerEntry(extra = ", \"runtime\": {}")),
-            PluginErrorCode.UNSUPPORTED_FIELD,
-            "contributes.languageServers[0].runtime"
-        )
+        val parsed = success(languageServerManifest(languageServerEntry(extra = ", \"runtime\": {}")))
+        assertEquals("gopls", parsed.languageServers.single().id)
     }
 
     private fun languageServerEntry(

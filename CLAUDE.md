@@ -130,8 +130,12 @@ git merge upstream/main --no-ff
 **三条硬约束**：
 
 1. **绝不 rebase / squash / force push**：`versionCode` 由 `git rev-list --count HEAD` 推导，改写历史会让它回退，升级判定失效，已装的用户永远收不到更新。
-2. **绝不 merge 其它 fork 的提交**（AiMax、Nox 等）：它们与 AiCode 没有共同祖先，merge 会把两套不相关的历史缝在一起。要移植只能「抄内容」再提交，Commit message 里注明来源。
-3. **合并后必须重跑门禁**：`check_upstream_links.py` 会拦截指向上游的用户可见链接。上游改动常带回 `jieapi/aicode` 的下载页、Issue 入口、插件商店地址，合并时这些会被一并带进来，把用户导向别人的仓库。
+2. **绝不 merge 其它 fork 的提交**（AiMax、Nox 等）：它们与 AiCode 没有共同祖先，merge 会把两套不相关的历史缝在一起。要移植只能复制审阅后的内容并注明来源。
+3. **真实 merge 是常规同步方式**：不以“所有自研文件都拆完”作为等待门槛。每批合并前先把上游提交逐项分类为「合入」「明确不合」「补充移植后视为已解决」，分类有理由与路径/测试证据。真实 merge 建立共同祖先，不能用 `git merge -s ours` 代替内容审查或隐藏差异。
+
+**上游同步门禁**：`scripts/check_upstream_merge_plan.py` 要求决策清单精确覆盖上一批提交及当前所有未处理提交；`scripts/check_upstream_ancestry.py` 要求 main 已包含当前 upstream/main。任何新增上游提交未分类都会阻断质量门禁。合并冲突逐文件审阅 stage 1/2/3，禁止整批选择 ours/theirs；解决后跑完整单测、迁移对账、质量门禁和真机验收。
+
+**文档与品牌**：上游用户文档、README、官网、赞助数据或截图不能原样覆盖 AiGo 内容。保留 AiGo 版本与包名、发版流程和本地功能文档；需要的上游使用事实逐项核验后以 AiGo 文案补入。合并后门禁会检查用户可见文档中是否残留上游下载、反馈链接。
 
 **合并前先读 [`文档/upstream-anchors.md`](文档/upstream-anchors.md)**，按里面的锚点清单逐项核对自研功能。
 
@@ -226,6 +230,7 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 - **日期不进 tag**：日期由 `CHANGELOG.md` 的版本标题承载，资产名与 Release 标题从那里读。
 - **严禁 rebase / squash / force push**：提交数就是 versionCode，改写历史会让新包装不上旧包。
 - **必须更新 `CHANGELOG.md` 再发版**：Release 正文只从那里读，没有本版条目 CI 直接失败。
+- **RC 更新日记是增量，正式版更新日记是最终状态汇总**：每个 `vX.Y.Z-rcN` 章节只列该 RC 相对上一 RC 的用户可感知变化，保留所有 RC 历史。发布 `vX.Y.Z` 前新增独立正式版章节，从稳定版基线到正式版代码逐项核对，把重复/后续修正内容合并为最终行为，删除正式包未保留或已撤销的功能，排除测试和合并噪声；必要时按当前功能分类重写说明，不把多个 RC 正文机械拼接，也不使用未经人工核对的提交标题清单。
 
 ### 是否先发 RC
 
@@ -238,7 +243,7 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 ### 步骤摘要
 
 0. **更新内置模型数据（仅发版前执行）**：`python3 scripts/update-models-dev-assets.py`。**失败时脚本非零退出且不改快照——直接跳过此步，不要重试或手改文件**。
-1. **写 CHANGELOG.md**：在文件顶部加 `## vX.Y.Z-rcN — YYYY-MM-DD` 段落，按「新增 / 优化 / 修复 / 上游同步」分类，自研在前按重要度排序，上游同步在最后且每个功能一小条并标注来源 commit。
+1. **写 CHANGELOG.md**：在文件顶部加 `## vX.Y.Z-rcN — YYYY-MM-DD` 或正式版 `## vX.Y.Z — YYYY-MM-DD` 段落。RC 按上一 RC 的增量写；正式版按最终代码相对上一正式版汇总并去重。两者均按「新增 / 优化 / 修复 / 上游同步」分类，自研在前按重要度排序，上游同步在最后且每个功能一小条并标注来源 commit。正式版需逐项核对所有 RC 内容的最终状态，绝不重复已撤销或冲突的旧说法。
 2. **跑门禁**：`PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --compile --tests`。
 3. **推 main**：`git push origin main`（pre-push 钩子会自动再跑一遍完整门禁）。
 4. **手动触发发版**：Actions → Android Release → Run workflow，填 `release_tag`（须与 CHANGELOG 标题完全一致）、`prerelease`、`flavors`。
