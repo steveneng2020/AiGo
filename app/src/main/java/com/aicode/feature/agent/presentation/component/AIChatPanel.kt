@@ -998,6 +998,14 @@ fun AIChatPanel(
     val sendMessage: () -> Unit = {
         val text = inputText.trim()
         if (text.isNotEmpty() || pendingAttachments.isNotEmpty()) {
+            // 诊断：确认这次发送是谁触发的（发送按钮 / 回车 / 其它路径）。
+            FileLogger.i(
+                "AIChatPanel",
+                "sendMessage 触发 textChars=${text.length} attachments=${pendingAttachments.size} 栈=" +
+                    Throwable().stackTrace.take(12).joinToString(" < ") {
+                        "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}"
+                    }
+            )
             val attachments = pendingAttachments
             val modelSupportsVision = activeModelMetadata?.supportsVision == true
             val usesPluginAttachmentWorkflow = viewModel.currentSessionUsesPluginAttachmentWorkflow()
@@ -1780,6 +1788,7 @@ fun AIChatPanel(
                         viewModel.executeRewindOption(targetId, option) { text, attachments ->
                             viewModel.updateInputDraft(text)
                             viewModel.updateAttachmentDraft(attachments.map { it.toPendingAttachment() })
+                            FileLogger.i("AIChatPanel", "回滚回填草稿 textChars=${text.length} attachments=${attachments.size}")
                         }
                     },
                     onDismissRequest = { viewModel.dismissRewindMenu() }

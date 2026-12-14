@@ -91,6 +91,7 @@ import com.aicode.core.theme.ThemeIcon
 import com.aicode.core.theme.ThemeIconRole
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.rememberImeBottomInset
+import com.aicode.core.util.FileLogger
 import com.aicode.feature.onboarding.domain.OnboardingStep
 import com.aicode.feature.onboarding.presentation.onboardingTarget
 import com.aicode.feature.agent.domain.command.SlashCommand
@@ -571,7 +572,10 @@ internal fun ChatInputBar(
                             KeyboardOptions(imeAction = ImeAction.Default)
                         },
                         keyboardActions = if (enterToSend) {
-                            KeyboardActions(onSend = { onSend() })
+                            KeyboardActions(onSend = {
+                                FileLogger.i("ChatInputBar", "回车发送触发 onSend")
+                                onSend()
+                            })
                         } else {
                             KeyboardActions.Default
                         },
@@ -991,7 +995,15 @@ internal fun SendButton(
                 .size(36.dp)
                 .clip(CircleShape)
                 .background(buttonColor)
-                .clickable(enabled = clickable, onClick = if (showStop) onStop else onSend),
+                .clickable(
+                    enabled = clickable,
+                    onClick = if (showStop) onStop else {
+                        {
+                            FileLogger.i("ChatInputBar", "点击发送按钮触发 onSend（hasContent=$hasContent）")
+                            onSend()
+                        }
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             if (isBusy) {
