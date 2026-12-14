@@ -208,9 +208,10 @@ fun AppNavigation(
         installedPlugins.filter { it.isActive && it.record.id !in blockedPluginIds }
             .sortedBy { it.displayName(pluginLanguageTag) }
             .flatMap { plugin ->
-                plugin.content.uiEntries.map { entry ->
-                    entry.copy(page = entry.page?.copy(pluginVersion = plugin.record.version))
-                }
+                com.aicode.feature.plugin.domain.PluginDrawerEntryPolicy.normalized(plugin.content.uiEntries)
+                    .map { entry ->
+                        entry.copy(page = entry.page?.copy(pluginVersion = plugin.record.version))
+                    }
             }
     }
     val drawerPluginEntries = remember(pluginSlotEntries, hiddenInDrawerPluginIds) {
