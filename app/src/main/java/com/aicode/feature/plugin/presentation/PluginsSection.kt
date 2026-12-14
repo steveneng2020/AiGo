@@ -1,5 +1,6 @@
 package com.aicode.feature.plugin.presentation
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -159,6 +161,20 @@ internal fun PluginsSection(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val storeViewModel: PluginStoreViewModel = hiltViewModel()
     val storeState by storeViewModel.state.collectAsStateWithLifecycle()
+    // 预览结果放在两页共同的作用域里消费：只挂在商店页的话，从已安装页点「v旧 → v新」
+    // 下载完没人接住 state.preview，界面看起来就是点了没反应。
+    LaunchedEffect(storeState.preview) {
+        storeState.preview?.let { preview ->
+            onShowStorePreview(preview)
+            storeViewModel.consumePreview()
+        }
+    }
+    // 已安装页直接更新失败时商店详情页不在屏幕上，没有提示就只能看到「点了没反应」。
+    val context = LocalContext.current
+    val installErrorText = storeState.error?.let { storeErrorMessage(it) }
+    LaunchedEffect(installErrorText) {
+        installErrorText?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    }
     val pageCount = if (devMode) 3 else 2
     val installedListState = rememberLazyListState()
     val devListState = rememberLazyListState()
@@ -222,7 +238,6 @@ internal fun PluginsSection(
                         onSetEnabled = onSetDevEnabled
                     )
                     else -> PluginStorePage(
-                        onShowPreview = onShowStorePreview,
                         onOpenDetail = onOpenStoreDetail,
                         viewModel = storeViewModel
                     )
@@ -389,12 +404,10 @@ private fun InstalledPluginFilterRow(
 
 @Composable
 private fun PluginStorePage(
-    onShowPreview: (PluginStorePreview) -> Unit,
     onOpenDetail: (PluginStoreItem) -> Unit,
     viewModel: PluginStoreViewModel
 ) {
     PluginStoreSection(
-        onShowPreview = onShowPreview,
         onOpenDetail = onOpenDetail,
         viewModel = viewModel
     )

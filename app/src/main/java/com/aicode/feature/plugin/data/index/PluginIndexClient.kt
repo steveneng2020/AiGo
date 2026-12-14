@@ -320,7 +320,9 @@ class PluginIndexClient @Inject constructor(
             .build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return@use null
-            response.body?.contentLength()?.takeIf { it > 0 }
+            // OkHttp 把 HEAD 视为无正文，response.body.contentLength() 恒为 0；
+            // 真实大小只能读原始 Content-Length 响应头，否则所有候选都会被当不存在。
+            response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 }
         }
     }.getOrNull()
 
