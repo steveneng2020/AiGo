@@ -180,6 +180,11 @@ def misplaced_upstream_items(text: str) -> list[str]:
     return problems
 
 
+PORT_PREFIX_RE = re.compile(
+    r"[（(]上游未合入\s*main[，,]\s*AiGo\s*移植\s*([0-9a-f]{7,40}(?:\s*[、,，]\s*[0-9a-f]{7,40})*)[）)]"
+)
+
+
 def validate_upstream(text: str) -> list[str]:
     problems = []
     upstream_ref = "upstream/main"
@@ -193,6 +198,23 @@ def validate_upstream(text: str) -> list[str]:
             problems.append(
                 f"{version} 上游条目缺类型前缀（新增 · / 改进 · / 优化 · / 修复 ·）：{title}"
             )
+        port = PORT_PREFIX_RE.search(title)
+        if port:
+            # 上游功能先于上游发版被移植：没有 upstream/main 提交可标，改校验本地移植提交
+            # 确实在当前历史里，且尚未进入 upstream/main（否则应直接标上游提交）。
+            for short in re.split(r"[、,，]\s*", port.group(1)):
+                resolved = git("rev-parse", "--verify", "-q", f"{short}^{{commit}}")
+                if resolved.returncode:
+                    problems.append(f"{version} 移植来源 {short} 不存在：{title}")
+                    continue
+                sha = resolved.stdout.strip()
+                if git("merge-base", "--is-ancestor", sha, "HEAD").returncode:
+                    problems.append(f"{version} 移植来源 {short} 不在当前历史中：{title}")
+                elif git("merge-base", "--is-ancestor", sha, upstream_ref).returncode == 0:
+                    problems.append(
+                        f"{version} 移植来源 {short} 已属于 {upstream_ref}，应直接标注上游提交：{title}"
+                    )
+            continue
         groups = re.findall(r"[（(]([0-9a-f]{7,40}(?:、[0-9a-f]{7,40})*)[）)]", title)
         if not groups:
             problems.append(f"{version} 上游条目缺来源 commit：{title}")
