@@ -394,6 +394,36 @@ class GitRepository @Inject constructor(
     }
 
     /**
+     * 只拉取远端新出现、本地还没有的标签，返回成功拉取的数量。
+     *
+     * 为什么不直接 `git fetch --tags`：同名标签指向不同提交时 Git 会拒绝整批拉取并中止
+     * （本项目因与上游同名 tag 已踩过一次），而且强制通配的标签 refspec 会覆盖既有标签，
+     * 违反「禁止移动/覆盖已发布标签」的铁律。所以先比对再只拉缺的：新增标签不可能冲突，
+     * 同名的一律跳过、原样保留，下次刷新仍会看到它们不匹配，但不会动本地标签。
+     */
+    suspend fun fetchNewTags(): Int = withContext(Dispatchers.Default) {
+        val remote = runCatching { git("ls-remote", "--tags", "origin") }.getOrNull().orEmpty()
+        if (remote.isBlank()) return@withContext 0
+        val local = runCatching { git("for-each-ref", "--format=%(refname:short)", "refs/tags") }
+            .getOrNull().orEmpty()
+            .lineSequence().map { it.removeSuffix("\r").trim() }.filter { it.isNotEmpty() }.toSet()
+        val missing = remote.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { it.substringAfter("refs/tags/", "").removeSuffix("^{}") }
+            .filter { it.isNotEmpty() && it !in local }
+            .distinct()
+            .toList()
+        if (missing.isEmpty()) return@withContext 0
+        var fetched = 0
+        missing.chunked(20).forEach { batch ->
+            val refspecs = batch.map { "+refs/tags/$it:refs/tags/$it" }.toTypedArray()
+            if (runCatching { git("fetch", "--no-tags", "origin", *refspecs) }.isSuccess) fetched += batch.size
+        }
+        fetched
+    }
+
+    /**
      * 某次提交改动的文件清单。用 `diff-tree --root` 以兼容无父的根提交；`--no-renames` 让重命名
      * 退化为「删除旧 + 新增新」，状态码取首字符即可复用 [com.aicode.feature.git.domain.model.GitFileChange]。
      * 返回空列表表示该提交无文件改动（如空提交）。

@@ -241,6 +241,9 @@ class GitViewModel @Inject constructor(
                     _state.update { it.copy(loading = false, notARepo = true, repos = repos, subdirs = subdirs, workspaceRoot = workspaceRoot, currentRepo = null) }
                     return@launch
                 }
+                // 发版由 CI 在远端建 tag，本地仓库从不自动拉取，Git 页因此看不到新版本标签。
+                // 只拉远端新增的标签，失败不影响后续刷新。
+                runCatching { repository.fetchNewTags() }
                 val snap = loadSnapshot(includeIdentity = true)
                 val commits = snap.graph.toGitCommits()
                 _state.update {
