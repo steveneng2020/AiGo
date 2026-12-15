@@ -493,6 +493,15 @@ private fun StorePluginRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
+                if (item.installedVersion != null) {
+                    Text(
+                        text = stringResource(R.string.plugins_store_installed),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = Spacing.xs)
+                    )
+                }
                 when (rankSlot) {
                     PluginStoreRankSlot.TREND -> McpPill(
                         text = stringResource(R.string.plugins_store_badge_trend),
