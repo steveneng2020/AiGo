@@ -81,7 +81,7 @@ internal fun SelfDevTrashSection() {
         SettingsGroup {
             if (entries.isEmpty()) {
                 Text(
-                    text = "暂无备份。覆盖或编辑 ~/.aicode 下的记忆、技能、子代理、配置等文件前会自动留一份到这里。",
+                    text = "暂无备份。覆盖或编辑配置目录（记忆、技能、子代理、插件等）里的文件前，会自动把旧内容留一份到这里。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.semanticColors.subtleText,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)
