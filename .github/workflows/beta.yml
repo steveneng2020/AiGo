@@ -112,7 +112,7 @@ jobs:
           ./gradlew :app:assembleUniversalBeta --stacktrace
           --max-workers=4
           -Pkotlin.compiler.runViaBuildToolsApi=true
-          -Dorg.gradle.jvmargs="-Xmx8192m -XX:MaxMetaspaceSize=2048m -XX:+UseParallelGC"
+          -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
 
       # 产物重命名为 aicode-universal-beta-<sha7>.apk，短 sha 便于区分每次构建。
       # 同时带上 R8 混淆映射（mapping.txt），供 beta 崩溃报告反混淆。
