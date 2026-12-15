@@ -35,10 +35,17 @@ def prior_release(target):
     if not current_match:
         return None
     current = current_match.group(1)
+    # 正式版的候选 diff 是上一正式版..候选树（含全部 RC），与 CHANGELOG 证据基线同口径；
+    # 预发布版仍比最近 tag（RC 链增量）。首个正式版没有基线，走首个版本跳过分支。
+    is_stable = "-" not in current.removeprefix("v")
     candidates = []
     for tag in run("tag", "--list", "v*").stdout.splitlines():
         tag_key = key(tag)
-        if tag_key is not None and tag_key < key(current):
+        if tag_key is None:
+            continue
+        if is_stable and "-" in tag:
+            continue
+        if tag_key < key(current):
             candidates.append((tag_key, tag))
     return max(candidates)[1] if candidates else None
 
@@ -68,7 +75,7 @@ def main() -> int:
         # 首个版本没有任何历史 tag 可比对：此时「重复实现既有能力」无从谈起，
         # 因为既有能力本身还没发布过。显式放行并说明，而不是让门禁永远红。
         # 一旦打过第一个 tag，这条分支自动失效，退回常规基线比对。
-        print("[PASS] 无历史 Release tag，首个版本跳过重复机制比对（基线建立后自动生效）")
+        print("[PASS] 无历史正式版 tag，首个版本跳过重复机制比对（正式版基线建立后自动生效）")
         return 0
     try:
         files = added_lines(base, args.tree)

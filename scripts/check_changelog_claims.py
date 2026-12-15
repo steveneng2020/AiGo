@@ -43,10 +43,19 @@ def version_key(value: str):
 
 
 def previous_release_tag(version: str) -> str | None:
+    """证据基线：预发布版比上一个 tag（RC 链增量）；正式版比上一个**正式版**。
+
+    正式版正文按文档规则从上一正式版基线汇总整个发布周期（含全部 RC），
+    若仍拿最近的 RC 做 diff 基线，这批条目永远找不到源码证据。
+    首个正式版没有基线，走 main 里的无基线分支。
+    """
     tags = git("tag", "--list", "v*").stdout.splitlines()
+    is_stable = "-" not in version.removeprefix("v")
     candidates = []
     for tag in tags:
         if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", tag):
+            continue
+        if is_stable and "-" in tag:
             continue
         if version_key(tag) < version_key(version):
             candidates.append(tag)
