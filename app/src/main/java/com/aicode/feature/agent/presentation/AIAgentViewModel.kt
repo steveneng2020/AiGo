@@ -266,6 +266,10 @@ class AIAgentViewModel @Inject constructor(
 
     private fun updateSelectedSessionId(sessionId: String?) {
         val previous = _currentSessionId.value
+        // 切走就把上一个会话的历史窗口冻结解除：下次回来应看到最新消息，而不是走之前的旧窗口。
+        if (previous != null && previous != sessionId) {
+            _historyWindowAnchor.value = _historyWindowAnchor.value - previous
+        }
         agentRunManager.setSelectedLocalSession(streamingAssistantOwner, sessionId)
         _currentSessionId.value = sessionId
         if (sessionId != null) pluginObservations.sessionSelected(previous, sessionId)
@@ -327,6 +331,19 @@ class AIAgentViewModel @Inject constructor(
     private val _messageLimit = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val defaultLimit = 30
     private val loadedMessageLimits = mutableMapOf<String, Int>()
+
+    /**
+     * 翻历史期间各会话的消息窗口上界（时间戳）。非空时 messagesState 只取不晚于该时间戳的最近 N 条，
+     * 新消息继续落库也不会把已加载的旧消息挤出窗口；回到列表底部时置空恢复最新窗口。
+     */
+    private val _historyWindowAnchor = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    private data class PagedMessagesQuery(
+        val sessionId: String?,
+        val limit: Int,
+        val until: Long?,
+        val external: ChatMessagesState?
+    )
 
     /** 聊天记录搜索：命中条数上限、输入防抖、片段上下文宽度、定位时预留的分页余量。 */
     private val chatSearchLimit = 50
@@ -777,6 +794,8 @@ class AIAgentViewModel @Inject constructor(
             agentMessageDao.countMessagesFromTimestamp(sessionId, message.timestamp) + messageLimitMargin
         } ?: return@launch
         if (_currentSessionId.value != sessionId) return@launch
+        // 定位目标可能比冻结窗口的上界更新，先解除冻结再抬高上限。
+        setHistoryWindowAnchor(sessionId, null)
         val current = _messageLimit.value[sessionId] ?: defaultLimit
         if (needed > current) _messageLimit.value = _messageLimit.value + (sessionId to needed)
         _pendingScrollMessage.value = sessionId to messageId
@@ -796,6 +815,8 @@ class AIAgentViewModel @Inject constructor(
             val needed = withContext(Dispatchers.IO) {
                 agentMessageDao.countMessagesFromTimestamp(sid, timestamp)
             } + messageLimitMargin
+            // 导航条可以跳到任意一轮（可能比冻结窗口的上界更新），先解除冻结。
+            setHistoryWindowAnchor(sid, null)
             val current = _messageLimit.value[sid] ?: defaultLimit
             if (needed > current) {
                 _messageLimit.value = _messageLimit.value + (sid to needed)
@@ -1712,20 +1733,35 @@ class AIAgentViewModel @Inject constructor(
     val messagesState: StateFlow<ChatMessagesState> = combine(
         _currentSessionId,
         _messageLimit,
+        _historyWindowAnchor,
         _activeExternalSession,
         _externalMessagesState
-    ) { id, limitMap, ext, extState ->
-        Triple(id, limitMap[id] ?: defaultLimit, if (ext != null) extState else null)
+    ) { id, limitMap, anchorMap, ext, extState ->
+        PagedMessagesQuery(
+            sessionId = id,
+            limit = limitMap[id] ?: defaultLimit,
+            until = anchorMap[id],
+            external = if (ext != null) extState else null
+        )
     }
-        .flatMapLatest { (id, limit, extState) ->
-            if (extState != null) {
-                flowOf(extState)
-            } else if (id == null) {
+        .flatMapLatest { query ->
+            val externalState = query.external
+            if (externalState != null) {
+                flowOf(externalState)
+            } else if (query.sessionId == null) {
                 flowOf(ChatMessagesState(null, emptyList(), loaded = false))
             } else {
-                agentMessageDao.getMessagesBySessionPaged(id, limit).map { list ->
+                val sessionId = query.sessionId
+                val until = query.until
+                val limit = query.limit
+                val rowsFlow = if (until != null) {
+                    agentMessageDao.getMessagesBySessionPagedUntil(sessionId, limit, until)
+                } else {
+                    agentMessageDao.getMessagesBySessionPaged(sessionId, limit)
+                }
+                rowsFlow.map { list ->
                     ChatMessagesState(
-                        sessionId = id,
+                        sessionId = sessionId,
                         messages = list.asSequence()
                             .filterNot {
                                 it.role == MessageRole.ASSISTANT.name &&
@@ -1740,10 +1776,25 @@ class AIAgentViewModel @Inject constructor(
                         limit = limit
                     )
                 }.flowOn(Dispatchers.Default)
-                    .onEach { loadedMessageLimits[id] = limit }
+                    .onEach { loadedMessageLimits[sessionId] = limit }
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ChatMessagesState(null, emptyList(), loaded = false))
+
+    /**
+     * 冻结/恢复某会话的历史浏览窗口。
+     * [until] 为当前最新消息的时间戳时只保留不晚于它的消息；null 解除冻结、恢复跟随最新。
+     */
+    fun setHistoryWindowAnchor(sessionId: String, until: Long?) {
+        val current = _historyWindowAnchor.value
+        if (until == null) {
+            if (sessionId !in current) return
+            _historyWindowAnchor.value = current - sessionId
+        } else {
+            if (current[sessionId] == until) return
+            _historyWindowAnchor.value = current + (sessionId to until)
+        }
+    }
 
     /**
      * 当前会话的全部用户消息（轻量投影，按时间正序），供聊天区右侧导航条使用。

@@ -143,6 +143,9 @@ private const val AUTO_SCROLL_TOLERANCE_PX = 2
 /** AI 收工后继续逐帧校准的时长（ms）：md 异步解析仍可能改高度，不能一停就收手。 */
 private const val CALIBRATE_TAIL_MS = 1_200L
 
+/** 解除历史窗口冻结后逐帧贴底的时长（ms）：等切回最新窗口的重新查库与布局到位。 */
+private const val HISTORY_RELEASE_SNAP_MS = 500L
+
 /** 滚动到底部按钮直径（dp）。 */
 private const val SCROLL_TO_BOTTOM_BTN_SIZE = 34
 
@@ -919,6 +922,12 @@ fun AIChatPanel(
         }
     }
 
+    // 离开底部翻历史时把消息窗口上界钉在“此刻的最新一条”：否则流式输出每落库一条新消息，
+    // “最新 N 条”的分页窗口就整体前滑一格，已加载的最早条目被挤出窗口，上滑反复被顶回、
+    // 像滑不动一样。回到底部（followBottom）即解除冻结，恢复跟随最新消息。
+    val latestMessagesForAnchor = rememberUpdatedState(messages)
+    var historyWindowAnchored by remember(currentSessionId) { mutableStateOf(false) }
+
     // 贴底定位（发送消息、切换会话）：直接滚到锚点——scrollToItem 的目标 offset 使
     // 最后一项底部恰好停在悬浮层上方（contentPadding 预留 reserve，滚到该位置即列表
     // 可滚的最底部，无需依赖动画与逐步对齐）。
@@ -928,6 +937,38 @@ fun AIChatPanel(
             // 滚到列表可滚最底部：scrollToItem 的 offset 会被 clamp 到 maxScroll，
             // 最后一项底部恰好停在 contentPadding 底部（= 悬浮层上沿预留），无需手算项高度。
             listState.scrollToItem(lastIndex, Int.MAX_VALUE)
+        }
+    }
+
+    // 解除历史窗口冻结并贴到真正的最新底部：切回最新窗口后的列表要等重新查库与一帧布局才到位，
+    // 单次 snapToBottom 只能停在冻结窗口的底部（新消息仍在视口下方），故逐帧兜一小段。
+    val snapToLatestBottom: () -> Unit = {
+        currentSessionId?.let { viewModel.setHistoryWindowAnchor(it, null) }
+        followBottom = true
+        scope.launch {
+            val deadline = System.nanoTime() + HISTORY_RELEASE_SNAP_MS * 1_000_000L
+            while (System.nanoTime() < deadline) {
+                withFrameNanos { }
+                if (!followBottom) break
+                snapToBottom()
+            }
+        }
+    }
+
+    LaunchedEffect(currentSessionId, messagesReady, followBottom, isAtBottom) {
+        if (!messagesReady) return@LaunchedEffect
+        val sid = currentSessionId ?: return@LaunchedEffect
+        if (followBottom) {
+            if (historyWindowAnchored) {
+                historyWindowAnchored = false
+                snapToLatestBottom()
+            } else {
+                viewModel.setHistoryWindowAnchor(sid, null)
+            }
+        } else if (!isAtBottom) {
+            val newest = latestMessagesForAnchor.value.lastOrNull()?.timestamp ?: return@LaunchedEffect
+            historyWindowAnchored = true
+            viewModel.setHistoryWindowAnchor(sid, newest)
         }
     }
 
@@ -1031,11 +1072,8 @@ fun AIChatPanel(
             when (result) {
                 EnqueueAgentRequestResult.Accepted -> {
                     viewModel.clearInputDraft()
-                    followBottom = true
-                    scope.launch {
-                        kotlinx.coroutines.delay(0)
-                        snapToBottom()
-                    }
+                    historyWindowAnchored = false
+                    snapToLatestBottom()
                 }
                 EnqueueAgentRequestResult.ExternalSessionBusy -> Toast.makeText(
                     context,
@@ -1783,8 +1821,8 @@ fun AIChatPanel(
             ) {
                 ScrollToBottomButton(
                     onClick = {
-                        followBottom = true
-                        scope.launch { snapToBottom() }
+                        historyWindowAnchored = false
+                        snapToLatestBottom()
                     }
                 )
             }

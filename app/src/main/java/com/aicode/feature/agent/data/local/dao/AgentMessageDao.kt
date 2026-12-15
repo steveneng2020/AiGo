@@ -30,6 +30,15 @@ interface AgentMessageDao {
     @Query("SELECT * FROM (SELECT * FROM agent_messages WHERE sessionId = :sessionId ORDER BY timestamp DESC LIMIT :limit) ORDER BY timestamp ASC")
     fun getMessagesBySessionPaged(sessionId: String, limit: Int): Flow<List<AgentMessageEntity>>
 
+    /**
+     * 与 [getMessagesBySessionPaged] 相同的分页窗口，但把上界钉在 [until]：只取不晚于该时间戳的最近 [limit] 条。
+     * 翻历史时用它冻结窗口——否则流式输出每落库一条新消息，「最新 N 条」的窗口就整体往前滑一格，
+     * 已加载的最早条目被挤出窗口，用户上滑看到的内容被顶走。
+     */
+    @Transaction
+    @Query("SELECT * FROM (SELECT * FROM agent_messages WHERE sessionId = :sessionId AND timestamp <= :until ORDER BY timestamp DESC LIMIT :limit) ORDER BY timestamp ASC")
+    fun getMessagesBySessionPagedUntil(sessionId: String, limit: Int, until: Long): Flow<List<AgentMessageEntity>>
+
     /** 一次性读取（非 Flow），用于跨请求重建上下文历史。 */
     @Query("SELECT * FROM agent_messages WHERE sessionId = :sessionId ORDER BY timestamp ASC")
     suspend fun getMessagesBySessionOnce(sessionId: String): List<AgentMessageEntity>
