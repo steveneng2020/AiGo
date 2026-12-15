@@ -77,7 +77,10 @@ internal fun PermissionHealthScreen(
         onPauseOrDispose { }
     }
 
-    val (ready, total) = viewModel.summary()
+    // items 是 Compose 状态，摘要必须由它派生：viewModel.summary() 直接读 StateFlow.value，
+    // 不建立订阅，首帧/刷新时会出现「顶部 0 / 0 项就绪、下面却全是已就绪」。
+    val ready = items.count { it.state == PermissionHealthProbe.State.READY }
+    val total = items.size
 
     // 不要自己的 Scaffold/TopAppBar：外层 SettingsScreen 已经提供了标题栏与返回按钮，
     // 再套一层会出现「权限健康」标题重复两次。
