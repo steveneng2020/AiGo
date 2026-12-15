@@ -24,6 +24,7 @@ import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aicode.feature.agent.domain.checkpoint.CheckpointManager
 import com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics
+import com.aicode.feature.agent.domain.todo.SelfDevTodoSyncGate
 import com.aicode.feature.agent.domain.permission.PermissionChoice
 import com.aicode.feature.agent.domain.permission.PermissionScope
 import com.aicode.feature.agent.domain.permission.ToolPermissionPolicyEngine
@@ -126,6 +127,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val pluginHookDispatcher: PluginHookDispatcher,
     private val pluginObservations: PluginObservationEvents,
     private val requestDiagnostics: SelfDevRequestDiagnostics,
+    private val todoSyncGate: SelfDevTodoSyncGate,
     @param:ApplicationContext private val appContext: Context
 ) : AgentWorkflow {
 
@@ -472,7 +474,10 @@ class StatefulAgentWorkflow @Inject constructor(
                             toolName = batchResult.toolName,
                             result = batchResult.result,
                             images = batchResult.images,
-                            modelResult = modelToolResultText(batchResult.toolName, batchResult.result)
+                            modelResult = SelfDevTodoSyncGate.withReminder(
+                                modelToolResultText(batchResult.toolName, batchResult.result),
+                                batchResult.result
+                            )
                         )
                     )
                 }
@@ -1456,6 +1461,17 @@ class StatefulAgentWorkflow @Inject constructor(
             )
         }
 
+        // 待办同步门：连续多次工具调用没更新 todo 而清单仍有未完成项时，把提醒塞进本批最后一条回执，
+        // 模型在下一次请求里一定读得到；收到后计数清零，直到真的同步。
+        val todoReminder = notifySessionId?.let { sid ->
+            todoSyncGate.afterBatch(sid, toolCalls.map { it.name })
+        }
+        if (todoReminder != null) {
+            val last = batchResults.last()
+            batchResults[batchResults.lastIndex] = last.copy(
+                result = SelfDevTodoSyncGate.attachReminder(last.result, todoReminder)
+            )
+        }
         batchResults.forEach { result ->
             val persisted = kotlinx.coroutines.CompletableDeferred<Unit>()
             sendEvent(

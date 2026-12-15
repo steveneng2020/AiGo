@@ -103,6 +103,7 @@ class StatefulAgentWorkflowTest {
         pluginHookDispatcher = hooks,
         pluginObservations = observations,
         requestDiagnostics = com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics(),
+        todoSyncGate = com.aicode.feature.agent.domain.todo.SelfDevTodoSyncGate(mockk(relaxed = true)),
         appContext = appContext
     )
 

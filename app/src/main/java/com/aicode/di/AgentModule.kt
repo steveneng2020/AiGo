@@ -471,6 +471,7 @@ object AgentModule {
         pluginHookDispatcher: com.aicode.feature.plugin.runtime.PluginHookDispatcher,
         pluginObservations: com.aicode.feature.plugin.runtime.PluginObservationEvents,
         requestDiagnostics: com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics,
+        todoSyncGate: com.aicode.feature.agent.domain.todo.SelfDevTodoSyncGate,
         @ApplicationContext context: Context
     ): AgentWorkflow {
         return StatefulAgentWorkflow(
@@ -498,6 +499,7 @@ object AgentModule {
             pluginHookDispatcher,
             pluginObservations,
             requestDiagnostics,
+            todoSyncGate,
             context
         )
     }
