@@ -56,6 +56,14 @@ class SelfDevScheduleParserTest {
     }
 
     @Test
+    fun `cron prefix is accepted`() {
+        val now = millis(2026, 12, 15, 9, 0)
+        assertEquals("0 8 * * *", SelfDevScheduleParser.normalize("cron 0 8 * * *"))
+        assertEquals(millis(2026, 12, 16, 8, 0), SelfDevScheduleParser.nextRunAt("cron 0 8 * * *", now))
+        assertNull(SelfDevScheduleParser.validate("cron 0 8 * * *", now))
+    }
+
+    @Test
     fun `one shot classification`() {
         assertEquals(true, SelfDevScheduleParser.isOneShot("in 10m"))
         assertEquals(true, SelfDevScheduleParser.isOneShot("at 2026-12-16 08:00"))

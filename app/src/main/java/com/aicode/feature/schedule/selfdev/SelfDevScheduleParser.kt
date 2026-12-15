@@ -30,7 +30,9 @@ object SelfDevScheduleParser {
      * 例如「每天 08:00」「每周一 09:30」「每 30 分钟」「30 分钟后」。
      */
     fun normalize(expression: String): String {
-        val raw = expression.trim()
+        val trimmed = expression.trim()
+        // 界面提示与用户习惯会写成「cron 0 8 * * *」，解析前去掉这个可选前缀。
+        val raw = if (trimmed.startsWith("cron ", ignoreCase = true)) trimmed.substring(5).trim() else trimmed
         if (raw.isEmpty()) return raw
         val compact = raw.replace(Regex("\\s+"), "")
         val relative = Regex("^(\\d+)(分钟|小时|天)后$").matchEntire(compact)
@@ -159,8 +161,8 @@ object SelfDevScheduleParser {
                 if (m != null) LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt()) else null
             }.getOrNull()
             ?: return null
-        var date = LocalDate.now(ZoneId.systemDefault()).plusDays(dayOffset)
         val zone = ZoneId.systemDefault()
+        var date = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(dayOffset)
         var millis = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
         if (millis <= now && dayOffset == 0L) {
             date = date.plusDays(1)
