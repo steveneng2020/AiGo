@@ -1,0 +1,30 @@
+name: Skill Registry Check
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify registry and pinned skill archives
+        id: check
+        run: python3 scripts/check_skills_registry.py --fetch
+
+      - name: Open issue when validation fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "技能市场注册表校验失败（$(date -u +%Y-%m-%d)）" \
+            --body "每周技能市场校验失败，请检查 Actions 日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

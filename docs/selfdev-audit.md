@@ -96,3 +96,11 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 ## 范围限制
 
 审计视图不能证明功能正确，也不自动替代逐项评估。默认门禁维持原阈值和豁免数，不扩大宽泛豁免、不以 `audit_only` 标记豁免文件。自研独立成块与定期真实 merge 并行推进，不等待所有迁移完成才同步。每批同步前按上游提交逐项分类为合入、明确不合、补充移植后视为已解决，记录理由与路径/测试证据；完成范围审阅、依赖评估、品牌/迁移号核对、冲突处理和验证后创建真实双亲 merge。禁止以 `git merge -s ours` 代替内容核查或隐藏尚未审阅的差异。
+
+## 2026-12-15 自研：定时任务 / 子代理深化 / 技能市场
+
+本轮按用户要求将三项功能登记为自研（不复制其它 fork 代码，设计参考 Eta / AiVerse / VantaCode / taixu 的能力思路，代码全部重新实现；第三方技能只以链接形式登记在注册表，不随 APK 分发）：
+
+- **定时任务 / 调度**（`feature/schedule/selfdev/`）：`SelfDevScheduleParser`（5 字段 cron、in/at/tomorrow）、`SelfDevScheduledTaskRepository`（私有目录 JSON，无数据库迁移）、`SelfDevScheduledTaskScheduler`（WorkManager 到点）、`SelfDevScheduledTaskWorker`、`SelfDevScheduledTaskRunner`（绑定会话触发并等待本轮结束）、`SelfDevScheduleTool`（`schedule` 工具 create/list/toggle/delete/run_now）、`SelfDevScheduledTasksViewModel` + `SelfDevScheduledTasksScreen`（设置→定时任务）。接线：`AgentModule` 注册工具；`SettingsScreen` 增加 `Schedules` 分区与页面。
+- **子代理深化**（`feature/agent/domain/subagent/selfdev/`）：`SelfDevSubAgentForkPolicy`（只复制父会话最近 USER/ASSISTANT 纯文本，排除工具行/压缩/插话，8 条/12000 字上限）；`SelfDevSubAgentBudgetMonitor`（观察活跃子会话用量流，累计超过预算发 STOPPED 事件）；`TaskTool` 最小接线新增 `fork` / `readOnly`（强制 PLAN）/ `maxTokens`，保留原 tier/并发/send 语义。
+- **技能市场 MVP**（`feature/settings/selfdev/skillmarket/`）：`SelfDevSkillMarketModels`、`SelfDevSkillMarketRepository`（自有 `skills-registry.json` 远程优先、内置 asset 兜底；HTTPS + SHA-256 + SkillRepository.importZip 安全导入，同名覆盖）、`SelfDevSkillMarketViewModel`、`SelfDevSkillMarketScreen`；根目录 `skills-registry.json` 与 asset 同源（16 个固定 commit 的 MIT/Apache-2.0 仓库）；`scripts/check_skills_registry.py` 接入质量门禁；`.github/workflows/skills-registry-check.yml` 每周校验归档并失败时开 issue。接线：`SettingsScreen` 增加 `SkillMarket` 分区，`SkillAddSheet` 增加「从技能市场添加」入口。

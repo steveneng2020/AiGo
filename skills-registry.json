@@ -1,0 +1,480 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-15",
+  "skills": [
+    {
+      "id": "mattpocock-skills",
+      "name": "工程协作与代码审查技能合集",
+      "description": "工程实践、代码审查、领域设计、测试与协作流程",
+      "author": "mattpocock",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/mattpocock/skills",
+      "commit": "295a2de07ad67c3a37665d2784377a030dcffac4",
+      "downloadUrl": "https://github.com/mattpocock/skills/archive/295a2de07ad67c3a37665d2784377a030dcffac4.zip",
+      "sha256": "82cdf25fe64203c3b6a1c793a303b9271c72d1036f9c55de233da70c7cd2d67c",
+      "sizeBytes": 429212,
+      "version": "1.0.0",
+      "tags": [
+        "工程",
+        "代码审查",
+        "测试",
+        "协作"
+      ],
+      "skills": [
+        "ask-matt",
+        "code-review",
+        "codebase-design",
+        "diagnosing-bugs",
+        "domain-modeling",
+        "grill-with-docs",
+        "implement-spec",
+        "implement",
+        "improve-codebase-architecture",
+        "pr",
+        "prototype",
+        "research",
+        "retro",
+        "setup-matt-pocock-skills",
+        "tdd",
+        "to-spec",
+        "to-tickets",
+        "triage",
+        "wayfinder",
+        "wizard",
+        "chief-of-staff",
+        "claude-handoff",
+        "loop-me",
+        "perfect-docs",
+        "setup-ts-deep-modules",
+        "software-factory",
+        "writing-beats",
+        "writing-fragments",
+        "writing-shape",
+        "git-guardrails-claude-code",
+        "migrate-to-shoehorn",
+        "scaffold-exercises",
+        "grill-me",
+        "grilling",
+        "handoff",
+        "teach",
+        "to-questionnaire",
+        "wait-what",
+        "writing-for-agents"
+      ],
+      "skillCount": 39
+    },
+    {
+      "id": "obra-superpowers",
+      "name": "Superpowers 工程技能合集",
+      "description": "头脑风暴、排错、并行代理、验证等系统化开发方法",
+      "author": "obra",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/obra/superpowers",
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "downloadUrl": "https://github.com/obra/superpowers/archive/522986dabe61efd8bee711a6ffe30df679cf6195.zip",
+      "sha256": "48c03ec35a557c144e45c6ddf6f067833c24a10b04fd94af11981e9618731fb2",
+      "sizeBytes": 745529,
+      "version": "1.0.0",
+      "tags": [
+        "工程",
+        "调试",
+        "验证",
+        "工作流"
+      ],
+      "skills": [
+        "brainstorming",
+        "diagnosing-superpowers",
+        "dispatching-parallel-agents",
+        "executing-plans",
+        "finishing-a-development-branch",
+        "receiving-code-review",
+        "requesting-code-review",
+        "subagent-driven-development",
+        "systematic-debugging",
+        "test-driven-development",
+        "using-git-worktrees",
+        "using-superpowers",
+        "verification-before-completion",
+        "writing-plans",
+        "writing-skills"
+      ],
+      "skillCount": 15
+    },
+    {
+      "id": "android-skills",
+      "name": "Android 官方技能合集",
+      "description": "Android/Kotlin 构建、Compose、相机、导航、性能、测试等 44 个官方技能（已内置同名的会自动跳过）",
+      "author": "android",
+      "license": "Apache-2.0",
+      "sourceRepo": "https://github.com/android/skills",
+      "commit": "be1f7881aa19e20341208930ef7527eaca102d83",
+      "downloadUrl": "https://github.com/android/skills/archive/be1f7881aa19e20341208930ef7527eaca102d83.zip",
+      "sha256": "3422a218162df77d905ca853ef64732e98bbff73442c2a61bda3ebf7f77f08d8",
+      "sizeBytes": 1775668,
+      "version": "1.0.0",
+      "tags": [
+        "Android",
+        "Kotlin",
+        "Compose",
+        "官方"
+      ],
+      "skills": [
+        "agp-9-upgrade",
+        "camerax",
+        "android-for-cars-parked-apps",
+        "appfunctions",
+        "litert-lm",
+        "litert-runtime",
+        "ml-kit-genai-decision",
+        "ml-kit-genai-embedding",
+        "ml-kit-genai-prompt-api",
+        "mlkit-agent-api",
+        "android-cli",
+        "credential-holder",
+        "credential-issuer",
+        "credential-verifier",
+        "phone-number-verification",
+        "restore-credentials",
+        "verified-email",
+        "adaptive",
+        "ink-app-builder",
+        "ink-custom-brush-builder",
+        "jetpack-compose-performance",
+        "migrate-xml-views-to-jetpack-compose",
+        "media3-cast-integration",
+        "ios-to-android",
+        "navigation-3",
+        "navigation-event",
+        "anr-audit-and-fix",
+        "r8-analyzer",
+        "engage-sdk-integration",
+        "play-billing-library-version-upgrade",
+        "play-policy-insights",
+        "android-profiler",
+        "android-intent-security",
+        "android-jni-security",
+        "android-permissions-security",
+        "edge-to-edge",
+        "glance-appwidget-updates-and-memory",
+        "glance-canonical-layouts",
+        "testing-setup",
+        "leanback-to-compose-tv-migration",
+        "wear-compose-m3",
+        "wear-widgets",
+        "display-glasses-with-jetpack-compose-glimmer",
+        "projected-hardware"
+      ],
+      "skillCount": 44
+    },
+    {
+      "id": "ayghri-i-have-adhd",
+      "name": "简洁回答约束",
+      "description": "让编码代理少铺垫、直接给结论与可执行步骤",
+      "author": "ayghri",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/ayghri/i-have-adhd",
+      "commit": "658a9d0ff51e087300d864d8fa3569426337f997",
+      "downloadUrl": "https://github.com/ayghri/i-have-adhd/archive/658a9d0ff51e087300d864d8fa3569426337f997.zip",
+      "sha256": "0b690de4f1aa3c7f0a4922dc30c3c73e47eac5bece99b45bf7b5406a6f5b2e46",
+      "sizeBytes": 320039,
+      "version": "1.0.0",
+      "tags": [
+        "沟通",
+        "效率"
+      ],
+      "skills": [
+        "i-have-adhd"
+      ],
+      "skillCount": 1
+    },
+    {
+      "id": "addyosmani-web-quality-skills",
+      "name": "Web 质量技能合集",
+      "description": "可访问性、核心 Web 指标、性能与最佳实践检查",
+      "author": "addyosmani",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "downloadUrl": "https://github.com/addyosmani/web-quality-skills/archive/afa8da942115f2961fdbfa80807ea0b232ff6c00.zip",
+      "sha256": "41709290583da9b78ff8eab8bc959eb1dd65c132b3c7b06ea05be2ea789cd1f2",
+      "sizeBytes": 83329,
+      "version": "1.0.0",
+      "tags": [
+        "Web",
+        "性能",
+        "可访问性"
+      ],
+      "skills": [
+        "accessibility",
+        "best-practices",
+        "core-web-vitals",
+        "performance",
+        "seo",
+        "web-quality-audit"
+      ],
+      "skillCount": 6
+    },
+    {
+      "id": "nidhinjs-prompt-master",
+      "name": "提示词工程",
+      "description": "把模糊需求改写成准确、可复用的提示词",
+      "author": "nidhinjs",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/nidhinjs/prompt-master",
+      "commit": "b9f82f6173b93bc6a2663c131262aa49150ca045",
+      "downloadUrl": "https://github.com/nidhinjs/prompt-master/archive/b9f82f6173b93bc6a2663c131262aa49150ca045.zip",
+      "sha256": "d2f94a07c21ff468a614aa69438fa20f429995a50b027e1ae14519899681af06",
+      "sizeBytes": 35414,
+      "version": "1.0.0",
+      "tags": [
+        "提示词",
+        "写作"
+      ],
+      "skills": [
+        "prompt-master"
+      ],
+      "skillCount": 1
+    },
+    {
+      "id": "feiskyer-claude-code-settings",
+      "name": "开发工作流技能合集",
+      "description": "头脑风暴、代码探索、深度研究、配置审查等工作流",
+      "author": "feiskyer",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/feiskyer/claude-code-settings",
+      "commit": "ca920a07d9f39415894d1744a7be6be9dde314d2",
+      "downloadUrl": "https://github.com/feiskyer/claude-code-settings/archive/ca920a07d9f39415894d1744a7be6be9dde314d2.zip",
+      "sha256": "7beadbd27a2a4acedb07fc5c46b3332d56842a53186f2993520043764c344be0",
+      "sizeBytes": 258873,
+      "version": "1.0.0",
+      "tags": [
+        "工程",
+        "研究",
+        "工作流"
+      ],
+      "skills": [
+        "brainstorming",
+        "codex-skill",
+        "deep-research",
+        "github-fix-issue",
+        "github-review-pr",
+        "gpt-image-skill",
+        "grill-me",
+        "handoff",
+        "nanobanana-skill",
+        "skill-creator",
+        "translate",
+        "youtube-transcribe-skill"
+      ],
+      "skillCount": 12
+    },
+    {
+      "id": "blader-humanizer",
+      "name": "自然文本改写",
+      "description": "去除 AI 生成文本的生硬表达，保持信息不变",
+      "author": "blader",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/blader/humanizer",
+      "commit": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+      "downloadUrl": "https://github.com/blader/humanizer/archive/a7d8ee075f06e624024beac0d4485b179a5e16ab.zip",
+      "sha256": "6715a14425371c7d40c46949209719b5b1ab3e5f223daeb2d2a071dbb00ca07a",
+      "sizeBytes": 266926,
+      "version": "1.0.0",
+      "tags": [
+        "写作",
+        "编辑"
+      ],
+      "skills": [
+        "humanizer"
+      ],
+      "skillCount": 1
+    },
+    {
+      "id": "kkkkhazix-human-writing",
+      "name": "中文自然写作",
+      "description": "让中文输出更像具体的人说话，适合改写与润色",
+      "author": "KKKKhazix",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/KKKKhazix/human-writing",
+      "commit": "288297b6c2d9b6df23e0ceb64888443f15cfbcc3",
+      "downloadUrl": "https://github.com/KKKKhazix/human-writing/archive/288297b6c2d9b6df23e0ceb64888443f15cfbcc3.zip",
+      "sha256": "fc0bde50436c2acd5cafcc03cdf8db2843545ea9ba7a773fc2b75c09e2fa8691",
+      "sizeBytes": 71391,
+      "version": "1.0.0",
+      "tags": [
+        "中文",
+        "写作"
+      ],
+      "skills": [
+        "human-writing"
+      ],
+      "skillCount": 1
+    },
+    {
+      "id": "dmmulroy-anti-slop",
+      "name": "低质量代码拦截",
+      "description": "安装反套话/低证据代码规则与审查约束",
+      "author": "dmmulroy",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/dmmulroy/anti-slop",
+      "commit": "63dbb09f73438e550a6991dc6d778f979ffbf183",
+      "downloadUrl": "https://github.com/dmmulroy/anti-slop/archive/63dbb09f73438e550a6991dc6d778f979ffbf183.zip",
+      "sha256": "d1447a3af42d5a9684fd0a05ed793a2daa0586151499d3680cffcfcfcb813aa7",
+      "sizeBytes": 166212,
+      "version": "1.0.0",
+      "tags": [
+        "代码审查",
+        "质量"
+      ],
+      "skills": [
+        "install-anti-slop"
+      ],
+      "skillCount": 1
+    },
+    {
+      "id": "lottiefiles-motion-design-skill",
+      "name": "动效设计原则",
+      "description": "面向 Agent 的通用动效设计原则与实现建议",
+      "author": "LottieFiles",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/LottieFiles/motion-design-skill",
+      "commit": "d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb",
+      "downloadUrl": "https://github.com/LottieFiles/motion-design-skill/archive/d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb.zip",
+      "sha256": "68154abac174fd57b111e52d2b5ddde40443cad5cbe0fb6aeeafd100580537e1",
+      "sizeBytes": 38257,
+      "version": "1.0.0",
+      "tags": [
+        "设计",
+        "动效"
+      ],
+      "skills": [
+        "motion-design"
+      ],
+      "skillCount": 1
+    },
+    {
+      "id": "lackeyjb-playwright-skill",
+      "name": "Playwright 自动化",
+      "description": "通用 Playwright 浏览器自动化脚本编写与验证",
+      "author": "lackeyjb",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/lackeyjb/playwright-skill",
+      "commit": "dd47a6a023e249eb1b36e9e943eab89d0900865d",
+      "downloadUrl": "https://github.com/lackeyjb/playwright-skill/archive/dd47a6a023e249eb1b36e9e943eab89d0900865d.zip",
+      "sha256": "0a0216d7801f7b1aee8c01e88cee5b8c7ca8d6ba924f24d098191bd63a3418c7",
+      "sizeBytes": 33136,
+      "version": "1.0.0",
+      "tags": [
+        "浏览器",
+        "测试",
+        "自动化"
+      ],
+      "skills": [
+        "playwright-skill"
+      ],
+      "skillCount": 1
+    },
+    {
+      "id": "amelnagdy-guard-skills",
+      "name": "质量守卫技能合集",
+      "description": "clean-code、文档与测试守卫，改完代码后的自检清单",
+      "author": "amElnagdy",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/amElnagdy/guard-skills",
+      "commit": "95a54f2e366aafa0c2fd5fb7ee7e9c18e6779bee",
+      "downloadUrl": "https://github.com/amElnagdy/guard-skills/archive/95a54f2e366aafa0c2fd5fb7ee7e9c18e6779bee.zip",
+      "sha256": "1137a492186228822ccfc6a15b8d9a8881aa8a353fe13e4752709e29e714ce04",
+      "sizeBytes": 95252,
+      "version": "1.0.0",
+      "tags": [
+        "代码审查",
+        "测试",
+        "质量"
+      ],
+      "skills": [
+        "clean-code-guard",
+        "docs-guard",
+        "test-guard",
+        "woo-guard",
+        "wp-guard"
+      ],
+      "skillCount": 5
+    },
+    {
+      "id": "technomadcode-ai-product-development-toolkit",
+      "name": "产品开发工具包",
+      "description": "MVP 规划/范围、全栈落地等产品开发流程",
+      "author": "TechNomadCode",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/TechNomadCode/AI-Product-Development-Toolkit",
+      "commit": "cb7956e66a7ad2c4cd3c8ca07e399c2d1c269607",
+      "downloadUrl": "https://github.com/TechNomadCode/AI-Product-Development-Toolkit/archive/cb7956e66a7ad2c4cd3c8ca07e399c2d1c269607.zip",
+      "sha256": "4716368fea69acaa8d37acc68bbdc588a7743bc09734852bd37d6256abd17b2f",
+      "sizeBytes": 125460,
+      "version": "1.0.0",
+      "tags": [
+        "产品",
+        "规划"
+      ],
+      "skills": [
+        "mvp-plan",
+        "mvp-scope",
+        "nextjs-supabase-vercel",
+        "prd",
+        "remotion-video",
+        "test-plan",
+        "user-research",
+        "ux"
+      ],
+      "skillCount": 8
+    },
+    {
+      "id": "obsidianmd-obsidian-skills",
+      "name": "Obsidian 知识库技能",
+      "description": "在 Agent 中处理 Obsidian 笔记与开放文档格式",
+      "author": "obsidianmd",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/obsidianmd/obsidian-skills",
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "downloadUrl": "https://github.com/obsidianmd/obsidian-skills/archive/43d0e1faa2c671b07264cfd5e2406d6f5745eba5.zip",
+      "sha256": "0259696e7a97e749b486b3d82ebe3fa0316d3a06868169f35fa8d0a05db4e572",
+      "sizeBytes": 119251,
+      "version": "1.0.0",
+      "tags": [
+        "笔记",
+        "文档"
+      ],
+      "skills": [
+        "defuddle",
+        "json-canvas",
+        "knap",
+        "obsidian-bases",
+        "obsidian-cli",
+        "obsidian-headless",
+        "obsidian-markdown"
+      ],
+      "skillCount": 7
+    },
+    {
+      "id": "gabberflast-academic-pptx-skill",
+      "name": "学术演示文稿",
+      "description": "制作学术风格 PPTX 的结构与版式指导",
+      "author": "Gabberflast",
+      "license": "MIT",
+      "sourceRepo": "https://github.com/Gabberflast/academic-pptx-skill",
+      "commit": "9f2b703ffe8d1449851617665ab1ffb3516d54ac",
+      "downloadUrl": "https://github.com/Gabberflast/academic-pptx-skill/archive/9f2b703ffe8d1449851617665ab1ffb3516d54ac.zip",
+      "sha256": "403dcede7b9363138eb275ed1dcaecf447db7768b1eeb205454880e818b9c907",
+      "sizeBytes": 207407,
+      "version": "1.0.0",
+      "tags": [
+        "文档",
+        "演示"
+      ],
+      "skills": [
+        "academic-pptx"
+      ],
+      "skillCount": 1
+    }
+  ]
+}

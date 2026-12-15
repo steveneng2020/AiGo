@@ -211,6 +211,8 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     DefaultModels(R.string.settings_default_models),
     Mcp(R.string.settings_mcp),
     Skills(R.string.settings_skills),
+    Schedules(R.string.settings_schedules),
+    SkillMarket(R.string.settings_skill_market),
     Memory(R.string.settings_memory),
     Roles(R.string.settings_roles),
     Prompts(R.string.prompts_title),
@@ -1597,6 +1599,16 @@ fun SettingsScreen(
                         viewModel.setSkillsEnabled(targets.map { it.name to it.scope }, enabled)
                     }
                 )
+                SettingsSection.Schedules -> {
+                    val scheduleViewModel: com.aicode.feature.schedule.selfdev.SelfDevScheduledTasksViewModel =
+                        androidx.hilt.navigation.compose.hiltViewModel()
+                    com.aicode.feature.schedule.selfdev.SelfDevScheduledTasksScreen(scheduleViewModel)
+                }
+                SettingsSection.SkillMarket -> {
+                    val marketViewModel: com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketViewModel =
+                        androidx.hilt.navigation.compose.hiltViewModel()
+                    com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketScreen(marketViewModel)
+                }
                 SettingsSection.Memory -> {
                     // 记忆页自带状态收集与刷新，直接传入 ViewModel。
                     val memoryViewModel: com.aicode.feature.settings.presentation.MemoryViewModel =
@@ -2091,6 +2103,10 @@ fun SettingsScreen(
             onPickZip = {
                 showSkillAddSheet = false
                 skillZipLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            },
+            onOpenSkillMarket = {
+                showSkillAddSheet = false
+                section = SettingsSection.SkillMarket
             },
             onDismiss = { showSkillAddSheet = false }
         )

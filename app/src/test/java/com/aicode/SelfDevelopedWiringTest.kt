@@ -554,4 +554,56 @@ class SelfDevelopedWiringTest {
             why = "剪贴板提示条的三个参数必须传，否则截图后提示条永远不出现"
         )
     }
+
+    @Test
+    fun `定时任务工具与设置入口必须接线`() {
+        assertContains(
+            "com/aicode/di/AgentModule.kt",
+            "register(\"schedule\", scheduleTool)",
+            "定时任务工具必须注册到 ToolRegistry"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "SelfDevScheduledTasksScreen(scheduleViewModel)",
+            "设置页必须挂载定时任务管理页"
+        )
+    }
+
+    @Test
+    fun `子代理深化接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
+            "SelfDevSubAgentForkPolicy.buildForkMessages(parentMessages, subSessionId)",
+            "fork 上下文必须写入子会话"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
+            "mode = if (spec.readOnly) AgentMode.PLAN else definition?.mode",
+            "readOnly 必须强制 PLAN 只读边界"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
+            "selfDevSubAgentBudgetMonitor.register(subSessionId, parentSessionId, spec.maxTokens.toLong())",
+            "token 预算必须登记到监控器"
+        )
+    }
+
+    @Test
+    fun `技能市场页面与安装接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "SelfDevSkillMarketScreen(marketViewModel)",
+            "设置页必须挂载技能市场页面"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "section = SettingsSection.SkillMarket",
+            "技能添加入口必须能跳到技能市场"
+        )
+        assertContains(
+            "com/aicode/feature/settings/selfdev/skillmarket/SelfDevSkillMarketRepository.kt",
+            "skillRepository.importZip(",
+            "技能市场安装必须复用现有 SkillRepository 导入"
+        )
+    }
 }

@@ -589,6 +589,49 @@ FEATURES: list[Feature] = [
             "app/src/main/java/com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt",
         ),
     ),
+    Feature(
+        name="定时任务 / 调度",
+        status="已移植",
+        detail="2026-12-15 自研：文件持久化定时任务 + 5 字段 cron / in / at 解析 + WorkManager 到点调度 + AI schedule 工具 + 设置页管理（列表/新建/开关/立即执行/删除）+ 结果通知",
+        source="自研（无上游对应实现）",
+        priority="P1",
+        effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduleParser.kt",
+            "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskRepository.kt",
+            "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskWorker.kt",
+            "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskRunner.kt",
+            "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduleTool.kt",
+            "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduledTasksScreen.kt",
+        ),
+    ),
+    Feature(
+        name="子代理深化",
+        status="已移植",
+        detail="2026-12-15 自研：task 工具新增 fork（复制父会话最近纯文本上下文）、readOnly（强制 PLAN 只读沙箱）、maxTokens（累计 token 预算，超限自动 STOPPED）；保留原有 tier / 并发名额 / send 续聊",
+        source="自研（在 TaskTool 上最小接线）",
+        priority="P1",
+        effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/agent/domain/subagent/selfdev/SelfDevSubAgentForkPolicy.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/subagent/selfdev/SelfDevSubAgentBudgetMonitor.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
+        ),
+    ),
+    Feature(
+        name="技能市场",
+        status="已移植",
+        detail="2026-12-15 自研：精进 16 项注册表（固定 commit + SHA-256 + 许可证白名单）+ 远程优先/内置快照兜底 + 搜索/详情/覆盖安装 + 每周校验工作流；第三方技能文件不随 APK 分发",
+        source="自研（GitHub 归档链接 + SkillRepository.zip 导入）",
+        priority="P1",
+        effort="中",
+        verify=(
+            "app/src/main/java/com/aicode/feature/settings/selfdev/skillmarket/SelfDevSkillMarketRepository.kt",
+            "app/src/main/java/com/aicode/feature/settings/selfdev/skillmarket/SelfDevSkillMarketScreen.kt",
+            "skills-registry.json",
+            "scripts/check_skills_registry.py",
+        ),
+    ),
 ]
 
 
@@ -660,5 +703,9 @@ CATEGORIES: dict[str, list[Feature]] = {
     "设备能力（专项）": [
         f for f in FEATURES
         if f.name in {"手机控制", "Root 权限分级", "无障碍守护", "桌宠", "后台虚拟屏"}
+    ],
+    "自研自动化与扩展": [
+        f for f in FEATURES
+        if f.name in {"定时任务 / 调度", "子代理深化", "技能市场"}
     ],
 }

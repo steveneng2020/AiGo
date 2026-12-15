@@ -1,0 +1,107 @@
+package com.aicode.feature.schedule.selfdev
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.aicode.feature.agent.data.local.dao.ChatSessionDao
+import com.aicode.feature.agent.domain.session.SessionUseCase
+import com.aicode.feature.workspace.data.repository.WorkspaceRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class SelfDevScheduledTasksViewModel @Inject constructor(
+    private val repository: SelfDevScheduledTaskRepository,
+    private val scheduler: SelfDevScheduledTaskScheduler,
+    private val runner: SelfDevScheduledTaskRunner,
+    private val workspaceRepository: WorkspaceRepository,
+    private val sessionUseCase: SessionUseCase,
+    private val chatSessionDao: ChatSessionDao
+) : ViewModel() {
+
+    val tasks: StateFlow<List<SelfDevScheduledTask>> = repository.tasks
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    init {
+        viewModelScope.launch { repository.load() }
+    }
+
+    fun create(title: String, prompt: String, schedule: String) {
+        viewModelScope.launch {
+            val p = prompt.trim()
+            val s = schedule.trim()
+            if (p.isBlank()) { _message.value = "请输入任务指令"; return@launch }
+            SelfDevScheduleParser.validate(s)?.let { _message.value = it; return@launch }
+            val ws = workspaceRepository.activeWorkspace()
+            if (ws == null) { _message.value = "当前没有可用工作区，无法创建定时任务"; return@launch }
+            val sessionId = runCatching {
+                val existing = chatSessionDao.getLatestRootSessionByWorkspaceRef(ws.instanceId, ws.id)?.id
+                if (existing != null) existing else {
+                    val session = sessionUseCase.newSessionEntity(ws.ref, ws.path)
+                    sessionUseCase.upsertSession(session)
+                    session.id
+                }
+            }.getOrNull()
+            if (sessionId == null) { _message.value = "无法准备绑定会话"; return@launch }
+            val task = repository.create(
+                title = title.trim().ifBlank { "定时任务" },
+                prompt = p,
+                sessionId = sessionId,
+                schedule = s
+            )
+            if (task == null) {
+                _message.value = "无法计算下一次触发时间"
+            } else {
+                scheduler.schedule(task)
+                _message.value = "已创建定时任务：${task.title}"
+            }
+        }
+    }
+
+    fun toggle(id: String, enabled: Boolean) {
+        viewModelScope.launch {
+            val task = repository.get(id) ?: return@launch
+            val now = System.currentTimeMillis()
+            val next = if (enabled) SelfDevScheduleParser.nextRunAt(task.schedule, now) else task.nextRunAt
+            if (enabled && next == null) {
+                _message.value = "计划已过期或无法解析，无法启用"
+                return@launch
+            }
+            val updated = task.copy(enabled = enabled, nextRunAt = next ?: 0L)
+            repository.save(updated)
+            if (enabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+        }
+    }
+
+    fun delete(id: String) {
+        viewModelScope.launch {
+            scheduler.cancel(id)
+            repository.delete(id)
+            _message.value = "已删除定时任务"
+        }
+    }
+
+    fun runNow(id: String) {
+        if (_busy.value) return
+        viewModelScope.launch {
+            val task = repository.get(id) ?: return@launch
+            _busy.value = true
+            _message.value = "正在执行：${task.title}"
+            val status = runCatching { runner.runTask(task) }.getOrDefault("failed")
+            _busy.value = false
+            _message.value = "执行结束：$status"
+        }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+}

@@ -21,6 +21,7 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Archive
 import compose.icons.feathericons.Edit3
 import compose.icons.feathericons.FileText
+import compose.icons.feathericons.Star
 
 /**
  * 「添加技能」底部弹层：顶部选作用域（全局 / 当前项目），下方三种添加方式——
@@ -36,6 +37,7 @@ internal fun SkillAddSheet(
     onManual: () -> Unit,
     onPickFile: () -> Unit,
     onPickZip: () -> Unit,
+    onOpenSkillMarket: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val scopes = listOf(SkillScope.GLOBAL, SkillScope.PROJECT)
@@ -95,6 +97,17 @@ internal fun SkillAddSheet(
                     title = stringResource(R.string.skills_add_from_zip),
                     subtitle = stringResource(R.string.skills_add_from_zip_desc),
                     onClick = onPickZip
+                )
+                SettingsDivider()
+                SettingsRow(
+                    icon = FeatherIcons.Star,
+                    title = stringResource(R.string.skills_add_market),
+                    subtitle = stringResource(R.string.skills_add_market_desc),
+                    onClick = onOpenSkillMarket,
+                    trailing = null,
+                    enabled = true,
+                    modifier = Modifier,
+                    iconKey = null
                 )
             }
         }

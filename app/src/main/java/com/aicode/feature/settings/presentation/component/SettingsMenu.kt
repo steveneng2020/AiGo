@@ -30,6 +30,8 @@ import compose.icons.feathericons.Book
 import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.Box
 import compose.icons.feathericons.Cloud
+import compose.icons.feathericons.Clock
+import compose.icons.feathericons.ShoppingBag
 import compose.icons.feathericons.Cpu
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Globe
@@ -337,6 +339,32 @@ internal fun SettingsMenu(
             )
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_HELP, pluginLanguageTag, onOpenPluginPage)
         }
+
+        // ── 扩展功能（自研：技能市场 / 定时任务） ──
+        SettingsGroupHeader(text = stringResource(R.string.settings_category_extensions))
+        SettingsGroup {
+            SettingsRow(
+                icon = FeatherIcons.ShoppingBag,
+                iconKey = "settings.skillMarket",
+                title = stringResource(SettingsSection.SkillMarket.titleRes),
+                onClick = { onOpen(SettingsSection.SkillMarket) },
+                trailing = null,
+                subtitle = null,
+                enabled = true,
+                modifier = Modifier
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Clock,
+                iconKey = "settings.schedules",
+                title = stringResource(SettingsSection.Schedules.titleRes),
+                onClick = { onOpen(SettingsSection.Schedules) },
+                trailing = null,
+                subtitle = null,
+                enabled = true,
+                modifier = Modifier
+            )
+        }
     }
 
 }
@@ -354,7 +382,12 @@ private fun PluginSettingsRows(
         SettingsRow(
             icon = pluginPageIcon(page.icon),
             title = page.title.resolve(languageTag),
-            onClick = { onOpen(page) }
+            onClick = { onOpen(page) },
+            trailing = null,
+            subtitle = null,
+            enabled = true,
+            modifier = Modifier,
+            iconKey = null
         )
     }
 }

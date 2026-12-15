@@ -290,6 +290,18 @@ grep -c "pendingClose\|releaseLocked" \
 # 期望 >= 6（声明 + 判断 + 置位 + 调用）
 ```
 
+### 2026-12-15 自研三件套锚点
+
+`scripts/check_self_developed_wiring.py` 与 `SelfDevelopedWiringTest` 已登记：
+
+- `di/AgentModule.kt`必须有 `register("schedule", scheduleTool)`。
+- `feature/agent/domain/tool/subagent/TaskTool.kt` 必须有 `SelfDevSubAgentForkPolicy.buildForkMessages`、`selfDevSubAgentBudgetMonitor.register(...)`、`mode = if (spec.readOnly) AgentMode.PLAN else definition?.mode`。
+- `feature/schedule/selfdev/SelfDevScheduledTaskWorker.kt` 必须有 `runner.runTask(task)`。
+- `feature/settings/presentation/component/SettingsScreen.kt` 必须分别调用 `SelfDevScheduledTasksScreen(scheduleViewModel)`、`SelfDevSkillMarketScreen(marketViewModel)`，且有 `section = SettingsSection.SkillMarket` 入口。
+- `feature/settings/selfdev/skillmarket/SelfDevSkillMarketRepository.kt` 必须通过 `skillRepository.importZip(` 安装。
+
+若上游覆盖 SettingsScreen/SkillAddSheet/TaskTool/AgentModule 这些接线点，按上述字面量重新接回；技能市场注册表变更后同步复制到 `skills-registry.json` 与 `app/src/main/assets/skills-market/registry.json`，并跑 `python3 scripts/check_skills_registry.py`。
+
 ### LspDocumentSession client* 字段可见性（审计 C S5）
 
 **修法**：`clientText` / `clientRevision` / `clientVersion` / `clientOpen`

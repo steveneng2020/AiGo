@@ -82,7 +82,8 @@ class AgentToolTest {
             aiProviderRepository = mockk(relaxed = true),
             subagentTierSettings = mockk(relaxed = true),
             generalSettingsRepository = mockk(relaxed = true),
-            appContext = mockk(relaxed = true)
+            appContext = mockk(relaxed = true),
+            selfDevSubAgentBudgetMonitor = mockk(relaxed = true)
         )
 
         val tasksParam = taskTool.parameters["tasks"]

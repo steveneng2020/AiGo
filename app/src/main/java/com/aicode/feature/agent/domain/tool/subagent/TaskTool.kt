@@ -20,6 +20,8 @@ import com.aicode.feature.agent.domain.subagent.SubagentModelFallback
 import com.aicode.feature.agent.domain.subagent.SubagentModelResolver
 import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetMonitor
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentForkPolicy
 import com.aicode.feature.agent.domain.tool.AbstractContextualTool
 import com.aicode.feature.agent.domain.tool.ParameterType
 import com.aicode.feature.agent.domain.tool.ToolCapability
@@ -36,9 +38,11 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import javax.inject.Inject
@@ -70,7 +74,8 @@ class TaskTool @Inject constructor(
     private val aiProviderRepository: AIProviderRepository,
     private val subagentTierSettings: SubagentTierSettingsRepository,
     private val generalSettingsRepository: GeneralSettingsRepository,
-    @param:ApplicationContext private val appContext: Context
+    @param:ApplicationContext private val appContext: Context,
+    private val selfDevSubAgentBudgetMonitor: SelfDevSubAgentBudgetMonitor
 ) : AbstractContextualTool() {
 
     private companion object {
@@ -114,6 +119,18 @@ class TaskTool @Inject constructor(
                 "type" to "string",
                 "enum" to SubagentModelTier.entries.map { it.apiValue },
                 "description" to "模型档位（可选）：light / standard / strong"
+            ),
+            "fork" to mapOf(
+                "type" to "boolean",
+                "description" to "是否把父会话最近几轮纯文本对话复制给子代理作为上下文（可选，默认 false）"
+            ),
+            "readOnly" to mapOf(
+                "type" to "boolean",
+                "description" to "是否强制子代理运行在只读 PLAN 边界（可选，默认 false）"
+            ),
+            "maxTokens" to mapOf(
+                "type" to "integer",
+                "description" to "子代理 token 预算（输入+输出，0=不限）；累计超过后自动停止"
             )
         ),
         "required" to listOf("prompt")
@@ -157,6 +174,24 @@ class TaskTool @Inject constructor(
             required = false,
             enum = SubagentModelTier.entries.map { it.apiValue }
         ),
+        "fork" to ToolParameter(
+            name = "fork",
+            type = ParameterType.BOOLEAN,
+            description = "上下文派生（create 可选，默认 false）：把父会话最近几轮纯文本对话复制到子代理会话，让子代理接着父会话上下文工作；不复制工具调用与压缩摘要。",
+            required = false
+        ),
+        "readOnly" to ToolParameter(
+            name = "readOnly",
+            type = ParameterType.BOOLEAN,
+            description = "只读沙箱（create 可选，默认 false）：强制子代理运行在 PLAN 只读边界，即使父会话是 BUILD/AUTO 也无法写入或执行。",
+            required = false
+        ),
+        "maxTokens" to ToolParameter(
+            name = "maxTokens",
+            type = ParameterType.INTEGER,
+            description = "token 预算（create 可选，输入+输出累计，0 或省略=不限）。超过预算后自动停止该子代理。",
+            required = false
+        ),
         "tasks" to ToolParameter(
             name = "tasks",
             type = ParameterType.ARRAY,
@@ -190,6 +225,9 @@ class TaskTool @Inject constructor(
         val description: String,
         val agent: String?,
         val tier: String?,
+        val fork: Boolean = false,
+        val readOnly: Boolean = false,
+        val maxTokens: Int = 0,
         val rawArgs: Map<String, JsonElement>
     )
 
@@ -199,7 +237,10 @@ class TaskTool @Inject constructor(
         val description: String,
         val tier: String,
         val model: String,
-        val warning: String?
+        val warning: String?,
+        val fork: Boolean = false,
+        val readOnly: Boolean = false,
+        val maxTokens: Int = 0
     )
 
     /** 创建子代理并启动执行（支持单任务与批量任务）。 */
@@ -230,6 +271,9 @@ class TaskTool @Inject constructor(
                         description = desc,
                         agent = agent,
                         tier = tier,
+                        fork = (obj["fork"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                        readOnly = (obj["readOnly"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                        maxTokens = ((obj["maxTokens"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0),
                         rawArgs = obj
                     )
                 )
@@ -253,6 +297,9 @@ class TaskTool @Inject constructor(
                     description = description,
                     agent = agent,
                     tier = tier,
+                    fork = (args["fork"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                    readOnly = (args["readOnly"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                    maxTokens = ((args["maxTokens"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0),
                     rawArgs = args
                 )
             )
@@ -326,10 +373,19 @@ class TaskTool @Inject constructor(
                     reasoningEffort = definition?.reasoningEffort?.let { effort ->
                         ReasoningEffort.entries.firstOrNull { it.apiValue == effort }?.name
                     },
-                    mode = definition?.mode
+                    mode = if (spec.readOnly) AgentMode.PLAN else definition?.mode
                 )
                 sessionUseCase.upsertSession(subSession)
                 val subSessionId = subSession.id
+
+                if (spec.fork) {
+                    val parentMessages = agentMessageDao.getMessagesBySessionOnce(parentSessionId)
+                    val forkMessages = SelfDevSubAgentForkPolicy.buildForkMessages(parentMessages, subSessionId)
+                    if (forkMessages.isNotEmpty()) agentMessageDao.insertAll(forkMessages)
+                }
+                if (spec.maxTokens > 0) {
+                    selfDevSubAgentBudgetMonitor.register(subSessionId, parentSessionId, spec.maxTokens.toLong())
+                }
 
                 eventBus.emit(
                     SubAgentEvent(
@@ -344,7 +400,7 @@ class TaskTool @Inject constructor(
 
                 // 与 capabilitySummary 同口径：定义钉死 mode: plan 时即便父会话是 BUILD，
                 // 子代理也在只读边界运行，派发结果里同样要给出 PLAN 只读警告。
-                val effectiveMode = definition?.effectiveMode(context.mode) ?: context.mode
+                val effectiveMode = if (spec.readOnly) AgentMode.PLAN else definition?.effectiveMode(context.mode) ?: context.mode
                 val writeCapped = effectiveMode == AgentMode.PLAN && (definition?.canModifyOrExecute() ?: true)
                 val warnings = buildList {
                     // 定义写了 provider 却解析不到（打错名/已删除）：实际会拼成「父会话提供商 + 定义模型」，
@@ -369,7 +425,10 @@ class TaskTool @Inject constructor(
                         description = spec.description,
                         tier = modelBinding.tier?.apiValue ?: "inherit",
                         model = modelBinding.model ?: "inherit",
-                        warning = warnings.joinToString("\n").takeIf { it.isNotBlank() }
+                        warning = warnings.joinToString("\n").takeIf { it.isNotBlank() },
+                        fork = spec.fork,
+                        readOnly = spec.readOnly,
+                        maxTokens = spec.maxTokens
                     )
                 )
             }
@@ -391,6 +450,9 @@ class TaskTool @Inject constructor(
                             put("tier", item.tier)
                             put("model", item.model)
                             item.warning?.let { put("warning", it) }
+                            if (item.fork) put("fork", true)
+                            if (item.readOnly) put("readOnly", true)
+                            if (item.maxTokens > 0) put("maxTokens", item.maxTokens)
                             put("state", "running")
                         }
                     }
@@ -402,6 +464,9 @@ class TaskTool @Inject constructor(
                 put("tier", first.tier)
                 put("model", first.model)
                 first.warning?.let { put("warning", it) }
+                if (first.fork) put("fork", true)
+                if (first.readOnly) put("readOnly", true)
+                if (first.maxTokens > 0) put("maxTokens", first.maxTokens)
                 put("mode", context.mode.name)
                 put(
                     "message",
