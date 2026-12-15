@@ -1702,10 +1702,10 @@ fun AIChatPanel(
                 // 剪贴板图片提示条：截图后图片进剪贴板，输入框上方出现一键插入提示。
                 clipboardImageAvailable = clipboardImageHint.available,
                 onPasteClipboardImage = {
-                    clipboardImageUri(context)?.let { uri ->
-                        handlePickedAttachments(listOf(uri), images = true)
-                    }
+                    val uri = clipboardImageUri(context)
+                    // 先收起提示再开始上传：同一张图在剪贴板里之后不会再弹。
                     clipboardImageHint.dismiss()
+                    if (uri != null) handlePickedAttachments(listOf(uri), images = true)
                 },
                 onDismissClipboardImage = clipboardImageHint.dismiss,
                 contextTokens = contextUsage.contextTokens,
