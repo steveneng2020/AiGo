@@ -7,6 +7,7 @@ import com.aicode.feature.plugin.data.PluginStoreSettingsRepository
 import com.aicode.feature.plugin.domain.PluginApi
 import com.aicode.feature.plugin.domain.SemVer
 import com.aicode.feature.plugin.selfdev.SelfDevPluginPackageSaver
+import com.aicode.feature.plugin.selfdev.SelfDevPluginReleaseResolver
 import java.io.DataInputStream
 import java.nio.charset.CharacterCodingException
 import java.time.Instant
@@ -113,6 +114,7 @@ class PluginIndexClient @Inject constructor(
     private val logoRefreshLocks = ConcurrentHashMap<String, Mutex>()
     private val repoStats = PluginRepoStatsRepository(http, cacheRoot)
     private val storeRankingProbes = ConcurrentHashMap<String, StoreRankingProbe>()
+    private val directReleaseResolver = SelfDevPluginReleaseResolver(http, ::assetName, ::assetVersion)
 
     suspend fun readCachedIndex(source: PluginIndexSource): PluginIndexSnapshot? = withContext(Dispatchers.IO) {
         val file = cacheFile(source)
@@ -233,99 +235,11 @@ class PluginIndexClient @Inject constructor(
     suspend fun resolveRelease(plugin: PluginIndexPlugin): PluginReleaseAsset = withContext(Dispatchers.IO) {
         val (owner, repo) = parseGitHubRepo(plugin.repository)
             ?: throw NoMatchingReleaseException("不是 GitHub 仓库: ${plugin.repository}")
-        val direct = runCatching { resolveReleaseWithoutApi(owner, repo, plugin) }
+        val direct = runCatching { directReleaseResolver.resolve(owner, repo, plugin) }
         direct.getOrNull()?.let { return@withContext it }
         runCatching { resolveReleaseViaApi(owner, repo, plugin) }
             .getOrElse { throw direct.exceptionOrNull() ?: it }
     }
-
-    /**
-     * 不消耗 API 配额：读公开的 releases.atom 拿 tag，再按 tag 拼下载直链。
-     * atom 与 releases/download 都不受限流影响；镜像加速仍作用于下载地址。
-     */
-    private fun resolveReleaseWithoutApi(
-        owner: String,
-        repo: String,
-        plugin: PluginIndexPlugin
-    ): PluginReleaseAsset {
-        val expected = plugin.version?.let { assetName(plugin.id, it) }
-        // 先试主流命名约定 plugin/<短 id>/<版本>，它不依赖 atom 能返回多少条；
-        // atom 只给最近 10 个 Release，旧版本插件很可能不在里面。
-        val shortId = plugin.id.substringAfterLast('.')
-        val tagCandidates = buildList {
-            plugin.version?.let { add("plugin/$shortId/$it") }
-            addAll(fetchReleaseTags(owner, repo))
-            plugin.version?.let {
-                add(it)
-                add("v$it")
-            }
-        }.distinct()
-        if (tagCandidates.isEmpty()) throw NoMatchingReleaseException("未获取到 Release 列表: $owner/$repo")
-        val candidates: List<Pair<String, String>> = if (expected != null) {
-            tagCandidates.map { tag -> tag to expected }
-        } else {
-            tagCandidates.flatMap { tag -> assetNamesOf(owner, repo, tag).map { name -> tag to name } }
-        }
-        for ((tag, name) in candidates) {
-            if (!name.startsWith("${plugin.id}_") || !name.endsWith(".zip")) continue
-            val version = plugin.version ?: assetVersion(plugin.id, name) ?: continue
-            val url = "https://github.com/$owner/$repo/releases/download/$tag/$name"
-            val size = probeAssetSize(url) ?: continue
-            return PluginReleaseAsset(version = version, name = name, url = url, size = size)
-        }
-        throw NoMatchingReleaseException("未找到插件资产: ${expected ?: "${plugin.id}_*.zip"}")
-    }
-
-    /** 公开的 releases.atom：不消耗 API 配额，按时间倒序返回最近 10 个 Release 的 tag。 */
-    private fun fetchReleaseTags(owner: String, repo: String): List<String> = runCatching {
-        val request = Request.Builder()
-            .url("https://github.com/$owner/$repo/releases.atom")
-            .header("User-Agent", "aicode-plugin-index")
-            .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@use emptyList()
-            val body = response.body?.string().orEmpty()
-            // atom 里的 tag 是 URL 编码的（plugin%2Fname%2F1.0.0），解码后才能拼下载路径。
-            Regex("""/releases/tag/([^"<]+)""")
-                .findAll(body)
-                .map { it.groupValues[1] }
-                .map { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }
-                .distinct()
-                .toList()
-        }
-    }.getOrDefault(emptyList())
-
-    /** Release 页面的资产文件名（HTML 展开列表），同样不经过 API。 */
-    private fun assetNamesOf(owner: String, repo: String, tag: String): List<String> = runCatching {
-        val request = Request.Builder()
-            .url("https://github.com/$owner/$repo/releases/expanded_assets/$tag")
-            .header("User-Agent", "aicode-plugin-index")
-            .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@use emptyList()
-            val body = response.body?.string().orEmpty()
-            Regex("""/releases/download/[^"]*/([^"/]+\.zip)""")
-                .findAll(body)
-                .map { it.groupValues[1] }
-                .distinct()
-                .toList()
-        }
-    }.getOrDefault(emptyList())
-
-    /** 探测下载地址是否真实存在，顺便取回字节数；失败返回 null。 */
-    private fun probeAssetSize(url: String): Long? = runCatching {
-        val request = Request.Builder()
-            .url(url)
-            .head()
-            .header("User-Agent", "aicode-plugin-index")
-            .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@use null
-            // OkHttp 把 HEAD 视为无正文，response.body.contentLength() 恒为 0；
-            // 真实大小只能读原始 Content-Length 响应头，否则所有候选都会被当不存在。
-            response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 }
-        }
-    }.getOrNull()
 
     /** 兜底路径：带配额的 GitHub API；被限流时把状态码放进错误信息，便于上层区分。 */
     private suspend fun resolveReleaseViaApi(

@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -530,9 +532,14 @@ private fun GraphCanvas(
 }
 
 /** 提交引用标签行：当前分支高亮 primary，其余用各分支色。 */
+// 引用多时换行：固定不换行的 Row 会把后置的标签（如 v1.0.0-rc4）挤成省略号。
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RefPills(refs: List<GitGraphRef>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+    ) {
         refs.forEach { ref ->
             val isCurrent = ref.isCurrent
             val bg = if (isCurrent) MaterialTheme.colorScheme.primary
