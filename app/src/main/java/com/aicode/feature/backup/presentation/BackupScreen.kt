@@ -63,8 +63,8 @@ import com.aicode.core.ui.FloatingTabItem
 import com.aicode.core.ui.SwipeToDeleteRow
 import com.aicode.core.ui.dialogTextFieldColors
 import com.aicode.feature.backup.domain.BackupOptions
+import com.aicode.feature.backup.domain.ImportPreview
 import com.aicode.feature.backup.domain.RestoreStats
-import com.aicode.feature.backup.domain.WorkspaceBackupMeta
 import com.aicode.feature.backup.domain.remote.BackupTarget
 import com.aicode.feature.backup.domain.remote.BackupTargetType
 import com.aicode.feature.plugin.domain.PluginUiEntry
@@ -454,8 +454,8 @@ internal fun BackupScreen(
             message = buildImportSummary(context, current.stats),
             onDismiss = { viewModel.reset() }
         )
-        is BackupState.WorkspaceSelection -> WorkspaceRestoreDialog(
-            workspaces = current.workspaces,
+        is BackupState.ImportConfirm -> ImportConfirmDialog(
+            preview = current.preview,
             onConfirm = { selected -> viewModel.confirmImportSelection(selected) },
             onDismiss = { viewModel.cancelImportSelection() }
         )
@@ -820,63 +820,106 @@ private fun WorkspaceBackupHint() {
 }
 
 @Composable
-private fun WorkspaceRestoreDialog(
-    workspaces: List<WorkspaceBackupMeta>,
+private fun ImportConfirmDialog(
+    preview: ImportPreview,
     onConfirm: (Set<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var checked by remember { mutableStateOf(workspaces.associate { it.name to true }) }
-    val anyChecked = checked.values.any { it }
+    val workspaces = preview.workspaces
+    var checked by remember(workspaces) { mutableStateOf(workspaces.associate { it.name to true }) }
+    val anyChecked = workspaces.isEmpty() || checked.values.any { it }
     val allChecked = workspaces.isNotEmpty() && checked.values.all { it }
+    val summaryLines = listOfNotNull(
+        preview.chatSessions.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_sessions, it) },
+        preview.existingChatSessions.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_sessions_skipped, it) },
+        preview.agentMessages.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_messages, it) },
+        preview.todoItems.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_todos, it) },
+        preview.memories.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_memories, it) },
+        preview.skills.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_skills, it) },
+        preview.pluginFiles.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_plugins, it) },
+        preview.providers.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_providers, it) },
+        preview.mcpServers.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_mcp, it) },
+        preview.permissionRules.takeIf { it > 0 }?.let { stringResource(R.string.backup_preview_permission_rules, it) }
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.backup_restore_workspaces_title)) },
+        title = { Text(stringResource(R.string.backup_preview_title)) },
         text = {
-            Column {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    text = stringResource(R.string.backup_restore_workspaces_warning),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.backup_preview_summary_title),
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(Spacing.md))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Checkbox(
-                        checked = allChecked,
-                        onCheckedChange = { v -> checked = workspaces.associate { it.name to v } }
-                    )
+                Spacer(Modifier.height(Spacing.xs))
+                if (summaryLines.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.backup_restore_workspaces_select_all),
+                        text = stringResource(R.string.backup_preview_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    summaryLines.forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (preview.hasWorkspaceData) {
+                    Spacer(Modifier.height(Spacing.md))
+                    Text(
+                        text = stringResource(R.string.backup_restore_workspaces_title),
                         style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                }
-                workspaces.forEach { ws ->
+                    Text(
+                        text = stringResource(R.string.backup_restore_workspaces_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.error
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Checkbox(
-                            checked = checked[ws.name] ?: false,
-                            onCheckedChange = { v -> checked = checked + (ws.name to v) }
+                            checked = allChecked,
+                            onCheckedChange = { v -> checked = workspaces.associate { it.name to v } }
                         )
                         Text(
-                            text = ws.name,
+                            text = stringResource(R.string.backup_restore_workspaces_select_all),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        Text(
-                            text = stringResource(R.string.backup_restore_workspaces_files, ws.fileCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    }
+                    workspaces.forEach { ws ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Checkbox(
+                                checked = checked[ws.name] ?: false,
+                                onCheckedChange = { v -> checked = checked + (ws.name to v) }
+                            )
+                            Text(
+                                text = ws.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = stringResource(R.string.backup_restore_workspaces_files, ws.fileCount),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -992,6 +1035,7 @@ private fun buildImportSummary(context: android.content.Context, stats: RestoreS
     if (stats.remoteConnections > 0) appendLine(context.getString(R.string.backup_stat_remote_connections, stats.remoteConnections))
     if (stats.remoteMounts > 0) appendLine(context.getString(R.string.backup_stat_remote_mounts, stats.remoteMounts))
     if (stats.chatSessions > 0) appendLine(context.getString(R.string.backup_stat_chat_sessions, stats.chatSessions))
+    if (stats.skippedChatSessions > 0) appendLine(context.getString(R.string.backup_stat_skipped_sessions, stats.skippedChatSessions))
     if (stats.agentMessages > 0) appendLine(context.getString(R.string.backup_stat_chat_messages, stats.agentMessages))
     if (stats.todoItems > 0) appendLine(context.getString(R.string.backup_stat_todo_items, stats.todoItems))
     if (stats.mcpServers > 0) appendLine(context.getString(R.string.backup_stat_mcp_servers, stats.mcpServers))

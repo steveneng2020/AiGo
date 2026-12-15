@@ -237,6 +237,10 @@ interface ChatSessionDao {
     @Query("SELECT * FROM chat_sessions")
     suspend fun getAllOnce(): List<ChatSessionEntity>
 
+    /** 全部会话 id，供备份导入预览与「已有会话不覆盖」判定。 */
+    @Query("SELECT id FROM chat_sessions")
+    suspend fun getAllIdsOnce(): List<String>
+
     /** 分页读取（keyset：按 updatedAt,id 字典序取 [limit] 条），供备份流式导出。 */
     @Query("SELECT * FROM chat_sessions WHERE updatedAt > :lastUpdatedAt OR (updatedAt = :lastUpdatedAt AND id > :lastId) ORDER BY updatedAt ASC, id ASC LIMIT :limit")
     suspend fun getPageAfter(lastUpdatedAt: Long, lastId: String, limit: Int): List<ChatSessionEntity>

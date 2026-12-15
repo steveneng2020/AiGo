@@ -8,8 +8,8 @@ import com.aicode.feature.backup.data.BackupTargetRepository
 import com.aicode.feature.backup.domain.BackupDecryptionException
 import com.aicode.feature.backup.domain.BackupManager
 import com.aicode.feature.backup.domain.BackupOptions
+import com.aicode.feature.backup.domain.ImportPreview
 import com.aicode.feature.backup.domain.RestoreStats
-import com.aicode.feature.backup.domain.WorkspaceBackupMeta
 import com.aicode.feature.backup.domain.remote.BackupTarget
 import com.aicode.feature.backup.domain.remote.RemoteBackup
 import com.aicode.core.util.FileLogger
@@ -39,9 +39,9 @@ sealed class BackupState {
     data object Working : BackupState()
     data object ExportDone : BackupState()
     data class ImportSuccess(val stats: RestoreStats) : BackupState()
-    /** 导入预览完成，等待选择要恢复的工作区。 */
-    data class WorkspaceSelection(
-        val workspaces: List<WorkspaceBackupMeta>
+    /** 导入预览完成，等待确认将新增/恢复的数据并选择要恢复的工作区。 */
+    data class ImportConfirm(
+        val preview: ImportPreview
     ) : BackupState()
     data class Error(val message: String) : BackupState()
 }
@@ -308,18 +308,14 @@ class BackupViewModel @Inject constructor(
                     }
                 }
                 preview.onSuccess { preview ->
-                    if (preview.hasWorkspaceData) {
-                        pendingSource = source
-                        _state.value = BackupState.WorkspaceSelection(preview.workspaces)
-                    } else {
-                        restoreFromSource(source, null)
-                    }
+                    pendingSource = source
+                    _state.value = BackupState.ImportConfirm(preview)
                 }.onFailure { _state.value = BackupState.Error(describeImportError(it)) }
             } catch (e: Exception) {
                 _state.value = BackupState.Error(describeImportError(e))
             } finally {
                 pw?.fill('\u0000')
-                if (_state.value !is BackupState.WorkspaceSelection || !isActive) {
+                if (_state.value !is BackupState.ImportConfirm || !isActive) {
                     clearPreparedImport()
                     discardLocalSource(source)
                 }
@@ -327,9 +323,9 @@ class BackupViewModel @Inject constructor(
         }
     }
 
-    /** 勾选确认后按所选工作区恢复，复用已校验的解密文件。 */
+    /** 确认恢复后按所选工作区恢复，复用已校验的解密文件。 */
     fun confirmImportSelection(selected: Set<String>) {
-        if (_state.value !is BackupState.WorkspaceSelection) return
+        if (_state.value !is BackupState.ImportConfirm) return
         _state.value = BackupState.Working
         val source = pendingSource
         viewModelScope.launch {
@@ -341,9 +337,9 @@ class BackupViewModel @Inject constructor(
         }
     }
 
-    /** 取消工作区勾选，中止导入。 */
+    /** 取消导入确认，中止导入。 */
     fun cancelImportSelection() {
-        if (_state.value is BackupState.WorkspaceSelection) {
+        if (_state.value is BackupState.ImportConfirm) {
             _state.value = BackupState.Idle
             val source = pendingSource
             pendingSource = null
@@ -438,7 +434,7 @@ class BackupViewModel @Inject constructor(
     }
 
     fun reset() {
-        if (_state.value is BackupState.WorkspaceSelection) {
+        if (_state.value is BackupState.ImportConfirm) {
             cancelImportSelection()
         } else {
             _state.value = BackupState.Idle

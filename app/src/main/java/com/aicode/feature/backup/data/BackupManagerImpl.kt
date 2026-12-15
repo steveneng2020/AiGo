@@ -240,28 +240,126 @@ class BackupManagerImpl @Inject constructor(
         return withContext(Dispatchers.IO) {
             FileLogger.i(TAG, "导入预览开始（${if (pw != null) "加密" else "明文"}）")
             runCatching {
+                val existingSessionIds = chatSessionDao.getAllIdsOnce().toSet()
                 openTar(input, pw).use { source ->
                     val tar = source.tar
-                    var workspaces: List<WorkspaceBackupMeta> = emptyList()
+                    var metadata: BackupMetadata? = null
+                    var sessions = 0
+                    var existingSessions = 0
+                    var messages = 0
+                    var todos = 0
+                    var memories = 0
+                    var skills = 0
+                    var pluginFiles = 0
+                    val conflictSessionIds = hashSetOf<String>()
                     var entry = tar.nextEntry
                     while (entry != null) {
-                        if (entry.name == FILE_METADATA) {
-                            val plain = tar.readBytes()
-                            val metadata = json.decodeFromString(BackupMetadata.serializer(), String(plain, Charsets.UTF_8))
-                            checkVersion(metadata.schemaVersion)
-                            workspaces = metadata.workspaces
-                            // 导出时 metadata.json 为首个条目，读到即可停，避免遍历大段 jsonl
-                            break
+                        when {
+                            entry.name == FILE_LEGACY_SNAPSHOT -> {
+                                val plain = tar.readBytes()
+                                val snapshot = json.decodeFromString(BackupSnapshot.serializer(), String(plain, Charsets.UTF_8))
+                                checkVersion(snapshot.schemaVersion)
+                                val meta = snapshot.toMetadata()
+                                val skippedIds = snapshot.chatSessions.filter { it.id in existingSessionIds }.map { it.id }.toSet()
+                                return@use ImportPreview(
+                                    workspaces = meta.workspaces,
+                                    chatSessions = snapshot.chatSessions.size,
+                                    existingChatSessions = skippedIds.size,
+                                    agentMessages = snapshot.agentMessages.count { it.sessionId !in skippedIds },
+                                    todoItems = snapshot.todoItems.count { it.sessionId !in skippedIds },
+                                    providers = meta.providers.size,
+                                    mcpServers = meta.mcpServers.size,
+                                    permissionRules = meta.globalPermissionRules.size
+                                )
+                            }
+                            entry.name == FILE_METADATA -> {
+                                val plain = tar.readBytes()
+                                val parsed = json.decodeFromString(BackupMetadata.serializer(), String(plain, Charsets.UTF_8))
+                                checkVersion(parsed.schemaVersion)
+                                metadata = parsed
+                            }
+                            entry.name == FILE_SESSIONS -> {
+                                sessions += scanJsonl(tar, ChatSessionDto.serializer()) { dto ->
+                                    if (dto.id in existingSessionIds) {
+                                        existingSessions++
+                                        conflictSessionIds += dto.id
+                                    }
+                                }
+                            }
+                            entry.name == FILE_MESSAGES -> {
+                                scanJsonl(tar, AgentMessageDto.serializer()) { dto ->
+                                    if (dto.sessionId !in conflictSessionIds) messages++
+                                }
+                            }
+                            entry.name == FILE_TODOS -> {
+                                scanJsonl(tar, TodoItemDto.serializer()) { dto ->
+                                    if (dto.sessionId !in conflictSessionIds) todos++
+                                }
+                            }
+                            entry.isDirectory -> Unit
+                            entry.name.startsWith("memory/") -> memories++
+                            entry.name.startsWith("skills/") -> skills++
+                            entry.name.startsWith(PLUGIN_PREFIX) -> pluginFiles++
                         }
                         entry = tar.nextEntry
                     }
-                    ImportPreview(workspaces)
+                    val meta = metadata
+                    ImportPreview(
+                        workspaces = meta?.workspaces.orEmpty(),
+                        chatSessions = sessions,
+                        existingChatSessions = existingSessions,
+                        agentMessages = messages,
+                        todoItems = todos,
+                        memories = memories,
+                        skills = skills,
+                        pluginFiles = pluginFiles,
+                        providers = meta?.providers?.size ?: 0,
+                        mcpServers = meta?.mcpServers?.size ?: 0,
+                        permissionRules = meta?.globalPermissionRules?.size ?: 0
+                    )
                 }
             }
-            .onSuccess { FileLogger.i(TAG, "导入预览完成：${it.workspaces.size} 个工作区") }
+            .onSuccess {
+                FileLogger.i(
+                    TAG,
+                    "导入预览完成：工作区=${it.workspaces.size} 会话=${it.chatSessions}（已存在=${it.existingChatSessions}） " +
+                        "消息=${it.agentMessages} 记忆=${it.memories} 技能=${it.skills} 插件文件=${it.pluginFiles}"
+                )
+            }
             .onFailure { FileLogger.e(TAG, "导入预览失败", it) }
             .recoverCatching { e -> mapImportError(e, pw) }
         }
+    }
+
+    /** 逐行解析 jsonl 条目并回调（预览统计用），返回该文件总条数。 */
+    private suspend fun <T> scanJsonl(tar: TarArchiveInputStream, serializer: KSerializer<T>, onItem: (T) -> Unit): Int {
+        val buffer = ByteArray(64 * 1024)
+        val line = ByteArrayOutputStream(16 * 1024)
+        var count = 0
+        while (true) {
+            val n = tar.read(buffer)
+            if (n < 0) break
+            var start = 0
+            for (i in 0 until n) {
+                if (buffer[i] == '\n'.code.toByte()) {
+                    line.write(buffer, start, i - start)
+                    start = i + 1
+                    if (line.size() > 0) {
+                        onItem(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
+                        line.reset()
+                        count++
+                    } else {
+                        line.reset()
+                    }
+                }
+            }
+            line.write(buffer, start, n - start)
+        }
+        if (line.size() > 0) {
+            onItem(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
+            count++
+        }
+        return count
     }
 
     /** 把导入异常映射为用户可读的 IllegalArgumentException（解密异常原样抛出）。 */
@@ -544,6 +642,8 @@ class BackupManagerImpl @Inject constructor(
         val importedPlugins = mutableSetOf<String>()
         val pluginDirs = mutableMapOf<String, String?>()
         val pluginBytes = mutableMapOf<String, Long>()
+        val existingSessionIds = chatSessionDao.getAllIdsOnce().toSet()
+        val skippedSessionIds = hashSetOf<String>()
         var metadata: BackupMetadata? = null
         var stats = RestoreStats()
         try {
@@ -562,27 +662,45 @@ class BackupManagerImpl @Inject constructor(
                         checkVersion(metadata.schemaVersion)
                     }
                     FILE_SESSIONS -> {
-                        val count = restoreJsonl(tar, ChatSessionDto.serializer()) { dtos ->
-                            chatSessionDao.upsertAll(
-                                dtos.map { dto -> restoreSessionWorkspace(dto, restoreMapping).toEntity() }
-                            )
+                        var skipped = 0
+                        val total = restoreJsonl(tar, ChatSessionDto.serializer()) { dtos ->
+                            val (keep, skip) = dtos.partition { it.id !in existingSessionIds }
+                            if (skip.isNotEmpty()) {
+                                skipped += skip.size
+                                skip.forEach { skippedSessionIds += it.id }
+                            }
+                            if (keep.isNotEmpty()) {
+                                chatSessionDao.upsertAll(
+                                    keep.map { dto -> restoreSessionWorkspace(dto, restoreMapping).toEntity() }
+                                )
+                            }
                         }
-                        FileLogger.i(TAG, "恢复会话 $count 条")
-                        stats += RestoreStats(chatSessions = count)
+                        FileLogger.i(TAG, "恢复会话 ${total - skipped} 条（跳过已存在 $skipped 条）")
+                        stats += RestoreStats(chatSessions = total - skipped, skippedChatSessions = skipped)
                     }
                     FILE_MESSAGES -> {
-                        val count = restoreJsonl(tar, AgentMessageDto.serializer()) { dtos ->
-                            agentMessageDao.insertAll(dtos.map { it.toEntity() })
+                        var kept = 0
+                        restoreJsonl(tar, AgentMessageDto.serializer()) { dtos ->
+                            val keep = dtos.filterNot { it.sessionId in skippedSessionIds }
+                            if (keep.isNotEmpty()) {
+                                kept += keep.size
+                                agentMessageDao.insertAll(keep.map { it.toEntity() })
+                            }
                         }
-                        FileLogger.i(TAG, "恢复消息 $count 条")
-                        stats += RestoreStats(agentMessages = count)
+                        FileLogger.i(TAG, "恢复消息 $kept 条（已有会话的消息已跳过）")
+                        stats += RestoreStats(agentMessages = kept)
                     }
                     FILE_TODOS -> {
-                        val count = restoreJsonl(tar, TodoItemDto.serializer()) { dtos ->
-                            todoItemDao.upsertAll(dtos.map { it.toEntity() })
+                        var kept = 0
+                        restoreJsonl(tar, TodoItemDto.serializer()) { dtos ->
+                            val keep = dtos.filterNot { it.sessionId in skippedSessionIds }
+                            if (keep.isNotEmpty()) {
+                                kept += keep.size
+                                todoItemDao.upsertAll(keep.map { it.toEntity() })
+                            }
                         }
-                        FileLogger.i(TAG, "恢复待办 $count 条")
-                        stats += RestoreStats(todoItems = count)
+                        FileLogger.i(TAG, "恢复待办 $kept 条（已有会话的待办已跳过）")
+                        stats += RestoreStats(todoItems = kept)
                     }
                     else -> {
                         when {
@@ -688,26 +806,32 @@ class BackupManagerImpl @Inject constructor(
         }
     }
 
-    /** 旧格式（单文件 snapshot.json 完整快照）还原。 */
+    /** 旧格式（单文件 snapshot.json 完整快照）还原。已有会话跳过不覆盖。 */
     private suspend fun restoreLegacy(snapshot: BackupSnapshot): RestoreStats {
         var stats = restoreMeta(snapshot.toMetadata())
-        if (snapshot.chatSessions.isNotEmpty()) {
+        val existingIds = chatSessionDao.getAllIdsOnce().toSet()
+        val skippedIds = snapshot.chatSessions.filter { it.id in existingIds }.map { it.id }.toSet()
+        val keptSessions = snapshot.chatSessions.filterNot { it.id in existingIds }
+        if (keptSessions.isNotEmpty()) {
             // 按备份中的工作区路径逐个解析到目标工作区（不存在则自动创建空工作区），不再全部塞进当前工作区。
             val restoreMapping = mutableMapOf<String, Workspace>()
             chatSessionDao.upsertAll(
-                snapshot.chatSessions.map { restoreSessionWorkspace(it, restoreMapping).toEntity() }
+                keptSessions.map { restoreSessionWorkspace(it, restoreMapping).toEntity() }
             )
         }
-        if (snapshot.agentMessages.isNotEmpty()) {
-            agentMessageDao.insertAll(snapshot.agentMessages.map { it.toEntity() })
+        val keptMessages = snapshot.agentMessages.filterNot { it.sessionId in skippedIds }
+        if (keptMessages.isNotEmpty()) {
+            agentMessageDao.insertAll(keptMessages.map { it.toEntity() })
         }
-        if (snapshot.todoItems.isNotEmpty()) {
-            todoItemDao.upsertAll(snapshot.todoItems.map { it.toEntity() })
+        val keptTodos = snapshot.todoItems.filterNot { it.sessionId in skippedIds }
+        if (keptTodos.isNotEmpty()) {
+            todoItemDao.upsertAll(keptTodos.map { it.toEntity() })
         }
         return stats + RestoreStats(
-            chatSessions = snapshot.chatSessions.size,
-            agentMessages = snapshot.agentMessages.size,
-            todoItems = snapshot.todoItems.size
+            chatSessions = keptSessions.size,
+            skippedChatSessions = skippedIds.size,
+            agentMessages = keptMessages.size,
+            todoItems = keptTodos.size
         )
     }
 
@@ -1026,6 +1150,7 @@ class BackupManagerImpl @Inject constructor(
         put("remoteConnections", remoteConnections)
         put("remoteMounts", remoteMounts)
         put("chatSessions", chatSessions)
+        put("skippedChatSessions", skippedChatSessions)
         put("agentMessages", agentMessages)
         put("todoItems", todoItems)
         put("mcpServers", mcpServers)

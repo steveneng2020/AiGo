@@ -56,11 +56,28 @@ interface BackupManager {
     suspend fun prepareImport(input: InputStream, password: CharArray?): File
 }
 
-/** 导入预览结果：备份中的工作区列表（供勾选）。 */
+/** 导入预览结果：备份中的工作区列表（供勾选）与将新增的数据摘要。 */
 data class ImportPreview(
-    val workspaces: List<WorkspaceBackupMeta>
+    val workspaces: List<WorkspaceBackupMeta>,
+    val chatSessions: Int = 0,
+    /** 备份中本地已存在、恢复时会跳过的会话数（不覆盖现有会话）。 */
+    val existingChatSessions: Int = 0,
+    val agentMessages: Int = 0,
+    val todoItems: Int = 0,
+    val memories: Int = 0,
+    val skills: Int = 0,
+    val pluginFiles: Int = 0,
+    val providers: Int = 0,
+    val mcpServers: Int = 0,
+    val permissionRules: Int = 0
 ) {
     val hasWorkspaceData: Boolean get() = workspaces.isNotEmpty()
+    /** 将新增的会话数（本地已存在的会话不覆盖）。 */
+    val newChatSessions: Int get() = (chatSessions - existingChatSessions).coerceAtLeast(0)
+    /** 备份是否包含任何可预览的数据段。 */
+    val hasAnyData: Boolean
+        get() = chatSessions > 0 || agentMessages > 0 || todoItems > 0 || memories > 0 || skills > 0 ||
+            pluginFiles > 0 || providers > 0 || mcpServers > 0 || permissionRules > 0 || hasWorkspaceData
 }
 
 /** 导出数据范围选项；未勾选的段在快照中保持空值，导入时跳过。 */
@@ -85,6 +102,8 @@ data class RestoreStats(
     val remoteConnections: Int = 0,
     val remoteMounts: Int = 0,
     val chatSessions: Int = 0,
+    /** 备份中本地已存在而被跳过的会话数（不覆盖现有会话）。 */
+    val skippedChatSessions: Int = 0,
     val agentMessages: Int = 0,
     val todoItems: Int = 0,
     val mcpServers: Int = 0,
@@ -102,6 +121,7 @@ data class RestoreStats(
         remoteConnections = remoteConnections + other.remoteConnections,
         remoteMounts = remoteMounts + other.remoteMounts,
         chatSessions = chatSessions + other.chatSessions,
+        skippedChatSessions = skippedChatSessions + other.skippedChatSessions,
         agentMessages = agentMessages + other.agentMessages,
         todoItems = todoItems + other.todoItems,
         mcpServers = mcpServers + other.mcpServers,

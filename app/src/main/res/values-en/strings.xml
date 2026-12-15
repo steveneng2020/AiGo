@@ -820,6 +820,20 @@
     <string name="backup_restore_workspaces_select_all">Select all</string>
     <string name="backup_restore_workspaces_files">%1$d files</string>
     <string name="backup_restore_workspaces_confirm">Restore</string>
+    <string name="backup_preview_title">Confirm Restore</string>
+    <string name="backup_preview_summary_title">The following data will be added or restored:</string>
+    <string name="backup_preview_empty">No previewable data found</string>
+    <string name="backup_preview_sessions">· %1$d chat session(s)</string>
+    <string name="backup_preview_sessions_skipped">· %1$d already exist locally and will be skipped (not overwritten)</string>
+    <string name="backup_preview_messages">· %1$d message(s)</string>
+    <string name="backup_preview_todos">· %1$d todo(s)</string>
+    <string name="backup_preview_memories">· %1$d memor(ies)</string>
+    <string name="backup_preview_skills">· %1$d skill file(s)</string>
+    <string name="backup_preview_plugins">· %1$d plugin file(s)</string>
+    <string name="backup_preview_providers">· %1$d AI provider(s)</string>
+    <string name="backup_preview_mcp">· %1$d MCP server(s)</string>
+    <string name="backup_preview_permission_rules">· %1$d global permission rule(s)</string>
+    <string name="backup_stat_skipped_sessions">· %1$d existing session(s) skipped (not overwritten)</string>
 
     <!-- Backup ViewModel -->
     <string name="backup_export_failed">Export failed</string>

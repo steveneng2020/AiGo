@@ -843,6 +843,20 @@
     <string name="backup_restore_workspaces_select_all">全选</string>
     <string name="backup_restore_workspaces_files">%1$d 个文件</string>
     <string name="backup_restore_workspaces_confirm">确认恢复</string>
+    <string name="backup_preview_title">恢复前确认</string>
+    <string name="backup_preview_summary_title">将新增或恢复以下数据：</string>
+    <string name="backup_preview_empty">未发现可预览的数据</string>
+    <string name="backup_preview_sessions">· 会话 %1$d 个</string>
+    <string name="backup_preview_sessions_skipped">· 其中 %1$d 个本地已存在，将跳过且不覆盖</string>
+    <string name="backup_preview_messages">· 消息 %1$d 条</string>
+    <string name="backup_preview_todos">· 待办 %1$d 条</string>
+    <string name="backup_preview_memories">· 记忆 %1$d 条</string>
+    <string name="backup_preview_skills">· 技能文件 %1$d 个</string>
+    <string name="backup_preview_plugins">· 插件文件 %1$d 个</string>
+    <string name="backup_preview_providers">· AI 供应商 %1$d 个</string>
+    <string name="backup_preview_mcp">· MCP 服务器 %1$d 个</string>
+    <string name="backup_preview_permission_rules">· 全局授权规则 %1$d 条</string>
+    <string name="backup_stat_skipped_sessions">· 已跳过的已有会话 %1$d 个（不覆盖）</string>
 
     <!-- Backup ViewModel -->
     <string name="backup_export_failed">导出失败</string>
