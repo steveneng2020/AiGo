@@ -11,6 +11,7 @@ import com.aicode.feature.agent.domain.tool.ToolCapability
 import com.aicode.feature.agent.domain.tool.ToolPermissionPolicy
 import com.aicode.feature.agent.domain.tool.ToolResult
 import com.aicode.feature.agent.domain.tool.WorkspaceFileLock
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentWriteLease
 import com.aicode.feature.agent.domain.tool.staleFileMessage
 import com.aicode.feature.fileguard.selfdev.SelfDevTrashStore
 import com.aicode.core.util.FileLogger
@@ -61,7 +62,8 @@ class EditFileTool @Inject constructor(
     private val fileAccess: FileAccessProvider,
     private val fileLock: WorkspaceFileLock,
     private val versions: FileVersionRegistry,
-    private val selfDevTrashStore: SelfDevTrashStore? = null
+    private val selfDevTrashStore: SelfDevTrashStore? = null,
+    private val writeLease: SelfDevSubAgentWriteLease? = null
 ) : AgentTool() {
     override val name = "editFile"
     override val description =
@@ -163,6 +165,16 @@ class EditFileTool @Inject constructor(
         block: suspend () -> ToolResult
     ): ToolResult {
         val key = fileAccess.toDisplayPath(path)
+        if (sessionId != null) {
+            val lease = writeLease?.acquire(sessionId, key)
+            if (lease != null && !lease.granted) {
+                FileLogger.w(TAG, "edit_file 写路径租约冲突: $key holder=${lease.holderSessionId}")
+                return ToolResult.Error(
+                    "写路径租约冲突：$key 正由子代理 ${lease.holderSessionId} 写入。请等待其完成，或用 messagePeer/messageParent 协调分工，不要同时修改同一文件。",
+                    "WRITE_LEASE_CONFLICT"
+                )
+            }
+        }
         checkVersion(path, key, sessionId)?.let { return it }
 
         return fileLock.withLock(key) {
