@@ -355,7 +355,7 @@ private fun SkillEntryCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (allInstalled) {
+                        if (installedCount > 0) {
                             Text(
                                 text = "已安装",
                                 style = MaterialTheme.typography.labelSmall,
