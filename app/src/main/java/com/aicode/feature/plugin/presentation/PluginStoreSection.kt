@@ -84,6 +84,7 @@ import com.aicode.feature.plugin.data.index.PluginReleaseNote
 import com.aicode.feature.plugin.data.index.PluginStoreRankSlot
 import com.aicode.feature.plugin.data.index.PluginTags
 import com.aicode.feature.plugin.data.index.nextPluginStorePeriod
+import com.aicode.feature.plugin.selfdev.SelfDevPluginStoreInstalledMark
 import com.aicode.feature.settings.presentation.component.LazyGroupItem
 import com.aicode.feature.settings.presentation.component.McpPill
 import com.aicode.feature.settings.presentation.component.ModelSearchField

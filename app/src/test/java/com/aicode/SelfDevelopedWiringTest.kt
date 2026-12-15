@@ -53,7 +53,7 @@ class SelfDevelopedWiringTest {
     private val pluginsViewModel =
         "com/aicode/feature/plugin/presentation/PluginsViewModel.kt"
     private val pluginProviderSync =
-        "com/aicode/feature/plugin/presentation/SelfDevPluginProviderSync.kt"
+        "com/aicode/feature/plugin/selfdev/SelfDevPluginData.kt"
     private val workflow =
         "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt"
     private val pluginManifestParser =

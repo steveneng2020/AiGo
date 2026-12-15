@@ -21,8 +21,10 @@ import com.aicode.feature.plugin.data.PluginDevSettingsRepository
 import com.aicode.feature.plugin.data.PluginOverlayPermissionRepository
 import com.aicode.feature.plugin.data.PluginShizukuPermissionRepository
 import com.aicode.feature.plugin.data.PluginStoreSettingsRepository
-import com.aicode.feature.plugin.data.SelfDevPluginBlockRepository
 import com.aicode.feature.plugin.data.index.PluginIndexSourceRepository
+import com.aicode.feature.plugin.selfdev.SelfDevPluginBlockRepository
+import com.aicode.feature.plugin.selfdev.SelfDevPluginExporter
+import com.aicode.feature.plugin.selfdev.SelfDevPluginProviderSync
 import com.aicode.feature.plugin.domain.PluginManifestParser
 import com.aicode.feature.plugin.domain.ManifestParseResult
 import com.aicode.feature.plugin.domain.InstalledPlugin
@@ -192,7 +194,7 @@ class PluginsViewModel @Inject constructor(
     private val languageServerInstaller: LanguageServerInstaller,
     private val dependencyCoordinator: PluginDependencyCoordinator,
     private val blockRepository: SelfDevPluginBlockRepository,
-    private val pluginExporter: com.aicode.feature.plugin.data.SelfDevPluginExporter
+    private val pluginExporter: SelfDevPluginExporter
 ) : ViewModel() {
 
     private val pluginProviderSync = SelfDevPluginProviderSync(pluginProviderRegistrar) { message, cause ->

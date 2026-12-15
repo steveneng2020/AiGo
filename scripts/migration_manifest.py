@@ -298,7 +298,7 @@ FEATURES: list[Feature] = [
         priority="P1",
         effort="小",
         verify=(
-            "app/src/main/java/com/aicode/feature/plugin/data/SelfDevPluginBlockRepository.kt",
+            "app/src/main/java/com/aicode/feature/plugin/selfdev/SelfDevPluginData.kt",
             "app/src/main/java/com/aicode/AppNavigation.kt",
         ),
     ),
@@ -446,7 +446,7 @@ FEATURES: list[Feature] = [
         priority="P2",
         effort="小",
         verify=(
-            "app/src/main/java/com/aicode/feature/plugin/data/SelfDevPluginBlockRepository.kt",
+            "app/src/main/java/com/aicode/feature/plugin/selfdev/SelfDevPluginData.kt",
             "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt",
         ),
     ),
@@ -458,7 +458,7 @@ FEATURES: list[Feature] = [
         priority="P2",
         effort="中",
         verify=(
-            "app/src/main/java/com/aicode/feature/plugin/data/SelfDevPluginExporter.kt",
+            "app/src/main/java/com/aicode/feature/plugin/selfdev/SelfDevPluginData.kt",
             "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDetailSection.kt",
         ),
     ),

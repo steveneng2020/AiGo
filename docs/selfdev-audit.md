@@ -40,7 +40,7 @@ python3 scripts/test_check_selfdev_placement.py
 | `feature/agent/domain/workflow/StatefulAgentWorkflow.kt` | **工作树已抽决策**至同目录 `RequestBodyRecoveryPolicy.kt`：是否先剥历史图、剥离后是否值得重试、超限时是否允许单次强制压缩；workflow 保留估算、状态推进、压缩执行与请求接线。第一道含字节评估与剥图后重新估算，估算实现委托独立 `RequestBodySizeEstimator`。 |
 | `feature/plugin/domain/PluginManifestParser.kt` | **工作树已抽**至同目录 `PluginProviderContributionParser.kt`（含贡献字段/URL 校验策略），宿主委托 `providerContributions.read`；manifest/schema 入口保留。 |
 | `feature/agent/domain/provider/OpenAIAdapter.kt` | `OpenAIRequestPolicy.serviceTier` 负责 Fast 模式的通用映射。Adapter 按配置选择 Chat Completions 或 Responses，解析 URL 并执行请求。通过本机网关选模型见 [Magpie 接入说明](magpie.md)。 |
-| `feature/plugin/presentation/PluginsViewModel.kt` | **工作树已抽** provider sync/removeAll 与失败处理至同目录 `SelfDevPluginProviderSync.kt`，宿主保留启停/安装生命周期触发，不另拆整个 ViewModel。 |
+| `feature/plugin/presentation/PluginsViewModel.kt` | **工作树已抽** provider sync/removeAll 与失败处理至 `feature/plugin/selfdev/SelfDevPluginData.kt`，宿主保留启停/安装生命周期触发，不另拆整个 ViewModel。 |
 | `feature/agent/presentation/AIAgentViewModel.kt` | **工作树已抽**：统计由 `SessionStatsStateHolder` 持有；`HandoffUiCoordinator` 持有预览、忙状态、通知和生成/确认/取消操作，宿主提供选中会话等回调。 |
 | `feature/agent/presentation/run/AgentRunManager.kt` | **运行侧候选已抽**：`HandoffCandidateCoordinator` 持有候选集和进程内已交接标记，委托原 `HandoffTrigger` 判断；Manager 保留主会话轮末触发、运行作用域、会话锁与持久化入口。7 项独立 JVM 测试通过，含异步查询晚返回时不能重新登记已交接会话。不持有 UI 文档确认状态。 |
 

@@ -6,6 +6,7 @@ import com.aicode.core.util.FileLogger
 import com.aicode.feature.plugin.data.PluginStoreSettingsRepository
 import com.aicode.feature.plugin.domain.PluginApi
 import com.aicode.feature.plugin.domain.SemVer
+import com.aicode.feature.plugin.selfdev.SelfDevPluginPackageSaver
 import java.io.DataInputStream
 import java.nio.charset.CharacterCodingException
 import java.time.Instant

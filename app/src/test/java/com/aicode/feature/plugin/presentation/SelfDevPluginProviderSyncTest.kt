@@ -1,6 +1,7 @@
 package com.aicode.feature.plugin.presentation
 
 import com.aicode.feature.plugin.runtime.PluginProviderRegistrar
+import com.aicode.feature.plugin.selfdev.SelfDevPluginProviderSync
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
