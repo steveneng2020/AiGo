@@ -59,11 +59,12 @@ def build(version: str, tools: Path, benchmark: bool = False) -> int:
     if not (IC / 'last-build.bin').is_file():
         print('未发现主编译增量历史：首次建库可能超过 20 分钟。', flush=True)
     # 保留单 JVM；KGP 2.2.21 传统 in-process 路径会清除 IC 状态。
-    # 仅本地启用 Build Tools API，不改变 CI 和其他平台的编译策略。
+    # Build Tools API 已固化在 gradle.properties；此处不再重复传 -P，避免与普通 gradle
+    # 命令的配置缓存属性集合不一致而互相击穿缓存。
     cmd = [
         'sh', 'gradlew', '--offline', '--profile', '--console=plain',
         *(['--no-build-cache'] if benchmark else []),
-        '-Pkotlin.compiler.runViaBuildToolsApi=true', '-Pkotlin.build.report.output=file',
+        '-Pkotlin.build.report.output=file',
         f'-PversionNameOverride={version}',
         ':app:compileUniversalReleaseUnitTestKotlin', ':app:assembleUniversalRelease',
     ]

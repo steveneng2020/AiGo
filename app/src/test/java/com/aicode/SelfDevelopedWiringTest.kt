@@ -597,6 +597,16 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "title = stringResource(SettingsSection.SkillMarket.titleRes)",
+            "设置主菜单必须渲染技能市场入口（实际 SettingsMenu 在 SettingsScreen.kt）"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "title = stringResource(SettingsSection.Schedules.titleRes)",
+            "设置主菜单必须渲染定时任务入口"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
             "section = SettingsSection.SkillMarket",
             "技能添加入口必须能跳到技能市场"
         )

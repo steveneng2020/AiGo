@@ -148,6 +148,8 @@ import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.User
 import compose.icons.feathericons.Users
 import compose.icons.feathericons.Zap
+import compose.icons.feathericons.Clock
+import compose.icons.feathericons.ShoppingBag
 import com.aicode.feature.onboarding.domain.OnboardingStep
 import com.aicode.feature.onboarding.presentation.onboardingTarget
 import com.aicode.feature.settings.data.local.ProviderPreset
@@ -2850,6 +2852,32 @@ internal fun SettingsMenu(
             )
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_HELP, pluginLanguageTag, onOpenPluginPage)
         }
+
+        // ── 扩展功能（自研：技能市场 / 定时任务） ──
+        SettingsGroupHeader(text = stringResource(R.string.settings_category_extensions))
+        SettingsGroup {
+            SettingsRow(
+                icon = FeatherIcons.ShoppingBag,
+                iconKey = "settings.skillMarket",
+                title = stringResource(SettingsSection.SkillMarket.titleRes),
+                onClick = { onOpen(SettingsSection.SkillMarket) },
+                trailing = null,
+                subtitle = null,
+                enabled = true,
+                modifier = Modifier
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Clock,
+                iconKey = "settings.schedules",
+                title = stringResource(SettingsSection.Schedules.titleRes),
+                onClick = { onOpen(SettingsSection.Schedules) },
+                trailing = null,
+                subtitle = null,
+                enabled = true,
+                modifier = Modifier
+            )
+        }
     }
 
 }
@@ -2867,7 +2895,12 @@ private fun PluginSettingsRows(
         SettingsRow(
             icon = pluginPageIcon(page.icon),
             title = page.title.resolve(languageTag),
-            onClick = { onOpen(page) }
+            onClick = { onOpen(page) },
+            trailing = null,
+            subtitle = null,
+            enabled = true,
+            modifier = Modifier,
+            iconKey = null
         )
     }
 }
