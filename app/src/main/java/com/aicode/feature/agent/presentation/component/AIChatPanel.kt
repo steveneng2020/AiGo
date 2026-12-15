@@ -1331,6 +1331,15 @@ fun AIChatPanel(
         ) {
             // 内容层：消息列表延伸到屏幕底部，输入框悬浮其上，滚动时卡片可滑入输入框后面
             Column(modifier = Modifier.fillMaxSize()) {
+            val runningSubAgents = subAgentCards.values.filter {
+                it.status == com.aicode.feature.agent.presentation.SubAgentCardStatus.RUNNING
+            }
+            if (runningSubAgents.isNotEmpty()) {
+                SelfDevSubAgentPill(
+                    states = runningSubAgents,
+                    onOpen = { id -> viewModel.selectSession(id) }
+                )
+            }
             Box(modifier = Modifier.weight(1f)) {
                 if (!messagesReady) {
                     // 远程模式连接未就绪时显示连接状态占位，避免空白或旧工作区记录闪烁

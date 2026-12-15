@@ -99,6 +99,7 @@ internal fun StorageSection(
         ) {
             Spacer(Modifier.height(Spacing.sm))
             OverviewCard(state)
+            com.aicode.feature.fileguard.selfdev.SelfDevTrashSection()
 
             SettingsGroupHeader(text = stringResource(R.string.storage_section_breakdown))
             SettingsGroup {

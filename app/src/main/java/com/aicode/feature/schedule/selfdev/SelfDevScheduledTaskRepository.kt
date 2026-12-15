@@ -20,7 +20,8 @@ import javax.inject.Singleton
 /** 定时任务文件持久化（私有目录 scheduled_tasks.json），无需数据库迁移。 */
 @Singleton
 class SelfDevScheduledTaskRepository @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val sessionHold: SelfDevScheduledSessionHold
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val mutex = Mutex()
@@ -48,10 +49,19 @@ class SelfDevScheduledTaskRepository @Inject constructor(
         sessionId: String,
         schedule: String,
         notifyMode: String = SelfDevScheduledTask.NOTIFY_ALWAYS,
+        triggerKind: String = SelfDevScheduledTask.TRIGGER_SCHEDULE,
+        completionSourceTaskId: String = "",
+        keepSessionActive: Boolean = false,
+        prefillToolName: String = "",
+        prefillToolArgs: String = "",
         now: Long = System.currentTimeMillis()
     ): SelfDevScheduledTask? = mutex.withLock {
         loadLocked()
-        val next = SelfDevScheduleParser.nextRunAt(schedule, now) ?: return@withLock null
+        val trigger = normalizeTriggerKind(triggerKind)
+        val sourceId = completionSourceTaskId.trim()
+        if (trigger == SelfDevScheduledTask.TRIGGER_COMPLETION && sourceId.isBlank()) return@withLock null
+        val next = if (trigger == SelfDevScheduledTask.TRIGGER_COMPLETION) 0L else
+            (SelfDevScheduleParser.nextRunAt(schedule, now) ?: return@withLock null)
         val task = SelfDevScheduledTask(
             id = UUID.randomUUID().toString(),
             title = title.trim().ifBlank { "定时任务" },
@@ -61,11 +71,17 @@ class SelfDevScheduledTaskRepository @Inject constructor(
             createdAt = now,
             nextRunAt = next,
             enabled = true,
-            notifyMode = normalizeNotifyMode(notifyMode)
+            notifyMode = normalizeNotifyMode(notifyMode),
+            triggerKind = trigger,
+            completionSourceTaskId = sourceId,
+            keepSessionActive = keepSessionActive,
+            prefillToolName = prefillToolName.trim(),
+            prefillToolArgs = prefillToolArgs.trim()
         )
         val updated = _tasks.value + task
         persistLocked(updated)
         _tasks.value = updated
+        sessionHold.update(updated)
         task
     }
 
@@ -74,6 +90,7 @@ class SelfDevScheduledTaskRepository @Inject constructor(
         val updated = _tasks.value.filterNot { it.id == task.id } + task
         persistLocked(updated)
         _tasks.value = updated
+        sessionHold.update(updated)
     }
 
     suspend fun delete(id: String) = mutex.withLock {
@@ -81,6 +98,7 @@ class SelfDevScheduledTaskRepository @Inject constructor(
         val updated = _tasks.value.filterNot { it.id == id }
         persistLocked(updated)
         _tasks.value = updated
+        sessionHold.update(updated)
     }
 
     private suspend fun loadLocked() {
@@ -93,6 +111,7 @@ class SelfDevScheduledTaskRepository @Inject constructor(
                 .getOrDefault(emptyList())
         }
         _tasks.value = list
+        sessionHold.update(list)
     }
 
     private suspend fun persistLocked(list: List<SelfDevScheduledTask>) {
@@ -115,6 +134,11 @@ class SelfDevScheduledTaskRepository @Inject constructor(
             SelfDevScheduledTask.NOTIFY_ON_CHANGE -> SelfDevScheduledTask.NOTIFY_ON_CHANGE
             SelfDevScheduledTask.NOTIFY_SILENT -> SelfDevScheduledTask.NOTIFY_SILENT
             else -> SelfDevScheduledTask.NOTIFY_ALWAYS
+        }
+
+        fun normalizeTriggerKind(kind: String): String = when (kind.trim().lowercase()) {
+            SelfDevScheduledTask.TRIGGER_COMPLETION -> SelfDevScheduledTask.TRIGGER_COMPLETION
+            else -> SelfDevScheduledTask.TRIGGER_SCHEDULE
         }
     }
 }

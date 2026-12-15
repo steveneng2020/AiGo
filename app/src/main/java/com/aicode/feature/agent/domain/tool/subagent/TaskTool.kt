@@ -97,7 +97,7 @@ class TaskTool @Inject constructor(
         }
     }
 
-    override val description = "管理子代理：创建、发消息、读取结果、停止、删除、列出。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；并发名额按派发它的会话隔离，每个会话默认最多同时运行 20 个（可在偏好设置调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；档位是否可用取决于用户在设置里的配置，未配置时按继承处理。"
+    override val description = "管理子代理：创建、发消息、读取结果、停止、删除、列出、续跑。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；并发名额按派发它的会话隔离，每个会话默认最多同时运行 20 个（可在偏好设置调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理；resume 可给已结束或超时停止的子代理续时间预算并继续同一上下文。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；fork 复制父会话最近纯文本上下文；readOnly 强制 PLAN 只读沙箱；maxTokens/maxMinutes 设 token 与时间预算。"
 
     /** tasks 数组中单个任务项的 JSON Schema */
     private val taskItemSchema: Map<String, Any> = mapOf(
@@ -131,6 +131,10 @@ class TaskTool @Inject constructor(
             "maxTokens" to mapOf(
                 "type" to "integer",
                 "description" to "子代理 token 预算（输入+输出，0=不限）；累计超过后自动停止"
+            ),
+            "maxMinutes" to mapOf(
+                "type" to "integer",
+                "description" to "子代理时间预算（分钟，0=不限）；到 80% 提醒父会话，到期自动停止"
             )
         ),
         "required" to listOf("prompt")
@@ -140,13 +144,13 @@ class TaskTool @Inject constructor(
         "action" to ToolParameter(
             name = "action",
             type = ParameterType.STRING,
-            description = "操作类型：create（默认，创建子代理并执行任务）/ send（向子代理发一条消息，可反复发送）/ read（读取子代理的最后输出）/ stop（停止子代理的执行）/ del（删除子代理会话及其消息）/ list（列出当前会话的全部子代理）",
+            description = "操作类型：create（默认，创建子代理并执行任务）/ send（向子代理发一条消息，可反复发送）/ resume（给已结束或超时子代理续时间预算并继续同一上下文）/ read（读取子代理的最后输出）/ stop（停止子代理的执行）/ del（删除子代理会话及其消息）/ list（列出当前会话的全部子代理）",
             required = false
         ),
         "id" to ToolParameter(
             name = "id",
             type = ParameterType.STRING,
-            description = "子会话 id（read/send/stop/del 必填，取自 task 返回的 id）",
+            description = "子会话 id（read/send/resume/stop/del 必填，取自 task 返回的 id）",
             required = false
         ),
         "description" to ToolParameter(
@@ -192,6 +196,18 @@ class TaskTool @Inject constructor(
             description = "token 预算（create 可选，输入+输出累计，0 或省略=不限）。超过预算后自动停止该子代理。",
             required = false
         ),
+        "maxMinutes" to ToolParameter(
+            name = "maxMinutes",
+            type = ParameterType.INTEGER,
+            description = "时间预算（create 可选，单位分钟，0 或省略=不限）。到 80% 提醒父会话，到期自动停止。",
+            required = false
+        ),
+        "minutes" to ToolParameter(
+            name = "minutes",
+            type = ParameterType.INTEGER,
+            description = "续跑时长（resume 可选，单位分钟）；不给则只重新唤醒，不续期。",
+            required = false
+        ),
         "tasks" to ToolParameter(
             name = "tasks",
             type = ParameterType.ARRAY,
@@ -212,11 +228,12 @@ class TaskTool @Inject constructor(
         return when (action) {
             "create" -> createSubagent(args, context)
             "send" -> sendToSubagent(args, context)
+            "resume" -> resumeSubagent(args, context)
             "read" -> readSubagent(args, context)
             "stop" -> stopSubagent(args, context)
             "del" -> deleteSubagent(args, context)
             "list" -> listSubagents(context)
-            else -> ToolResult.Error("未知的 action：$action，支持：create / send / read / stop / del / list", "INVALID_ARGS")
+            else -> ToolResult.Error("未知的 action：$action，支持：create / send / resume / read / stop / del / list", "INVALID_ARGS")
         }
     }
 
@@ -228,6 +245,7 @@ class TaskTool @Inject constructor(
         val fork: Boolean = false,
         val readOnly: Boolean = false,
         val maxTokens: Int = 0,
+        val maxMinutes: Int = 0,
         val rawArgs: Map<String, JsonElement>
     )
 
@@ -240,7 +258,8 @@ class TaskTool @Inject constructor(
         val warning: String?,
         val fork: Boolean = false,
         val readOnly: Boolean = false,
-        val maxTokens: Int = 0
+        val maxTokens: Int = 0,
+        val maxMinutes: Int = 0
     )
 
     /** 创建子代理并启动执行（支持单任务与批量任务）。 */
@@ -274,6 +293,7 @@ class TaskTool @Inject constructor(
                         fork = (obj["fork"] as? JsonPrimitive)?.booleanOrNull ?: false,
                         readOnly = (obj["readOnly"] as? JsonPrimitive)?.booleanOrNull ?: false,
                         maxTokens = ((obj["maxTokens"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0),
+                        maxMinutes = ((obj["maxMinutes"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0),
                         rawArgs = obj
                     )
                 )
@@ -300,6 +320,7 @@ class TaskTool @Inject constructor(
                     fork = (args["fork"] as? JsonPrimitive)?.booleanOrNull ?: false,
                     readOnly = (args["readOnly"] as? JsonPrimitive)?.booleanOrNull ?: false,
                     maxTokens = ((args["maxTokens"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0),
+                    maxMinutes = ((args["maxMinutes"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0),
                     rawArgs = args
                 )
             )
@@ -383,8 +404,13 @@ class TaskTool @Inject constructor(
                     val forkMessages = SelfDevSubAgentForkPolicy.buildForkMessages(parentMessages, subSessionId)
                     if (forkMessages.isNotEmpty()) agentMessageDao.insertAll(forkMessages)
                 }
-                if (spec.maxTokens > 0) {
-                    selfDevSubAgentBudgetMonitor.register(subSessionId, parentSessionId, spec.maxTokens.toLong())
+                if (spec.maxTokens > 0 || spec.maxMinutes > 0) {
+                    selfDevSubAgentBudgetMonitor.register(
+                        subSessionId,
+                        parentSessionId,
+                        spec.maxTokens.toLong(),
+                        spec.maxMinutes
+                    )
                 }
 
                 eventBus.emit(
@@ -428,7 +454,8 @@ class TaskTool @Inject constructor(
                         warning = warnings.joinToString("\n").takeIf { it.isNotBlank() },
                         fork = spec.fork,
                         readOnly = spec.readOnly,
-                        maxTokens = spec.maxTokens
+                        maxTokens = spec.maxTokens,
+                        maxMinutes = spec.maxMinutes
                     )
                 )
             }
@@ -453,6 +480,7 @@ class TaskTool @Inject constructor(
                             if (item.fork) put("fork", true)
                             if (item.readOnly) put("readOnly", true)
                             if (item.maxTokens > 0) put("maxTokens", item.maxTokens)
+                            if (item.maxMinutes > 0) put("maxMinutes", item.maxMinutes)
                             put("state", "running")
                         }
                     }
@@ -467,6 +495,7 @@ class TaskTool @Inject constructor(
                 if (first.fork) put("fork", true)
                 if (first.readOnly) put("readOnly", true)
                 if (first.maxTokens > 0) put("maxTokens", first.maxTokens)
+                if (first.maxMinutes > 0) put("maxMinutes", first.maxMinutes)
                 put("mode", context.mode.name)
                 put(
                     "message",
@@ -573,6 +602,41 @@ class TaskTool @Inject constructor(
                 put("id", subSessionId)
                 put("state", "delivered")
                 put("message", appContext.getString(R.string.tool_subagent_message_delivered))
+            }
+        )
+    }
+
+    /** 续跑已结束或超时停止的子代理：可选延长时间预算，并在同一子会话上下文里继续。 */
+    private suspend fun resumeSubagent(args: Map<String, JsonElement>, context: AgentContext): ToolResult {
+        val parentSessionId = context.sessionId ?: return ToolResult.Error("缺少会话上下文", "NO_SESSION")
+        val subSessionId = (args["id"] as? JsonPrimitive)?.contentOrNull?.trim()
+        if (subSessionId.isNullOrBlank()) return ToolResult.Error("参数无效：id 不能为空", "INVALID_ARGS")
+        val sub = sessionUseCase.getSessionById(subSessionId)
+            ?: return ToolResult.Error("子会话不存在：$subSessionId", "SESSION_NOT_FOUND")
+        if (sub.parentId != parentSessionId) {
+            return ToolResult.Error("只能续跑当前会话派生的子代理", "NOT_YOUR_SUBAGENT")
+        }
+        val minutes = ((args["minutes"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0)
+        if (minutes > 0) {
+            selfDevSubAgentBudgetMonitor.resumeBudget(subSessionId, parentSessionId, minutes)
+        }
+        val message = (args["message"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
+            ?: "继续执行该任务，接着上次的进度完成。"
+        eventBus.emit(
+            SubAgentEvent(
+                subSessionId = subSessionId,
+                parentSessionId = parentSessionId,
+                type = SubAgentEventType.MESSAGE_FROM_PARENT,
+                detail = message
+            )
+        )
+        FileLogger.i(TAG, "续跑子代理: session=$subSessionId parent=$parentSessionId minutes=$minutes")
+        return ToolResult.Success(
+            buildJsonObject {
+                put("id", subSessionId)
+                put("state", "resumed")
+                if (minutes > 0) put("extendedMinutes", minutes)
+                put("message", "已请求续跑子代理")
             }
         )
     }

@@ -12,6 +12,7 @@ import com.aicode.feature.agent.domain.tool.ToolPermissionPolicy
 import com.aicode.feature.agent.domain.tool.ToolResult
 import com.aicode.feature.agent.domain.tool.WorkspaceFileLock
 import com.aicode.feature.agent.domain.tool.staleFileMessage
+import com.aicode.feature.fileguard.selfdev.SelfDevTrashStore
 import com.aicode.core.util.FileLogger
 import com.aicode.core.util.LineDiff
 import com.aicode.feature.workspace.domain.FileAccessProvider
@@ -59,7 +60,8 @@ private const val TAG = "EditFileTool"
 class EditFileTool @Inject constructor(
     private val fileAccess: FileAccessProvider,
     private val fileLock: WorkspaceFileLock,
-    private val versions: FileVersionRegistry
+    private val versions: FileVersionRegistry,
+    private val selfDevTrashStore: SelfDevTrashStore? = null
 ) : AgentTool() {
     override val name = "editFile"
     override val description =
@@ -271,8 +273,8 @@ class EditFileTool @Inject constructor(
                 totalReplacements += if (e.replaceAll) occurrences else 1
             }
 
+            runCatching { selfDevTrashStore?.snapshot(fileAccess, path, "编辑前备份") }
             fileAccess.writeFile(path, content, overwrite = true)
-
             val addedTotal = hunks.sumOf { it.added }
             val removedTotal = hunks.sumOf { it.removed }
             val hunksJson = JsonArray(hunks.map { h ->

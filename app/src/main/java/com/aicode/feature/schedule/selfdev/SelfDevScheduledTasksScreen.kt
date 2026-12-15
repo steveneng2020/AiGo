@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -118,8 +119,8 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
         ScheduledTaskDialog(
             initial = null,
             onDismiss = { showAdd = false },
-            onSave = { title, prompt, schedule, notifyMode ->
-                viewModel.create(title, prompt, schedule, notifyMode)
+            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs ->
+                viewModel.create(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs)
                 showAdd = false
             }
         )
@@ -128,8 +129,8 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
         ScheduledTaskDialog(
             initial = task,
             onDismiss = { editingTask = null },
-            onSave = { title, prompt, schedule, notifyMode ->
-                viewModel.update(task.id, title, prompt, schedule, notifyMode)
+            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs ->
+                viewModel.update(task.id, title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs)
                 editingTask = null
             }
         )
@@ -254,12 +255,17 @@ private fun ScheduledTaskCard(
 private fun ScheduledTaskDialog(
     initial: SelfDevScheduledTask?,
     onDismiss: () -> Unit,
-    onSave: (title: String, prompt: String, schedule: String, notifyMode: String) -> Unit
+    onSave: (title: String, prompt: String, schedule: String, notifyMode: String, triggerKind: String, completionSourceTaskId: String, keepSessionActive: Boolean, prefillToolName: String, prefillToolArgs: String) -> Unit
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var prompt by remember(initial?.id) { mutableStateOf(initial?.prompt.orEmpty()) }
     var schedule by remember(initial?.id) { mutableStateOf(initial?.schedule.orEmpty()) }
     var notifyMode by remember(initial?.id) { mutableStateOf(initial?.notifyMode ?: SelfDevScheduledTask.NOTIFY_ALWAYS) }
+    var triggerKind by remember(initial?.id) { mutableStateOf(initial?.triggerKind ?: SelfDevScheduledTask.TRIGGER_SCHEDULE) }
+    var sourceId by remember(initial?.id) { mutableStateOf(initial?.completionSourceTaskId.orEmpty()) }
+    var keepActive by remember(initial?.id) { mutableStateOf(initial?.keepSessionActive ?: false) }
+    var prefillName by remember(initial?.id) { mutableStateOf(initial?.prefillToolName.orEmpty()) }
+    var prefillArgs by remember(initial?.id) { mutableStateOf(initial?.prefillToolArgs.orEmpty()) }
     val modeIndex = NOTIFY_MODES.indexOf(notifyMode).coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -285,6 +291,7 @@ private fun ScheduledTaskDialog(
                     onValueChange = { schedule = it },
                     label = { Text("计划表达式") },
                     singleLine = true,
+                    enabled = triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
@@ -304,12 +311,57 @@ private fun ScheduledTaskDialog(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = true
                 )
+                Text(
+                    text = "触发方式",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText
+                )
+                SegmentedTabs(
+                    selected = if (triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) 1 else 0,
+                    labels = listOf("按计划", "任务完成后"),
+                    onSelect = { triggerKind = if (it == 1) SelfDevScheduledTask.TRIGGER_COMPLETION else SelfDevScheduledTask.TRIGGER_SCHEDULE },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = true
+                )
+                if (triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) {
+                    OutlinedTextField(
+                        value = sourceId,
+                        onValueChange = { sourceId = it },
+                        label = { Text("源任务 ID（完成后触发）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "指令里的 {{result}} 会替换为源任务的执行结果",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = keepActive, onCheckedChange = { keepActive = it })
+                    Text("保持会话活跃等待", style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedTextField(
+                    value = prefillName,
+                    onValueChange = { prefillName = it },
+                    label = { Text("预填工具名（可选，如 readFile）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = prefillArgs,
+                    onValueChange = { prefillArgs = it },
+                    label = { Text("预填工具参数 JSON（可选）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title, prompt, schedule, notifyMode) },
-                enabled = prompt.isNotBlank() && schedule.isNotBlank()
+                onClick = { onSave(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs) },
+                enabled = prompt.isNotBlank() &&
+                    (if (triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) sourceId.isNotBlank() else schedule.isNotBlank())
             ) { Text(if (initial == null) "创建" else "保存") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }

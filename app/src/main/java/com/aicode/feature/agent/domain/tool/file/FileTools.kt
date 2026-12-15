@@ -12,6 +12,7 @@ import com.aicode.feature.agent.domain.tool.ToolPermissionPolicy
 import com.aicode.feature.agent.domain.tool.ToolResult
 import com.aicode.feature.agent.domain.tool.WorkspaceFileLock
 import com.aicode.feature.agent.domain.tool.staleFileMessage
+import com.aicode.feature.fileguard.selfdev.SelfDevTrashStore
 import com.aicode.core.util.FileLogger
 import com.aicode.core.util.LineDiff
 import com.aicode.feature.workspace.domain.FileAccessProvider
@@ -176,7 +177,8 @@ class ReadFileTool @Inject constructor(
 class WriteFileTool @Inject constructor(
     private val fileAccess: FileAccessProvider,
     private val fileLock: WorkspaceFileLock,
-    private val versions: FileVersionRegistry
+    private val versions: FileVersionRegistry,
+    private val selfDevTrashStore: SelfDevTrashStore? = null
 ) : AgentTool() {
     override val name = "writeFile"
     override val description = "写入完整文件内容，文件不存在时自动创建（含父目录）。局部修改请用 editFile。"
@@ -279,6 +281,10 @@ class WriteFileTool @Inject constructor(
             if (existed && !overwrite) {
                 FileLogger.w(TAG, "write_file 文件已存在且 overwrite=false: $path")
                 return ToolResult.Error("文件已存在：$path（overwrite=false）", "FILE_EXISTS")
+            }
+
+            if (existed) {
+                runCatching { selfDevTrashStore?.snapshot(fileAccess, path, "覆盖前备份") }
             }
 
             // 写前留存旧内容，供生成「旧→新」差异（与 edit_file 同构，UI 据此渲染彩色 diff）。

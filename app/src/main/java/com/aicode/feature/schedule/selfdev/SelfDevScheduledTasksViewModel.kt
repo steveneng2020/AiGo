@@ -34,12 +34,27 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         viewModelScope.launch { repository.load() }
     }
 
-    fun create(title: String, prompt: String, schedule: String, notifyMode: String = SelfDevScheduledTask.NOTIFY_ALWAYS) {
+    fun create(
+        title: String,
+        prompt: String,
+        schedule: String,
+        notifyMode: String = SelfDevScheduledTask.NOTIFY_ALWAYS,
+        triggerKind: String = SelfDevScheduledTask.TRIGGER_SCHEDULE,
+        completionSourceTaskId: String = "",
+        keepSessionActive: Boolean = false,
+        prefillToolName: String = "",
+        prefillToolArgs: String = ""
+    ) {
         viewModelScope.launch {
             val p = prompt.trim()
             val s = schedule.trim()
             if (p.isBlank()) { _message.value = "请输入任务指令"; return@launch }
-            SelfDevScheduleParser.validate(s)?.let { _message.value = it; return@launch }
+            val trigger = SelfDevScheduledTaskRepository.normalizeTriggerKind(triggerKind)
+            if (trigger == SelfDevScheduledTask.TRIGGER_SCHEDULE) {
+                SelfDevScheduleParser.validate(s)?.let { _message.value = it; return@launch }
+            } else if (completionSourceTaskId.isBlank()) {
+                _message.value = "请指定源任务"; return@launch
+            }
             val ws = workspaceRepository.activeWorkspace()
             if (ws == null) { _message.value = "当前没有可用工作区，无法创建定时任务"; return@launch }
             val sessionId = runCatching {
@@ -56,27 +71,48 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 prompt = p,
                 sessionId = sessionId,
                 schedule = s,
-                notifyMode = notifyMode
+                notifyMode = notifyMode,
+                triggerKind = trigger,
+                completionSourceTaskId = completionSourceTaskId,
+                keepSessionActive = keepSessionActive,
+                prefillToolName = prefillToolName,
+                prefillToolArgs = prefillToolArgs
             )
             if (task == null) {
                 _message.value = "无法计算下一次触发时间"
             } else {
-                scheduler.schedule(task)
+                if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(task)
                 _message.value = "已创建定时任务：${task.title}"
             }
         }
     }
 
-    fun update(id: String, title: String, prompt: String, schedule: String, notifyMode: String) {
+    fun update(
+        id: String,
+        title: String,
+        prompt: String,
+        schedule: String,
+        notifyMode: String,
+        triggerKind: String = SelfDevScheduledTask.TRIGGER_SCHEDULE,
+        completionSourceTaskId: String = "",
+        keepSessionActive: Boolean = false,
+        prefillToolName: String = "",
+        prefillToolArgs: String = ""
+    ) {
         viewModelScope.launch {
             val task = repository.get(id) ?: return@launch
             val p = prompt.trim()
             val s = schedule.trim()
             if (p.isBlank()) { _message.value = "请输入任务指令"; return@launch }
-            SelfDevScheduleParser.validate(s)?.let { _message.value = it; return@launch }
+            val trigger = SelfDevScheduledTaskRepository.normalizeTriggerKind(triggerKind)
+            if (trigger == SelfDevScheduledTask.TRIGGER_SCHEDULE) {
+                SelfDevScheduleParser.validate(s)?.let { _message.value = it; return@launch }
+            } else if (completionSourceTaskId.isBlank()) {
+                _message.value = "请指定源任务"; return@launch
+            }
             val now = System.currentTimeMillis()
-            val next = SelfDevScheduleParser.nextRunAt(s, now)
-            if (task.enabled && next == null) {
+            val next = if (trigger == SelfDevScheduledTask.TRIGGER_SCHEDULE) SelfDevScheduleParser.nextRunAt(s, now) else 0L
+            if (task.enabled && trigger == SelfDevScheduledTask.TRIGGER_SCHEDULE && next == null) {
                 _message.value = "无法计算下一次触发时间"
                 return@launch
             }
@@ -85,10 +121,15 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 prompt = p,
                 schedule = s,
                 notifyMode = SelfDevScheduledTaskRepository.normalizeNotifyMode(notifyMode),
-                nextRunAt = if (task.enabled) next ?: task.nextRunAt else task.nextRunAt
+                triggerKind = trigger,
+                completionSourceTaskId = completionSourceTaskId.trim(),
+                keepSessionActive = keepSessionActive,
+                prefillToolName = prefillToolName.trim(),
+                prefillToolArgs = prefillToolArgs.trim(),
+                nextRunAt = if (task.enabled) next ?: 0L else task.nextRunAt
             )
             repository.save(updated)
-            if (updated.enabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+            if (updated.enabled && updated.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(updated) else scheduler.cancel(updated.id)
             _message.value = "已保存定时任务：${updated.title}"
         }
     }

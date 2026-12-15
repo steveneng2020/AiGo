@@ -126,6 +126,7 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.CheckSquare
+import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.Folder
@@ -200,6 +201,7 @@ fun ChatDrawerContent(
     onRename: (ChatSession, String) -> Unit,
     onTogglePin: (ChatSession) -> Unit,
     onExport: (ChatSession) -> Unit,
+    onScheduleSession: (ChatSession) -> Unit = {},
     subSessionsByParent: Map<String, List<ChatSession>> = emptyMap(),
     browseState: FileBrowseState,
     expandedPaths: Set<String>,
@@ -531,6 +533,10 @@ fun ChatDrawerContent(
                 menuSession = null
                 onExport(session)
             },
+            onScheduleSession = {
+                menuSession = null
+                onScheduleSession(session)
+            },
             onBatchSelect = {
                 menuSession = null
                 selection.enterWith(session.id)
@@ -592,6 +598,7 @@ fun ChatDrawerContent(
                 pendingExternalRename = ext
             },
             onExport = {},
+            onScheduleSession = {},
             onBatchSelect = {},
             onDelete = {
                 menuExternalSession = null
@@ -1460,6 +1467,7 @@ private fun SessionActionSheet(
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onExport: () -> Unit,
+    onScheduleSession: () -> Unit = {},
     onBatchSelect: () -> Unit,
     onDelete: () -> Unit,
     pluginEntries: List<PluginUiEntry>,
@@ -1524,6 +1532,15 @@ private fun SessionActionSheet(
                     onClick = {
                         onDismiss()
                         onBatchSelect()
+                    }
+                )
+                SheetActionRow(
+                    icon = FeatherIcons.Clock,
+                    label = "按计划运行",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        onDismiss()
+                        onScheduleSession()
                     }
                 )
             }

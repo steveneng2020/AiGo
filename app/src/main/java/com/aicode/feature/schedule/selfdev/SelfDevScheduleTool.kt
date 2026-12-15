@@ -29,7 +29,7 @@ class SelfDevScheduleTool @Inject constructor(
 ) : AbstractContextualTool() {
 
     override val name = "schedule"
-    override val description = "管理定时任务：支持 5 字段 cron、in 30m / at yyyy-MM-dd HH:mm / tomorrow HH:mm，以及中文计划（每天 08:00 / 每周一 09:30 / 工作日 09:00 / 每 30 分钟 / 30 分钟后 / 每月 1 号 08:00）。任务绑定当前会话，到点触发后结果落到该会话；支持通知策略（always/on_change/silent）、执行历史与失败计数。action=create 创建、update 编辑、list 查看、toggle 开关、delete 删除、run_now 立即执行。"
+    override val description = "管理定时任务：支持 5 字段 cron、in 30m / at yyyy-MM-dd HH:mm / tomorrow HH:mm，以及中文计划（每天 08:00 / 每周一 09:30 / 工作日 09:00 / 每 30 分钟 / 30 分钟后 / 每月 1 号 08:00）。任务绑定当前会话，到点触发后结果落到该会话；支持通知策略（always/on_change/silent）、执行历史与失败计数。进阶编排：triggerKind=completion 等指定任务完成后触发（completionSourceTaskId 指定源任务，prompt 中的 {{result}} 会被替换为源任务结果）；keepSessionActive 保持绑定会话；prefillToolName/prefillToolArgs 在触发前先执行指定只读工具并把结果交给模型。action=create 创建、update 编辑、list 查看、toggle 开关、delete 删除、run_now 立即执行。"
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.MODIFY_SESSION_STATE)
 
@@ -85,6 +85,37 @@ class SelfDevScheduleTool @Inject constructor(
             description = "通知策略（可选）：always（总是通知）/ on_change（仅结果变化或失败时）/ silent（静默）",
             required = false,
             enum = listOf("always", "on_change", "silent")
+        ),
+        "triggerKind" to ToolParameter(
+            name = "triggerKind",
+            type = ParameterType.STRING,
+            description = "触发方式（create 可选）：schedule（默认，按计划）/ completion（等指定任务完成后触发）",
+            required = false,
+            enum = listOf("schedule", "completion")
+        ),
+        "completionSourceTaskId" to ToolParameter(
+            name = "completionSourceTaskId",
+            type = ParameterType.STRING,
+            description = "triggerKind=completion 时指定源任务 id（create/list 可见）",
+            required = false
+        ),
+        "keepSessionActive" to ToolParameter(
+            name = "keepSessionActive",
+            type = ParameterType.BOOLEAN,
+            description = "是否保持绑定会话活跃等待（默认 false）",
+            required = false
+        ),
+        "prefillToolName" to ToolParameter(
+            name = "prefillToolName",
+            type = ParameterType.STRING,
+            description = "预填工具名（可选）：触发前先执行该工具并把真实结果交给模型，省一轮工具决策",
+            required = false
+        ),
+        "prefillToolArgs" to ToolParameter(
+            name = "prefillToolArgs",
+            type = ParameterType.STRING,
+            description = "预填工具参数 JSON（可选），如 {\"path\":\"~/workspace/a.md\"}",
+            required = false
         )
     )
 
@@ -110,25 +141,47 @@ class SelfDevScheduleTool @Inject constructor(
         val sessionId = context.sessionId ?: return ToolResult.Error("缺少会话上下文", "NO_SESSION")
         val prompt = (args["prompt"] as? JsonPrimitive)?.contentOrNull?.trim()
         if (prompt.isNullOrBlank()) return ToolResult.Error("参数无效：prompt 不能为空", "INVALID_ARGS")
-        val schedule = (args["schedule"] as? JsonPrimitive)?.contentOrNull?.trim()
-        if (schedule.isNullOrBlank()) return ToolResult.Error("参数无效：schedule 不能为空", "INVALID_ARGS")
-        SelfDevScheduleParser.validate(schedule)?.let { return ToolResult.Error(it, "INVALID_SCHEDULE") }
+        val triggerKind = (args["triggerKind"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val normalizedTrigger = SelfDevScheduledTaskRepository.normalizeTriggerKind(triggerKind)
+        val completionSourceId = (args["completionSourceTaskId"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val schedule = (args["schedule"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        if (normalizedTrigger == SelfDevScheduledTask.TRIGGER_COMPLETION) {
+            if (completionSourceId.isBlank()) {
+                return ToolResult.Error("参数无效：triggerKind=completion 时 completionSourceTaskId 必填", "INVALID_ARGS")
+            }
+        } else {
+            if (schedule.isBlank()) return ToolResult.Error("参数无效：schedule 不能为空", "INVALID_ARGS")
+            SelfDevScheduleParser.validate(schedule)?.let { return ToolResult.Error(it, "INVALID_SCHEDULE") }
+        }
         val title = (args["title"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
             ?: prompt.lineSequence().firstOrNull()?.trim()?.take(30)
             ?: "定时任务"
         val notifyMode = (args["notifyMode"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-        val task = repository.create(title, prompt, sessionId, schedule, notifyMode)
-            ?: return ToolResult.Error("无法计算下一次触发时间：$schedule", "INVALID_SCHEDULE")
-        scheduler.schedule(task)
+        val keepSessionActive = (args["keepSessionActive"] as? JsonPrimitive)?.booleanOrNull ?: false
+        val prefillToolName = (args["prefillToolName"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val prefillToolArgs = (args["prefillToolArgs"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val task = repository.create(
+            title, prompt, sessionId, schedule, notifyMode,
+            triggerKind = normalizedTrigger,
+            completionSourceTaskId = completionSourceId,
+            keepSessionActive = keepSessionActive,
+            prefillToolName = prefillToolName,
+            prefillToolArgs = prefillToolArgs
+        ) ?: return ToolResult.Error("无法创建定时任务：计划无效或缺少源任务", "INVALID_SCHEDULE")
+        if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(task)
         return ToolResult.Success(
             buildJsonObject {
                 put("id", task.id)
                 put("title", task.title)
                 put("schedule", task.schedule)
                 put("notifyMode", task.notifyMode)
+                put("triggerKind", task.triggerKind)
+                put("completionSourceTaskId", task.completionSourceTaskId)
+                put("keepSessionActive", task.keepSessionActive)
+                put("prefillToolName", task.prefillToolName)
                 put("nextRunAt", task.nextRunAt)
                 put("enabled", task.enabled)
-                put("message", "定时任务已创建，下次触发时间戳 ${task.nextRunAt}")
+                put("message", if (task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) "完成触发任务已创建" else "定时任务已创建，下次触发时间戳 ${task.nextRunAt}")
             }
         )
     }
@@ -182,6 +235,10 @@ class SelfDevScheduleTool @Inject constructor(
                             put("lastStatus", task.lastStatus)
                             put("lastResult", task.lastResult.take(200))
                             put("notifyMode", task.notifyMode)
+                            put("triggerKind", task.triggerKind)
+                            put("completionSourceTaskId", task.completionSourceTaskId)
+                            put("keepSessionActive", task.keepSessionActive)
+                            put("prefillToolName", task.prefillToolName)
                             put("failureCount", task.failureCount)
                             put("consecutiveFailures", task.consecutiveFailures)
                             put("history", buildJsonArray {

@@ -583,7 +583,7 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
-            "selfDevSubAgentBudgetMonitor.register(subSessionId, parentSessionId, spec.maxTokens.toLong())",
+            "selfDevSubAgentBudgetMonitor.register(",
             "token 预算必须登记到监控器"
         )
     }

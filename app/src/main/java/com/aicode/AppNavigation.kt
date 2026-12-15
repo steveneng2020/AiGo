@@ -747,6 +747,11 @@ fun AppNavigation(
                 val safeTitle = session.title.replace(Regex("[^\\w\\u4e00-\\u9fa5\\-]"), "_")
                 sessionExportLauncher.launch("aicode-session-$safeTitle-${System.currentTimeMillis()}.tar.gz")
             },
+            onScheduleSession = {
+                settingsInitialSection = "Schedules"
+                navController.navigate("settings")
+                if (modalDrawerOpen) scope.launch { drawerState.close() }
+            },
             onNavigateToBrowser = {
                 openWorkbench(WorkbenchPaneKind.BROWSER)
                 if (modalDrawerOpen) scope.launch { drawerState.close() }

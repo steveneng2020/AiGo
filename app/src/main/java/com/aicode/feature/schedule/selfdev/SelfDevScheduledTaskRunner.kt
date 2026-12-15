@@ -2,11 +2,19 @@ package com.aicode.feature.schedule.selfdev
 
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
+import com.aicode.feature.agent.domain.model.AgentContext
 import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
+import com.aicode.feature.agent.domain.tool.ToolRegistry
 import com.aicode.feature.agent.presentation.MessageRole
 import com.aicode.feature.agent.presentation.run.AgentRunManager
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,17 +27,21 @@ class SelfDevScheduledTaskRunner @Inject constructor(
     private val agentRunManager: AgentRunManager,
     private val runStateStore: AgentRunStateStore,
     private val agentMessageDao: AgentMessageDao,
-    private val notifier: SelfDevScheduledTaskNotifier
+    private val notifier: SelfDevScheduledTaskNotifier,
+    private val toolRegistry: ToolRegistry
 ) {
-    suspend fun runTask(task: SelfDevScheduledTask): String {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun runTask(task: SelfDevScheduledTask, depth: Int = 0): String {
         val startedAt = System.currentTimeMillis()
         val session = sessionUseCase.getSessionById(task.sessionId)
         if (session == null) {
-            return finish(task, "failed", "绑定的会话不存在，任务已停止")
+            return finish(task, "failed", "绑定的会话不存在，任务已停止", depth)
         }
+        val prompt = applyPrefillTool(task, session.workspacePath, session.id)
         try {
             agentRunManager.enqueueAgentRequest(
-                request = task.prompt,
+                request = prompt,
                 projectRoot = session.workspacePath,
                 targetSessionId = session.id,
                 isAutoTrigger = true,
@@ -37,19 +49,46 @@ class SelfDevScheduledTaskRunner @Inject constructor(
             )
         } catch (e: Exception) {
             FileLogger.w(TAG, "定时任务入队失败: ${task.id} ${e.message}", e)
-            return finish(task, "failed", "入队失败：${e.message}")
+            return finish(task, "failed", "入队失败：${e.message}", depth)
         }
         val status = awaitCompletion(session.id, startedAt)
         if (status == "timeout") {
             runCatching { agentRunManager.stopAgentSession(session.id) }
         }
         val result = latestAssistantText(session.id, startedAt)
-        return finish(task, status, result)
+        return finish(task, status, result, depth)
     }
 
-    private suspend fun finish(task: SelfDevScheduledTask, status: String, result: String): String {
+    /** 预填工具调用：触发前先执行指定的只读工具，把真实结果拼到指令前，省一轮工具决策。 */
+    private suspend fun applyPrefillTool(task: SelfDevScheduledTask, workspacePath: String, sessionId: String): String {
+        val toolName = task.prefillToolName.trim()
+        if (toolName.isBlank()) return task.prompt
+        val tool = toolRegistry.getTool(toolName) ?: return task.prompt
+        val args = runCatching {
+            if (task.prefillToolArgs.isBlank()) emptyMap() else
+                json.parseToJsonElement(task.prefillToolArgs).jsonObject
+                    .mapValues { it.value.jsonPrimitive }
+        }.getOrDefault(emptyMap())
+        val context = AgentContext(
+            currentFile = null,
+            selectedCode = null,
+            projectRoot = workspacePath,
+            language = null,
+            sessionId = sessionId
+        )
+        val output = runCatching { tool.executeWithContext(args, context) }.getOrNull()
+            ?: return task.prompt
+        val text = when (output) {
+            is com.aicode.feature.agent.domain.tool.ToolResult.Success -> output.data.toString()
+            else -> return task.prompt
+        }
+        return "工具 $toolName 已预先执行返回：\n$text\n\n任务：${task.prompt}"
+    }
+
+    private suspend fun finish(task: SelfDevScheduledTask, status: String, result: String, depth: Int = 0): String {
         val now = System.currentTimeMillis()
-        val oneShot = SelfDevScheduleParser.isOneShot(task.schedule)
+        val isCompletion = task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION
+        val oneShot = isCompletion || SelfDevScheduleParser.isOneShot(task.schedule)
         val next = if (oneShot) null else SelfDevScheduleParser.nextRunAt(task.schedule, now)
         val keepEnabled = task.enabled && !oneShot && next != null
         val failed = status != "success"
@@ -73,7 +112,24 @@ class SelfDevScheduledTaskRunner @Inject constructor(
         repository.save(updated)
         if (keepEnabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
         if (shouldNotify) notifier.notifyResult(updated, status, result)
+        if (status == "success") triggerCompletionDependents(updated, result, depth)
         return status
+    }
+
+    /** ON_COMPLETION：任务成功结束后，触发等待它完成的下游任务，并替换 prompt 中的 {{result}}。 */
+    private suspend fun triggerCompletionDependents(finished: SelfDevScheduledTask, result: String, depth: Int) {
+        if (depth >= MAX_COMPLETION_DEPTH) return
+        val dependents = repository.load().filter {
+            it.enabled &&
+                it.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION &&
+                it.completionSourceTaskId == finished.id
+        }
+        dependents.forEach { dependent ->
+            val prompt = dependent.prompt.replace("{{result}}", result.take(MAX_RESULT_FOR_PROMPT))
+            val prepared = dependent.copy(prompt = prompt)
+            runCatching { runTask(prepared, depth + 1) }
+                .onFailure { FileLogger.w(TAG, "完成触发下游任务失败: ${dependent.id} ${it.message}", it) }
+        }
     }
 
     private suspend fun awaitCompletion(sessionId: String, startedAt: Long, timeoutMs: Long = 8 * 60_000L): String {
@@ -107,5 +163,7 @@ class SelfDevScheduledTaskRunner @Inject constructor(
     companion object {
         private const val TAG = "SelfDevScheduledRunner"
         private const val MAX_HISTORY = 10
+        private const val MAX_COMPLETION_DEPTH = 3
+        private const val MAX_RESULT_FOR_PROMPT = 4000
     }
 }

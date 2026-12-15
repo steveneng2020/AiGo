@@ -27,11 +27,20 @@ data class SelfDevScheduledTask(
     val enabled: Boolean = true,
     /** always / on_change / silent */
     val notifyMode: String = "always",
+    /** schedule：按计划触发；completion：等待指定任务完成后触发 */
+    val triggerKind: String = TRIGGER_SCHEDULE,
+    val completionSourceTaskId: String = "",
+    val keepSessionActive: Boolean = false,
+    /** 触发前预先执行的只读工具（可为空），省掉一轮模型工具决策 */
+    val prefillToolName: String = "",
+    val prefillToolArgs: String = "",
     val failureCount: Int = 0,
     val consecutiveFailures: Int = 0,
     val history: List<SelfDevScheduledRun> = emptyList()
 ) {
     companion object {
+        const val TRIGGER_SCHEDULE = "schedule"
+        const val TRIGGER_COMPLETION = "completion"
         const val NOTIFY_ALWAYS = "always"
         const val NOTIFY_ON_CHANGE = "on_change"
         const val NOTIFY_SILENT = "silent"
@@ -40,6 +49,11 @@ data class SelfDevScheduledTask(
             NOTIFY_ON_CHANGE -> "仅变化时提醒"
             NOTIFY_SILENT -> "静默执行"
             else -> "总是通知"
+        }
+
+        fun triggerLabel(kind: String): String = when (kind) {
+            TRIGGER_COMPLETION -> "任务完成后"
+            else -> "按计划"
         }
     }
 }
