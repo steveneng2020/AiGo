@@ -33,7 +33,16 @@ object ChangelogRepository {
         val releases = runCatching { ChangelogParser.parse(text) }
             .onFailure { FileLogger.w(TAG, "解析更新日记失败：${it.message}") }
             .getOrDefault(emptyList())
-        cached = releases
-        releases
+        val versionName = runCatching {
+            context.applicationContext.packageManager
+                .getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()
+        val visible = if (versionName.isNullOrBlank()) {
+            releases
+        } else {
+            ChangelogParser.visibleForVersion(releases, versionName)
+        }
+        cached = visible
+        visible
     }
 }

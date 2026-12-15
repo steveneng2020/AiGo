@@ -147,6 +147,81 @@ object ChangelogParser {
         return releases
     }
 
+    /**
+     * 只保留不高于当前安装版本（versionName）的版本条目。
+     *
+     * 构建期 CHANGELOG.md 会带上尚未发布的下一个版本草稿（如 rc-4 包里已有 v1.0.0 汇总），
+     * 关于页不应把它当成已装版本的更新内容展示。解析不出的版本名不参与过滤。
+     */
+    fun visibleForVersion(releases: List<ChangelogRelease>, versionName: String): List<ChangelogRelease> {
+        val current = VersionValue.parse(versionName) ?: return releases
+        return releases.filter { release ->
+            val candidate = VersionValue.parse(release.version) ?: return@filter true
+            candidate.compareTo(current) <= 0
+        }
+    }
+
+    private class VersionValue(
+        private val core: List<Int>,
+        private val prerelease: List<String>
+    ) : Comparable<VersionValue> {
+        override fun compareTo(other: VersionValue): Int {
+            val length = maxOf(core.size, other.core.size)
+            for (i in 0 until length) {
+                val left = core.getOrElse(i) { 0 }
+                val right = other.core.getOrElse(i) { 0 }
+                if (left != right) return left.compareTo(right)
+            }
+            // 无预发布后缀的正式版大于同核心号的预发布版。
+            if (prerelease.isEmpty() || other.prerelease.isEmpty()) {
+                return when {
+                    prerelease.isEmpty() && other.prerelease.isEmpty() -> 0
+                    prerelease.isEmpty() -> 1
+                    else -> -1
+                }
+            }
+            val count = minOf(prerelease.size, other.prerelease.size)
+            for (i in 0 until count) {
+                val result = compareIdentifier(prerelease[i], other.prerelease[i])
+                if (result != 0) return result
+            }
+            return prerelease.size.compareTo(other.prerelease.size)
+        }
+
+        companion object {
+            fun parse(raw: String): VersionValue? {
+                var value = raw.trim().removePrefix("v").substringBefore('+')
+                // 本地构建的 versionName 带 -dev.N / -dev 后缀（git describe 产出），比较前去掉构建位。
+                value = value.replace(Regex("-dev(?:\\.\\d+)?$"), "")
+                val coreText = value.substringBefore('-')
+                val core = coreText.split('.').map { it.toIntOrNull() ?: return null }
+                val preText = value.substringAfter('-', "")
+                val prerelease = if (preText.isEmpty()) emptyList() else preText.split('.')
+                return VersionValue(core, prerelease)
+            }
+
+            private fun compareIdentifier(a: String, b: String): Int {
+                val left = Regex("\\d+|\\D+").findAll(a).map { it.value }.toList()
+                val right = Regex("\\d+|\\D+").findAll(b).map { it.value }.toList()
+                val count = minOf(left.size, right.size)
+                for (i in 0 until count) {
+                    val l = left[i]
+                    val r = right[i]
+                    val lNum = l.toIntOrNull()
+                    val rNum = r.toIntOrNull()
+                    val result = when {
+                        lNum != null && rNum != null -> lNum.compareTo(rNum)
+                        lNum != null -> -1 // 数字标识符 < 字母标识符
+                        rNum != null -> 1
+                        else -> l.compareTo(r)
+                    }
+                    if (result != 0) return result
+                }
+                return left.size.compareTo(right.size)
+            }
+        }
+    }
+
     private fun toEntry(body: String): ChangelogEntry {
         // 先把隐藏证据注释去掉，否则它会跟着正文一起显示出来。
         val cleaned = body.replace(HIDDEN_EVIDENCE, "").trim()

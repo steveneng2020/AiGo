@@ -35,4 +35,32 @@ class ChangelogParserTest {
         assertEquals("说明二。", last.detail)
         assertFalse(last.detail.contains("---"))
     }
+
+    @Test
+    fun `visibleForVersion hides unreleased higher versions`() {
+        val markdown = """
+            ## v1.0.0 — 2026-12-15
+            - **正式**：正式说明。
+
+            ## v1.0.0-rc4 — 2026-12-15
+            - **rc4**：rc4 说明。
+
+            ## v1.0.0-rc3 — 2026-12-11
+            - **rc3**：rc3 说明。
+
+            ## v0.9.0 — 2026-11-01
+            - **旧**：旧说明。
+        """.trimIndent()
+        val releases = ChangelogParser.parse(markdown)
+
+        val rc4 = ChangelogParser.visibleForVersion(releases, "1.0.0-rc4")
+        assertEquals(listOf("v1.0.0-rc4", "v1.0.0-rc3", "v0.9.0"), rc4.map { it.version })
+
+        // 本地构建的 dev 后缀不影响可见性
+        val dev = ChangelogParser.visibleForVersion(releases, "1.0.0-rc4-dev.3+g1234")
+        assertEquals(listOf("v1.0.0-rc4", "v1.0.0-rc3", "v0.9.0"), dev.map { it.version })
+
+        val stable = ChangelogParser.visibleForVersion(releases, "1.0.0")
+        assertEquals(4, stable.size)
+    }
 }
