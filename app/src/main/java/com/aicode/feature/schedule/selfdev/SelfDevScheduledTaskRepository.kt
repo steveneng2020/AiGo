@@ -47,6 +47,7 @@ class SelfDevScheduledTaskRepository @Inject constructor(
         prompt: String,
         sessionId: String,
         schedule: String,
+        notifyMode: String = SelfDevScheduledTask.NOTIFY_ALWAYS,
         now: Long = System.currentTimeMillis()
     ): SelfDevScheduledTask? = mutex.withLock {
         loadLocked()
@@ -59,7 +60,8 @@ class SelfDevScheduledTaskRepository @Inject constructor(
             schedule = schedule.trim(),
             createdAt = now,
             nextRunAt = next,
-            enabled = true
+            enabled = true,
+            notifyMode = normalizeNotifyMode(notifyMode)
         )
         val updated = _tasks.value + task
         persistLocked(updated)
@@ -108,5 +110,11 @@ class SelfDevScheduledTaskRepository @Inject constructor(
 
     companion object {
         private const val TAG = "SelfDevScheduledRepo"
+
+        fun normalizeNotifyMode(mode: String): String = when (mode.trim().lowercase()) {
+            SelfDevScheduledTask.NOTIFY_ON_CHANGE -> SelfDevScheduledTask.NOTIFY_ON_CHANGE
+            SelfDevScheduledTask.NOTIFY_SILENT -> SelfDevScheduledTask.NOTIFY_SILENT
+            else -> SelfDevScheduledTask.NOTIFY_ALWAYS
+        }
     }
 }

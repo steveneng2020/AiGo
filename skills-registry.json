@@ -61,7 +61,10 @@
         "wait-what",
         "writing-for-agents"
       ],
-      "skillCount": 39
+      "skillCount": 39,
+      "stars": 347849,
+      "icon": "code",
+      "updatedAt": "2026-12-15"
     },
     {
       "id": "obra-superpowers",
@@ -98,7 +101,10 @@
         "writing-plans",
         "writing-skills"
       ],
-      "skillCount": 15
+      "skillCount": 15,
+      "stars": 338227,
+      "icon": "zap",
+      "updatedAt": "2026-12-12"
     },
     {
       "id": "android-skills",
@@ -164,7 +170,10 @@
         "display-glasses-with-jetpack-compose-glimmer",
         "projected-hardware"
       ],
-      "skillCount": 44
+      "skillCount": 44,
+      "stars": 11018,
+      "icon": "smartphone",
+      "updatedAt": "2026-12-14"
     },
     {
       "id": "ayghri-i-have-adhd",
@@ -185,7 +194,10 @@
       "skills": [
         "i-have-adhd"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 66566,
+      "icon": "message",
+      "updatedAt": "2026-12-10"
     },
     {
       "id": "addyosmani-web-quality-skills",
@@ -212,7 +224,10 @@
         "seo",
         "web-quality-audit"
       ],
-      "skillCount": 6
+      "skillCount": 6,
+      "stars": 3301,
+      "icon": "globe",
+      "updatedAt": "2026-08-24"
     },
     {
       "id": "nidhinjs-prompt-master",
@@ -233,7 +248,10 @@
       "skills": [
         "prompt-master"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 16928,
+      "icon": "prompt",
+      "updatedAt": "2026-12-11"
     },
     {
       "id": "feiskyer-claude-code-settings",
@@ -266,7 +284,10 @@
         "translate",
         "youtube-transcribe-skill"
       ],
-      "skillCount": 12
+      "skillCount": 12,
+      "stars": 1696,
+      "icon": "sliders",
+      "updatedAt": "2026-12-09"
     },
     {
       "id": "blader-humanizer",
@@ -287,7 +308,10 @@
       "skills": [
         "humanizer"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 81006,
+      "icon": "doc",
+      "updatedAt": "2026-12-13"
     },
     {
       "id": "kkkkhazix-human-writing",
@@ -308,7 +332,10 @@
       "skills": [
         "human-writing"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 4995,
+      "icon": "writing",
+      "updatedAt": "2026-11-15"
     },
     {
       "id": "dmmulroy-anti-slop",
@@ -329,7 +356,10 @@
       "skills": [
         "install-anti-slop"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 6744,
+      "icon": "shield",
+      "updatedAt": "2026-11-20"
     },
     {
       "id": "lottiefiles-motion-design-skill",
@@ -350,7 +380,10 @@
       "skills": [
         "motion-design"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 4586,
+      "icon": "image",
+      "updatedAt": "2026-11-23"
     },
     {
       "id": "lackeyjb-playwright-skill",
@@ -372,7 +405,10 @@
       "skills": [
         "playwright-skill"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 3367,
+      "icon": "browser",
+      "updatedAt": "2026-12-01"
     },
     {
       "id": "amelnagdy-guard-skills",
@@ -398,7 +434,10 @@
         "woo-guard",
         "wp-guard"
       ],
-      "skillCount": 5
+      "skillCount": 5,
+      "stars": 1345,
+      "icon": "check",
+      "updatedAt": "2026-11-24"
     },
     {
       "id": "technomadcode-ai-product-development-toolkit",
@@ -426,7 +465,10 @@
         "user-research",
         "ux"
       ],
-      "skillCount": 8
+      "skillCount": 8,
+      "stars": 1073,
+      "icon": "package",
+      "updatedAt": "2026-10-17"
     },
     {
       "id": "obsidianmd-obsidian-skills",
@@ -453,7 +495,10 @@
         "obsidian-headless",
         "obsidian-markdown"
       ],
-      "skillCount": 7
+      "skillCount": 7,
+      "stars": 58906,
+      "icon": "book",
+      "updatedAt": "2026-12-14"
     },
     {
       "id": "gabberflast-academic-pptx-skill",
@@ -474,7 +519,10 @@
       "skills": [
         "academic-pptx"
       ],
-      "skillCount": 1
+      "skillCount": 1,
+      "stars": 1873,
+      "icon": "award",
+      "updatedAt": "2026-07-14"
     }
   ]
 }

@@ -3012,8 +3012,6 @@
 
     <!-- Self-dev: scheduled tasks and skill market -->
     <string name="settings_schedules">Scheduled tasks</string>
-    <string name="settings_skill_market">Skill market</string>
-    <string name="settings_category_extensions">Extensions</string>
     <string name="skills_add_market">Add from skill market</string>
     <string name="skills_add_market_desc">Browse curated skill packs, verify and install to global skills</string>
     <string name="notification_channel_scheduled_task">Scheduled task results</string>

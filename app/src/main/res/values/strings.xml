@@ -3033,8 +3033,6 @@
 
     <!-- 自研：定时任务与技能市场 -->
     <string name="settings_schedules">定时任务</string>
-    <string name="settings_skill_market">技能市场</string>
-    <string name="settings_category_extensions">扩展功能</string>
     <string name="skills_add_market">从技能市场添加</string>
     <string name="skills_add_market_desc">浏览精选技能包，校验后安装到全局技能目录</string>
     <string name="notification_channel_scheduled_task">定时任务结果</string>

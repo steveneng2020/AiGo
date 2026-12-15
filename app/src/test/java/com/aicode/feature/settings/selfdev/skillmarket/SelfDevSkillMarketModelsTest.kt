@@ -15,7 +15,7 @@ class SelfDevSkillMarketModelsTest {
               {"id":"demo","name":"示例技能","description":"说明","author":"a","license":"MIT",
                "sourceRepo":"https://github.com/a/b","commit":"0123456789012345678901234567890123456789",
                "downloadUrl":"https://github.com/a/b/archive/0123456789012345678901234567890123456789.zip",
-               "sha256":"${"a".repeat(64)}","sizeBytes":123,"version":"1.0.0",
+               "sha256":"${"a".repeat(64)}","sizeBytes":123,"stars":122990,"version":"1.0.0",
                "tags":["工程"],"skills":["s1","s2"],"skillCount":2,"extra":"ignored"}
             ]}
         """.trimIndent()
@@ -23,6 +23,7 @@ class SelfDevSkillMarketModelsTest {
         assertEquals(1, registry.skills.size)
         val entry = registry.skills.first()
         assertEquals("demo", entry.id)
+        assertEquals(122990, entry.stars)
         assertEquals(2, entry.effectiveSkillCount)
         assertTrue(entry.skills.contains("s2"))
     }

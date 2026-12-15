@@ -14,8 +14,11 @@ data class SelfDevSkillMarketEntry(
     val downloadUrl: String = "",
     val sha256: String = "",
     val sizeBytes: Long = 0L,
+    val stars: Int = 0,
+    val updatedAt: String = "",
     val version: String = "1.0.0",
     val tags: List<String> = emptyList(),
+    val icon: String = "",
     val skills: List<String> = emptyList(),
     val skillCount: Int = 0
 ) {
@@ -29,7 +32,59 @@ data class SelfDevSkillMarketRegistry(
     val skills: List<SelfDevSkillMarketEntry> = emptyList()
 )
 
+/** 已安装技能包记录（用于显示已安装状态、检测更新与卸载）。 */
+@Serializable
+data class SelfDevSkillMarketInstallRecord(
+    val entryId: String,
+    val version: String,
+    val sha256: String,
+    val installedAt: Long,
+    val skills: List<String>
+)
+
 sealed class SelfDevSkillInstallResult {
     data class Success(val installed: List<String>, val skipped: List<String> = emptyList()) : SelfDevSkillInstallResult()
     data class Failure(val reason: String) : SelfDevSkillInstallResult()
+}
+
+/** 场景技能包：一次安装一组精选技能包。 */
+data class SelfDevSkillMarketBundle(
+    val id: String,
+    val name: String,
+    val description: String,
+    val icon: String,
+    val entryIds: List<String>
+)
+
+object SelfDevSkillMarketBundles {
+    val all: List<SelfDevSkillMarketBundle> = listOf(
+        SelfDevSkillMarketBundle(
+            id = "android",
+            name = "Android 开发包",
+            description = "Android 官方技能 + 质量守卫，适合日常 Android 开发",
+            icon = "smartphone",
+            entryIds = listOf("android-skills", "amelnagdy-guard-skills")
+        ),
+        SelfDevSkillMarketBundle(
+            id = "quality",
+            name = "代码质量包",
+            description = "工程实践、代码审查与反套话规则",
+            icon = "shield",
+            entryIds = listOf("mattpocock-skills", "dmmulroy-anti-slop", "amelnagdy-guard-skills")
+        ),
+        SelfDevSkillMarketBundle(
+            id = "writing",
+            name = "写作与文档包",
+            description = "中英文自然写作、提示词与演示文稿",
+            icon = "edit3",
+            entryIds = listOf("blader-humanizer", "kkkkhazix-human-writing", "nidhinjs-prompt-master", "gabberflast-academic-pptx-skill")
+        ),
+        SelfDevSkillMarketBundle(
+            id = "web",
+            name = "Web 与设计包",
+            description = "Web 质量、动效设计与 Playwright 自动化",
+            icon = "globe",
+            entryIds = listOf("addyosmani-web-quality-skills", "lottiefiles-motion-design-skill", "lackeyjb-playwright-skill")
+        )
+    )
 }

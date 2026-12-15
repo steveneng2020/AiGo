@@ -1,20 +1,27 @@
 package com.aicode.feature.settings.selfdev.skillmarket
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -23,34 +30,102 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
+import com.aicode.feature.settings.presentation.component.SettingsDivider
 import com.aicode.feature.settings.presentation.component.SettingsGroup
+import compose.icons.FeatherIcons
+import compose.icons.feathericons.BookOpen
+import compose.icons.feathericons.CheckCircle
+import compose.icons.feathericons.Code
+import compose.icons.feathericons.Edit2
+import compose.icons.feathericons.Edit3
+import compose.icons.feathericons.Eye
+import compose.icons.feathericons.FileText
+import compose.icons.feathericons.Globe
+import compose.icons.feathericons.Image
+import compose.icons.feathericons.Layers
+import compose.icons.feathericons.MessageSquare
+import compose.icons.feathericons.Package
+import compose.icons.feathericons.Search
+import compose.icons.feathericons.Shield
+import compose.icons.feathericons.Sliders
+import compose.icons.feathericons.Smartphone
+import compose.icons.feathericons.Star
+import compose.icons.feathericons.Terminal
+import compose.icons.feathericons.Zap
 
-/** 技能市场 MVP（自研）：精选注册表、搜索、详情与确认安装。 */
+private enum class MarketSortMode(val label: String) {
+    STARS("按星数"),
+    UPDATED("按更新"),
+    NAME("按名称");
+
+    fun next(): MarketSortMode = when (this) {
+        STARS -> UPDATED
+        UPDATED -> NAME
+        NAME -> STARS
+    }
+}
+
+private val FILTER_CHIPS = listOf("全部", "已安装", "有更新", "工程", "Android", "写作", "设计", "文档", "产品")
+
+/** 技能市场（自研）：搜索、分类筛选、场景包、排序、卡片展开详情/预览、已安装与更新/卸载。 */
 @Composable
 internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val installed by viewModel.installed.collectAsStateWithLifecycle()
+    val records by viewModel.records.collectAsStateWithLifecycle()
+    val previews by viewModel.previews.collectAsStateWithLifecycle()
+    val previewLoadingId by viewModel.previewLoadingId.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val loading by viewModel.loading.collectAsStateWithLifecycle()
     val installingId by viewModel.installingId.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    var selected by remember { mutableStateOf<SelfDevSkillMarketEntry?>(null) }
+    var sortMode by rememberSaveable { mutableStateOf(MarketSortMode.STARS) }
+    var activeFilter by rememberSaveable { mutableStateOf("全部") }
+    var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingUninstall by remember { mutableStateOf<SelfDevSkillMarketEntry?>(null) }
+    var pendingBundle by remember { mutableStateOf<SelfDevSkillMarketBundle?>(null) }
 
-    val filtered = remember(entries, query) {
+    val visible = remember(entries, query, sortMode, activeFilter, installed, records) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) entries else entries.filter { entry ->
-            entry.name.lowercase().contains(q) ||
+        val filtered = entries.filter { entry ->
+            val queryMatch = q.isEmpty() ||
+                entry.name.lowercase().contains(q) ||
                 entry.description.lowercase().contains(q) ||
+                entry.author.lowercase().contains(q) ||
                 entry.tags.any { it.lowercase().contains(q) } ||
                 entry.skills.any { it.lowercase().contains(q) }
+            if (!queryMatch) return@filter false
+            val installedCount = entry.skills.count { it.lowercase() in installed }
+            val record = records[entry.id]
+            when (activeFilter) {
+                "全部" -> true
+                "已安装" -> installedCount > 0
+                "有更新" -> record != null && !record.sha256.equals(entry.sha256, ignoreCase = true)
+                else -> entry.tags.any { it.contains(activeFilter, ignoreCase = true) } ||
+                    entry.name.contains(activeFilter, ignoreCase = true) ||
+                    entry.description.contains(activeFilter, ignoreCase = true)
+            }
+        }
+        when (sortMode) {
+            MarketSortMode.STARS -> filtered.sortedWith(
+                compareByDescending<SelfDevSkillMarketEntry> { it.stars }.thenBy { it.name.lowercase() }
+            )
+            MarketSortMode.UPDATED -> filtered.sortedWith(
+                compareByDescending<SelfDevSkillMarketEntry> { it.updatedAt }.thenByDescending { it.stars }
+            )
+            MarketSortMode.NAME -> filtered.sortedBy { it.name.lowercase() }
         }
     }
 
@@ -60,31 +135,90 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
             .padding(horizontal = Spacing.lg)
             .padding(bottom = Spacing.xl)
     ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = viewModel::setQuery,
+            placeholder = { Text("搜索（名称 / 描述 / 作者）") },
+            leadingIcon = { Icon(FeatherIcons.Search, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm)
+        )
+        Spacer(Modifier.height(Spacing.sm))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = viewModel::setQuery,
-                placeholder = { Text("搜索技能、标签或作者") },
-                singleLine = true,
+            Text(
+                text = "共 ${entries.size} 个技能",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.semanticColors.subtleText,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = viewModel::refresh, enabled = !loading) { Text("刷新") }
+            Text(
+                text = sortMode.label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable { sortMode = sortMode.next() }
+                    .padding(horizontal = Spacing.xs, vertical = Spacing.xs)
+            )
         }
-        Text(
-            text = "共 ${entries.size} 项精选技能包；安装前会校验 SHA-256，并显示来源与许可证。内容来自第三方 GitHub 仓库，安装后请自行确认是否启用。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.semanticColors.subtleText,
-            modifier = Modifier.padding(vertical = Spacing.xs)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            FILTER_CHIPS.forEach { chip ->
+                val selected = activeFilter == chip
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            RoundedCornerShape(Radius.lg)
+                        )
+                        .clickable { activeFilter = chip }
+                        .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+                ) {
+                    Text(
+                        text = chip,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.xs))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+        ) {
+            Text(
+                text = "场景包",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.semanticColors.subtleText
+            )
+            SelfDevSkillMarketBundles.all.forEach { bundle ->
+                Box(
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), RoundedCornerShape(Radius.lg))
+                        .clickable { pendingBundle = bundle }
+                        .padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+                ) {
+                    Text(
+                        text = bundle.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
         message?.let { text ->
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.semanticColors.subtleText,
-                modifier = Modifier.padding(bottom = Spacing.xs)
+                modifier = Modifier.padding(vertical = Spacing.xs)
             )
         }
         if (loading && entries.isEmpty()) {
@@ -92,7 +226,7 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
                 horizontalArrangement = Arrangement.Center
             ) { CircularProgressIndicator() }
-        } else if (filtered.isEmpty()) {
+        } else if (visible.isEmpty()) {
             Text(
                 text = if (entries.isEmpty()) "暂无可用的市场条目" else "没有匹配的技能",
                 style = MaterialTheme.typography.bodySmall,
@@ -100,33 +234,68 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
                 modifier = Modifier.padding(vertical = Spacing.lg)
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                items(filtered, key = { it.id }) { entry ->
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                items(visible, key = { it.id }) { entry ->
                     val installedCount = entry.skills.count { it.lowercase() in installed }
                     val total = entry.effectiveSkillCount.coerceAtLeast(installedCount)
+                    val record = records[entry.id]
+                    val hasUpdate = record != null && !record.sha256.equals(entry.sha256, ignoreCase = true)
                     SkillEntryCard(
                         entry = entry,
                         installedCount = installedCount,
                         totalSkills = total,
+                        hasUpdate = hasUpdate,
                         installing = installingId == entry.id,
-                        onClick = { selected = entry }
+                        expanded = expandedId == entry.id,
+                        preview = previews[entry.id],
+                        previewLoading = previewLoadingId == entry.id,
+                        onToggleExpand = {
+                            expandedId = if (expandedId == entry.id) null else entry.id
+                        },
+                        onInstall = { viewModel.install(entry) },
+                        onUninstall = { pendingUninstall = entry },
+                        onLoadPreview = { viewModel.loadPreview(entry) }
                     )
                 }
             }
         }
     }
 
-    selected?.let { entry ->
-        val installedCount = entry.skills.count { it.lowercase() in installed }
-        SkillEntryDetailDialog(
-            entry = entry,
-            installedCount = installedCount,
-            installing = installingId == entry.id,
-            onDismiss = { selected = null },
-            onInstall = {
-                viewModel.install(entry)
-                selected = null
-            }
+    pendingUninstall?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { pendingUninstall = null },
+            title = { Text("卸载技能包") },
+            text = { Text("将删除「${entry.name}」安装到全局技能目录的同名技能，确定卸载？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.uninstall(entry)
+                    pendingUninstall = null
+                }) { Text("卸载") }
+            },
+            dismissButton = { TextButton(onClick = { pendingUninstall = null }) { Text("取消") } }
+        )
+    }
+    pendingBundle?.let { bundle ->
+        val names = entries.filter { it.id in bundle.entryIds }.map { it.name }
+        AlertDialog(
+            onDismissRequest = { pendingBundle = null },
+            title = { Text(bundle.name) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(bundle.description, style = MaterialTheme.typography.bodyMedium)
+                    Text("包含 ${names.size} 个技能包：${names.joinToString("、")}", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.installBundle(bundle)
+                    pendingBundle = null
+                }) { Text("安装全部") }
+            },
+            dismissButton = { TextButton(onClick = { pendingBundle = null }) { Text("取消") } }
         )
     }
 }
@@ -136,106 +305,190 @@ private fun SkillEntryCard(
     entry: SelfDevSkillMarketEntry,
     installedCount: Int,
     totalSkills: Int,
+    hasUpdate: Boolean,
     installing: Boolean,
-    onClick: () -> Unit
+    expanded: Boolean,
+    preview: String?,
+    previewLoading: Boolean,
+    onToggleExpand: () -> Unit,
+    onInstall: () -> Unit,
+    onUninstall: () -> Unit,
+    onLoadPreview: () -> Unit
 ) {
+    val allInstalled = installedCount > 0 && installedCount >= totalSkills
     SettingsGroup {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+                .clickable { onToggleExpand() }
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .padding(top = 2.dp),
+                    contentAlignment = Alignment.TopStart
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = iconFor(entry),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = entry.name,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.height(Spacing.xs))
                     Text(
                         text = entry.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    val status = buildString {
+                        append("${entry.author} · ★ ${entry.stars} · v${entry.version} · skill")
+                        if (entry.updatedAt.isNotBlank()) append(" · ${entry.updatedAt}")
+                        if (installedCount > 0) append(" · 已安装 $installedCount/$totalSkills")
+                        if (hasUpdate) append(" · 有更新")
+                    }
+                    Text(
+                        text = status,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.semanticColors.subtleText,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                TextButton(onClick = onClick, enabled = !installing) {
+                TextButton(onClick = onInstall, enabled = !installing) {
                     Text(
                         when {
                             installing -> "安装中…"
-                            installedCount > 0 && installedCount >= totalSkills -> "已安装"
-                            installedCount > 0 -> "已装 $installedCount/$totalSkills"
-                            else -> "查看"
+                            hasUpdate -> "更新"
+                            allInstalled -> "重新安装"
+                            else -> "安装"
                         }
                     )
                 }
             }
             Spacer(Modifier.height(Spacing.xs))
             Text(
-                text = "${entry.author} · ${entry.license.ifBlank { "未知许可" }} · ${entry.effectiveSkillCount} 个技能 · ${entry.tags.joinToString(" / ")}",
+                text = if (expanded) "收起详情" else "点击展开详情",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.semanticColors.subtleText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = MaterialTheme.semanticColors.subtleText
             )
-        }
-    }
-}
-
-@Composable
-private fun SkillEntryDetailDialog(
-    entry: SelfDevSkillMarketEntry,
-    installedCount: Int,
-    installing: Boolean,
-    onDismiss: () -> Unit,
-    onInstall: () -> Unit
-) {
-    val total = entry.effectiveSkillCount.coerceAtLeast(installedCount)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(entry.name) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-            ) {
-                Text(entry.description, style = MaterialTheme.typography.bodyMedium)
-                Text("作者：${entry.author}", style = MaterialTheme.typography.bodySmall)
-                Text("许可证：${entry.license.ifBlank { "未知" }}", style = MaterialTheme.typography.bodySmall)
-                Text("来源：${entry.sourceRepo}", style = MaterialTheme.typography.bodySmall)
-                Text("版本：${entry.version} · ${entry.effectiveSkillCount} 个技能", style = MaterialTheme.typography.bodySmall)
-                if (entry.sizeBytes > 0) {
-                    Text("大小：${entry.sizeBytes / 1024} KB", style = MaterialTheme.typography.bodySmall)
-                }
-                Text("SHA-256：${entry.sha256.take(16)}…", style = MaterialTheme.typography.bodySmall)
+            if (expanded) {
+                Spacer(Modifier.height(Spacing.xs))
+                SettingsDivider()
+                Spacer(Modifier.height(Spacing.xs))
+                DetailLine("许可证", entry.license.ifBlank { "未知" })
+                DetailLine("来源", entry.sourceRepo)
+                if (entry.updatedAt.isNotBlank()) DetailLine("更新", entry.updatedAt)
+                if (entry.sizeBytes > 0) DetailLine("大小", "${entry.sizeBytes / 1024} KB")
+                DetailLine("SHA-256", "${entry.sha256.take(16)}…")
                 if (entry.skills.isNotEmpty()) {
                     Spacer(Modifier.height(Spacing.xs))
-                    Text("将安装的技能（同名将被覆盖）：", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        text = entry.skills.joinToString("、"),
+                        text = "包含技能（${entry.effectiveSkillCount}）：${entry.skills.joinToString("、")}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.semanticColors.subtleText
                     )
                 }
                 if (installedCount > 0) {
+                    Spacer(Modifier.height(Spacing.xs))
                     Text(
-                        text = "已安装 $installedCount/$total 个同名技能；继续安装会覆盖同名目录。",
+                        text = "已安装 $installedCount/$totalSkills 个同名技能；安装会覆盖同名目录。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.semanticColors.subtleText
                     )
                 }
+                Spacer(Modifier.height(Spacing.xs))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onLoadPreview, enabled = !previewLoading) {
+                        Text(if (previewLoading) "正在读取 SKILL.md…" else "预览 SKILL.md")
+                    }
+                    if (installedCount > 0) {
+                        TextButton(onClick = onUninstall, enabled = !installing) { Text("卸载") }
+                    }
+                }
+                preview?.let { text ->
+                    Spacer(Modifier.height(Spacing.xs))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(Radius.md))
+                            .padding(Spacing.sm)
+                    ) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 20,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onInstall, enabled = !installing) {
-                Text(if (installedCount > 0) "覆盖安装" else "安装")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-    )
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+        Text(
+            text = "$label：",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.semanticColors.subtleText
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private fun iconFor(entry: SelfDevSkillMarketEntry): ImageVector = when (entry.icon) {
+    "code" -> FeatherIcons.Code
+    "zap" -> FeatherIcons.Zap
+    "smartphone" -> FeatherIcons.Smartphone
+    "message" -> FeatherIcons.MessageSquare
+    "globe" -> FeatherIcons.Globe
+    "prompt" -> FeatherIcons.Edit2
+    "sliders" -> FeatherIcons.Sliders
+    "doc" -> FeatherIcons.FileText
+    "writing" -> FeatherIcons.Edit3
+    "shield" -> FeatherIcons.Shield
+    "image" -> FeatherIcons.Image
+    "browser" -> FeatherIcons.Eye
+    "check" -> FeatherIcons.CheckCircle
+    "package" -> FeatherIcons.Package
+    "book" -> FeatherIcons.BookOpen
+    "award" -> FeatherIcons.Star
+    "layers" -> FeatherIcons.Layers
+    "terminal" -> FeatherIcons.Terminal
+    else -> when {
+        entry.tags.any { it.contains("Android") } -> FeatherIcons.Smartphone
+        entry.tags.any { it.contains("代码") || it.contains("工程") } -> FeatherIcons.Code
+        entry.tags.any { it.contains("写作") || it.contains("编辑") } -> FeatherIcons.Edit3
+        entry.tags.any { it.contains("质量") || it.contains("审查") } -> FeatherIcons.Shield
+        else -> FeatherIcons.BookOpen
+    }
 }

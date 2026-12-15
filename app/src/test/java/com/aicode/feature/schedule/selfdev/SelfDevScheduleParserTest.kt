@@ -62,4 +62,18 @@ class SelfDevScheduleParserTest {
         assertEquals(true, SelfDevScheduleParser.isOneShot("tomorrow 08:00"))
         assertEquals(false, SelfDevScheduleParser.isOneShot("0 8 * * *"))
     }
+
+    @Test
+    fun `chinese natural language schedules normalize`() {
+        val now = millis(2026, 12, 15, 9, 0) // Tuesday
+        assertEquals(millis(2026, 12, 16, 8, 0), SelfDevScheduleParser.nextRunAt("每天 08:00", now))
+        assertEquals(millis(2026, 12, 21, 9, 30), SelfDevScheduleParser.nextRunAt("每周一 09:30", now))
+        assertEquals(millis(2026, 12, 16, 9, 0), SelfDevScheduleParser.nextRunAt("工作日 09:00", now))
+        assertEquals(millis(2026, 12, 15, 9, 30), SelfDevScheduleParser.nextRunAt("30 分钟后", now))
+        assertEquals(millis(2026, 12, 15, 9, 15), SelfDevScheduleParser.nextRunAt("每 15 分钟", now))
+        assertEquals(millis(2026, 12, 16, 8, 0), SelfDevScheduleParser.nextRunAt("明天 08:00", now))
+        assertEquals(millis(2027, 1, 1, 8, 0), SelfDevScheduleParser.nextRunAt("每月 1 号 08:00", now))
+        assertEquals(true, SelfDevScheduleParser.isOneShot("30 分钟后"))
+        assertEquals(false, SelfDevScheduleParser.isOneShot("每天 08:00"))
+    }
 }

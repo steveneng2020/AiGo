@@ -592,13 +592,18 @@ class SelfDevelopedWiringTest {
     fun `技能市场页面与安装接线必须保留`() {
         assertContains(
             "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "SelfDevSkillsHub(",
+            "技能页必须挂载技能/技能市场共用入口"
+        )
+        assertContains(
+            "com/aicode/feature/settings/selfdev/SelfDevSkillsHub.kt",
             "SelfDevSkillMarketScreen(marketViewModel)",
-            "设置页必须挂载技能市场页面"
+            "技能市场页签必须渲染市场页面"
         )
         assertContains(
             "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
-            "title = stringResource(SettingsSection.SkillMarket.titleRes)",
-            "设置主菜单必须渲染技能市场入口（实际 SettingsMenu 在 SettingsScreen.kt）"
+            "ScheduledTaskSettingsRow(onOpen = { onOpen(SettingsSection.Schedules) })",
+            "设置主菜单必须在提示词下方渲染定时任务入口"
         )
         assertContains(
             "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
@@ -607,8 +612,8 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
-            "section = SettingsSection.SkillMarket",
-            "技能添加入口必须能跳到技能市场"
+            "skillsHubTab = \"market\"",
+            "技能添加入口必须切到技能市场页签"
         )
         assertContains(
             "com/aicode/feature/settings/selfdev/skillmarket/SelfDevSkillMarketRepository.kt",

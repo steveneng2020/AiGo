@@ -214,7 +214,6 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     Mcp(R.string.settings_mcp),
     Skills(R.string.settings_skills),
     Schedules(R.string.settings_schedules),
-    SkillMarket(R.string.settings_skill_market),
     Memory(R.string.settings_memory),
     Roles(R.string.settings_roles),
     Prompts(R.string.prompts_title),
@@ -518,6 +517,7 @@ fun SettingsScreen(
     var pendingSkillName by remember { mutableStateOf<String?>(null) }
     // 「添加技能」底部弹层：选择作用域后走手动新建 / 文件导入 / 压缩包导入。
     var showSkillAddSheet by remember { mutableStateOf(false) }
+    var skillsHubTab by rememberSaveable { mutableStateOf("skills") }
     var skillImportScope by remember { mutableStateOf(SkillScope.GLOBAL) }
     // 技能文件 / 压缩包选择器：结果交给 ViewModel 读取并落盘到所选作用域。
     val skillFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1004,6 +1004,8 @@ fun SettingsScreen(
             // 它的构造即触发一次全盘统计，不能提到 SettingsScreen 顶层（那样每次进设置页都会扫盘）。
             val storageViewModel: com.aicode.feature.settings.presentation.StorageViewModel? =
                 if (current == SettingsSection.Storage) androidx.hilt.navigation.compose.hiltViewModel() else null
+            val skillMarketViewModel: com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketViewModel? =
+                if (current == SettingsSection.Skills) androidx.hilt.navigation.compose.hiltViewModel() else null
             val sessionManagementViewModel: com.aicode.feature.settings.presentation.SessionManagementViewModel? =
                 if (current == SettingsSection.SessionManagement || current == SettingsSection.SessionDetail) {
                     androidx.hilt.navigation.compose.hiltViewModel()
@@ -1152,18 +1154,35 @@ fun SettingsScreen(
                             }
                         }
                         SettingsSection.Skills -> {
-                            if (skills.isNotEmpty()) {
-                                SelectionToggleAction(selectionFor(SettingsSection.Skills))
-                            }
-                            IconButton(onClick = {
-                                showSkillAddSheet = true
-                            }) {
-                                Icon(
-                                    FeatherIcons.Plus,
-                                    contentDescription = stringResource(R.string.skills_add),
-                                    tint = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                            if (skillsHubTab == "market") {
+                                val marketLoading =
+                                    skillMarketViewModel?.loading?.collectAsStateWithLifecycle()?.value == true
+                                IconButton(onClick = { skillMarketViewModel?.refresh() }, enabled = !marketLoading) {
+                                    if (marketLoading) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(
+                                            FeatherIcons.RefreshCw,
+                                            contentDescription = "刷新技能市场",
+                                            tint = MaterialTheme.colorScheme.onBackground,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            } else {
+                                if (skills.isNotEmpty()) {
+                                    SelectionToggleAction(selectionFor(SettingsSection.Skills))
+                                }
+                                IconButton(onClick = {
+                                    showSkillAddSheet = true
+                                }) {
+                                    Icon(
+                                        FeatherIcons.Plus,
+                                        contentDescription = stringResource(R.string.skills_add),
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         }
                         SettingsSection.SkillDetail -> selectedSkill?.let { entry ->
@@ -1583,33 +1602,43 @@ fun SettingsScreen(
                     onBatchSetEnabled = { targets, enabled -> viewModel.setMcpServersEnabled(targets, enabled) },
                     onBatchReconnect = { names -> viewModel.reconnectMcpServers(names) }
                 )
-                SettingsSection.Skills -> SkillsSection(
-                    projectName = currentProjectName,
-                    entries = skills,
-                    selection = selectionFor(SettingsSection.Skills),
-                    deletingInProgress = skillDeleting.isNotEmpty(),
-                    onDelete = { skillToDelete = it },
-                    onOpenDetail = {
-                        selectionFor(SettingsSection.Skills).exit()
-                        selectedSkill = it
-                        section = SettingsSection.SkillDetail
-                    },
-                    onBatchDelete = { targets ->
-                        viewModel.deleteSkills(targets.map { it.name to it.scope })
-                    },
-                    onBatchSetEnabled = { targets, enabled ->
-                        viewModel.setSkillsEnabled(targets.map { it.name to it.scope }, enabled)
+                SettingsSection.Skills -> {
+                    val marketViewModel = skillMarketViewModel
+                    val skillsContent: @Composable () -> Unit = {
+                        SkillsSection(
+                            projectName = currentProjectName,
+                            entries = skills,
+                            selection = selectionFor(SettingsSection.Skills),
+                            deletingInProgress = skillDeleting.isNotEmpty(),
+                            onDelete = { skillToDelete = it },
+                            onOpenDetail = {
+                                selectionFor(SettingsSection.Skills).exit()
+                                selectedSkill = it
+                                section = SettingsSection.SkillDetail
+                            },
+                            onBatchDelete = { targets ->
+                                viewModel.deleteSkills(targets.map { it.name to it.scope })
+                            },
+                            onBatchSetEnabled = { targets, enabled ->
+                                viewModel.setSkillsEnabled(targets.map { it.name to it.scope }, enabled)
+                            }
+                        )
                     }
-                )
+                    if (marketViewModel != null) {
+                        com.aicode.feature.settings.selfdev.SelfDevSkillsHub(
+                            selectedTab = skillsHubTab,
+                            onSelectTab = { skillsHubTab = it },
+                            marketViewModel = marketViewModel,
+                            skillsContent = skillsContent
+                        )
+                    } else {
+                        skillsContent()
+                    }
+                }
                 SettingsSection.Schedules -> {
                     val scheduleViewModel: com.aicode.feature.schedule.selfdev.SelfDevScheduledTasksViewModel =
                         androidx.hilt.navigation.compose.hiltViewModel()
                     com.aicode.feature.schedule.selfdev.SelfDevScheduledTasksScreen(scheduleViewModel)
-                }
-                SettingsSection.SkillMarket -> {
-                    val marketViewModel: com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketViewModel =
-                        androidx.hilt.navigation.compose.hiltViewModel()
-                    com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketScreen(marketViewModel)
                 }
                 SettingsSection.Memory -> {
                     // 记忆页自带状态收集与刷新，直接传入 ViewModel。
@@ -2108,7 +2137,7 @@ fun SettingsScreen(
             },
             onOpenSkillMarket = {
                 showSkillAddSheet = false
-                section = SettingsSection.SkillMarket
+                skillsHubTab = "market"
             },
             onDismiss = { showSkillAddSheet = false }
         )
@@ -2706,6 +2735,8 @@ internal fun SettingsMenu(
                 onClick = { onOpen(SettingsSection.Prompts) }
             )
             SettingsDivider()
+            ScheduledTaskSettingsRow(onOpen = { onOpen(SettingsSection.Schedules) })
+            SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.FileText,
                 iconKey = "settings.standards",
@@ -2827,32 +2858,6 @@ internal fun SettingsMenu(
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_DATA, pluginLanguageTag, onOpenPluginPage)
         }
 
-        // ── 扩展功能（自研：技能市场 / 定时任务） ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_extensions))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.ShoppingBag,
-                iconKey = "settings.skillMarket",
-                title = stringResource(SettingsSection.SkillMarket.titleRes),
-                onClick = { onOpen(SettingsSection.SkillMarket) },
-                trailing = null,
-                subtitle = null,
-                enabled = true,
-                modifier = Modifier
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Clock,
-                iconKey = "settings.schedules",
-                title = stringResource(SettingsSection.Schedules.titleRes),
-                onClick = { onOpen(SettingsSection.Schedules) },
-                trailing = null,
-                subtitle = null,
-                enabled = true,
-                modifier = Modifier
-            )
-        }
-
         // ── 帮助与关于 ──
         SettingsGroupHeader(text = stringResource(R.string.settings_category_help))
         SettingsGroup {
@@ -2915,6 +2920,20 @@ private fun PluginSettingsRows(
             iconKey = null
         )
     }
+}
+
+@Composable
+private fun ScheduledTaskSettingsRow(onOpen: () -> Unit) {
+    SettingsRow(
+        icon = FeatherIcons.Clock,
+        iconKey = "settings.schedules",
+        title = stringResource(SettingsSection.Schedules.titleRes),
+        onClick = onOpen,
+        trailing = null,
+        subtitle = null,
+        enabled = true,
+        modifier = Modifier
+    )
 }
 
 /** 导入结果弹窗：导入中显示转圈；完成时展示成功数量与逐个跳过原因（整体失败则直接报错误）。 */

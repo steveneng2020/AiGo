@@ -95,6 +95,13 @@ def main() -> int:
         size = entry.get("sizeBytes", 0)
         if not isinstance(size, int) or size <= 0 or size > MAX_ARCHIVE_BYTES:
             problems.append(f"{prefix}.sizeBytes 超出 1..32MiB")
+        stars = entry.get("stars", 0)
+        if not isinstance(stars, int) or stars < 0:
+            problems.append(f"{prefix}.stars 必须是非负整数")
+        if "icon" in entry and not isinstance(entry.get("icon"), str):
+            problems.append(f"{prefix}.icon 必须是字符串")
+        if "updatedAt" in entry and not isinstance(entry.get("updatedAt"), str):
+            problems.append(f"{prefix}.updatedAt 必须是字符串")
         if args.fetch and not problems:
             try:
                 data = fetch(url)

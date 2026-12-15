@@ -29,7 +29,7 @@ class SelfDevScheduleTool @Inject constructor(
 ) : AbstractContextualTool() {
 
     override val name = "schedule"
-    override val description = "管理定时任务：按周期（5 字段 cron）或一次性时间（in 30m / at yyyy-MM-dd HH:mm / tomorrow HH:mm）在后台自动执行 prompt。任务绑定当前会话，到点触发后结果落到该会话并通知。action=create 创建、list 查看、toggle 开关、delete 删除、run_now 立即执行。"
+    override val description = "管理定时任务：支持 5 字段 cron、in 30m / at yyyy-MM-dd HH:mm / tomorrow HH:mm，以及中文计划（每天 08:00 / 每周一 09:30 / 工作日 09:00 / 每 30 分钟 / 30 分钟后 / 每月 1 号 08:00）。任务绑定当前会话，到点触发后结果落到该会话；支持通知策略（always/on_change/silent）、执行历史与失败计数。action=create 创建、update 编辑、list 查看、toggle 开关、delete 删除、run_now 立即执行。"
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.MODIFY_SESSION_STATE)
 
@@ -45,9 +45,9 @@ class SelfDevScheduleTool @Inject constructor(
         "action" to ToolParameter(
             name = "action",
             type = ParameterType.STRING,
-            description = "操作类型：create（默认）/ list / toggle / delete / run_now",
+            description = "操作类型：create（默认）/ update / list / toggle / delete / run_now",
             required = false,
-            enum = listOf("create", "list", "toggle", "delete", "run_now")
+            enum = listOf("create", "update", "list", "toggle", "delete", "run_now")
         ),
         "title" to ToolParameter(
             name = "title",
@@ -78,6 +78,13 @@ class SelfDevScheduleTool @Inject constructor(
             type = ParameterType.BOOLEAN,
             description = "toggle 时的目标开关状态",
             required = false
+        ),
+        "notifyMode" to ToolParameter(
+            name = "notifyMode",
+            type = ParameterType.STRING,
+            description = "通知策略（可选）：always（总是通知）/ on_change（仅结果变化或失败时）/ silent（静默）",
+            required = false,
+            enum = listOf("always", "on_change", "silent")
         )
     )
 
@@ -86,11 +93,12 @@ class SelfDevScheduleTool @Inject constructor(
         return try {
             when (action) {
                 "create" -> create(args, context)
+                "update" -> update(args, context)
                 "list" -> list(context)
                 "toggle" -> toggle(args, context)
                 "delete" -> delete(args, context)
                 "run_now" -> runNow(args, context)
-                else -> ToolResult.Error("未知 action：$action，支持 create / list / toggle / delete / run_now", "INVALID_ARGS")
+                else -> ToolResult.Error("未知 action：$action，支持 create / update / list / toggle / delete / run_now", "INVALID_ARGS")
             }
         } catch (e: Exception) {
             FileLogger.e(TAG, "schedule 工具失败: ${e.message}", e)
@@ -108,7 +116,8 @@ class SelfDevScheduleTool @Inject constructor(
         val title = (args["title"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
             ?: prompt.lineSequence().firstOrNull()?.trim()?.take(30)
             ?: "定时任务"
-        val task = repository.create(title, prompt, sessionId, schedule)
+        val notifyMode = (args["notifyMode"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val task = repository.create(title, prompt, sessionId, schedule, notifyMode)
             ?: return ToolResult.Error("无法计算下一次触发时间：$schedule", "INVALID_SCHEDULE")
         scheduler.schedule(task)
         return ToolResult.Success(
@@ -116,9 +125,41 @@ class SelfDevScheduleTool @Inject constructor(
                 put("id", task.id)
                 put("title", task.title)
                 put("schedule", task.schedule)
+                put("notifyMode", task.notifyMode)
                 put("nextRunAt", task.nextRunAt)
                 put("enabled", task.enabled)
                 put("message", "定时任务已创建，下次触发时间戳 ${task.nextRunAt}")
+            }
+        )
+    }
+
+    private suspend fun update(args: Map<String, JsonElement>, context: AgentContext): ToolResult {
+        val task = findOwnedTask(args, context) ?: return TaskNotFound()
+        val prompt = (args["prompt"] as? JsonPrimitive)?.contentOrNull?.trim()
+        val schedule = (args["schedule"] as? JsonPrimitive)?.contentOrNull?.trim()
+        val title = (args["title"] as? JsonPrimitive)?.contentOrNull?.trim()
+        val notifyMode = (args["notifyMode"] as? JsonPrimitive)?.contentOrNull?.trim()
+        val newSchedule = schedule?.takeIf { it.isNotBlank() } ?: task.schedule
+        SelfDevScheduleParser.validate(newSchedule)?.let { return ToolResult.Error(it, "INVALID_SCHEDULE") }
+        val now = System.currentTimeMillis()
+        val next = SelfDevScheduleParser.nextRunAt(newSchedule, now)
+            ?: return ToolResult.Error("无法计算下一次触发时间：$newSchedule", "INVALID_SCHEDULE")
+        val updated = task.copy(
+            title = title?.takeIf { it.isNotBlank() } ?: task.title,
+            prompt = prompt?.takeIf { it.isNotBlank() } ?: task.prompt,
+            schedule = newSchedule,
+            notifyMode = notifyMode?.let { SelfDevScheduledTaskRepository.normalizeNotifyMode(it) } ?: task.notifyMode,
+            nextRunAt = if (task.enabled) next else task.nextRunAt
+        )
+        repository.save(updated)
+        if (updated.enabled) scheduler.schedule(updated)
+        return ToolResult.Success(
+            buildJsonObject {
+                put("id", updated.id)
+                put("title", updated.title)
+                put("schedule", updated.schedule)
+                put("notifyMode", updated.notifyMode)
+                put("nextRunAt", updated.nextRunAt)
             }
         )
     }
@@ -140,6 +181,18 @@ class SelfDevScheduleTool @Inject constructor(
                             put("lastRunAt", task.lastRunAt)
                             put("lastStatus", task.lastStatus)
                             put("lastResult", task.lastResult.take(200))
+                            put("notifyMode", task.notifyMode)
+                            put("failureCount", task.failureCount)
+                            put("consecutiveFailures", task.consecutiveFailures)
+                            put("history", buildJsonArray {
+                                task.history.takeLast(5).forEach { run ->
+                                    addJsonObject {
+                                        put("at", run.at)
+                                        put("status", run.status)
+                                        put("result", run.result.take(120))
+                                    }
+                                }
+                            })
                         }
                     }
                 })

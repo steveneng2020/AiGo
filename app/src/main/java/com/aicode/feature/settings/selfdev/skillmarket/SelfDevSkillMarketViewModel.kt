@@ -22,6 +22,15 @@ class SelfDevSkillMarketViewModel @Inject constructor(
     private val _installed = MutableStateFlow<Set<String>>(emptySet())
     val installed: StateFlow<Set<String>> = _installed.asStateFlow()
 
+    private val _records = MutableStateFlow<Map<String, SelfDevSkillMarketInstallRecord>>(emptyMap())
+    val records: StateFlow<Map<String, SelfDevSkillMarketInstallRecord>> = _records.asStateFlow()
+
+    private val _previews = MutableStateFlow<Map<String, String>>(emptyMap())
+    val previews: StateFlow<Map<String, String>> = _previews.asStateFlow()
+
+    private val _previewLoadingId = MutableStateFlow<String?>(null)
+    val previewLoadingId: StateFlow<String?> = _previewLoadingId.asStateFlow()
+
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
@@ -74,17 +83,68 @@ class SelfDevSkillMarketViewModel @Inject constructor(
         viewModelScope.launch {
             _installingId.value = entry.id
             _message.value = "正在下载并校验「${entry.name}」…"
-            val result = runCatching { repository.install(entry, overwrite = true) }
-                .getOrElse { SelfDevSkillInstallResult.Failure(it.message ?: "安装失败") }
+            val result = installInternal(entry)
             _installingId.value = null
-            _message.value = when (result) {
-                is SelfDevSkillInstallResult.Success -> {
-                    val skipped = if (result.skipped.isNotEmpty()) "，跳过 ${result.skipped.size} 个同名技能" else ""
-                    "已安装 ${result.installed.size} 个技能${skipped}：${result.installed.take(5).joinToString("、")}"
+            _message.value = installMessage(entry, result)
+            refreshInstalled()
+        }
+    }
+
+    fun installBundle(bundle: SelfDevSkillMarketBundle) {
+        if (_installingId.value != null) return
+        viewModelScope.launch {
+            val targets = _entries.value.filter { it.id in bundle.entryIds }
+            if (targets.isEmpty()) {
+                _message.value = "场景包「${bundle.name}」没有可用技能包"
+                return@launch
+            }
+            var installedCount = 0
+            val failed = mutableListOf<String>()
+            for (entry in targets) {
+                _installingId.value = entry.id
+                _message.value = "场景包「${bundle.name}」：正在安装 ${entry.name}…"
+                when (val result = installInternal(entry)) {
+                    is SelfDevSkillInstallResult.Success -> installedCount++
+                    is SelfDevSkillInstallResult.Failure -> failed += "${entry.name}（${result.reason}）"
                 }
-                is SelfDevSkillInstallResult.Failure -> "安装失败：${result.reason}"
+            }
+            _installingId.value = null
+            _message.value = if (failed.isEmpty()) {
+                "场景包「${bundle.name}」安装完成：${targets.size} 个技能包"
+            } else {
+                "场景包「${bundle.name}」完成 $installedCount/${targets.size}，失败：${failed.joinToString("；")}"
             }
             refreshInstalled()
+        }
+    }
+
+    fun uninstall(entry: SelfDevSkillMarketEntry) {
+        if (_installingId.value != null) return
+        viewModelScope.launch {
+            _installingId.value = entry.id
+            _message.value = "正在卸载「${entry.name}」…"
+            val result = runCatching { repository.uninstall(entry) }
+                .getOrElse { SelfDevSkillInstallResult.Failure(it.message ?: "卸载失败") }
+            _installingId.value = null
+            _message.value = when (result) {
+                is SelfDevSkillInstallResult.Success -> "已卸载 ${result.installed.size} 个技能：${result.installed.take(5).joinToString("、")}"
+                is SelfDevSkillInstallResult.Failure -> "卸载失败：${result.reason}"
+            }
+            refreshInstalled()
+        }
+    }
+
+    fun loadPreview(entry: SelfDevSkillMarketEntry) {
+        if (_previewLoadingId.value != null || _previews.value.containsKey(entry.id)) return
+        viewModelScope.launch {
+            _previewLoadingId.value = entry.id
+            val result = runCatching { repository.previewSkillMarkdown(entry) }
+            _previewLoadingId.value = null
+            result.onSuccess { text ->
+                _previews.value = _previews.value + (entry.id to text)
+            }.onFailure {
+                _message.value = "预览失败：${it.message ?: "未知错误"}"
+            }
         }
     }
 
@@ -92,9 +152,25 @@ class SelfDevSkillMarketViewModel @Inject constructor(
         _message.value = null
     }
 
+    private suspend fun installInternal(entry: SelfDevSkillMarketEntry): SelfDevSkillInstallResult =
+        runCatching { repository.install(entry, overwrite = true) }
+            .getOrElse { SelfDevSkillInstallResult.Failure(it.message ?: "安装失败") }
+
+    private fun installMessage(entry: SelfDevSkillMarketEntry, result: SelfDevSkillInstallResult): String =
+        when (result) {
+            is SelfDevSkillInstallResult.Success -> {
+                val skipped = if (result.skipped.isNotEmpty()) "，跳过 ${result.skipped.size} 个同名技能" else ""
+                "已安装 ${result.installed.size} 个技能${skipped}：${result.installed.take(5).joinToString("、")}"
+            }
+            is SelfDevSkillInstallResult.Failure -> "安装失败：${result.reason}"
+        }
+
     private suspend fun refreshInstalled() {
         _installed.value = withContext(Dispatchers.IO) {
             runCatching { repository.installedSkillNames() }.getOrDefault(emptySet())
+        }
+        _records.value = withContext(Dispatchers.IO) {
+            runCatching { repository.installedRecords() }.getOrDefault(emptyMap())
         }
     }
 }

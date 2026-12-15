@@ -34,7 +34,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         viewModelScope.launch { repository.load() }
     }
 
-    fun create(title: String, prompt: String, schedule: String) {
+    fun create(title: String, prompt: String, schedule: String, notifyMode: String = SelfDevScheduledTask.NOTIFY_ALWAYS) {
         viewModelScope.launch {
             val p = prompt.trim()
             val s = schedule.trim()
@@ -55,7 +55,8 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 title = title.trim().ifBlank { "定时任务" },
                 prompt = p,
                 sessionId = sessionId,
-                schedule = s
+                schedule = s,
+                notifyMode = notifyMode
             )
             if (task == null) {
                 _message.value = "无法计算下一次触发时间"
@@ -63,6 +64,32 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 scheduler.schedule(task)
                 _message.value = "已创建定时任务：${task.title}"
             }
+        }
+    }
+
+    fun update(id: String, title: String, prompt: String, schedule: String, notifyMode: String) {
+        viewModelScope.launch {
+            val task = repository.get(id) ?: return@launch
+            val p = prompt.trim()
+            val s = schedule.trim()
+            if (p.isBlank()) { _message.value = "请输入任务指令"; return@launch }
+            SelfDevScheduleParser.validate(s)?.let { _message.value = it; return@launch }
+            val now = System.currentTimeMillis()
+            val next = SelfDevScheduleParser.nextRunAt(s, now)
+            if (task.enabled && next == null) {
+                _message.value = "无法计算下一次触发时间"
+                return@launch
+            }
+            val updated = task.copy(
+                title = title.trim().ifBlank { task.title },
+                prompt = p,
+                schedule = s,
+                notifyMode = SelfDevScheduledTaskRepository.normalizeNotifyMode(notifyMode),
+                nextRunAt = if (task.enabled) next ?: task.nextRunAt else task.nextRunAt
+            )
+            repository.save(updated)
+            if (updated.enabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+            _message.value = "已保存定时任务：${updated.title}"
         }
     }
 

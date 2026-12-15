@@ -52,16 +52,27 @@ class SelfDevScheduledTaskRunner @Inject constructor(
         val oneShot = SelfDevScheduleParser.isOneShot(task.schedule)
         val next = if (oneShot) null else SelfDevScheduleParser.nextRunAt(task.schedule, now)
         val keepEnabled = task.enabled && !oneShot && next != null
+        val failed = status != "success"
+        val changed = result.trim() != task.lastResult.trim()
+        val shouldNotify = when (task.notifyMode) {
+            SelfDevScheduledTask.NOTIFY_SILENT -> false
+            SelfDevScheduledTask.NOTIFY_ON_CHANGE -> changed || failed
+            else -> true
+        }
+        val history = (task.history + SelfDevScheduledRun(now, status, result.take(300))).takeLast(MAX_HISTORY)
         val updated = task.copy(
             lastRunAt = now,
             lastStatus = status,
             lastResult = result.take(600),
             nextRunAt = next ?: 0L,
-            enabled = keepEnabled
+            enabled = keepEnabled,
+            failureCount = task.failureCount + if (failed) 1 else 0,
+            consecutiveFailures = if (failed) task.consecutiveFailures + 1 else 0,
+            history = history
         )
         repository.save(updated)
         if (keepEnabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
-        notifier.notifyResult(updated, status, result)
+        if (shouldNotify) notifier.notifyResult(updated, status, result)
         return status
     }
 
@@ -95,5 +106,6 @@ class SelfDevScheduledTaskRunner @Inject constructor(
 
     companion object {
         private const val TAG = "SelfDevScheduledRunner"
+        private const val MAX_HISTORY = 10
     }
 }

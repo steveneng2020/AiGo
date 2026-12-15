@@ -6,13 +6,19 @@ import com.aicode.feature.agent.domain.skill.SkillRepository
 import com.aicode.feature.agent.domain.skill.SkillScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,6 +33,9 @@ class SelfDevSkillMarketRepository @Inject constructor(
     private val httpClient: OkHttpClient
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val recordMutex = Mutex()
+    private val previewCache = ConcurrentHashMap<String, String>()
+    private val recordsFile: File get() = File(context.filesDir, "skill_market_installed.json")
 
     suspend fun loadBundled(): List<SelfDevSkillMarketEntry> = withContext(Dispatchers.IO) {
         runCatching {
@@ -53,6 +62,41 @@ class SelfDevSkillMarketRepository @Inject constructor(
 
     fun installedSkillNames(): Set<String> =
         skillRepository.listOwnSkills().map { it.skill.name.lowercase() }.toSet()
+
+    suspend fun installedRecords(): Map<String, SelfDevSkillMarketInstallRecord> =
+        recordMutex.withLock { readRecords() }
+
+    suspend fun uninstall(entry: SelfDevSkillMarketEntry): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
+        val record = recordMutex.withLock { readRecords()[entry.id] }
+        val names = (entry.skills + record?.skills.orEmpty()).distinct()
+        val removed = names.filter { name ->
+            runCatching { skillRepository.deleteSkill(name, SkillScope.GLOBAL) }.getOrDefault(false)
+        }
+        recordMutex.withLock {
+            val records = readRecords().toMutableMap()
+            records.remove(entry.id)
+            writeRecords(records)
+        }
+        skillRepository.refreshDirectoryCache()
+        if (removed.isEmpty()) {
+            SelfDevSkillInstallResult.Failure("没有可卸载的同名技能")
+        } else {
+            SelfDevSkillInstallResult.Success(removed)
+        }
+    }
+
+    /** 读取技能包内第一份 SKILL.md 的前 1600 字，供安装前预览。 */
+    suspend fun previewSkillMarkdown(entry: SelfDevSkillMarketEntry): String = withContext(Dispatchers.IO) {
+        previewCache[entry.id]?.let { return@withContext it }
+        if (entry.downloadUrl.isBlank() || !entry.downloadUrl.startsWith("https://")) {
+            error("条目没有合法的 HTTPS 下载地址")
+        }
+        val bytes = downloadZip(entry.downloadUrl)
+        if (!sha256Hex(bytes).equals(entry.sha256, ignoreCase = true)) error("SHA-256 校验失败，已拒绝预览")
+        val text = readFirstSkillPreview(bytes)
+        previewCache[entry.id] = text
+        text
+    }
 
     suspend fun install(
         entry: SelfDevSkillMarketEntry,
@@ -94,10 +138,55 @@ class SelfDevSkillMarketRepository @Inject constructor(
             return@withContext SelfDevSkillInstallResult.Failure("未安装任何技能（$reason）")
         }
         skillRepository.refreshDirectoryCache()
+        val allSkills = (entry.skills + report.imported).distinct()
+        recordMutex.withLock {
+            val records = readRecords().toMutableMap()
+            records[entry.id] = SelfDevSkillMarketInstallRecord(
+                entryId = entry.id,
+                version = entry.version,
+                sha256 = entry.sha256,
+                installedAt = System.currentTimeMillis(),
+                skills = allSkills
+            )
+            writeRecords(records)
+        }
         SelfDevSkillInstallResult.Success(
             installed = report.imported,
             skipped = report.failures.map { it.name }
         )
+    }
+
+    private fun readRecords(): Map<String, SelfDevSkillMarketInstallRecord> {
+        if (!recordsFile.exists()) return emptyMap()
+        return runCatching {
+            json.decodeFromString<List<SelfDevSkillMarketInstallRecord>>(recordsFile.readText())
+                .associateBy { it.entryId }
+        }.onFailure { FileLogger.w(TAG, "读取已安装技能包记录失败: ${it.message}") }
+            .getOrDefault(emptyMap())
+    }
+
+    private fun writeRecords(records: Map<String, SelfDevSkillMarketInstallRecord>) {
+        runCatching {
+            recordsFile.writeText(json.encodeToString(records.values.toList()))
+        }.onFailure { FileLogger.w(TAG, "保存已安装技能包记录失败: ${it.message}") }
+    }
+
+    private fun readFirstSkillPreview(bytes: ByteArray): String {
+        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+            while (true) {
+                val item = zip.nextEntry ?: break
+                if (!item.isDirectory && item.name.endsWith("SKILL.md", ignoreCase = true)) {
+                    val data = zip.readBytes()
+                    val text = String(data, Charsets.UTF_8)
+                    val clipped = if (text.length > PREVIEW_MAX_CHARS) {
+                        text.take(PREVIEW_MAX_CHARS) + "\n…（已截断）"
+                    } else text
+                    return "// ${item.name}\n\n$clipped"
+                }
+                zip.closeEntry()
+            }
+        }
+        error("压缩包中没有找到 SKILL.md")
     }
 
     private fun downloadZip(url: String): ByteArray {
@@ -135,5 +224,6 @@ class SelfDevSkillMarketRepository @Inject constructor(
             "https://raw.githubusercontent.com/steveneng2020/AiGo/main/skills-registry.json"
         private const val MAX_REGISTRY_CHARS = 2 * 1024 * 1024
         private const val MAX_ARCHIVE_BYTES = 32L * 1024 * 1024
+        private const val PREVIEW_MAX_CHARS = 1600
     }
 }

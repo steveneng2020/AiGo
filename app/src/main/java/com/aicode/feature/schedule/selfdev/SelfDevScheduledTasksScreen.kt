@@ -1,5 +1,6 @@
 package com.aicode.feature.schedule.selfdev
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,28 +20,42 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AppSwitch
+import com.aicode.core.ui.SegmentedTabs
 import com.aicode.feature.settings.presentation.component.SettingsDivider
 import com.aicode.feature.settings.presentation.component.SettingsGroup
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** 定时任务管理页：列表、新建、开关、立即执行、删除。自研功能独立组件。 */
+private val NOTIFY_MODES = listOf(
+    SelfDevScheduledTask.NOTIFY_ALWAYS,
+    SelfDevScheduledTask.NOTIFY_ON_CHANGE,
+    SelfDevScheduledTask.NOTIFY_SILENT
+)
+
+/** 定时任务管理页：摘要、列表、新建/编辑、开关、立即执行、历史与删除。 */
 @Composable
 internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewModel) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<SelfDevScheduledTask?>(null) }
     var pendingDelete by remember { mutableStateOf<SelfDevScheduledTask?>(null) }
+    var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val enabledCount = tasks.count { it.enabled }
+    val nextTask = tasks.filter { it.enabled && it.nextRunAt > 0L }.minByOrNull { it.nextRunAt }
 
     Column(
         modifier = Modifier
@@ -52,12 +67,18 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
             modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "定时任务",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "共 ${tasks.size} 个任务 · 启用 $enabledCount",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = nextTask?.let { "下次：${it.title} · ${formatTime(it.nextRunAt)}" } ?: "暂无已启用的定时任务",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText
+                )
+            }
             TextButton(onClick = { showAdd = true }, enabled = !busy) { Text("新建") }
         }
         message?.let { text ->
@@ -70,7 +91,7 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
         }
         if (tasks.isEmpty()) {
             Text(
-                text = "还没有定时任务。可以点「新建」，或在聊天里让 AI 用 schedule 工具创建（如：每天早上 8 点汇总…）。",
+                text = "还没有定时任务。可以点「新建」，或在聊天里让 AI 用 schedule 工具创建（如：每天早上 8 点汇总…）。支持 cron、in 30m、at 时间与中文计划（每天 08:00 / 每周一 09:30 / 每 30 分钟）。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.semanticColors.subtleText,
                 modifier = Modifier.padding(vertical = Spacing.lg)
@@ -81,8 +102,11 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
                     ScheduledTaskCard(
                         task = task,
                         busy = busy,
+                        expanded = expandedId == task.id,
+                        onToggleExpand = { expandedId = if (expandedId == task.id) null else task.id },
                         onToggle = { viewModel.toggle(task.id, it) },
                         onRunNow = { viewModel.runNow(task.id) },
+                        onEdit = { editingTask = task },
                         onDelete = { pendingDelete = task }
                     )
                 }
@@ -91,11 +115,22 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
     }
 
     if (showAdd) {
-        AddScheduledTaskDialog(
+        ScheduledTaskDialog(
+            initial = null,
             onDismiss = { showAdd = false },
-            onCreate = { title, prompt, schedule ->
-                viewModel.create(title, prompt, schedule)
+            onSave = { title, prompt, schedule, notifyMode ->
+                viewModel.create(title, prompt, schedule, notifyMode)
                 showAdd = false
+            }
+        )
+    }
+    editingTask?.let { task ->
+        ScheduledTaskDialog(
+            initial = task,
+            onDismiss = { editingTask = null },
+            onSave = { title, prompt, schedule, notifyMode ->
+                viewModel.update(task.id, title, prompt, schedule, notifyMode)
+                editingTask = null
             }
         )
     }
@@ -119,12 +154,20 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
 private fun ScheduledTaskCard(
     task: SelfDevScheduledTask,
     busy: Boolean,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onRunNow: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     SettingsGroup {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleExpand() }
+                .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -151,8 +194,9 @@ private fun ScheduledTaskCard(
             }
             Spacer(Modifier.height(Spacing.xs))
             val nextLabel = if (task.enabled && task.nextRunAt > 0L) "下次 ${formatTime(task.nextRunAt)}" else "未启用"
+            val failureLabel = if (task.consecutiveFailures > 0) " · 连续失败 ${task.consecutiveFailures}" else ""
             Text(
-                text = "${SelfDevScheduleParser.describe(task.schedule)} · $nextLabel",
+                text = "${SelfDevScheduleParser.describe(task.schedule)} · $nextLabel · ${SelfDevScheduledTask.notifyLabel(task.notifyMode)}$failureLabel",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.semanticColors.subtleText
             )
@@ -168,23 +212,58 @@ private fun ScheduledTaskCard(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onRunNow, enabled = !busy) { Text("立即执行") }
+                TextButton(onClick = onEdit, enabled = !busy) { Text("编辑") }
                 TextButton(onClick = onDelete) { Text("删除") }
+            }
+            Text(
+                text = if (expanded) "收起详情" else "点击展开详情",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.semanticColors.subtleText
+            )
+            if (expanded) {
+                Spacer(Modifier.height(Spacing.xs))
+                SettingsDivider()
+                Spacer(Modifier.height(Spacing.xs))
+                DetailLine("计划原文", task.schedule)
+                DetailLine("通知策略", SelfDevScheduledTask.notifyLabel(task.notifyMode))
+                DetailLine("失败统计", "累计 ${task.failureCount} 次，连续 ${task.consecutiveFailures} 次")
+                if (task.lastResult.isNotBlank()) {
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text("最近结果：${task.lastResult}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (task.history.isNotEmpty()) {
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text("执行记录（最近 ${task.history.size} 次）：", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.semanticColors.subtleText)
+                    task.history.takeLast(5).reversed().forEach { run ->
+                        val snippet = run.result.lineSequence().firstOrNull()?.take(60).orEmpty()
+                        Text(
+                            text = "${formatTime(run.at)} [${run.status}] $snippet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.semanticColors.subtleText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun AddScheduledTaskDialog(
+private fun ScheduledTaskDialog(
+    initial: SelfDevScheduledTask?,
     onDismiss: () -> Unit,
-    onCreate: (title: String, prompt: String, schedule: String) -> Unit
+    onSave: (title: String, prompt: String, schedule: String, notifyMode: String) -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var prompt by remember { mutableStateOf("") }
-    var schedule by remember { mutableStateOf("") }
+    var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
+    var prompt by remember(initial?.id) { mutableStateOf(initial?.prompt.orEmpty()) }
+    var schedule by remember(initial?.id) { mutableStateOf(initial?.schedule.orEmpty()) }
+    var notifyMode by remember(initial?.id) { mutableStateOf(initial?.notifyMode ?: SelfDevScheduledTask.NOTIFY_ALWAYS) }
+    val modeIndex = NOTIFY_MODES.indexOf(notifyMode).coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新建定时任务") },
+        title = { Text(if (initial == null) "新建定时任务" else "编辑定时任务") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedTextField(
@@ -204,20 +283,53 @@ private fun AddScheduledTaskDialog(
                 OutlinedTextField(
                     value = schedule,
                     onValueChange = { schedule = it },
-                    label = { Text("计划：cron / in 30m / at 2026-12-16 08:00") },
+                    label = { Text("计划表达式") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "支持：每天 08:00、每周一 09:30、工作日 09:00、每 30 分钟、30 分钟后、每月 1 号 08:00、cron 0 8 * * *、at 2026-12-16 08:00",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText
+                )
+                Text(
+                    text = "通知策略",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText
+                )
+                SegmentedTabs(
+                    selected = modeIndex,
+                    labels = listOf("总是通知", "仅变化时", "静默"),
+                    onSelect = { notifyMode = NOTIFY_MODES.getOrElse(it) { SelfDevScheduledTask.NOTIFY_ALWAYS } },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = true
                 )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onCreate(title, prompt, schedule) },
+                onClick = { onSave(title, prompt, schedule, notifyMode) },
                 enabled = prompt.isNotBlank() && schedule.isNotBlank()
-            ) { Text("创建") }
+            ) { Text(if (initial == null) "创建" else "保存") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+        Text(
+            text = "$label：",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.semanticColors.subtleText
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 private fun formatTime(millis: Long): String =
