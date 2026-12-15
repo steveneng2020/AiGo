@@ -8,13 +8,14 @@ import com.aicode.feature.workspace.domain.model.WorkspaceRef
 enum class AgentMode {
     BUILD, // 默认模式，允许所有授权操作
     PLAN,  // 计划模式，拦截修改类操作，只读/探索为主
-    AUTO;  // 自动模式，放行所有权限（不弹窗），仅用户手动可切换；AI 无法通过 planMode 进入
+    AUTO,  // 自动模式，放行所有权限（不弹窗），仅用户手动可切换；AI 无法通过 planMode 进入
+    EXPERT; // 专家模式：Lead 统筹专家团协作，仅用户手动切换；权限同 BUILD
 
     /** 权限宽松度：数值越大越宽。用于把子会话的权限压到不超过父会话。 */
     val permissiveness: Int
         get() = when (this) {
             PLAN -> 0
-            BUILD -> 1
+            BUILD, EXPERT -> 1
             AUTO -> 2
         }
 

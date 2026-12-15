@@ -28,7 +28,10 @@ enum class SubAgentEventType {
     MESSAGE_FROM_PARENT,
 
     /** 子代理向主会话发来一条消息（发送方是子会话）。 */
-    MESSAGE_FROM_SUB
+    MESSAGE_FROM_SUB,
+
+    /** 专家模式：子代理向同一父会话派生的兄弟子代理发来一条消息（发送方是子会话）。 */
+    MESSAGE_FROM_PEER
 }
 
 /**
@@ -38,13 +41,15 @@ enum class SubAgentEventType {
  * @property parentSessionId 父会话 id（子会话记录里 parentId）。
  * @property type 事件类型。
  * @property detail 附加说明：SPAWNED 为任务指令；COMPLETED/FAILED 为子代理最终输出/错误信息；
- *   MESSAGE_FROM_PARENT / MESSAGE_FROM_SUB 为消息正文。
+ *   MESSAGE_FROM_PARENT / MESSAGE_FROM_SUB / MESSAGE_FROM_PEER 为消息正文。
+ * @property targetSessionId 仅 MESSAGE_FROM_PEER 使用：消息接收方（兄弟子代理会话 id）。
  */
 data class SubAgentEvent(
     val subSessionId: String,
     val parentSessionId: String,
     val type: SubAgentEventType,
-    val detail: String = ""
+    val detail: String = "",
+    val targetSessionId: String = ""
 )
 
 /**
@@ -148,7 +153,8 @@ class SubAgentEventBus @Inject constructor() {
                         decrementActive(parentSessionId)
                     }
                 }
-                SubAgentEventType.MESSAGE_FROM_PARENT, SubAgentEventType.MESSAGE_FROM_SUB -> {
+                SubAgentEventType.MESSAGE_FROM_PARENT, SubAgentEventType.MESSAGE_FROM_SUB,
+                SubAgentEventType.MESSAGE_FROM_PEER -> {
                     // 收发消息不改变运行状态，活跃集合保持不变。
                 }
             }

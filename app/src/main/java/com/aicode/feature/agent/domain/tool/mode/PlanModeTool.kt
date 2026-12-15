@@ -29,7 +29,7 @@ class PlanModeTool @Inject constructor(
 ) : AbstractContextualTool() {
 
     override val name = "planMode"
-    override val description = "申请进入或退出 PLAN（计划）模式。进入后仅做只读探索与方案设计。退出前先在当前回复中展示计划正文，再于同一轮回复调用本工具；不能跳过计划直接调用，也不能只展示计划就结束回复。用户审查批准后自动恢复进入前的 BUILD 或 AUTO 模式，成功结果的 data 包含模式说明。本工具只能在 PLAN 与进入前的模式之间切换；直接开启 AUTO 需用户在界面操作。目标自主运行期间不支持切换 PLAN。"
+    override val description = "申请进入或退出 PLAN（计划）模式。进入后仅做只读探索与方案设计。退出前先在当前回复中展示计划正文，再于同一轮回复调用本工具；不能跳过计划直接调用，也不能只展示计划就结束回复。用户审查批准后自动恢复进入前的 BUILD、AUTO 或 EXPERT 模式，成功结果的 data 包含模式说明。本工具只能在 PLAN 与进入前的模式之间切换；直接开启 AUTO 需用户在界面操作。目标自主运行期间不支持切换 PLAN。"
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.MODIFY_SESSION_STATE)
 

@@ -561,6 +561,7 @@ class AgentRunManager @Inject constructor(
                     }
                     SubAgentEventType.MESSAGE_FROM_PARENT -> deliverMessageToSubAgent(event)
                     SubAgentEventType.MESSAGE_FROM_SUB -> deliverMessageToParent(event)
+                    SubAgentEventType.MESSAGE_FROM_PEER -> deliverMessageToPeer(event)
                 }
             }
         }
@@ -1779,12 +1780,27 @@ class AgentRunManager @Inject constructor(
         )
     }
 
+    /** 专家模式兄弟子代理互发消息：按 targetSessionId 直达，不解析正文里的名字。 */
+    private suspend fun deliverMessageToPeer(event: SubAgentEvent) {
+        if (event.targetSessionId.isBlank()) return
+        val senderTitle = sessionUseCase.getSessionById(event.subSessionId)?.title ?: context.getString(R.string.subagent_card_default_agent)
+        deliverAgentMessage(
+            recipientSessionId = event.targetSessionId,
+            senderSessionId = event.subSessionId,
+            senderTitle = senderTitle,
+            message = event.detail,
+            fromParent = false,
+            fromPeer = true
+        )
+    }
+
     private suspend fun deliverAgentMessage(
         recipientSessionId: String,
         senderSessionId: String,
         senderTitle: String,
         message: String,
-        fromParent: Boolean
+        fromParent: Boolean,
+        fromPeer: Boolean = false
     ) {
         if (message.isBlank()) return
         if (sessionUseCase.getSessionById(recipientSessionId) == null) return
@@ -1794,7 +1810,8 @@ class AgentRunManager @Inject constructor(
             title = senderTitle,
             outcome = NotificationOutcome.COMPLETED,
             message = message,
-            fromParent = fromParent
+            fromParent = fromParent,
+            fromPeer = fromPeer
         )
         deliverSystemEvent(recipientSessionId, item)
     }
@@ -1918,7 +1935,9 @@ class AgentRunManager @Inject constructor(
                     all.filter { it.name in allowed }
                 }
                 isSub -> all.filterNot { it.name == AgentDefinition.NESTED_TOOL }
-                else -> all.filterNot { it.name == AgentDefinition.PARENT_MESSAGE_TOOL }
+                else -> all.filterNot {
+                    it.name == AgentDefinition.PARENT_MESSAGE_TOOL || it.name == AgentDefinition.PEER_MESSAGE_TOOL
+                }
             }
                 .filterNot { it.name == if (goalActive) "planMode" else "goalStatus" }
                 // Root 总开关关闭时不把这些工具交给模型：AI 看不到它们，自然不会去调，
@@ -2108,6 +2127,7 @@ class AgentRunManager @Inject constructor(
                 reasoningEffort = sessionDomain?.reasoningEffort?.apiValue,
                 fastMode = sessionDomain?.fastMode ?: false,
                 agentDefinition = agentDefinition,
+                isSubSession = isSubSession,
                 browserWorkspaceToken = runContext.browserToken,
                 turn = WorkflowTurnContext(
                     runId = runToken.toString(),

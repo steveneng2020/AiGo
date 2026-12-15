@@ -678,6 +678,7 @@ internal fun toolRunningLabelRes(toolName: String?, toolArgs: String? = null): I
             else -> R.string.chat_status_starting_subagent
         }
         "messageparent" -> R.string.chat_status_reporting_parent
+        "messagepeer" -> R.string.chat_status_messaging_subagent
         // 记忆与状态
         "memory" -> when (action) {
             "save", "edit" -> R.string.chat_status_writing_memory

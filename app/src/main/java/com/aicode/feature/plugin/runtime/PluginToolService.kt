@@ -461,7 +461,8 @@ class PluginToolService @Inject constructor(
             "goalStatus",
             "todo",
             "task",
-            "messageParent"
+            "messageParent",
+            "messagePeer"
         )
     }
 }

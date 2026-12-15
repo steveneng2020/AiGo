@@ -90,6 +90,8 @@ data class AgentContext(
      * 系统提示词与工具集都按其配置组装（见 [com.aicode.feature.agent.domain.prompt.SystemPromptProvider]）。
      */
     val agentDefinition: AgentDefinition? = null,
+    /** 本会话是否为子代理会话（用于区分主会话的模式提醒与写路径租约）。 */
+    val isSubSession: Boolean = false,
     val turn: WorkflowTurnContext? = null,
     val browserWorkspaceToken: BrowserWorkspaceToken? = null
 ) {

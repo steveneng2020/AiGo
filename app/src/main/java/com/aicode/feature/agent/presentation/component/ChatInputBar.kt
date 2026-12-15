@@ -621,6 +621,7 @@ internal fun ChatInputBar(
                             AgentMode.PLAN -> colors.primaryContainer to colors.onPrimaryContainer
                             AgentMode.AUTO -> semantic.warningContainer to semantic.onWarningContainer
                             AgentMode.BUILD -> semantic.successContainer to semantic.onSuccessContainer
+                            AgentMode.EXPERT -> colors.tertiaryContainer to colors.onTertiaryContainer
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -630,14 +631,15 @@ internal fun ChatInputBar(
                                     val nextMode = when (currentMode) {
                                         AgentMode.BUILD -> AgentMode.PLAN
                                         AgentMode.PLAN -> AgentMode.AUTO
-                                        AgentMode.AUTO -> AgentMode.BUILD
+                                        AgentMode.AUTO -> AgentMode.EXPERT
+                                        AgentMode.EXPERT -> AgentMode.BUILD
                                     }
                                     onToggleMode(nextMode)
                                 }
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .width(46.dp)
+                                    .width(if (currentMode == AgentMode.EXPERT) 58.dp else 46.dp)
                                     .padding(vertical = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {

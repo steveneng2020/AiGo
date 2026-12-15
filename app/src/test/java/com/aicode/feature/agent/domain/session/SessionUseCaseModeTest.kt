@@ -26,6 +26,12 @@ class SessionUseCaseModeTest {
         assertEquals("PLAN", useCase.resolveChildMode(null, "PLAN"))
         assertEquals("BUILD", useCase.resolveChildMode(null, "BUILD"))
         assertEquals("AUTO", useCase.resolveChildMode(null, "AUTO"))
+        assertEquals("EXPERT", useCase.resolveChildMode(null, "EXPERT"))
+    }
+
+    @Test
+    fun child_cannotWidenExpertBeyondPlanParent() {
+        assertEquals("PLAN", useCase.resolveChildMode(AgentMode.EXPERT, "PLAN"))
     }
 
     /** PLAN 父会话下，定义写的 BUILD/AUTO 一律降级为 PLAN——这是要堵的那条绕过路径。 */

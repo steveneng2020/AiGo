@@ -199,6 +199,8 @@ object AgentNotificationFormatter {
         AgentNotificationKind.AGENT_MESSAGE ->
             if (fromParent) {
                 "需要协调时用 messageParent(message=\"...\") 回复主会话，无需逐条回执。"
+            } else if (fromPeer) {
+                "可用 messagePeer(peerId=\"$sourceId\", message=\"...\") 回复该专家子代理；若无需回复可忽略。"
             } else {
                 "可用 task(action=\"send\", id=\"$sourceId\", message=\"...\") 回复该子代理；若无需回复可忽略。"
             }

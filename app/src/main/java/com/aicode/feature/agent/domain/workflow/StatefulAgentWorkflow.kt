@@ -146,6 +146,7 @@ class StatefulAgentWorkflow @Inject constructor(
         /** 模式提醒提示词：复用 prompts 目录文件（用户可自定义覆盖），切换时随消息注入而非进 system。 */
         const val MODE_REMINDER_PLAN_FILE = "agent/plan-mode.md"
         const val MODE_REMINDER_AUTO_FILE = "agent/auto-mode.md"
+        const val MODE_REMINDER_EXPERT_FILE = "agent/expert-mode.md"
         val LEADING_COMMENT = Regex("(?s)^\\s*<!--.*?-->\\s*")
         /** 模型直出图片落盘目录（与 GenerateImageTool 保持一致）。 */
         const val GENERATED_IMAGE_DIR = "~/.aicode/generated-images"
@@ -530,7 +531,7 @@ class StatefulAgentWorkflow @Inject constructor(
         var currentTools = tools
         val actionQueue = ArrayDeque<AgentAction>()
         // 模式提醒仅在模式变化时随最新用户消息注入一次（不进 system，避免切换时 system 前缀变化打断缓存）。
-        val modeReminder = takeModeReminderIfChanged(currentContext.sessionId, currentContext.mode)
+        val modeReminder = takeModeReminderIfChanged(currentContext.sessionId, currentContext.mode, currentContext.isSubSession)
         actionQueue.addLast(
             AgentAction.InitRequest(
                 currentContext.history + AgentMessage.UserMessage(
@@ -2003,12 +2004,16 @@ class StatefulAgentWorkflow @Inject constructor(
      * 模式提示词不进 system——一旦切换就要重建 system、打断前缀缓存；
      * 改为消息级提醒：每次用户请求拼在最新用户消息末尾，位置在消息流尾部，前缀保持稳定。
      */
-    private fun buildModeReminder(mode: AgentMode): String? = when (mode) {
+    private fun buildModeReminder(mode: AgentMode, isSubSession: Boolean = false): String? = when (mode) {
         AgentMode.PLAN -> promptProvider.resolvePrompt(MODE_REMINDER_PLAN_FILE)
             .replace(LEADING_COMMENT, "")
             .trim()
             .let { "【模式提醒】$it" }
         AgentMode.AUTO -> promptProvider.resolvePrompt(MODE_REMINDER_AUTO_FILE)
+            .replace(LEADING_COMMENT, "")
+            .trim()
+            .let { "【模式提醒】$it" }
+        AgentMode.EXPERT -> if (isSubSession) null else promptProvider.resolvePrompt(MODE_REMINDER_EXPERT_FILE)
             .replace(LEADING_COMMENT, "")
             .trim()
             .let { "【模式提醒】$it" }
@@ -2018,16 +2023,19 @@ class StatefulAgentWorkflow @Inject constructor(
     /**
      * 取本次应注入的模式提醒：仅当模式与上次注入时不同（含首次）才返回文本并记录，否则为 null。
      */
-    private fun takeModeReminderIfChanged(sessionId: String?, mode: AgentMode): String? {
-        if (sessionId == null) return buildModeReminder(mode)
+    private fun takeModeReminderIfChanged(sessionId: String?, mode: AgentMode, isSubSession: Boolean = false): String? {
+        if (sessionId == null) return buildModeReminder(mode, isSubSession)
         if (lastInjectedMode[sessionId] == mode) return null
         lastInjectedMode[sessionId] = mode
-        return buildModeReminder(mode)
+        return buildModeReminder(mode, isSubSession)
     }
 
     /** 工具调用成功后写入 planMode 结果 data 的模式状态通知（当轮即可见）。 */
     private fun buildModeSwitchNotice(mode: AgentMode): String = when (mode) {
         AgentMode.PLAN -> promptProvider.resolvePrompt(MODE_REMINDER_PLAN_FILE)
+            .replace(LEADING_COMMENT, "")
+            .trim()
+        AgentMode.EXPERT -> promptProvider.resolvePrompt(MODE_REMINDER_EXPERT_FILE)
             .replace(LEADING_COMMENT, "")
             .trim()
         AgentMode.BUILD -> "【模式切换】" + appContext.getString(R.string.plan_mode_approved_build)
@@ -2037,6 +2045,9 @@ class StatefulAgentWorkflow @Inject constructor(
     /** 界面手动切换时写入模式通知 detail 的提示，区分计划审批与用户直接切换。 */
     private fun buildExternalModeSwitchNotice(mode: AgentMode): String = when (mode) {
         AgentMode.PLAN -> promptProvider.resolvePrompt(MODE_REMINDER_PLAN_FILE)
+            .replace(LEADING_COMMENT, "")
+            .trim()
+        AgentMode.EXPERT -> promptProvider.resolvePrompt(MODE_REMINDER_EXPERT_FILE)
             .replace(LEADING_COMMENT, "")
             .trim()
         AgentMode.BUILD -> "【模式切换】" + appContext.getString(R.string.plan_mode_external_build)

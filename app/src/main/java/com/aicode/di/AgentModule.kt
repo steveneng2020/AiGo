@@ -408,6 +408,7 @@ object AgentModule {
         memoryTool: MemoryTool,
         taskTool: TaskTool,
         messageParentTool: MessageParentTool,
+        messagePeerTool: com.aicode.feature.agent.domain.tool.subagent.MessagePeerTool,
         browserTool: BrowserTool,
         scheduleTool: com.aicode.feature.schedule.selfdev.SelfDevScheduleTool
     ): ToolRegistry {
@@ -437,6 +438,7 @@ object AgentModule {
             register("memory", memoryTool)
             register("task", taskTool)
             register("messageParent", messageParentTool)
+            register("messagePeer", messagePeerTool)
             register("browser", browserTool)
             register("schedule", scheduleTool)
         }

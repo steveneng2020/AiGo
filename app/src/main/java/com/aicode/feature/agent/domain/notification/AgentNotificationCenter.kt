@@ -39,6 +39,8 @@ data class PendingNotification(
     val detail: String? = null,
     val message: String? = null,
     val fromParent: Boolean = false,
+    /** [AgentNotificationKind.AGENT_MESSAGE] 是否来自兄弟子代理（专家模式 messagePeer）。 */
+    val fromPeer: Boolean = false,
     val newMode: AgentMode? = null,
     val resultExcerpt: String? = null,
     val changedFiles: List<String> = emptyList(),

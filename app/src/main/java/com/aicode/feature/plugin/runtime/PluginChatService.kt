@@ -480,6 +480,7 @@ class PluginChatService @Inject constructor(
             "build" -> AgentMode.BUILD
             "plan" -> AgentMode.PLAN
             "auto" -> throw PluginHostException("MODE_UNSUPPORTED", "auto mode is user-only")
+            "expert" -> throw PluginHostException("MODE_UNSUPPORTED", "expert mode is user-only")
             else -> throw paramInvalid("unknown mode: $raw")
         }
     }
