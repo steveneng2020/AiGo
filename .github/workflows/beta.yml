@@ -108,7 +108,10 @@ jobs:
       # 构建 universal beta（arm64-v8a + x86_64，含两套容器镜像的通用包）。
       # --stacktrace：失败时输出完整调用栈，便于定位 OOM/内存类根因。
       - name: Build universal beta APK
-        run: ./gradlew :app:assembleUniversalBeta --stacktrace
+        run: >-
+          ./gradlew :app:assembleUniversalBeta --stacktrace
+          --max-workers=4
+          -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
 
       # 产物重命名为 aicode-universal-beta-<sha7>.apk，短 sha 便于区分每次构建。
       # 同时带上 R8 混淆映射（mapping.txt），供 beta 崩溃报告反混淆。
