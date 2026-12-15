@@ -2827,32 +2827,6 @@ internal fun SettingsMenu(
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_DATA, pluginLanguageTag, onOpenPluginPage)
         }
 
-        // ── 帮助与关于 ──
-        SettingsGroupHeader(text = stringResource(R.string.settings_category_help))
-        SettingsGroup {
-            SettingsRow(
-                icon = FeatherIcons.BookOpen,
-                iconKey = "settings.userGuide",
-                title = stringResource(R.string.settings_user_guide),
-                onClick = onOpenManual
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Zap,
-                iconKey = "settings.onboarding",
-                title = stringResource(R.string.settings_rerun_onboarding),
-                onClick = onRerunOnboarding
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Info,
-                iconKey = "settings.about",
-                title = stringResource(SettingsSection.About.titleRes),
-                onClick = { onOpen(SettingsSection.About) }
-            )
-            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_HELP, pluginLanguageTag, onOpenPluginPage)
-        }
-
         // ── 扩展功能（自研：技能市场 / 定时任务） ──
         SettingsGroupHeader(text = stringResource(R.string.settings_category_extensions))
         SettingsGroup {
@@ -2877,6 +2851,44 @@ internal fun SettingsMenu(
                 enabled = true,
                 modifier = Modifier
             )
+        }
+
+        // ── 帮助与关于 ──
+        SettingsGroupHeader(text = stringResource(R.string.settings_category_help))
+        SettingsGroup {
+            SettingsRow(
+                icon = FeatherIcons.BookOpen,
+                iconKey = "settings.userGuide",
+                title = stringResource(R.string.settings_user_guide),
+                onClick = onOpenManual,
+                trailing = null,
+                subtitle = null,
+                enabled = true,
+                modifier = Modifier
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Zap,
+                iconKey = "settings.onboarding",
+                title = stringResource(R.string.settings_rerun_onboarding),
+                onClick = onRerunOnboarding,
+                trailing = null,
+                subtitle = null,
+                enabled = true,
+                modifier = Modifier
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Info,
+                iconKey = "settings.about",
+                title = stringResource(SettingsSection.About.titleRes),
+                onClick = { onOpen(SettingsSection.About) },
+                trailing = null,
+                subtitle = null,
+                enabled = true,
+                modifier = Modifier
+            )
+            PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_HELP, pluginLanguageTag, onOpenPluginPage)
         }
     }
 
