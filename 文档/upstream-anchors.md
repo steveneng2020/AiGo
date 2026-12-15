@@ -209,17 +209,18 @@ grep -c "LocalChatBubbleStyle provides" \
 
 ```bash
 # 1. 跑各功能的「合并后自检」grep
-# 2. 跑孤儿符号门禁
-python3 scripts/check_orphan_symbols.py
+# 2. 跑自研接线与默认参数契约门禁
+python3 scripts/check_self_developed_wiring.py
+python3 scripts/check_default_arg_wiring.py
 
-# 3. 跑完整门禁
+# 3. 跑完整门禁（检查项以 --list 为准）
 PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 ```
 
 ### 新增自研功能时
 
 1. 在这里登记锚点位置
-2. 把标志性符号加进 `scripts/check_orphan_symbols.py` 的 `SYMBOLS`
+2. 把关键接线补进 `scripts/check_self_developed_wiring.py` 的 `ANCHORS` 与 `SelfDevelopedWiringTest`；行为关闭型默认参数按 `scripts/check_default_arg_wiring.py` 更新基线
 3. 尽量做成「插件式」（独立文件），而不是改上游文件内部
 
 ---
@@ -229,6 +230,7 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 | 日期 | 变更 |
 |:--|:--|
 | 2026-12-08 | 建立。源于 46 提交合并后 5 个功能静默失效的复盘 |
+| 2026-12-15 | 门禁引用更新为 `check_self_developed_wiring.py` / `check_default_arg_wiring.py` / `SelfDevelopedWiringTest`，项数与锚点以脚本与 `--list` 为准 |
 
 ---
 
@@ -238,11 +240,11 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 
 | 防线 | 覆盖 | 强项 | 弱点 |
 |:--|--:|:--|:--|
-| `check_self_developed_wiring.py`（门禁，21 项之一） | 29 锚点 | 精确字面量，覆盖状态绑定定义及 `AIChatPanel` 调用接线 | 只查字面量存在，不查语义 |
+| `check_self_developed_wiring.py`（门禁；检查项数见 `python3 scripts/run_quality_gate.py --list`） | `ANCHORS` 登记的关键接线 | 精确字面量，覆盖状态绑定定义及 `AIChatPanel` 调用接线 | 只查字面量存在，不查语义 |
 | `SelfDevelopedWiringTest`（单测） | 随独立组件同步的 `@Test` 方法 | 语义断言与精确调用参数检查，含 ViewModel 刷新函数、行为钩子、状态绑定与弹层参数 | 要跑 Gradle，较慢 |
 | 本清单（人工） | 9 个功能 | 能表达「为什么这样接」和结构意图 | 靠人记得看 |
 
-**两者内容并非完全重合**：Python 门禁检查关键字面锚点，Kotlin 测试另外验证 ViewModel 刷新函数、行为钩子与弹层参数接线；同一断言在两处互为兜底。测试文件目前有 24 个 `@Test` 方法。
+**两者内容并非完全重合**：Python 门禁检查关键字面锚点，Kotlin 测试另外验证 ViewModel 刷新函数、行为钩子与弹层参数接线；同一断言在两处互为兜底。测试文件目前有 34 个 `@Test` 方法。
 
 **为什么两个都要**：
 - 门禁不依赖构建，秒级，永远会跑（除非有人删了它）；
@@ -251,13 +253,13 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 ## 合并时的检查顺序
 
 ```bash
-# 1. 先跑门禁（25 个接线锚点 + `--list` 显示的 21 项检查）
+# 1. 先跑门禁（接线锚点见 scripts/check_self_developed_wiring.py 的 ANCHORS，检查项见 python3 scripts/run_quality_gate.py --list）
 PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 
 # 2. 门禁 FAIL 时，按报错里给的文件和片段去修
 
 # 3. 修完再跑单测确认语义层没坏
-./gradlew :app:testUniversalDebugUnitTest --tests "com.aicode.SelfDevelopedWiringTest"
+sh gradlew :app:testUniversalDebugUnitTest --tests "com.aicode.SelfDevelopedWiringTest"
 ```
 
 ---

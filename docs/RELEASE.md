@@ -33,6 +33,12 @@ Release 标题  AiGo v1.0.0-rc1 — 2026-12-04
 
 上游 AiCode 的 tag（`v1.14.0-rc5` 等）指向的是上游历史，会让 `git describe` 返回与本仓版本体系不符的值。**本项目发布版本线从 `v1.0.0-rc1` 起算**。不要批量删除本地 tag：先逐个确认标签来源、对象、是否已发布及是否有未推送用途。若旧的本地同名标签挡住一个尚不存在于远端的新发布 tag，须先保留 tag object 并创建可恢复备份 ref，再按维护者明确批准释放名称；禁止强制移动/覆盖已有标签。fork 关系与 tag ref 相互独立，但删除 tag 会影响本地 `git describe` 与对账。
 
+### RC 与正式版的更新日记核对
+
+每个 RC 章节记录相对上一 RC 的用户可见增量，已发布的 RC 历史保留。正式版新增独立 `vX.Y.Z` 章节，以最终正式代码为准，从上一正式版基线核对所有功能：同一功能多次变化时只写最终行为，合并重复项，删去已撤销或未进入正式包的条目，排除测试、CI、构建和 merge 噪声。保留用户可感知的跨 RC 累计价值，上游同步条目列出来源 commit。不要机械拼接 RC 正文，也不要照抄未经核验的自动提交清单。
+
+发布 RC 前先推送待验收代码到 `main`，不触发 Android Release；按明确版本名构建正式签名测试 APK，覆盖安装并完成真机验收。验收通过后确认发布代码与验收 APK 对应的提交一致，再手动触发 Release workflow。若验收后改了代码，重新测试、构建和安装对应包后再发布。
+
 ## 二、首次发版的一次性准备
 
 ### 1. 生成自己的 keystore
@@ -137,9 +143,9 @@ npm run preview                  # 本地预览
 
 ```bash
 # 在仓库根目录，传入不带 v 的目标版本名
-python3 scripts/fast_release.py 1.0.0-rc3
+python3 scripts/fast_release.py 1.0.0-rcX
 # 性能验收：先在同一目录建库，再实际修改业务 Kotlin 代码后执行
-python3 scripts/fast_release.py 1.0.0-rc3 --benchmark
+python3 scripts/fast_release.py 1.0.0-rcX --benchmark
 ```
 
 - 同一次 Gradle 调用执行 `:app:compileUniversalReleaseUnitTestKotlin` 和 `:app:assembleUniversalRelease`，复用 Release 主编译。**只编译单测源码，不执行单测**；不替代下方发版前置检查、Debug 测试或 CI。
@@ -168,7 +174,7 @@ git fetch --tags origin
 git show-ref --tags
 # 不要批量删除或移动本地 tag；遗留 tag 必须先备份对象/ref 并取得明确批准
 
-# 4. 静态门禁、Debug 编译和单测分别执行；有 Rotolectric 环境守卫 skip 时，须由标准 Linux CI 实际运行
+# 4. 静态门禁、Debug 编译和单测分别执行；有 Robolectric 环境守卫 skip 时，须由标准 Linux CI 实际运行
 PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
 sh gradlew :app:compileUniversalDebugKotlin --offline --no-daemon
 sh gradlew :app:testUniversalDebugUnitTest --offline --no-daemon
@@ -218,6 +224,17 @@ verify ──► build (matrix × 3) ──► release
 
 **`verify` 里的门禁与单测是硬门槛。** 任一项失败，三个 APK 都建好了也出不了 Release。
 
+### 发布后把 tag 拉到本地
+
+tag 由 CI 建在远端，本地从不自动拉取，所以 App 的 Git 页起初看不到新版本标签——那行提交是对的，只是缺 tag 徽标。发布成功后补一步：
+
+```bash
+# 只拉本次标签，不碰历史同名 tag（上游同名但指向不同的 tag 会让整批 fetch 被拒）
+git fetch origin '+refs/tags/vX.Y.Z-rcN:refs/tags/vX.Y.Z-rcN' --no-tags
+```
+
+App 的 Git 页刷新时也会自动拉「远端有、本地没有」的标签（跳过同名不同指向的），所以只是不想等的话，直接点刷新即可。
+
 ### 产物
 
 | 产物 | 内容 | 适用 |
@@ -257,7 +274,7 @@ $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs <apk>   # 应为
 按 Release 真实发布时间回填 mtime，否则文件管理器按时间排序会乱：
 
 ```bash
-touch -d "2026-12-04 12:00:00" "AiGo-arm64-v8a-1.0.0-rc1-release-....apk"
+touch -d "2026-12-15 12:00:00" "AiGo-arm64-1.0.0-rc4-vc1668-20261215-聊天细节与插件管理.apk"
 ```
 
 ## 五、发版前必查
@@ -325,7 +342,7 @@ PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --list
 
 输出当前实际执行的检查项（Markdown 表格）。
 
-> 文档不再逐项列清单，统一引用 `--list`，门禁目前执行 21 项。
+> 文档不再逐项列清单，统一引用 `--list`；门禁项数以 `python3 scripts/run_quality_gate.py --list` 为准（当前 29 项）。
 
 几项容易被问到具体行为的：
 

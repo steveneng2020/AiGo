@@ -20,7 +20,7 @@ python3 scripts/test_check_selfdev_placement.py
 
 - `plugins/sdk/types/host.d.ts`、`plugins/sdk/types/aicode.d.ts`：主要为未移植的上游运行时注册供应商定义差异，不等同自研遗漏。
 - `PluginStoreSection.kt`：重要差异为移除已决定不移植的商店热榜，不要为了搬迁而重写整页。
-- `PluginManifestParser.kt`、`OpenAIAdapter.kt`：工作树已抽 provider 贡献解析和请求策略，见下表；宿主保留解析入口与协议接线，剩余差异继续复审，不重构整个宿主。
+- `PluginManifestParser.kt`、`OpenAIAdapter.kt`：已抽 provider 贡献解析和请求策略（已提交，HEAD `54c2fda3`），见下表；宿主保留解析入口与协议接线，剩余差异继续复审，不重构整个宿主。
 - `SystemPromptProvider.kt`、`AgentModule.kt`：提示词组装与依赖注册分别是宿主接线点，保持差异小且有断言。
 - `MessageBubbles.kt`：保留说明行、附件和确认文案的布局组合；气泡主体和策略应保持独立模块。
 - `AIAgentViewModel.kt`：stats 聚合已在 `SessionStatsStateHolder`；统计 Flow、刷新生命周期及 UI API 是合理宿主接线，运行侧候选与文档确认分别由下表两个 coordinator 持有。
@@ -33,16 +33,26 @@ python3 scripts/test_check_selfdev_placement.py
 
 上一批（含 `RequestBodyRecoveryPolicy`）全量验证：305 个 JUnit XML，2,828 tests / 0 failures / 0 errors / 23 skipped，26 项质量门禁通过。`MarkdownPreviewViewModelTest` 在该容器按类跳过，不能作为路径与预取行为通过的证据。随后 Markdown 预取、插件权限及附件组件这批的全量报告为 307 个 XML：2,842 项、0 失败、0 错误、23 跳过；预取纯 JVM 测试 4/4 通过，26 项门禁通过。最终合并工作树的 `:app:testUniversalDebugUnitTest` 于 16:24 完成，耗时 20 分 42 秒。323 份当次 JUnit XML 共记录 2,892 项，其中 2,866 项通过、26 项跳过、0 项失败、0 项错误。此次审计清单中待实施的拆分为 0。
 
-下列源码路径均相对 `app/src/main/java/com/aicode/`；“工作树已抽”指文件与生产调用均已读到，但尚未提交。各项的测试/编译状态单列于验证记录，不以抽取完成推定全部验收。
+下列源码路径均相对 `app/src/main/java/com/aicode/`；表中拆分均已提交（当前 HEAD `54c2fda3`）。各项的测试/编译状态单列于验证记录，不以抽取完成推定全部验收。
 
 | 宿主文件 | 状态与决定 |
 | --- | --- |
-| `feature/agent/domain/workflow/StatefulAgentWorkflow.kt` | **工作树已抽决策**至同目录 `RequestBodyRecoveryPolicy.kt`：是否先剥历史图、剥离后是否值得重试、超限时是否允许单次强制压缩；workflow 保留估算、状态推进、压缩执行与请求接线。第一道含字节评估与剥图后重新估算，估算实现委托独立 `RequestBodySizeEstimator`。 |
-| `feature/plugin/domain/PluginManifestParser.kt` | **工作树已抽**至同目录 `PluginProviderContributionParser.kt`（含贡献字段/URL 校验策略），宿主委托 `providerContributions.read`；manifest/schema 入口保留。 |
+| `feature/agent/domain/workflow/StatefulAgentWorkflow.kt` | **已提交（HEAD 54c2fda3），已抽决策**至同目录 `RequestBodyRecoveryPolicy.kt`：是否先剥历史图、剥离后是否值得重试、超限时是否允许单次强制压缩；workflow 保留估算、状态推进、压缩执行与请求接线。第一道含字节评估与剥图后重新估算，估算实现委托独立 `RequestBodySizeEstimator`。 |
+| `feature/plugin/domain/PluginManifestParser.kt` | **已提交（HEAD 54c2fda3），已抽**至同目录 `PluginProviderContributionParser.kt`（含贡献字段/URL 校验策略），宿主委托 `providerContributions.read`；manifest/schema 入口保留。 |
 | `feature/agent/domain/provider/OpenAIAdapter.kt` | `OpenAIRequestPolicy.serviceTier` 负责 Fast 模式的通用映射。Adapter 按配置选择 Chat Completions 或 Responses，解析 URL 并执行请求。通过本机网关选模型见 [Magpie 接入说明](magpie.md)。 |
-| `feature/plugin/presentation/PluginsViewModel.kt` | **工作树已抽** provider sync/removeAll 与失败处理至 `feature/plugin/selfdev/SelfDevPluginData.kt`，宿主保留启停/安装生命周期触发，不另拆整个 ViewModel。 |
-| `feature/agent/presentation/AIAgentViewModel.kt` | **工作树已抽**：统计由 `SessionStatsStateHolder` 持有；`HandoffUiCoordinator` 持有预览、忙状态、通知和生成/确认/取消操作，宿主提供选中会话等回调。 |
-| `feature/agent/presentation/run/AgentRunManager.kt` | **运行侧候选已抽**：`HandoffCandidateCoordinator` 持有候选集和进程内已交接标记，委托原 `HandoffTrigger` 判断；Manager 保留主会话轮末触发、运行作用域、会话锁与持久化入口。7 项独立 JVM 测试通过，含异步查询晚返回时不能重新登记已交接会话。不持有 UI 文档确认状态。 |
+| `feature/plugin/presentation/PluginsViewModel.kt` | **已提交（HEAD 54c2fda3），已抽** provider sync/removeAll 与失败处理至 `feature/plugin/selfdev/SelfDevPluginData.kt`，宿主保留启停/安装生命周期触发，不另拆整个 ViewModel。 |
+| `feature/agent/presentation/AIAgentViewModel.kt` | **已提交（HEAD 54c2fda3），已抽**：统计由 `SessionStatsStateHolder` 持有；`HandoffUiCoordinator` 持有预览、忙状态、通知和生成/确认/取消操作，宿主提供选中会话等回调。 |
+| `feature/agent/presentation/run/AgentRunManager.kt` | **已提交（HEAD 54c2fda3），运行侧候选已抽**：`HandoffCandidateCoordinator` 持有候选集和进程内已交接标记，委托原 `HandoffTrigger` 判断；Manager 保留主会话轮末触发、运行作用域、会话锁与持久化入口。7 项独立 JVM 测试通过，含异步查询晚返回时不能重新登记已交接会话。不持有 UI 文档确认状态。 |
+
+## 2026-12-15 插件自研块合并结果
+
+插件域自研文件已合并到 `feature/plugin/selfdev/`，当前为 3 个文件：
+
+- `SelfDevPluginData.kt`：插件屏蔽库、导出、包保存/下载、Provider 同步（`7645e1e7`）。
+- `SelfDevPluginUi.kt`：已安装标记、抽屉可见性与额外设置界面（由 `SelfDevInstalledPluginVisibilitySection.kt` 改名并合并，`7645e1e7`）。
+- `SelfDevPluginReleaseResolver.kt`：`PluginIndexClient` 的 Release 直链解析抽出，`PluginIndexClient` 只保留调用（`54c2fda3`）。
+
+旧 7 个插件自研文件（6 个删除：`SelfDevPluginBlockRepository.kt`、`SelfDevPluginExporter.kt`、`SelfDevPluginPackageSaver.kt`、`SelfDevPluginExtraSettings.kt`、`SelfDevPluginProviderSync.kt`、`SelfDevPluginStoreInstalledMark.kt`；1 个改名为 `SelfDevPluginUi.kt`：`SelfDevInstalledPluginVisibilitySection.kt`）已不再单独存在。`PluginStoreViewModel.updatesOf` 属上游代码，保留未动。
 
 ## 低频但真实自研主体
 
@@ -50,13 +60,13 @@ python3 scripts/test_check_selfdev_placement.py
 
 | 文件（上游次数 / 差异行） | 状态与后续边界 |
 | --- | --- |
-| `feature/agent/domain/skill/SkillParser.kt`（2 / 91） | **工作树已抽** YAML 首次解析、修复重试与展示字段兜底到同目录 `SkillFrontmatterParser.kt`；SkillParser 保留目录/Frontmatter 边界、字段映射和序列化入口。`SkillParserTest` 及接线断言本轮通过。 |
-| `feature/agent/domain/memory/ProjectMemorySource.kt`（3 / 69） | **工作树已抽** 旧 key 计算与目录迁移到 `LegacyProjectMemoryMigration.kt`；数据源保留本地/私有目录选择及记忆读写。单测覆盖迁移、目标已存在不覆盖、legacy key。 |
-| `feature/agent/presentation/component/MessageAttachmentComponents.kt`（5 / 199） | **工作树已抽** `ImageAttachmentBlock.kt` 负责大图解码、呈现及保存/分享按钮，复用原有 `ImageAttachmentActions`。附件列表负责调用；尚无设备 UI 验收。 |
-| `feature/plugin/data/index/PluginIndexClient.kt`（8 / 241） | **工作树已抽**：`PluginRepoStatsRepository` 管理分页、锁、缓存及刷新回退，`PluginRepoStatsPolicy` 聚合共享 Release 模型，`PluginIndexClient` 只委托。 |
-| `feature/plugin/runtime/PluginProviderService.kt`（2 / 324） | **工作树已抽** `PluginProviderPolicy.kt` 承接插件提供商归属和入参边界。服务先检查插件活跃性，再验证归属、查仓储；模型及凭据读写仍在服务侧。 |
-| `feature/agent/presentation/component/ChatInputAttachments.kt`（6 / 138） | **工作树已抽**：队列缩略图、附件计数、剪贴板提示条独立；APK 选择/复制本已在 `SelfDevInstalledAppPicker`，面板只转发点击。 |
-| `feature/editor/presentation/MarkdownPreviewViewModel.kt`（4 / 141） | **工作树已抽** `MarkdownLocalAssetPrefetchPolicy.kt` 承接引用发现、单次解码、遍历去重、跨文档的 16 项总预算、深度、文本上限和并发限制。ViewModel 保留文件访问上下文、缓存与 WebView。普通 JVM 用例覆盖跨页限额、解码、外链过滤和深度/大小限制；WebView 集成仍需在支持 Robolectric 的环境或设备验证。 |
+| `feature/agent/domain/skill/SkillParser.kt`（2 / 91） | **已提交（HEAD 54c2fda3），已抽** YAML 首次解析、修复重试与展示字段兜底到同目录 `SkillFrontmatterParser.kt`；SkillParser 保留目录/Frontmatter 边界、字段映射和序列化入口。`SkillParserTest` 及接线断言本轮通过。 |
+| `feature/agent/domain/memory/ProjectMemorySource.kt`（3 / 69） | **已提交（HEAD 54c2fda3），已抽** 旧 key 计算与目录迁移到 `LegacyProjectMemoryMigration.kt`；数据源保留本地/私有目录选择及记忆读写。单测覆盖迁移、目标已存在不覆盖、legacy key。 |
+| `feature/agent/presentation/component/MessageAttachmentComponents.kt`（5 / 199） | **已提交（HEAD 54c2fda3），已抽** `ImageAttachmentBlock.kt` 负责大图解码、呈现及保存/分享按钮，复用原有 `ImageAttachmentActions`。附件列表负责调用；尚无设备 UI 验收。 |
+| `feature/plugin/data/index/PluginIndexClient.kt`（8 / 241） | **已提交（HEAD 54c2fda3），已抽**：`PluginRepoStatsRepository` 管理分页、锁、缓存及刷新回退，`PluginRepoStatsPolicy` 聚合共享 Release 模型，`PluginIndexClient` 只委托。 |
+| `feature/plugin/runtime/PluginProviderService.kt`（2 / 324） | **已提交（HEAD 54c2fda3），已抽** `PluginProviderPolicy.kt` 承接插件提供商归属和入参边界。服务先检查插件活跃性，再验证归属、查仓储；模型及凭据读写仍在服务侧。 |
+| `feature/agent/presentation/component/ChatInputAttachments.kt`（6 / 138） | **已提交（HEAD 54c2fda3），已抽**：队列缩略图、附件计数、剪贴板提示条独立；APK 选择/复制本已在 `SelfDevInstalledAppPicker`，面板只转发点击。 |
+| `feature/editor/presentation/MarkdownPreviewViewModel.kt`（4 / 141） | **已提交（HEAD 54c2fda3），已抽** `MarkdownLocalAssetPrefetchPolicy.kt` 承接引用发现、单次解码、遍历去重、跨文档的 16 项总预算、深度、文本上限和并发限制。ViewModel 保留文件访问上下文、缓存与 WebView。普通 JVM 用例覆盖跨页限额、解码、外链过滤和深度/大小限制；WebView 集成仍需在支持 Robolectric 的环境或设备验证。 |
 
 ## 单轮清单与计数口径
 

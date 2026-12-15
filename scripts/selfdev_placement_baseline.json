@@ -77,7 +77,7 @@
       "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsViewModel.kt",
       "upstream_commits_90d": 41,
       "local_changed_lines": 48,
-      "plan": "ViewModel保留插件生命周期/UI状态编排；提供商sync/remove容错动作已抽SelfDevPluginProviderSync并由ViewModel调用。屏蔽、导出已有独立模块；其他差异需按实际业务逐项审计，不把整个ViewModel机械搬走。",
+      "plan": "ViewModel保留插件生命周期/UI状态编排；提供商sync/remove容错动作已并入 feature/plugin/selfdev/SelfDevPluginData.kt 并由ViewModel调用。屏蔽、导出已有独立模块；其他差异需按实际业务逐项审计，不把整个ViewModel机械搬走。",
       "classification": "reasonable_wiring"
     },
     {

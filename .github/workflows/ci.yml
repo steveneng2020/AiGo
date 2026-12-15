@@ -107,6 +107,7 @@ jobs:
         run: >-
           ./gradlew :app:assembleUniversalDebug --stacktrace
           --max-workers=4
+          -Pkotlin.compiler.runViaBuildToolsApi=true
           -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
 
       # 单元测试（app/src/test 下的 Kotlin 单测）。
@@ -116,4 +117,5 @@ jobs:
         run: >-
           ./gradlew :app:testUniversalDebugUnitTest
           --max-workers=4
+          -Pkotlin.compiler.runViaBuildToolsApi=true
           -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"

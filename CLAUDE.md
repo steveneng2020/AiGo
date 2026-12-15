@@ -33,10 +33,10 @@
 > 所以 `git commit` / `git push` **不会自动跑任何检查**。
 > `install-hooks.sh` 现在会实测可执行位，加不上就退出 1 并说明原因，不再谎报成功。
 > 门禁必须**手动执行**。
-| 冒烟编译（单独跑） | `./gradlew :app:compileUniversalDebugKotlin` |
-| 单测（单独跑） | `./gradlew :app:testUniversalDebugUnitTest` |
+| 冒烟编译（单独跑） | `sh gradlew :app:compileUniversalDebugKotlin` |
+| 单测（单独跑） | `sh gradlew :app:testUniversalDebugUnitTest` |
 | 插件契约对账（三项） | `python3 scripts/check_plugin_contracts.py` |
-| 发版构建 APK | `./gradlew assembleArmsoloRelease`（CI 会分 flavor 并行） |
+| 发版构建 APK | `sh gradlew assembleArmsoloRelease`（CI 会分 flavor 并行） |
 
 - **插件 SDK / 示例 / 页面资源改动**：`npm --prefix plugins run typecheck:plugins`；改宿主 `PluginRuntimeManager` 的 `host.*` 分支时必跑 `npm --prefix plugins run check:host-methods`（对账 `plugins/sdk/types/host.d.ts` 的 `HostMethodMap`，漏改直接报错）；改 `PluginWebBridge` / `PluginOverlayBridge` 的 `dispatch` 分支或 `app/src/main/assets/plugin-ui/aicode.js` 时必跑 `npm --prefix plugins run check:page-bridge`（两边方法名必须一一对应，否则运行期 `METHOD_UNKNOWN`）；改 `plugin.json` 字段或 `PluginManifestParser` 时必跑 `npm --prefix plugins run check:manifests`（按 `plugins/schema/plugin.schema.json` 校验仓库内全部清单）；改 `plugins/samples` 的 TS 或页面源码后跑 `npm --prefix plugins run build:plugins` 验证构建（`dist/` 与 `pages/` 是生成产物，不提交）；改插件 API 后必须同步改 `plugins/sdk`（`src/index.ts`、`types/aicode.d.ts`、`types/aicode-vue.d.ts`、`types/host.d.ts`），需要发布时再跑 `npm --prefix plugins run build:sdk`；改 `app/src/main/assets/plugin-ui/aicode.js` 后跑 `node scripts/test-plugin-sdk.cjs`。纯文档 / Markdown 跳过。
 - **别用聚合任务做日常验证**：`assembleDebug` / `assembleRelease` / `test` / `build` 都会跨三个 flavor 全跑，耗时极长。
@@ -91,7 +91,7 @@ Room（`feature/agent/data/local/database/AgentDatabase.kt` + 各 DAO），迁�
 
 - **发布即冻结**：已打 `v*` tag 的迁移文件内容与编号不可再改，补丁只能靠新增迁移修正。
 - **合流后移**：RC/hotfix 若带数据库迁移，其迁移号一旦随 tag 发布即占用；合回 `main` 时，`main` 上所有编号 ≤ 已发布最大版本号的未发布迁移必须整体重编号到该上限之后（内容一字不改、编号连续），并同步递增 `SCHEMA_VERSION`。已发布号一律不可复用。
-- **对账脚本**：`python3 scripts/check_migrations.py`（或 `./gradlew checkMigrations`）校验编号连续、SCHEMA_VERSION 一致、已发布迁移未被篡改/复用，**推送前必跑**；CI（ci.yml 与 android-release.yml）已在构建前挂载，合流后未后移会被直接拦下。
+- **对账脚本**：`python3 scripts/check_migrations.py`（或 `sh gradlew checkMigrations`）校验编号连续、SCHEMA_VERSION 一致、已发布迁移未被篡改/复用，**推送前必跑**；CI（ci.yml 与 android-release.yml）已在构建前挂载，合流后未后移会被直接拦下。
 
 ## 资产同步（硬规则）
 
@@ -115,6 +115,7 @@ Conventional Commits（`.githooks/commit-msg` 本地校验），格式 `<type>(<
 - **type** ∈ `feat | fix | refactor | docs | style | chore | ci | build | perf | test`
 - **scope** 可选，用功能模块：`agent | plugin | settings | terminal | workspace | editor | git | browser | backup | credentials | container | mcp | db | core | ui | docs | build | deps`
 - **subject** 一行简述，中英文均可，句末不加句号。例：`fix(settings): 修复 provider 保存时校验失败`
+- **非合并提交必须带 `Standards-Checked: <手册条目>`**，条目须真实存在于 `DefaultStandards.kt`（由 `scripts/check_development_rules.py` 校验）。
 - 仅紧急情况可用 `git commit --no-verify` 跳过校验。
 
 ## 与上游同步
@@ -156,11 +157,12 @@ git merge upstream/main --no-ff
 
 | 防线 | 命令 | 挡什么 |
 |:--|:--|:--|
-| 接线存活测试 | `./gradlew :app:testUniversalDebugUnitTest --tests "com.aicode.SelfDevelopedWiringTest"` | 自研功能的接线被删/漏传 |
-| 孤儿符号门禁 | `python3 scripts/check_orphan_symbols.py` | 符号「有定义无使用」（已在主门禁内） |
+| 接线存活门禁 | `python3 scripts/check_self_developed_wiring.py` | 自研功能关键接线被删/漏传（字面量锚点，已在主门禁内） |
+| 默认值参数契约门禁 | `python3 scripts/check_default_arg_wiring.py` | 行为关闭型默认参数被漏传（编译不报错但功能静默失效） |
+| 接线存活测试 | `sh gradlew :app:testUniversalDebugUnitTest --tests "com.aicode.SelfDevelopedWiringTest"` | 自研功能的接线被删/漏传 |
 | 锚点清单人工核对 | 读 `文档/upstream-anchors.md` | 结构性替换（如整块 UI 被上游版覆盖） |
 
-新增自研功能时三处都要登记：锚点清单、`SelfDevelopedWiringTest`、`check_orphan_symbols.py` 的 `SYMBOLS`。
+新增自研功能时在锚点清单登记，并同步补 `SelfDevelopedWiringTest` 与 `scripts/check_self_developed_wiring.py` 的 `ANCHORS`；新增行为关闭型默认参数按 `scripts/check_default_arg_wiring.py` 更新基线并在提交信息里说明理由。
 
 **上游痕迹的正确处理**：
 
@@ -248,7 +250,7 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 3. **推 main**：`git push origin main`（pre-push 钩子会自动再跑一遍完整门禁）。
 4. **手动触发发版**：Actions → Android Release → Run workflow，填 `release_tag`（须与 CHANGELOG 标题完全一致）、`prerelease`、`flavors`。
 5. **真机装 RC 包**，至少跑通 AI 对话 + 终端 + 容器启动三条主线。
-6. **有问题**：改完重推 main，用 `replace_existing=true` 重新触发同版本号；**不要手动删 tag**（pre-push 会拦）。**无问题**：打正式 tag 转正（`v1.0.0`）。
+6. **有问题**：改完重推 main，用 `replace_existing=true` 重新触发同版本号；**不要手动删 tag**（pre-push 会拦）。**无问题**：通过 Release workflow 的 `workflow_dispatch` 转正（`release_tag=v1.0.0`、`prerelease=false`），不要在本地打 tag 再 push。
 
 ## 质量门禁
 
@@ -270,4 +272,4 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 
 **改插件宿主或 SDK 必跑 `check_plugin_contracts.py`**：进程侧方法表（`PluginHostApiDispatcher` ↔ `host.d.ts`）、页面桥（`PluginWebBridge` / `PluginOverlayBridge` ↔ 页面 SDK）、清单 schema 三处必须同步，否则运行期抛 `METHOD_UNKNOWN`，且不报编译错。
 
-新增门禁时改 `scripts/run_quality_gate.py` 的 `REQUIRED` 与 `checks` 两处，并在 `docs/RELEASE.md` 第十节的表里补一行。
+新增门禁时改 `scripts/run_quality_gate.py` 的 `REQUIRED` 与 `checks` 两处；检查项以 `python3 scripts/run_quality_gate.py --list` 为单一来源，不在文档里手写逐项清单。

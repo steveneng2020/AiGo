@@ -188,6 +188,7 @@ jobs:
         run: >-
           ./gradlew :app:testUniversalDebugUnitTest --stacktrace
           --max-workers=4
+          -Pkotlin.compiler.runViaBuildToolsApi=true
           -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
 
   # ── 2. 构建：按选择的架构并行 ──
@@ -357,6 +358,7 @@ jobs:
           ./gradlew :app:${{ matrix.gradle }} --stacktrace \
             -PversionNameOverride="$VERSION" \
             --max-workers=4 \
+            -Pkotlin.compiler.runViaBuildToolsApi=true \
             -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
 
       # 核对 APK 身份：不信文件名，直接读 APK 内建字段与源码树比对。
