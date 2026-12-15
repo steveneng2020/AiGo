@@ -494,11 +494,8 @@ private fun StorePluginRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (item.installedVersion != null) {
-                    Text(
-                        text = stringResource(R.string.plugins_store_installed),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 1,
+                    SelfDevPluginStoreInstalledMark(
+                        installed = true,
                         modifier = Modifier.padding(start = Spacing.xs)
                     )
                 }
