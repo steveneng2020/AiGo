@@ -16,7 +16,7 @@
 > - **License**: [GPL-3.0](LICENSE); modifications are released under it too
 > - **Package**: `com.aigo` (differs from AiCode's `com.aicode`, so both can coexist on one device)
 >
-> Highlights: six built-in subagents, six switchable launcher icons, a permission-health self-check page, and a fix for the invalid Fast-mode `service_tier` value.
+> Highlights: EXPERT mode with subagent collaboration, skills marketplace and scheduled tasks, background virtual display and deep phone capabilities, six built-in subagents, six switchable launcher icons, and a permission-health self-check page.
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="License GPL-3.0" /></a>
@@ -102,9 +102,14 @@ This is a deliberately brief English overview; the authoritative, complete relea
 
 Project highlights:
 
+- **EXPERT mode** — the lead breaks down the task, dispatches expert subagents and aggregates results; experts can talk to peers by id via `messagePeer`; subagents support forked context, read-only sandbox, time/token budgets and resume, with write-path leases so parallel subagents do not overwrite each other
 - **Six switchable app icons** — tap the icon on the About page; home screen, status bar and notification icons all follow
 - **Permission health check** — one screen showing which of the 5 permissions (background, overlay, storage, notifications, install) is missing and what breaks without it
 - **Six built-in subagents** — explore / implement / debug / review / verify / UI, each constraining the usual failure modes of that kind of task
+- **Skills marketplace and scheduled tasks** — switch to the scene-pack marketplace from the Skills page for search, install, preview and removal; scheduled tasks with natural-language schedules, notify policies and run history
+- **Background virtual display and deep phone capabilities** — give the AI a background screen without disturbing yours; tiered Root permissions with path allowlists, self-healing accessibility and phone-control tools, AI standards handbook
+- **Auto-resume after install** — reopening after an update injects the resume prompt back into the original session (unattended re-launch needs Root with a watchdog script)
+- **Data protection** — trash keeps old content for protected directories; backup import previews the scope and skips sessions that already exist
 
 ## Getting Started
 
