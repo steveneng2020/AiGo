@@ -436,6 +436,12 @@ ANCHORS: list[tuple] = [
     ('feature/selfdev/resume/SelfDevResumeCheckpoint.kt',
      'selfdev_resume.json',
      '续跑检查点必须落在应用私有目录的固定文件'),
+    ('feature/selfdev/resume/SelfDevAutoResume.kt',
+     'providerReadiness.awaitReady(providerId, providerWaitMs)',
+     '自动续跑投递前必须等待 AI 供应商本地端点就绪'),
+    ('feature/selfdev/resume/SelfDevProviderReadiness.kt',
+     'val LOCAL_HOSTS = setOf("127.0.0.1", "localhost", "::1", "0.0.0.0")',
+     '供应商就绪检查必须识别本机端点'),
 
 ]
 

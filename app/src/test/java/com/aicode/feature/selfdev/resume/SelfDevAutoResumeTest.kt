@@ -25,14 +25,18 @@ class SelfDevAutoResumeTest {
     private val context = mockk<Context>()
     private val sessionUseCase = mockk<SessionUseCase>()
     private val agentRunManager = mockk<AgentRunManager>(relaxed = true)
+    private val providerReadiness = mockk<SelfDevProviderReadiness>()
 
     private fun store(): SelfDevResumeStore {
         every { context.filesDir } returns tempFolder.root
         return SelfDevResumeStore(context)
     }
 
-    private fun coordinator(store: SelfDevResumeStore): SelfDevAutoResume =
-        SelfDevAutoResume(context, store, sessionUseCase, agentRunManager)
+    private fun coordinator(store: SelfDevResumeStore): SelfDevAutoResume {
+        coEvery { providerReadiness.resolveProviderId(any()) } returns null
+        coEvery { providerReadiness.awaitReady(any(), any()) } returns true
+        return SelfDevAutoResume(context, store, sessionUseCase, agentRunManager, providerReadiness)
+    }
 
     private fun checkpoint(
         sessionId: String = "s1",
@@ -92,6 +96,24 @@ class SelfDevAutoResumeTest {
 
         assertFalse(resume.tryResume(now = 6_000L))
         assertNull(store.peek())
+    }
+
+    @Test
+    fun waitsForProviderReadinessBeforeEnqueue() = runBlocking {
+        val store = store()
+        store.arm(checkpoint())
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSessionEntity(
+            id = "s1", title = "会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace",
+            providerId = "plugin:jieapi.magpie-gateway:magpie"
+        )
+        val resume = coordinator(store)
+        resume.versionCodeProvider = { 100L }
+        coEvery { providerReadiness.resolveProviderId(any()) } returns "plugin:jieapi.magpie-gateway:magpie"
+        coEvery { providerReadiness.awaitReady(any(), any()) } returns false
+
+        assertFalse(resume.tryResume(now = 2_000L, providerWaitMs = 0L))
+        assertEquals(100L, store.peek()?.expectedVersionCode)
+        verify(exactly = 0) { agentRunManager.enqueueAgentRequest(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

@@ -127,3 +127,7 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 
 - **安装后自动续跑**：`feature/selfdev/resume/SelfDevResumeCheckpoint.kt`（`selfdev_resume.json` 检查点：sessionId/prompt/expectedVersionCode/expiresAt/attempts）、`SelfDevAutoResume.kt`（启动后轮询等待数据库就绪，版本达标且未过期即原子消费并 `enqueueAgentRequest` 投递原会话；失败最多回写重试 2 次）；`AIEditorApp.onCreate` 一行 `selfDevAutoResume.start()` 接线。外部 Root 守护脚本 `/data/local/tmp/aigo_resume_watch.sh` 检测 versionCode 变化后 `am start` 拉起 MainActivity（脚本不属于仓库）。
 - **文档同步机制**：`docs/feature-docs.json` 登记 28 个工具、4 个运行模式与 8 个 feature 的文档关键词；`scripts/check_feature_docs.py` 接入 `run_quality_gate.py`（新工具/新模式未登记或 README/docs-site 缺说明即 FAIL）。同步更新 README.md / README.en.md（四种模式与新增功能、致谢）、docs-site（modes.md 四种模式、selfdev-features.md、overview、config、skills、backup）、NOTICE 修改说明。
+
+## 2026-12-16 自研：自动续跑前的 AI 供应商链路就绪等待
+
+覆盖安装后应用重启，插件型网关（如 magpie）进程尚未就绪会导致首个续跑请求失败。`feature/selfdev/resume/SelfDevProviderReadiness.kt` 解析会话实际使用的 provider（会话绑定优先，回退默认模型），对本地端点（127.0.0.1 / localhost / ::1 / 0.0.0.0）轮询 TCP 连通性，最多等待 90 秒；远程端点、未配置或找不到 provider 时直接放行。`SelfDevAutoResume.tryResume` 在消费检查点前调用 `awaitReady`，未就绪时保留检查点稍后重试（启动后总等待上限 3 分钟）。单测：`SelfDevAutoResumeTest`（未就绪不消费）+ `SelfDevProviderReadinessTest`（本地探测/截止/远程放行/回退默认模型）。

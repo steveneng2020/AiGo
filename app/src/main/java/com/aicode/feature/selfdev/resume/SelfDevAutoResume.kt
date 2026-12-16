@@ -18,23 +18,30 @@ import javax.inject.Singleton
  * 启动时消费续跑检查点（自研）：安装新包后被 [am start] 拉起（或用户手动打开）时，
  * 若当前 versionCode 已达到检查点预期且未过期，就把续跑指令注入原会话。
  *
- * 应用刚启动时数据库与 Hilt 依赖可能尚未就绪，故延迟轮询重试，直到成功或检查点失效。
+ * 应用刚启动时数据库与 Hilt 依赖可能尚未就绪，故延迟轮询重试；投递前还要等
+ * 本机 AI 供应商端点就绪（插件型网关如 magpie 在重启后需要几秒到几十秒才起来，
+ * 见 [SelfDevProviderReadiness]），避免首个请求打空。
  */
 @Singleton
 class SelfDevAutoResume @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val store: SelfDevResumeStore,
     private val sessionUseCase: SessionUseCase,
-    private val agentRunManager: AgentRunManager
+    private val agentRunManager: AgentRunManager,
+    private val providerReadiness: SelfDevProviderReadiness
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun start() {
         scope.launch {
-            repeat(MAX_POLLS) {
+            val deadline = nowMillis() + MAX_WAIT_MS
+            while (nowMillis() < deadline) {
                 delay(POLL_INTERVAL_MS)
                 if (store.peek() == null) return@launch
-                if (tryResume()) return@launch
+                val done = runCatching { tryResume(now = nowMillis(), providerWaitMs = PROVIDER_WAIT_MS) }
+                    .onFailure { FileLogger.w(TAG, "自动续跑检查失败: ${it.message}", it) }
+                    .getOrDefault(false)
+                if (done) return@launch
             }
         }
     }
@@ -42,8 +49,14 @@ class SelfDevAutoResume @Inject constructor(
     /** 可替换的版本号读取入口（测试注入用）；默认从 PackageManager 读当前已装版本。 */
     internal var versionCodeProvider: () -> Long = { queryVersionCode() }
 
+    /** 可替换的时钟（测试注入用）。 */
+    internal var nowMillis: () -> Long = System::currentTimeMillis
+
     /** 返回是否已成功消费并投递。 */
-    internal suspend fun tryResume(now: Long = System.currentTimeMillis()): Boolean {
+    internal suspend fun tryResume(
+        now: Long = nowMillis(),
+        providerWaitMs: Long = PROVIDER_WAIT_MS
+    ): Boolean {
         val checkpoint = store.peek() ?: return false
         if (checkpoint.expiresAt > 0L && now > checkpoint.expiresAt) {
             FileLogger.w(TAG, "续跑检查点已过期，丢弃: session=${checkpoint.sessionId}")
@@ -53,6 +66,11 @@ class SelfDevAutoResume @Inject constructor(
         val versionCode = versionCodeProvider()
         if (versionCode < checkpoint.expectedVersionCode) return false
         val session = sessionUseCase.getSessionById(checkpoint.sessionId) ?: return false
+        val providerId = providerReadiness.resolveProviderId(session.providerId)
+        if (!providerReadiness.awaitReady(providerId, providerWaitMs)) {
+            FileLogger.i(TAG, "AI 供应商链路未就绪，稍后重试续跑: session=${checkpoint.sessionId} provider=${providerId ?: "-"}")
+            return false
+        }
         val consumed = store.consume() ?: return false
         return runCatching {
             agentRunManager.enqueueAgentRequest(
@@ -65,7 +83,7 @@ class SelfDevAutoResume @Inject constructor(
             FileLogger.i(
                 TAG,
                 "自动续跑已投递: session=${consumed.sessionId} vc=$versionCode expected=${consumed.expectedVersionCode} " +
-                    "attempts=${consumed.attempts}"
+                    "attempts=${consumed.attempts} provider=${providerId ?: "-"}"
             )
             true
         }.onFailure { e ->
@@ -88,8 +106,11 @@ class SelfDevAutoResume @Inject constructor(
 
     private companion object {
         const val TAG = "SelfDevAutoResume"
-        const val MAX_POLLS = 15
         const val POLL_INTERVAL_MS = 2_000L
+        /** 启动后等待续跑检查点与供应商就绪的总时长上限。 */
+        const val MAX_WAIT_MS = 3 * 60_000L
+        /** 单次投递前等待本地 AI 供应商端口就绪的上限。 */
+        const val PROVIDER_WAIT_MS = 90_000L
         const val MAX_ATTEMPTS = 2
     }
 }

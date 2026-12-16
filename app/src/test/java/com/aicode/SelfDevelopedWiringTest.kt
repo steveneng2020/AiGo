@@ -688,5 +688,10 @@ class SelfDevelopedWiringTest {
             "agentRunManager.enqueueAgentRequest(",
             "续跑检查点必须把续跑指令投递回原会话"
         )
+        assertContains(
+            "com/aicode/feature/selfdev/resume/SelfDevAutoResume.kt",
+            "providerReadiness.awaitReady(providerId, providerWaitMs)",
+            "自动续跑前必须等待 AI 供应商本地端点就绪"
+        )
     }
 }
