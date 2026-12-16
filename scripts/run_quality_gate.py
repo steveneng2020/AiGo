@@ -76,6 +76,7 @@ REQUIRED = [
     "scripts/check_lost_string_refs.py",
     "scripts/check_skills_registry.py",
     "scripts/check_feature_docs.py",
+    "scripts/check_docs_facts.py",
     "scripts/parse-changelog.py",
     "scripts/snapshot_tree.py",
 ]
@@ -169,6 +170,8 @@ def main() -> int:
         ("skills market registry", [sys.executable, "scripts/check_skills_registry.py"]),
         # 新增工具/运行模式必须登记并同步 README 与 docs-site，防文档与功能漂移。
         ("feature docs coverage", [sys.executable, "scripts/check_feature_docs.py"]),
+        # 使用手册与实际设置菜单/侧栏/站内链接/数字事实对账，防文档漂移。
+        ("docs facts", [sys.executable, "scripts/check_docs_facts.py"]),
         ("upstream links", [sys.executable, "scripts/check_upstream_links.py", "--tree", tree]),
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),

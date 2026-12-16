@@ -2,10 +2,6 @@
 
 This page is a quick index of the user manual, mapping the main UI workflows and settings entries to their documentation.
 
-::: tip Version notes
-Entries marked with a version (e.g. "since 1.11.0") were introduced in that version.
-:::
-
 ## Core Workflows & Main UI
 
 | Feature | Description |
@@ -17,8 +13,8 @@ Entries marked with a version (e.g. "since 1.11.0") were introduced in that vers
 | File browsing & code editing | Open a file from the sidebar to edit it on the main screen. Use the editor menu button to browse more files or Back to chat to hide the editor without closing any tabs. Each tab keeps its unsaved edits, cursor, scroll position, and undo history while you switch. On wide screens, the editor sits beside chat. |
 | Root permission | Root probing, three switches, protected path policy and virtual display self-test |
 | Accessibility & phone control | PhoneControl tool: dump UI tree, click, type, navigate, screenshot |
-| Git version management | Visual status management, branch switching, commit history, revert and delete (since 1.11.0) |
-| Tablet & large screen | Responsive split panes, persistent sidebar, side-by-side workbench (since 1.11.0) |
+| Git version management | Visual status management, branch switching, commit history, revert and delete |
+| Tablet & large screen | Responsive split panes, persistent sidebar, side-by-side workbench |
 
 ## Settings
 
@@ -26,13 +22,13 @@ Entries marked with a version (e.g. "since 1.11.0") were introduced in that vers
 
 | Entry | Description |
 | --- | --- |
-| [AI Vendors](/en/guide/providers) | Connect model services, manage model lists, multi-key mode (since 1.11.0), thinking effort |
+| [AI Vendors](/en/guide/providers) | Connect model services, manage model lists, multi-key mode, thinking effort |
 | Default & dedicated models | Default model for new sessions, plus dedicated models for image recognition, image generation and title summarization |
 | MCP servers | Connect external tools, global and project-level configuration |
 | Skills | On-demand specialist extension packs; the Skills page can switch to the skill market for search, sort, install and removal |
 | Memory | Cross-session long-term memory and AGENTS.md / CLAUDE.md project rules |
 | Roles | Identity prompt and avatar per role |
-| Subagents | Spawn independent sessions to run tasks in parallel; fork, read-only sandbox, time/token budgets, resume and messagePeer (since 1.11.0) |
+| Subagents | Spawn independent sessions to run tasks in parallel; fork, read-only sandbox, time/token budgets, resume and messagePeer |
 | Plugins | Import `.zip` plugin packs, enable/disable, authorize, block, hide and export; built-in plugin store (preview) |
 | Prompt fragments | Override and customize AI system prompt fragments, per-fragment toggles and drag reorder |
 | Scheduled tasks | Run an AI prompt on a cron / natural-language schedule or after another task completes, with notify policy and run history |
@@ -44,7 +40,7 @@ Entries marked with a version (e.g. "since 1.11.0") were introduced in that vers
 | Entry | Description |
 | --- | --- |
 | Container & images | Local Linux container, custom images, mounting phone directories, remote SSH backend |
-| Network proxy | Global proxy and vendor-level proxy (since 1.11.0) |
+| Network proxy | Global proxy and vendor-level proxy |
 | Connection & sync | SFTP / FTP channels, workspace sync, built-in FTP server |
 
 ### Tools & Permissions

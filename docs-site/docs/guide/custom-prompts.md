@@ -2,9 +2,8 @@
 
 AiGo 的系统提示词可以自行修改。默认提示词随 App 内置、升级时自动更新；只需将需要修改或新增的片段放入自定义目录即可覆盖或扩展，无需修改 App 本体。
 
-::: tip v1.12.0 起
-本文的片段命名规则（`<两位数字>-<名称>.md`）、按数字新增片段、`.no-builtin` 完全禁用开关与 <span v-pre>`{{AICODE_*}}`</span> 变量自 **v1.12.0** 起支持。更早的版本只能放与默认片段**完全同名**的文件来覆盖，不支持按数字新增、`.no-builtin` 与变量。
-:::
+::: tip 片段命名与变量
+片段文件按 `<两位数字>-<名称>.md` 命名，数字决定插入顺序；`.no-builtin` 可完全禁用内置提示词；`<span v-pre>`{{AICODE_*}}`</span>` 变量在片段中可用。
 
 ## 在 App 里管理
 
@@ -185,5 +184,5 @@ App 里的改动与手工放文件完全等价，两种方式可以混用。
 
 ## 注意
 
-- 旧版把 `80-plan-mode.md`、`81-auto-mode.md`、`90-subagent-base.md` 放在 `prompts/` 顶层，**v1.12.0 起**已移到 `prompts/agent/` 且去掉编号；对应的自定义覆盖请改用 `prompts.custom/agent/plan-mode.md` 等路径。
+- 模式与子代理相关片段放在 `prompts/agent/`（如 `plan-mode.md`、`auto-mode.md`、`subagent-base.md`），不带编号；对应的自定义覆盖请用 `prompts.custom/agent/plan-mode.md` 等路径。
 - `60-tools-and-paths.md` 这类片段会随工具变更而更新。如果你覆盖了它，App 升级后不会自动获得新版工具说明，AI 看到的工具定义可能和实际不一致。需要更新时手动同步，或删掉你的自定义版本让默认版本重新生效。

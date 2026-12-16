@@ -41,10 +41,6 @@ While in multi-select mode, drag-to-reorder is disabled and tapping a row only t
 
 ## Multi-Key Mode
 
-::: tip Version note
-Multi-key mode is available since 1.11.0.
-:::
-
 If you hold multiple keys for the same service, turn on **Multi-Key Mode** in the "Options" of the edit page. When rate-limited or out of quota, the next key is tried automatically. The single-key input hides once enabled, and keys are managed on the "Multi-Key Management" page (the key you had entered automatically becomes the first entry, nothing is lost).
 
 The management page has three sections:
