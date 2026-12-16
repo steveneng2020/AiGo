@@ -1,135 +1,15 @@
 {
   "schema_version": 1,
-  "reviewed_upstream": "b9b7028f26bfd6b9aba4043289d8649dc8efc0a6",
+  "reviewed_upstream": "818fdcff22ee559efa064494cb375fa42b412bc8",
   "previous_batch": {
-    "base": "a1efba57a196154f9fc4fc9babf557514d86fd06",
-    "target": "b9b7028f26bfd6b9aba4043289d8649dc8efc0a6",
+    "base": "5cb7f0a0f50e040e77467671c0c3385c80a027d5",
+    "target": "818fdcff22ee559efa064494cb375fa42b412bc8",
     "commits": [
       {
-        "sha": "56d37347a8a7735f3674acdab863930c379b0f12",
-        "decision": "migrated",
-        "reason": "内置 ty 移除与插件 LSP 路径已在 AiGo 集成，并在后续独立提交处理快捷栏。",
-        "evidence": "app/src/main/java/com/aicode/feature/editor/domain/lsp"
-      },
-      {
-        "sha": "a6071ff4afd19263c1eb74a48df335ee24f2cefe",
-        "decision": "migrated",
-        "reason": "LSP 一键安装和依赖准备已在 AiGo 集成，保留本地生命周期接线。",
-        "evidence": "app/src/main/java/com/aicode/feature/editor/data/lsp/LanguageServerInstaller.kt"
-      },
-      {
-        "sha": "8e2f02444f4ab2b55c4ceaca65504e627d9585ce",
+        "sha": "818fdcff22ee559efa064494cb375fa42b412bc8",
         "decision": "excluded",
-        "reason": "整批教程重写带有 AiCode 品牌、界面版本和入口表述，保留 AiGo 用户指南，只选择性补事实。",
-        "evidence": "docs-site/docs/guide/*.md"
-      },
-      {
-        "sha": "5a41fc1cf01cbb6d4260f5e684be23ca0ff374c0",
-        "decision": "migrated",
-        "reason": "tawcroot Ubuntu 基础命令修复已集成，更新两个 ABI 本地库。",
-        "evidence": "app/src/_armJniLibs; app/src/_x86JniLibs"
-      },
-      {
-        "sha": "f6bb2849ca240d054d956045056e72c32882ed6c",
-        "decision": "migrated",
-        "reason": "SSH 断线重连及手动重连已由 AiGo 同步提交实现，保留本地 session 生命周期。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/container/RemoteSshConnection.kt"
-      },
-      {
-        "sha": "094c9dce398e77052a7048dedc508bb9cc88b21e",
-        "decision": "migrated",
-        "reason": "网络切换及前台恢复后的 SSH 重连已在 AiGo 集成。",
-        "evidence": "app/src/main/java/com/aicode/core/net/NetworkConnectivityObserver.kt"
-      },
-      {
-        "sha": "3529ce2ee4624c2ec6c85db7f1bda223a657aeb6",
-        "decision": "migrated",
-        "reason": "更新检查间隔 12 小时及设置持久化已在 AiGo 集成。",
-        "evidence": "app/src/main/java/com/aicode/feature/settings/data/repository/UpdateCheckSettingsRepository.kt"
-      },
-      {
-        "sha": "a05746699c3ab0849f0953a68fa9e3357c20592c",
-        "decision": "migrated",
-        "reason": "平板右栏关闭入口已集成到 AiGo WorkbenchPane。",
-        "evidence": "app/src/main/java/com/aicode/WorkbenchPane.kt"
-      },
-      {
-        "sha": "63ce694c8f50744d3ea04e2582b5b7461f031210",
-        "decision": "migrated",
-        "reason": "快捷栏多分组、自定义按键与设置页已在 AiGo 实现并有单测，差异仅保留本地默认参数契约。",
-        "evidence": "app/src/main/java/com/aicode/feature/editor/domain/model/EditorShortcutBarConfig.kt"
-      },
-      {
-        "sha": "74b4fd400233939360712af5006cf715d446fcb5",
-        "decision": "migrated",
-        "reason": "附件读取失败日志已接入并对 URI 脱敏，避免原始文件路径进入日志。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt"
-      },
-      {
-        "sha": "e8b16ccee5824501dec948cb0a18b8e11e426d6b",
-        "decision": "migrated",
-        "reason": "无模型提示已在 AiGo 本地化为当前会话未配置模型时引导选择，行为差异已实现并有回归用例。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt"
-      },
-      {
-        "sha": "4dce232566b88c4063c8ab1c29a2b712d4d18221",
-        "decision": "migrated",
-        "reason": "上游新增的桌宠使用说明已经补入 AiGo 插件用户指南，功能与交互按本地实现描述。",
-        "evidence": "docs-site/docs/guide/plugins.md"
-      },
-      {
-        "sha": "e018b57a1da63f274f75361cb540a75072e65d07",
-        "decision": "merged",
-        "reason": "恢复上游新增的 OpenAI、Anthropic、Gemini 三格式运行时 Provider 注册，并保留旧版静态 OpenAI 清单迁移，防止已安装插件失效。",
-        "evidence": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginProviderService.kt"
-      },
-      {
-        "sha": "94d26d8f5aee8c6c25f73fbe7747260603906725",
-        "decision": "excluded",
-        "reason": "README 含 AiCode 仓库推广、赞助和出售举报内容，不替换 AiGo README。",
+        "reason": "上游仅改 README 维护提醒/倒卖提示并删除 docs/notice 图片；AiGo 使用自维护 README 且本地无 docs/notice 图片，无需同步这些文案。",
         "evidence": "README.md; README.en.md"
-      },
-      {
-        "sha": "7aece99ecd7264bfb83fc729282271ffb2b111e0",
-        "decision": "migrated",
-        "reason": "有界 Chat Completions 序列化与测试、流式分段估算、8 MiB 检查点读取均已实现；采用 AiGo 更强的原始字节快照。保留 AiGo 本地版本号与发版流程。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/data/remote/openai/ChatCompletionRequestConverterFactory.kt; CheckpointSnapshotStorage.kt"
-      },
-      {
-        "sha": "86b1f1ab75065a29747dc269d06863fc04655d7d",
-        "decision": "merged",
-        "reason": "同步上游 RC8 与正式版通用的内置模型元数据和容器镜像快照，确保首次安装包的模型与镜像清单一致。",
-        "evidence": "app/src/main/assets/api.official.json; app/src/main/assets/container-images.json"
-      },
-      {
-        "sha": "af480b372054c7b08b44b60a919cbc81e76157f1",
-        "decision": "excluded",
-        "reason": "合并节点的产品修复已由单独提交审查；RC 专用的发版分支版本改写逻辑不用于 AiGo。",
-        "evidence": "7aece99e; .github/workflows/android-release.yml"
-      },
-      {
-        "sha": "58e33ea6a71f2dcdc3b10cd816c6a90032a0d57a",
-        "decision": "merged",
-        "reason": "恢复上游插件商店趋势榜与周期推荐排序，并复用上游排序策略及缓存校验测试。",
-        "evidence": "app/src/main/java/com/aicode/feature/plugin/data/index/PluginStoreRotation.kt"
-      },
-      {
-        "sha": "5bc0c2174c7367b42b4d3e2bb2b24c83a6e67f38",
-        "decision": "excluded",
-        "reason": "上游爱发电链接与个人赞助者名单不属于 AiGo 数据，不导入。",
-        "evidence": "data/sponsors.json"
-      },
-      {
-        "sha": "88702595ef676391e2de14f46161ab9f75608d80",
-        "decision": "merged",
-        "reason": "同步上游官方供应商目录对七牛云 AI 预设的推荐标记，并保留 AiGo 的供应商数据源管理方式。",
-        "evidence": "data/providers.json"
-      },
-      {
-        "sha": "b9b7028f26bfd6b9aba4043289d8649dc8efc0a6",
-        "decision": "merged",
-        "reason": "此提交是本次逐项审查并通过的 upstream/main 精确基线，作为真实 merge 的第二父提交。",
-        "evidence": "merge second parent b9b7028f"
       }
     ]
   },
