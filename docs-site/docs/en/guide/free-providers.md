@@ -57,7 +57,7 @@ Text, image and video model APIs are all free, with basic rate limits and fair-u
 Once you have a platform's API Key and Base URL, follow [AI Vendors & Models](/en/guide/providers) to configure it:
 
 1. Open "Settings → AI Vendors" and tap + at the top-right.
-2. Fill in the upstream format, API Key and Base URL (the address should not include `/v1`).
+2. Fill in the upstream format, API Key and Base URL (with or without `/v1` both work).
 3. Switch to the "Models" tab to fetch models, then head back to the home page to start chatting.
 
 If a platform has special requirements for the upstream format or Base URL (e.g. OpenAI-compatible or Anthropic-compatible endpoints), follow the platform's documentation.

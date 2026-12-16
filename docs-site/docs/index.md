@@ -29,14 +29,20 @@ hero:
 features:
   - title: AI Agent
     details: 支持 OpenAI / Anthropic / Gemini 兼容协议，多供应商随时切换；内置文件读写、Shell 执行、后台终端、搜索与图片识别等工具，流式输出，长对话自动压缩上下文。
+  - title: 四种模式与专家协作
+    details: BUILD / PLAN / AUTO / EXPERT 四种运行模式；EXPERT 下主对话作为 Lead 拆解任务、调度专家子代理并汇总验收，子代理支持 fork、只读沙箱、时间/token 预算、续跑与 messagePeer 专家直连。
   - title: 内置终端与 Linux 容器
     details: 基于 Termux 组件与 PRoot 的本地容器，内置 Alpine 镜像，可导入自定义 rootfs、挂载宿主目录，终端支持后台常驻。
   - title: 远程 SSH 模式
     details: 以远程服务器作为执行后端，命令走 exec channel、文件走 SFTP、终端走 shell channel，在手机上直接操作远程项目。
+  - title: 手机深度能力
+    details: 后台虚拟屏、Root 权限三道开关与受保护路径策略、无障碍自动修复与 PhoneControl 手机控制、AI 规范手册；权限健康一屏看完缺哪几项。
+  - title: 自动化与数据保护
+    details: 定时任务（cron / 中文计划 / 完成后触发）、自动交接、待办提醒、受保护目录废纸篓、备份恢复前确认且已有会话不覆盖。
+  - title: 技能市场、插件与 MCP
+    details: 技能页顶部分类场景包市场；插件可装可屏蔽可导出，内置插件商店；MCP 可连接本地 stdio 与远程 HTTP，另有角色、全局与项目级记忆。
   - title: 检查点与撤销
     details: AI 改代码前自动记录文件快照，对话中可一键回滚，支持只恢复代码、只恢复对话，或两者同时恢复。
-  - title: MCP、技能与记忆
-    details: 可连接本地 stdio 与远程 HTTP 的 MCP 服务器动态扩展工具；支持全局与项目级技能和长期记忆，让 AI 跨会话复用经验。
   - title: Git 与工作区同步
     details: 内置状态、分支、提交、差异与标签管理；支持 SFTP / FTP 同步，并自带 FTP 服务端方便电脑侧管理文件。
 ---

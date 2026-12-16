@@ -131,7 +131,9 @@ export default defineConfig({
             { text: '内置浏览器', link: '/guide/browser' },
             { text: '文件浏览与代码编辑', link: '/guide/files' },
             { text: 'Git 版本管理', link: '/guide/git' },
-            { text: '平板与大屏适配', link: '/guide/tablet' }
+            { text: '平板与大屏适配', link: '/guide/tablet' },
+            { text: 'Root 权限', link: '/guide/root' },
+            { text: '无障碍服务与手机控制', link: '/guide/phone-control' }
           ]
         },
         {
@@ -157,6 +159,9 @@ export default defineConfig({
             { text: 'MCP 服务器', link: '/guide/mcp' },
             { text: '技能', link: '/guide/skills' },
             { text: '自研功能一览（专家模式 / 技能市场 / 定时任务等）', link: '/guide/selfdev-features' },
+            { text: '定时任务', link: '/guide/scheduled-tasks' },
+            { text: 'AI 规范手册', link: '/guide/standards' },
+            { text: '角色', link: '/guide/roles' },
             { text: '子代理', link: '/guide/subagent' },
             { text: '插件', link: '/guide/plugins' },
             { text: 'Shizuku 工具', link: '/guide/shizuku' },
@@ -171,13 +176,14 @@ export default defineConfig({
             { text: '外观与语言', link: '/guide/appearance' },
             { text: '工具授权', link: '/guide/permissions' },
             { text: '软件权限', link: '/guide/app-permissions' },
+            { text: '权限健康', link: '/guide/permission-health' },
             { text: '后台运行', link: '/guide/background-run' },
+            { text: '自动交接', link: '/guide/handoff' },
             { text: '日志与故障排查', link: '/guide/logs' },
             { text: '常见错误提示', link: '/guide/error-codes' },
             { text: '存储空间', link: '/guide/storage' },
             { text: '会话管理', link: '/guide/session-management' },
             { text: '备份与还原', link: '/guide/backup' },
-            { text: '赞助', link: '/guide/sponsor' },
             { text: '关于与更新', link: '/guide/about' },
             { text: '用户协议', link: '/terms' },
             { text: '隐私政策', link: '/privacy' }

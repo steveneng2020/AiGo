@@ -6,17 +6,16 @@ The entry point is "Settings → AI Vendors".
 
 ## Adding a Vendor
 
-Tap + at the top-right, and a bottom sheet slides up with two tabs: "Manual Setup" and "Ready to Use".
+Tap + at the top-right, and a bottom sheet slides up with a single list:
 
-- **Manual Setup** tab: lists mainstream model services (OpenAI, Anthropic, DeepSeek, Zhipu, Qwen, etc.) in a unified list, with **Custom Vendor** as the first entry (configure from scratch). Picking a built-in vendor pre-fills the name, upstream format and Base URL — just add your API Key in the edit page and it works. You can also modify any field.
-- **Ready to Use** tab: free model services that need no registration are a placeholder for now and will be opened in a future release.
+- The first entry is **Custom Vendor** (configure from scratch).
+- Below it are built-in official presets (OpenAI, Anthropic, DeepSeek, Zhipu, Qwen, etc.). Picking one pre-fills the name, upstream format and Base URL — just add your API Key in the edit page and it works. You can also modify any field.
 
 For custom setup, three fields are enough: **Upstream Format**, **API Key** and **Base URL**.
 
 - **Upstream Format**: pick one of `OpenAI` / `Anthropic` / `Gemini` — it decides which protocol is used for requests. For third-party relay services, `OpenAI` is almost always the right choice.
 - **API Key**: your key, like `sk-xxx`. Extra spaces or newlines around it are cleaned automatically on save.
-- **Base URL**: only the API root address, **do not include `/v1` or any path after it**. Leave it empty to use the official address for the upstream format.
-- **API path**: the request path right after the Base URL, defaults to `/chat/completions` — usually you don't need to change it.
+- **Base URL**: the API root address. Leave it empty to use the official address for the upstream format; with a relay, enter its address — with or without `/v1` both work.
 - **Name**: a recognizable name for this config, e.g. "My relay". The list auto-matches a brand icon by name (enter DeepSeek and you get DeepSeek's icon).
 
 After setup, switch to the "Models" tab to fetch models, then you can head back to the home page and start chatting.
@@ -65,8 +64,10 @@ To protect server-side prompt caching and keep a session consistent, **one key i
 
 **Failover**:
 
-- `Switch threshold`: how many consecutive failures of the same key trigger a switch, default 2.
+- `Auto-switch status codes`: HTTP status codes that trigger an immediate key switch and resend, default `401,402,403,429`; leave blank to use the defaults, or add/remove codes (comma separated).
 - `Cooldown`: how long a switched-away key waits before re-joining the candidate pool, default 5 minutes; can also be disabled.
+
+One request tries the keys in the list in order and only fails if all of them fail ("N keys all failed"). If a stream has already started outputting, it is not resent (to avoid duplicate output) — only the key used for later requests switches. When a switch happens, the chat shows "Switched to key N/M".
 
 Only errors that indicate **the key itself is the problem** count as failures — auth failure, insufficient permission, rate limiting, or exhausted balance/quota. Server 5xx, timeouts and network issues can't be fixed by switching keys, so they don't consume the failure count or wrongly put a healthy key into cooldown. When a switch actually happens, the error message ends with "Switched to key N/M, retry".
 

@@ -39,7 +39,7 @@ AiGo does not provide models itself; you need to connect a model service first.
    - **Name**: an alias, e.g. "OpenAI Official".
    - **Upstream Format**: pick one of `OpenAI` / `Anthropic` / `Gemini`. Third-party relay services usually use `OpenAI`.
    - **API Key**: your key, like `sk-xxx`.
-   - **Base URL**: the API root. The official URL is pre-filled once you pick an upstream format; when using a third-party relay, clear the default and enter the relay's address. Note: **do not include `/v1` or anything after it**.
+   - **Base URL**: the API root. The official URL is pre-filled once you pick an upstream format; when using a third-party relay, clear the default and enter the relay's address — with or without `/v1` both work.
 
 The entry saves automatically — no manual save button.
 
@@ -70,7 +70,7 @@ The first-time container preparation (extracting the system, installing base too
 
 ## 6. Start a Conversation
 
-Type in the input box and hit send. The mode button on the left of the input box switches between BUILD, PLAN and AUTO — see the full documentation on the three modes for the differences.
+Type in the input box and hit send. The mode button on the left of the input box cycles through BUILD, PLAN, AUTO and EXPERT — see the full documentation on the four modes for the differences.
 
 ## Useful Tips
 
