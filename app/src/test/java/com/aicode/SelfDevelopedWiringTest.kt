@@ -621,4 +621,58 @@ class SelfDevelopedWiringTest {
             "技能市场安装必须复用现有 SkillRepository 导入"
         )
     }
+
+    @Test
+    fun `专家模式、写路径租约与备份预览接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
+            "AgentMode.AUTO -> AgentMode.EXPERT",
+            "输入区模式按钮必须能切换到 EXPERT"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt",
+            "MODE_REMINDER_EXPERT_FILE = \"agent/expert-mode.md\"",
+            "EXPERT 模式提醒必须指向 expert-mode.md"
+        )
+        assertContains(
+            "com/aicode/di/AgentModule.kt",
+            "register(\"messagePeer\", messagePeerTool)",
+            "messagePeer 工具必须注册到 ToolRegistry"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
+            "SubAgentEventType.MESSAGE_FROM_PEER -> deliverMessageToPeer(event)",
+            "专家子代理互发消息必须送达目标子会话"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/session/SessionUseCase.kt",
+            "if (parent == AgentMode.EXPERT) AgentMode.BUILD else parent",
+            "子代理不得继承 EXPERT 模式"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/file/FileTools.kt",
+            "writeLease?.acquire(context.sessionId, key)",
+            "writeFile 必须检查子代理写路径租约"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/editor/EditFileTool.kt",
+            "writeLease?.acquire(sessionId, key)",
+            "editFile 必须检查子代理写路径租约"
+        )
+        assertContains(
+            "com/aicode/feature/backup/data/BackupManagerImpl.kt",
+            "SelfDevImportPreviewScanner.scan(source.tar, json, existingSessionIds, ::checkVersion)",
+            "导入预览必须由独立扫描器统计"
+        )
+        assertContains(
+            "com/aicode/feature/backup/presentation/BackupScreen.kt",
+            "SelfDevImportConfirmDialog(",
+            "导入流程必须先显示恢复前确认对话框"
+        )
+        assertContains(
+            "com/aicode/feature/backup/presentation/component/SelfDevImportConfirmDialog.kt",
+            "backup_preview_sessions_skipped",
+            "恢复确认对话框必须显示已有会话跳过提示"
+        )
+    }
 }

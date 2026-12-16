@@ -379,6 +379,53 @@ ANCHORS: list[tuple] = [
      'onScheduleSession(session)',
      '会话长按菜单必须提供按计划运行入口'),
 
+    # ── EXPERT 专家模式（2026-12-16）──
+    ('feature/agent/domain/model/ChatSession.kt',
+     'EXPERT; // 专家模式',
+     'AgentMode 必须包含 EXPERT（否则模式切换与提醒失效）'),
+    ('feature/agent/presentation/component/ChatInputBar.kt',
+     'AgentMode.AUTO -> AgentMode.EXPERT',
+     '输入区模式按钮必须能切换到 EXPERT'),
+    ('feature/agent/domain/workflow/StatefulAgentWorkflow.kt',
+     'MODE_REMINDER_EXPERT_FILE = "agent/expert-mode.md"',
+     'EXPERT 模式提醒必须指向 expert-mode.md'),
+    ('feature/agent/domain/workflow/StatefulAgentWorkflow.kt',
+     'AgentMode.EXPERT -> if (isSubSession) null',
+     '子代理不注入 Lead 专家模式提醒'),
+    ('di/AgentModule.kt',
+     'register("messagePeer", messagePeerTool)',
+     'messagePeer 工具必须注册到 ToolRegistry'),
+    ('feature/agent/presentation/run/AgentRunManager.kt',
+     'SubAgentEventType.MESSAGE_FROM_PEER -> deliverMessageToPeer(event)',
+     '专家子代理互发消息必须送达目标子会话'),
+    ('feature/agent/domain/session/SessionUseCase.kt',
+     'if (parent == AgentMode.EXPERT) AgentMode.BUILD else parent',
+     '子代理不得继承 EXPERT 模式（Lead 专属）'),
+
+    # ── 子代理写路径租约（2026-12-16）──
+    ('feature/agent/domain/tool/file/FileTools.kt',
+     'writeLease?.acquire(context.sessionId, key)',
+     'writeFile 必须检查子代理写路径租约'),
+    ('feature/agent/domain/tool/editor/EditFileTool.kt',
+     'writeLease?.acquire(sessionId, key)',
+     'editFile 必须检查子代理写路径租约'),
+
+    # ── 备份导入预览与已有会话不覆盖（2026-12-16）──
+    ('feature/backup/data/BackupManagerImpl.kt',
+     'SelfDevImportPreviewScanner.scan(source.tar, json, existingSessionIds, ::checkVersion)',
+     '导入预览必须由独立扫描器统计新增/跳过数据'),
+    ('feature/backup/presentation/BackupScreen.kt',
+     'SelfDevImportConfirmDialog(',
+     '导入流程必须先显示恢复前确认对话框'),
+    ('feature/backup/presentation/component/SelfDevImportConfirmDialog.kt',
+     'backup_preview_sessions_skipped',
+     '恢复确认对话框必须显示已有会话将跳过的提示'),
+
+    # ── 技能市场：部分已安装也显示标记（2026-12-16）──
+    ('feature/settings/selfdev/skillmarket/SelfDevSkillMarketScreen.kt',
+     'if (installedCount > 0) {\n                            Text(\n                                text = "已安装",',
+     '场景包部分已安装也必须显示红色「已安装」标记'),
+
 ]
 
 

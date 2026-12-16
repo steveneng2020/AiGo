@@ -63,10 +63,14 @@
 - **定时任务**：设置 → AI 配置 → 提示词下方新增「定时任务」，支持中文计划、通知策略、执行历史与失败计数，可用 `schedule` 工具创建；定时任务支持等指定任务完成后触发、保持会话活跃与预填工具调用。 <!-- SelfDevScheduledTasksScreen -->
 - **子代理深化**：`task` 工具新增 `fork`（复制父会话最近纯文本上下文）、`readOnly`（只读 PLAN 沙箱）、`maxTokens` 与时间预算、`resume` 续跑；聊天顶部显示运行中子代理胶囊。 <!-- SelfDevSubAgentPill -->
 - **受保护目录废纸篓**：覆盖或编辑受保护目录（记忆、技能、子代理、配置等）里的文件前自动留一份旧内容，可在设置 → 存储 → 废纸篓恢复或删除。 <!-- SelfDevTrashStore -->
+- **专家模式（EXPERT）**：输入区模式按钮新增 EXPERT，Lead 拆解任务、调度专家子代理并汇总验收；专家之间可用 `messagePeer` 按 id 直接讨论，用 `messagePeer(action="list")` 发现同组专家；权限同 BUILD。 <!-- SelfDevMessagePeerTool -->
+- **子代理写路径租约**：多个子代理并行改同一文件时，先写入的子代理持有该文件写租约，其他子代理再写入会收到 `WRITE_LEASE_CONFLICT` 并被拒绝，避免互相覆盖（主会话不受此限）。 <!-- SelfDevSubAgentWriteLease -->
+- **备份恢复前预览与已有会话不覆盖**：导入前先展示将新增/恢复的会话、消息、记忆、技能、插件等数量；本地已存在的会话及其消息/待办自动跳过，不覆盖现有会话。 <!-- SelfDevImportPreviewScanner,SelfDevImportConfirmDialog -->
 
 ### 修复
 
 - **翻聊天历史时列表被新消息顶回**：AI 还在输出时往上翻历史，每落库一条新消息都会把「最新 N 条」的分页窗口往前滑一格，已加载的旧消息被挤出窗口，上滑反复被顶回、有时像滑不动。现在离开底部就把消息窗口冻结在当下（直到回到底部才恢复跟随最新），翻历史时窗口不再滑动。 <!-- setHistoryWindowAnchor -->
+- **技能市场部分安装的场景包不显示已安装**：场景包只装了一部分技能时名称后没有红色「已安装」标记，容易误以为未安装；现在只要已安装就显示。 <!-- SelfDevSkillMarketScreen -->
 
 ---
 
