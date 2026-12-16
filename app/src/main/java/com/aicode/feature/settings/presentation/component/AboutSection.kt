@@ -145,7 +145,7 @@ internal fun AboutSection(
                 onClick = onCheckUpdate,
                 trailing = {
                     Text(
-                        text = "v${appInfo.name}",
+                        text = "v${appInfo.name} · vc${appInfo.code}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.semanticColors.subtleText
                     )

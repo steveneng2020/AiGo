@@ -1346,7 +1346,14 @@ fun AppNavigation(
     if (updateDialogShowing) {
         val version = remember {
             runCatching {
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+                val info = context.packageManager.getPackageInfo(context.packageName, 0)
+                val code = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    info.longVersionCode
+                } else {
+                    @Suppress("DEPRECATION")
+                    info.versionCode.toLong()
+                }
+                "${info.versionName ?: "unknown"} · vc$code"
             }.getOrDefault("unknown")
         }
         UpdateCheckDialog(
