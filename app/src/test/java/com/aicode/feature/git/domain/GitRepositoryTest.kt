@@ -530,4 +530,92 @@ class GitRepositoryTest {
             slot.captured
         )
     }
+
+    // ── pushPreview()：推送预览与 shortstat 解析 ────────────────
+
+    @Test
+    fun pushPreview_withUpstream_returnsCommitsAndStats() = runTest {
+        val engine = mockk<CommandEngine>()
+        val workspace = mockk<WorkspaceRepository>()
+        every { workspace.currentPath() } returns workPath
+        val commands = mutableListOf<String>()
+        coEvery { engine.runCommandSyncUnbounded(any(), any(), any()) } answers {
+            val cmd = invocation.args[0].toString()
+            commands.add(cmd)
+            when {
+                cmd.contains("rev-parse --abbrev-ref HEAD") -> CommandResult("feature/push\n", 0)
+                cmd.contains("--symbolic-full-name") -> CommandResult("origin/feature/push\n", 0)
+                cmd.contains("log --pretty") -> CommandResult(
+                    "aaaaaaaa1111\u001faaaaaaaa\u001fAlice\u001f2 days ago\u001ffix: 修复\n" +
+                        "bbbbbbbb2222\u001fbbbbbbbb\u001fBob\u001f3 days ago\u001ffeat: 新功能",
+                    0
+                )
+                cmd.contains("diff --shortstat") -> CommandResult(" 2 files changed, 10 insertions(+), 3 deletions(-)\n", 0)
+                else -> CommandResult("", 0)
+            }
+        }
+        val repo = GitRepository(engine, workspace, ExecutionModeHolder())
+
+        val preview = repo.pushPreview()
+
+        assertEquals("feature/push", preview.branch)
+        assertEquals("origin/feature/push", preview.upstream)
+        assertEquals("origin", preview.remote)
+        assertEquals(2, preview.commits.size)
+        assertEquals("aaaaaaaa", preview.commits[0].shortHash)
+        assertEquals("fix: 修复", preview.commits[0].message)
+        assertEquals("bbbbbbbb", preview.commits[1].shortHash)
+        assertEquals(2, preview.fileCount)
+        assertEquals(10, preview.insertions)
+        assertEquals(3, preview.deletions)
+        assertTrue(commands.none { it.endsWith(" remote") })
+        assertTrue(commands.any { it.contains("log --pretty") && it.contains("@{upstream}..HEAD") })
+        assertTrue(commands.any { it.contains("diff --shortstat") && it.contains("@{upstream}...HEAD") })
+    }
+
+    @Test
+    fun pushPreview_noUpstream_listsHeadCommitsAndSkipsStats() = runTest {
+        val engine = mockk<CommandEngine>()
+        val workspace = mockk<WorkspaceRepository>()
+        every { workspace.currentPath() } returns workPath
+        val commands = mutableListOf<String>()
+        coEvery { engine.runCommandSyncUnbounded(any(), any(), any()) } answers {
+            val cmd = invocation.args[0].toString()
+            commands.add(cmd)
+            when {
+                cmd.contains("--symbolic-full-name") ->
+                    CommandResult("fatal: no upstream configured for branch 'main'\n", 128)
+                cmd.contains("rev-parse --abbrev-ref HEAD") -> CommandResult("main\n", 0)
+                cmd.endsWith(" remote") -> CommandResult("origin\nupstream\n", 0)
+                cmd.contains("log --pretty") -> CommandResult(
+                    "cccccccc3333\u001fcccccccc\u001fCarol\u001f1 day ago\u001fchore: init",
+                    0
+                )
+                else -> CommandResult("", 0)
+            }
+        }
+        val repo = GitRepository(engine, workspace, ExecutionModeHolder())
+
+        val preview = repo.pushPreview()
+
+        assertEquals("main", preview.branch)
+        assertNull(preview.upstream)
+        assertEquals("origin", preview.remote)
+        assertEquals(1, preview.commits.size)
+        assertEquals("cccccccc", preview.commits[0].shortHash)
+        assertEquals(0, preview.fileCount)
+        assertEquals(0, preview.insertions)
+        assertEquals(0, preview.deletions)
+        assertTrue(commands.none { it.contains("--shortstat") })
+        assertTrue(commands.any { it.contains("log --pretty") && it.endsWith(" HEAD") })
+    }
+
+    @Test
+    fun parseShortStat_handlesPartialAndEmptyInput() {
+        assertEquals(Triple(1, 5, 0), parseShortStat(" 1 file changed, 5 insertions(+)"))
+        assertEquals(Triple(1, 0, 4), parseShortStat(" 1 file changed, 4 deletions(-)"))
+        assertEquals(Triple(3, 1, 2), parseShortStat(" 3 files changed, 1 insertion(+), 2 deletions(-)\n"))
+        assertEquals(Triple(0, 0, 0), parseShortStat(""))
+        assertEquals(Triple(0, 0, 0), parseShortStat("fatal: bad revision"))
+    }
 }

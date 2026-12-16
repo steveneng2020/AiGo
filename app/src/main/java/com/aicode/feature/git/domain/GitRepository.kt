@@ -7,6 +7,7 @@ import com.aicode.feature.git.domain.model.GitCommit
 import com.aicode.feature.git.domain.model.GitFileChange
 import com.aicode.feature.git.domain.model.GitGraph
 import com.aicode.feature.git.domain.model.GitGraphRef
+import com.aicode.feature.git.domain.model.GitPushPreview
 import com.aicode.feature.git.domain.model.GraphCommit
 import com.aicode.feature.git.domain.model.GitStash
 import com.aicode.feature.git.domain.model.GitStatus
@@ -49,6 +50,9 @@ class GitRepository @Inject constructor(
 
         /** diff 允许读取的单侧文件字节上限：超过则不拉内容，直接降级为「文件过大」。 */
         const val MAX_DIFF_FILE_BYTES = 2L * 1024 * 1024
+
+        /** 推送预览最多列出的待推送提交数。 */
+        const val PUSH_PREVIEW_COMMIT_LIMIT = 50
     }
     /**
      * 执行一条 `git` 子命令，返回合并后的 stdout+stderr 文本。仅用于只读命令（status/branches/log/remote 等）：
@@ -545,6 +549,52 @@ class GitRepository @Inject constructor(
     }
 
     /**
+     * 收集推送前预览：当前分支、上游/远程、待推送提交与文件统计。只读命令，不改远端。
+     * 有上游时比较 `@{upstream}..HEAD` / `@{upstream}...HEAD`；无上游时列出 HEAD 历史且统计置 0
+     * （尚未建立跟踪关系，没有可靠的对比基准）。
+     */
+    suspend fun pushPreview(): GitPushPreview {
+        val branch = git("rev-parse", "--abbrev-ref", "HEAD").removeSuffix("\r").trim()
+            .takeIf { it.isNotBlank() && it != "HEAD" && !it.startsWith("fatal") }
+            ?: throw GitCommandFailureException("无法确定当前分支（处于 detached HEAD）")
+
+        val upstream = runCatching {
+            git("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
+        }.getOrDefault("")
+            .lineSequence()
+            .map { it.removeSuffix("\r").trim() }
+            .firstOrNull { it.isNotEmpty() }
+            ?.takeIf { it != "HEAD" && !it.startsWith("fatal") && !it.startsWith("error") }
+
+        val remote = if (upstream != null) {
+            upstream.substringBefore('/')
+        } else {
+            git("remote").lineSequence()
+                .map { it.removeSuffix("\r").trim() }
+                .firstOrNull { it.isNotEmpty() }
+                ?: throw GitCommandFailureException("未配置远程仓库")
+        }
+
+        val logRange = if (upstream != null) "@{upstream}..HEAD" else "HEAD"
+        val logRaw = git(
+            "log",
+            "--pretty=format:%H%x1f%h%x1f%an%x1f%ar%x1f%s",
+            "-n",
+            PUSH_PREVIEW_COMMIT_LIMIT.toString(),
+            logRange
+        )
+        val commits = parsePushPreviewCommits(logRaw).take(PUSH_PREVIEW_COMMIT_LIMIT)
+
+        val (fileCount, insertions, deletions) = if (upstream != null) {
+            parseShortStat(git("diff", "--shortstat", "@{upstream}...HEAD"))
+        } else {
+            Triple(0, 0, 0)
+        }
+
+        return GitPushPreview(branch, upstream, remote, commits, fileCount, insertions, deletions)
+    }
+
+    /**
      * 当前是否为 master 分支的首次推送（即当前分支为 master 且尚未建立 upstream 跟踪关系）。
      * 供 UI 弹窗询问用户是否重命名为现代通用的 main 分支。
      */
@@ -911,4 +961,26 @@ internal fun unquoteGitPath(raw: String): String {
         }
     }
     return sb.toString()
+}
+
+/**
+ * 解析 `git log --pretty=format:%H%x1f%h%x1f%an%x1f%ar%x1f%s` 输出为提交列表。
+ * 不足 5 段的行（空行/fatal 输出）丢弃，与 [GitRepository.log] 的解析口径一致。
+ */
+internal fun parsePushPreviewCommits(raw: String): List<GitCommit> =
+    raw.split('\n').mapNotNull { line ->
+        val parts = line.removeSuffix("\r").split('\u001f')
+        if (parts.size < 5) null
+        else GitCommit(parts[0], parts[1], parts[2], parts[3], parts[4])
+    }
+
+/**
+ * 解析 `git diff --shortstat` 的英文输出（如 `2 files changed, 10 insertions(+), 3 deletions(-)`）。
+ * 仅 insertions 或仅 deletions、无变化或解析失败时缺失项按 0。返回 (files, insertions, deletions)。
+ */
+internal fun parseShortStat(text: String): Triple<Int, Int, Int> {
+    val files = Regex("""(\d+) files? changed""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    val insertions = Regex("""(\d+) insertions?\(""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    val deletions = Regex("""(\d+) deletions?\(""").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    return Triple(files, insertions, deletions)
 }

@@ -368,6 +368,14 @@ fun GitScreen(
         )
     }
 
+    state.pushPreview?.let { preview ->
+        SelfDevGitPushPreviewDialog(
+            preview = preview,
+            onConfirm = viewModel::confirmPush,
+            onDismiss = viewModel::dismissPushPreview
+        )
+    }
+
     if (showCommitDialog) {
         CommitDialog(
             isGenerating = state.generatingCommitMessage,

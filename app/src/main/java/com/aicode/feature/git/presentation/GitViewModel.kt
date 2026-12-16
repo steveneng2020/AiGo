@@ -17,6 +17,7 @@ import com.aicode.feature.git.domain.model.GitBranch
 import com.aicode.feature.git.domain.model.GitCommit
 import com.aicode.feature.git.domain.model.GitFileChange
 import com.aicode.feature.git.domain.model.GitGraph
+import com.aicode.feature.git.domain.model.GitPushPreview
 import com.aicode.feature.git.domain.model.GitStash
 import com.aicode.feature.git.domain.model.GitStatus
 import com.aicode.feature.git.domain.model.GitTab
@@ -127,7 +128,11 @@ class GitViewModel @Inject constructor(
         /** 正在查看 diff 的文件路径；加载中（diffData 为 null）时供顶栏显示文件名。 */
         val diffPath: String? = null,
         /** diff 视图数据；非 null 时 diff 页渲染内容。 */
-        val diffData: DiffData? = null
+        val diffData: DiffData? = null,
+        /** 待确认的推送预览；非 null 时显示推送确认弹窗。 */
+        val pushPreview: GitPushPreview? = null,
+        /** 正在加载推送预览（防重复点击）。 */
+        val pushPreviewLoading: Boolean = false
     )
 
     private val _state = MutableStateFlow(GitUiState())
@@ -413,17 +418,45 @@ class GitViewModel @Inject constructor(
         runAction(R.string.git_pull, { repository.pull() })
     }
     fun push(onPromptRenameMaster: () -> Unit = {}) {
-        if (!_state.value.hasRemote) {
+        val current = _state.value
+        if (!current.hasRemote) {
             _state.update { it.copy(toast = context.getString(R.string.git_toast_no_remote_push)) }
             return
         }
+        if (current.busy || current.pushPreviewLoading) return
+        _state.update { it.copy(pushPreviewLoading = true, toast = null) }
         viewModelScope.launch {
-            if (repository.isFirstPushOfMaster()) {
-                onPromptRenameMaster()
-            } else {
-                runAction(R.string.git_push, { repository.push() })
+            try {
+                if (repository.isFirstPushOfMaster()) {
+                    _state.update { it.copy(pushPreviewLoading = false) }
+                    onPromptRenameMaster()
+                } else {
+                    val preview = repository.pushPreview()
+                    _state.update { it.copy(pushPreview = preview, pushPreviewLoading = false) }
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                FileLogger.e(TAG, "加载推送预览失败", e)
+                val reason = (e as? GitCommandFailureException)?.output ?: e.message
+                _state.update {
+                    it.copy(
+                        pushPreviewLoading = false,
+                        toast = context.getString(R.string.git_push_preview_failed, GitErrorMessage.friendly(reason ?: ""))
+                    )
+                }
             }
         }
+    }
+
+    /** 确认推送预览后执行实际推送。 */
+    fun confirmPush() {
+        _state.update { it.copy(pushPreview = null) }
+        runAction(R.string.git_push, { repository.push() })
+    }
+
+    /** 关闭推送预览弹窗，不执行推送。 */
+    fun dismissPushPreview() {
+        _state.update { it.copy(pushPreview = null) }
     }
 
     /** 用户在首次推送 master 时选择重命名为 main 并推送。 */

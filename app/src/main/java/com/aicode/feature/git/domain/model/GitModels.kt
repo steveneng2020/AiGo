@@ -21,6 +21,20 @@ data class GitCommit(
     val message: String
 )
 
+/** 推送前预览：目标分支/上游、待推送提交与累计文件统计。 */
+data class GitPushPreview(
+    val branch: String,
+    /** 形如 `origin/main`；null 表示尚无上游（首次推送）。 */
+    val upstream: String?,
+    val remote: String,
+    /** 待推送提交（最多 50 条）。 */
+    val commits: List<GitCommit>,
+    /** 0 表示未知或不显示统计（无上游时）。 */
+    val fileCount: Int,
+    val insertions: Int,
+    val deletions: Int
+)
+
 data class GitBranch(
     val name: String,
     val current: Boolean,

@@ -1548,6 +1548,15 @@
     <string name="git_push_master_confirm_desc">当前本地分支为 master，GitHub 与 GitLab 推荐使用 main 作为默认主分支。是否将本地分支重命名为 main 后再推送？</string>
     <string name="git_push_rename_to_main">重命名为 main 并推送</string>
     <string name="git_push_keep_master">保留 master 推送</string>
+    <string name="git_push_preview_title">推送前确认</string>
+    <string name="git_push_preview_target">将推送到 %1$s</string>
+    <string name="git_push_preview_first_push">首次推送 %1$s 到 %2$s</string>
+    <string name="git_push_preview_commits">即将推送 %1$d 个提交</string>
+    <string name="git_push_preview_no_commits">没有待推送的提交</string>
+    <string name="git_push_preview_more_commits">还有 %1$d 个提交未列出</string>
+    <string name="git_push_preview_stats">涉及 %1$d 个文件，+%2$d −%3$d</string>
+    <string name="git_push_confirm">确认推送</string>
+    <string name="git_push_preview_failed">推送预览失败：%1$s</string>
 
     <!-- Git Toast Messages -->
     <string name="git_toast_load_branches_failed">加载分支失败：%1$s</string>

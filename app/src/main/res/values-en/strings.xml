@@ -1525,6 +1525,15 @@
     <string name="git_push_master_confirm_desc">Current local branch is \"master\". GitHub and GitLab recommend using \"main\" as the default branch. Would you like to rename it to \"main\" before pushing?</string>
     <string name="git_push_rename_to_main">Rename to main &amp; Push</string>
     <string name="git_push_keep_master">Keep master &amp; Push</string>
+    <string name="git_push_preview_title">Confirm Push</string>
+    <string name="git_push_preview_target">Will push to %1$s</string>
+    <string name="git_push_preview_first_push">First push of %1$s to %2$s</string>
+    <string name="git_push_preview_commits">%1$d commits will be pushed</string>
+    <string name="git_push_preview_no_commits">No commits to push</string>
+    <string name="git_push_preview_more_commits">%1$d more commits not shown</string>
+    <string name="git_push_preview_stats">%1$d files involved, +%2$d −%3$d</string>
+    <string name="git_push_confirm">Confirm Push</string>
+    <string name="git_push_preview_failed">Push preview failed: %1$s</string>
 
     <!-- Git Toast Messages -->
     <string name="git_toast_load_branches_failed">Failed to load branches: %1$s</string>
