@@ -17,8 +17,11 @@
      链接引用（index 首页除外）；config.ts 里的每个链接也必须指向存在的页面。
   4. 上游版本号残留：文档不得出现上游 AiCode 的 1.10+ 版本号（如「1.11.0 起」），
      AiGo 对外版本是 1.0.0-rcN，这类标注对读者是错误信息。
-  5. 已下线入口：文档不得再出现已移除的设置入口（如「赞助」）。
-  6. 数字事实：文档里的气泡样式套数、运行模式数量必须与代码枚举条目数一致。
+  5. 已下线入口：文档不得再出现已移除的设置入口（如「赞助」，以及爱发电/打赏）。
+  6. 数字事实：文档里的气泡样式套数、运行模式数量、权限健康项数、子代理并发默认上限
+     必须与代码枚举/常量一致。
+  7. 锚点链接：带 #锚点 的站内链接必须确有其对应的标题锚点
+     （按 VitePress 的 slugify 规则比对；防止标题改名后链接静默失效）。
 
 不检查（机器难以判定的语义）：
   · 某一功能描述文字是否仍然准确（需定期人工/AI 审计）。
@@ -29,6 +32,7 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
+import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs-site" / "docs"
@@ -46,6 +50,7 @@ ALLOWED_EXTRA_DOC_ROWS = {
 # 已下线入口：文档里不得再作为可用入口出现。
 REMOVED_ENTRY_PATTERNS = [
     (re.compile(r"赞助"), "设置里的「赞助」入口已移除，文档不得再宣传"),
+    (re.compile(r"爱发电|打赏"), "赞助/打赏入口已移除，文档不得再出现"),
 ]
 
 # 上游版本号残留：AiGo 自身版本为 1.0.0-rcN；1.10+ 数字只会来自上游 AiCode/AiMax。
@@ -298,6 +303,63 @@ def check_links() -> list[str]:
     return problems
 
 
+def slugify_heading(text: str) -> str:
+    """VitePress（@mdit-vue/shared slugify）标题锚点的 Python 复刻。"""
+    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    t = t.replace("`", "")
+    t = re.sub(r"\*{1,3}|~~", "", t)
+    s = unicodedata.normalize("NFKD", t.strip())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    s = re.sub(r"[\s~`!@#$%^&*()\-_+=\[\]{}|\\;:\"'<>,.?/]+", "-", s)
+    s = re.sub(r"-{2,}", "-", s)
+    s = s.strip("-")
+    if s and s[0].isdigit():
+        s = "_" + s
+    return s.lower()
+
+
+def page_headings(path: pathlib.Path) -> set[str]:
+    anchors: set[str] = set()
+    for _, line in strip_md_fences(path.read_text(encoding="utf-8")):
+        m = re.match(r"^#{1,6}\s+(.*)$", line)
+        if m:
+            anchors.add(slugify_heading(m.group(1).strip().rstrip("#")))
+    return anchors
+
+
+def check_markdown_anchors() -> list[str]:
+    problems: list[str] = []
+    cache: dict[pathlib.Path, set[str]] = {}
+    for page in collect_doc_pages():
+        for lineno, line in strip_md_fences(page.read_text(encoding="utf-8")):
+            for m in LINK_RE.finditer(line):
+                target = m.group(1).strip()
+                if "#" not in target or target.startswith(("http://", "https://", "mailto:", "tel:")):
+                    continue
+                path_part, anchor = target.split("#", 1)
+                anchor = anchor.split("?")[0]
+                if not anchor:
+                    continue
+                if not path_part:
+                    dest: pathlib.Path | None = page
+                elif path_part.startswith("/"):
+                    dest = route_to_file(path_part)
+                else:
+                    rp = path_part.split("?")[0]
+                    cand = (page.parent / rp).resolve()
+                    if cand.is_dir():
+                        cand = cand / "index.md"
+                    dest = cand if cand.is_file() else None
+                if dest is None or not dest.is_file():
+                    problems.append(f"{page.relative_to(ROOT)}:{lineno} 锚点链接目标页面不存在：{target}")
+                    continue
+                if dest not in cache:
+                    cache[dest] = page_headings(dest)
+                if anchor not in cache[dest]:
+                    problems.append(f"{page.relative_to(ROOT)}:{lineno} 锚点不存在：{target}")
+    return problems
+
+
 def check_sidebar_coverage() -> list[str]:
     problems: list[str] = []
     config_text = CONFIG.read_text(encoding="utf-8")
@@ -403,14 +465,59 @@ def check_number_facts() -> list[str]:
     return problems
 
 
+def check_more_number_facts() -> list[str]:
+    problems: list[str] = []
+    probe_path = ROOT / "app/src/main/java/com/aicode/feature/settings/presentation/PermissionHealthProbe.kt"
+    probe_text = probe_path.read_text(encoding="utf-8")
+    m = re.search(r"probeAll\(\)\s*:\s*List<Item>\s*=\s*listOf\(", probe_text)
+    if not m:
+        raise RuntimeError("找不到 PermissionHealthProbe.probeAll() 的 listOf(...)，解析器需要更新")
+    depth, i = 1, m.end()
+    while i < len(probe_text) and depth > 0:
+        if probe_text[i] == "(":
+            depth += 1
+        elif probe_text[i] == ")":
+            depth -= 1
+        i += 1
+    probe_count = len([x for x in probe_text[m.end():i - 1].split(",") if x.strip()])
+    doc = DOCS / "guide" / "permission-health.md"
+    if doc.is_file():
+        for lineno, line in strip_md_fences(doc.read_text(encoding="utf-8")):
+            for mm in re.finditer(r"共\s*([0-9一二三四五六七八九十两]+)\s*项", line):
+                claimed = parse_num(mm.group(1))
+                if claimed is not None and claimed != probe_count:
+                    problems.append(
+                        f"{doc.relative_to(ROOT)}:{lineno} 称权限与状态共 {mm.group(1)} 项，"
+                        f"但 PermissionHealthProbe.probeAll() 有 {probe_count} 项"
+                    )
+    general_repo = (ROOT / "app/src/main/java/com/aicode/feature/settings/data/repository/GeneralSettingsRepository.kt").read_text(encoding="utf-8")
+    cm = re.search(r"DEFAULT_SUBAGENT_MAX_RUNNING\s*=\s*(\d+)", general_repo)
+    if not cm:
+        raise RuntimeError("找不到 DEFAULT_SUBAGENT_MAX_RUNNING，解析器需要更新")
+    default_max = int(cm.group(1))
+    sub = DOCS / "guide" / "subagent.md"
+    if sub.is_file():
+        for lineno, line in strip_md_fences(sub.read_text(encoding="utf-8")):
+            for mm in re.finditer(r"默认最多\s*\*{0,2}\s*([0-9一二三四五六七八九十两]+)\s*\*{0,2}\s*个", line):
+                claimed = parse_num(mm.group(1))
+                if claimed is not None and claimed != default_max:
+                    problems.append(
+                        f"{sub.relative_to(ROOT)}:{lineno} 称子代理并发默认上限 {mm.group(1)} 个，"
+                        f"但 DEFAULT_SUBAGENT_MAX_RUNNING={default_max}"
+                    )
+    return problems
+
+
 def main() -> int:
     checks = [
         ("设置菜单与速查表同步", check_settings_menu_sync),
         ("docs-site 站内链接", check_links),
+        ("docs-site 锚点链接", check_markdown_anchors),
         ("docs-site 侧栏覆盖", check_sidebar_coverage),
         ("上游版本号残留", check_upstream_versions),
         ("已下线入口", check_removed_entries),
         ("文档数字事实", check_number_facts),
+        ("补充数字事实", check_more_number_facts),
     ]
     all_problems: list[str] = []
     for label, fn in checks:
@@ -428,7 +535,7 @@ def main() -> int:
         print("修法：更新 docs-site 对应页面；菜单入口改名/移动时同步 overview.md 速查表。")
         return 1
     print(
-        "[PASS] 文档事实门禁：设置菜单入口与 overview 速查表一致，docs-site 站内链接、侧栏覆盖、"
+        "[PASS] 文档事实门禁：设置菜单入口与 overview 速查表一致，docs-site 站内链接/锚点/侧栏覆盖、"
         "版本标注、下线入口与数字事实均通过"
     )
     return 0

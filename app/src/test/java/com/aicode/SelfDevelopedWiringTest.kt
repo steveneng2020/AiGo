@@ -722,4 +722,57 @@ class SelfDevelopedWiringTest {
             "宿主必须能仅向指定插件补发 app.started 事件"
         )
     }
+
+    @Test
+    fun `定时任务精确调度与健康检查接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskScheduler.kt",
+            "scheduleAlarm(task.id, task.nextRunAt)",
+            "schedule() 必须同时写入 AlarmManager"
+        )
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskScheduler.kt",
+            "alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)",
+            "精确闹钟必须用 setExactAndAllowWhileIdle"
+        )
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskAlarmReceiver.kt",
+            "ExistingWorkPolicy.REPLACE",
+            "Alarm 到点必须替换同 uniqueName 的延迟 Worker"
+        )
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskBootReceiver.kt",
+            "scheduler.rescheduleAll()",
+            "开机 / 应用更新后必须重排定时任务"
+        )
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskRunner.kt",
+            "if (!runningTaskIds.add(task.id)) return \"skipped\"",
+            "同一任务的并发触发必须被进程内去重"
+        )
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduledTasksScreen.kt",
+            "healthReport.levels[task.id]",
+            "任务卡片必须消费健康报告等级"
+        )
+    }
+
+    @Test
+    fun `Git 推送预览接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/git/presentation/GitViewModel.kt",
+            "repository.pushPreview()",
+            "push() 必须先加载推送预览"
+        )
+        assertContains(
+            "com/aicode/feature/git/presentation/component/GitScreen.kt",
+            "state.pushPreview?.let { preview ->",
+            "Git 页必须渲染推送预览确认弹窗"
+        )
+        assertContains(
+            "com/aicode/feature/git/domain/GitRepository.kt",
+            "suspend fun pushPreview(): GitPushPreview",
+            "仓库层必须提供 pushPreview"
+        )
+    }
 }

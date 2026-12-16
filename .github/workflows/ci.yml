@@ -119,3 +119,30 @@ jobs:
           --max-workers=4
           -Pkotlin.compiler.runViaBuildToolsApi=true
           -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
+
+  docs:
+    name: Docs build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+
+      # docs-deploy.yml 只在 push main 上构建站点；PR 阶段要把 VitePress build
+      # 也拦下来，否则文档构建错误要到合入 main 后才发现。
+      - name: Install dependencies
+        working-directory: docs-site
+        run: npm ci
+
+      - name: Build site
+        working-directory: docs-site
+        env:
+          DOCS_BASE: /${{ github.event.repository.name }}/
+        run: npm run build

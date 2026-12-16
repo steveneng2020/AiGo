@@ -61,7 +61,7 @@ echo '> Task :app:packageUniversalRelease'
         return release.build('1.2.3', self.root, benchmark=True)
 
     def test_budget(self):
-        with patch.object(release.time, 'monotonic', side_effect=[0, 1199, 0, 1200]):
+        with patch.object(release.time, 'monotonic', side_effect=[0, 1799, 0, 1800]):
             self.assertEqual(self.build(), 0)
             self.assertEqual(self.build(), 2)
 

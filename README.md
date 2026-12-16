@@ -144,9 +144,6 @@ AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 - [OpenCode](https://github.com/anomalyco/opencode) — 终端 AI 编码工具，本项目的核心灵感来源
 - [Termux](https://github.com/termux/termux-app) — Android 终端模拟器，提供了终端组件与 PRoot 方案
 - [Kelivo](https://github.com/Chevey339/kelivo) — 跨平台 LLM 聊天客户端，AI 对话界面设计参考
-- [AiVerse](https://github.com/yhdmgf/AiVerse) — EXPERT 专家模式提示词的组织与协作思路参考（功能为独立实现）
-- [taixu](https://github.com/taixu-lab/taixu) — 子代理写路径租约、备份恢复预览与已有会话不覆盖等思路参考（功能为独立实现）
-- [OpenMinis](https://github.com/OpenMinis/OpenMinis) — 受保护目录确认与废纸篓、子代理预算与定时任务编排思路参考（功能为独立实现）
 
 ## 免责声明
 

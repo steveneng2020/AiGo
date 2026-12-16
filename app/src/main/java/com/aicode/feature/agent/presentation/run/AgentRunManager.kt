@@ -2321,6 +2321,14 @@ class AgentRunManager @Inject constructor(
                         val msgId = "tool_${event.id}"
                         setPreparingTool(sessionId, null)
                         toolArgsByMsgId[msgId] = event.argsPreview
+                        // 先登记再挂起写库：persist 是挂起点，子代理预算 STOPPED 可能在此时到达，
+                        // stopAgentSession 依赖 _runningTools 才能把 TOOL 占位结算成「已被停止」；
+                        // 先写库后登记会让占位永远停在 [running]。
+                        setRunningTool(
+                            sessionId,
+                            msgId,
+                            RunningToolOutput(msgId, "", event.toolName, event.argsPreview)
+                        )
                         messagePersistenceUseCase.persist(
                             sessionId,
                             MessageRole.TOOL,
@@ -2330,11 +2338,6 @@ class AgentRunManager @Inject constructor(
                             toolName = event.toolName,
                             toolArgs = event.argsPreview,
                             isError = false
-                        )
-                        setRunningTool(
-                            sessionId,
-                            msgId,
-                            RunningToolOutput(msgId, "", event.toolName, event.argsPreview)
                         )
                     }
                     is AgentEvent.ToolCallProgress -> {

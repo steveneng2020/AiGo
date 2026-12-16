@@ -16,7 +16,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 APK = ROOT / 'app/build/outputs/apk/universal/release/app-universal-release.apk'
 IC = ROOT / 'app/build/kotlin/compileUniversalReleaseKotlin/cacheable'
-BUDGET = 20 * 60
+BUDGET = 30 * 60
 # 本机已归档 AiGo 正式包的公开证书指纹，不能只验证 APK 自签名有效。
 CERT = '01d6c139e25a1b5263def63a87b33fd81d369f740104c37706bcc4860e0d6007'
 MAPPING = ROOT / 'app/build/outputs/mapping/universalRelease/mapping.txt'

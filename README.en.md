@@ -132,9 +132,6 @@ Project highlights:
 - [OpenCode](https://github.com/anomalyco/opencode) — Terminal-based AI coding tool, the core inspiration for this project
 - [Termux](https://github.com/termux/termux-app) — Android terminal emulator, provided terminal components and PRoot solution
 - [Kelivo](https://github.com/Chevey339/kelivo) — Cross-platform LLM chat client, AI conversation UI design reference
-- [AiVerse](https://github.com/yhdmgf/AiVerse) — Reference for the organization and collaboration approach of the EXPERT mode prompt (independently implemented)
-- [taixu](https://github.com/taixu-lab/taixu) — Reference for subagent write-path leases, backup import preview and skipping existing sessions (independently implemented)
-- [OpenMinis](https://github.com/OpenMinis/OpenMinis) — Reference for protected-directory guard/trash, subagent budgets and scheduled-task orchestration (independently implemented)
 
 ## Disclaimer
 
