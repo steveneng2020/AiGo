@@ -243,6 +243,10 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var accessibilityGuard: com.aicode.feature.device.a11y.AccessibilityGuard
 
+    /** 安装后自动续跑：启动时消费续跑检查点（自研）。 */
+    @Inject
+    lateinit var selfDevAutoResume: com.aicode.feature.selfdev.resume.SelfDevAutoResume
+
     @Inject
     lateinit var pluginObservations: PluginObservationEvents
 
@@ -392,6 +396,7 @@ class AIEditorApp : Application(), Configuration.Provider {
         // 只在打开设置页时监听等于多数时候漏掉。
         accessibilityGuard.start()
         agentRunManager.start()
+        selfDevAutoResume.start()
         logDeviceInfo()
         // 补记 Java 未捕获异常处理器覆盖不到的异常退出（native 崩溃 / ANR / 低内存被杀 / 被信号杀死）。
         appScope.launch { reportAbnormalExits() }

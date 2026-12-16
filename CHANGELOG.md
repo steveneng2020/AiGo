@@ -66,6 +66,7 @@
 - **专家模式（EXPERT）**：输入区模式按钮新增 EXPERT，Lead 拆解任务、调度专家子代理并汇总验收；专家之间可用 `messagePeer` 按 id 直接讨论，用 `messagePeer(action="list")` 发现同组专家；权限同 BUILD。 <!-- SelfDevMessagePeerTool -->
 - **子代理写路径租约**：多个子代理并行改同一文件时，先写入的子代理持有该文件写租约，其他子代理再写入会收到 `WRITE_LEASE_CONFLICT` 并被拒绝，避免互相覆盖（主会话不受此限）。 <!-- SelfDevSubAgentWriteLease -->
 - **备份恢复前预览与已有会话不覆盖**：导入前先展示将新增/恢复的会话、消息、记忆、技能、插件等数量；本地已存在的会话及其消息/待办自动跳过，不覆盖现有会话。 <!-- SelfDevImportPreviewScanner,SelfDevImportConfirmDialog -->
+- **安装后自动续跑**：覆盖安装新包后重新打开 App 时，若存在续跑检查点且版本号已达到要求，会把续跑指令自动发回原会话，用于长任务接续。 <!-- SelfDevAutoResume -->
 
 ### 修复
 

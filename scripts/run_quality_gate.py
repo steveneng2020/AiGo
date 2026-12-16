@@ -75,6 +75,7 @@ REQUIRED = [
     "scripts/check_default_arg_wiring.py",
     "scripts/check_lost_string_refs.py",
     "scripts/check_skills_registry.py",
+    "scripts/check_feature_docs.py",
     "scripts/parse-changelog.py",
     "scripts/snapshot_tree.py",
 ]
@@ -166,6 +167,8 @@ def main() -> int:
         # 字符串还在、引用没了 = 功能被回退（2026-12-12 插话三层排布被合并覆盖就是这样丢的）。
         ("lost string references", [sys.executable, "scripts/check_lost_string_refs.py"]),
         ("skills market registry", [sys.executable, "scripts/check_skills_registry.py"]),
+        # 新增工具/运行模式必须登记并同步 README 与 docs-site，防文档与功能漂移。
+        ("feature docs coverage", [sys.executable, "scripts/check_feature_docs.py"]),
         ("upstream links", [sys.executable, "scripts/check_upstream_links.py", "--tree", tree]),
         ("document cross references", [sys.executable, "scripts/check_doc_xref.py"]),
         ("README parity", [sys.executable, "scripts/check_readme_parity.py"]),

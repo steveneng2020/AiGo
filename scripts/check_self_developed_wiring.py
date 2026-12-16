@@ -426,6 +426,17 @@ ANCHORS: list[tuple] = [
      'if (installedCount > 0) {\n                            Text(\n                                text = "已安装",',
      '场景包部分已安装也必须显示红色「已安装」标记'),
 
+    # ── 安装后自动续跑（2026-12-16）──
+    ('AIEditorApp.kt',
+     'selfDevAutoResume.start()',
+     '应用启动时必须启动续跑检查点消费钩子'),
+    ('feature/selfdev/resume/SelfDevAutoResume.kt',
+     'agentRunManager.enqueueAgentRequest(',
+     '续跑检查点必须把指令投递回原会话'),
+    ('feature/selfdev/resume/SelfDevResumeCheckpoint.kt',
+     'selfdev_resume.json',
+     '续跑检查点必须落在应用私有目录的固定文件'),
+
 ]
 
 

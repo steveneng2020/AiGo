@@ -21,6 +21,19 @@ Modification notice (GPL-3.0 section 5a):
     Java/Kotlin source package names remain com.aicode to keep upstream merges
     tractable. All modifications are released under GPL-3.0 as well.
 
+Modification notice (continued, 2026-12):
+    Added AiGo-specific features including the EXPERT expert mode with
+    messagePeer and subagent write-path leases, skill market, scheduled tasks
+    with completion triggers and prefilled tool calls, protected-directory
+    trash, backup import preview with existing-session skip, automatic resume
+    checkpoints, background virtual display, Root permission tiers, accessibility
+    auto-repair and phone control tools, AI standards handbook, context usage
+    panel, mid-turn interjections, auto handoff, todo reminders, and inline
+    web/video/HTML rendering. Some features were inspired by the design of
+    other open-source projects (AiVerse, taixu, OpenMinis, Eta, VantaCode);
+    their implementations in AiGo are independent rewrites. Credits are listed
+    in README.md / README.en.md 致谢 / Acknowledgements sections.
+
 This product also includes third-party components distributed under their
 own licenses. Their copyright and license notices are preserved below in
 accordance with the respective license terms.

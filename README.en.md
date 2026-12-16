@@ -60,7 +60,13 @@ There is nothing to set up beforehand: install the app, configure a model under 
 - **AI Agent** — Built-in tools for file read/write/edit, shell execution, background terminal, code & web search, image recognition, todo lists, and more; streaming output with live Markdown rendering and automatic context compression
 - **Built-in browser** — A multi-tab WebView browser the AI can drive to navigate, click, fill forms and take screenshots to complete web tasks; supports night mode and local file previews
 - **Parallel subagents** — Spawn subagents with their own isolated context to research, review or compare approaches in the background without blocking the current chat; six built-in subagents cover exploration, implementation, debugging, review, verification and UI, each constraining the usual failure modes of that kind of task, and you can define your own with a custom model, tool set and prompt
-- **Three run modes** — BUILD for normal development, PLAN for read-only planning (writes blocked at the tool layer), AUTO to approve everything without prompts — pick the permission scope you trust
+- **Four run modes** — BUILD for normal development, PLAN for read-only planning (writes blocked at the tool layer), AUTO to approve everything without prompts, EXPERT where a Lead breaks down work, dispatches expert subagents and consolidates results (same permissions as BUILD) — pick the permission scope you trust
+- **Expert mode & subagent collaboration** — Subagents run in isolated context; support fork context, read-only sandbox, time/token budgets and resume; experts can message each other by id and discover siblings via `messagePeer`; a pill at the top of chat shows running subagents; write-path leases prevent parallel subagents from overwriting the same file
+- **Skill market** — Toggle between Skills / Skill market at the top of the Skills page: search, sort by stars/updated/name, install bundles, preview SKILL.md, uninstall; installed entries (including partially installed bundles) show a red Installed badge
+- **Scheduled tasks** — Settings → AI config → Scheduled tasks: Chinese schedule expressions, notify policy, run history and failure counts, create via the `schedule` tool, completion triggers, session hold and prefilled tool calls
+- **Handoff & todo reminders** — Prompt to generate a fixed five-section handoff document and switch to a new session when usage reaches the threshold; todo lists remind unfinished items at turn end and during tool results
+- **Deep phone capabilities** — Background virtual display, tiered Root permissions with path allowlists, accessibility auto-repair and phone control tools, AI standards handbook, context usage panel, mid-turn interjections, inline web cards/video/HTML
+- **Data protection** — Old content is saved automatically before overwriting or editing protected files (Settings → Storage → Trash to restore or delete); backup import previews new sessions/messages/memories/skills/plugins and skips existing sessions instead of overwriting them
 - **Checkpoints & Undo** — Snapshots are recorded before the agent edits code; one-tap rollback of code, chat history, or both
 - **Skills & Auto Memory** — Global/project-level skills and long-term memory let the AI reuse experience and project conventions across sessions
 - **MCP Protocol** — Connect to local (stdio) or remote (HTTP) MCP servers to dynamically extend AI tool capabilities
@@ -121,6 +127,9 @@ Project highlights:
 - [OpenCode](https://github.com/anomalyco/opencode) — Terminal-based AI coding tool, the core inspiration for this project
 - [Termux](https://github.com/termux/termux-app) — Android terminal emulator, provided terminal components and PRoot solution
 - [Kelivo](https://github.com/Chevey339/kelivo) — Cross-platform LLM chat client, AI conversation UI design reference
+- [AiVerse](https://github.com/yhdmgf/AiVerse) — Reference for the organization and collaboration approach of the EXPERT mode prompt (independently implemented)
+- [taixu](https://github.com/taixu-lab/taixu) — Reference for subagent write-path leases, backup import preview and skipping existing sessions (independently implemented)
+- [OpenMinis](https://github.com/OpenMinis/OpenMinis) — Reference for protected-directory guard/trash, subagent budgets and scheduled-task orchestration (independently implemented)
 
 ## Disclaimer
 

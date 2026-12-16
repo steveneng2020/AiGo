@@ -675,4 +675,18 @@ class SelfDevelopedWiringTest {
             "恢复确认对话框必须显示已有会话跳过提示"
         )
     }
+
+    @Test
+    fun `安装后自动续跑接线必须保留`() {
+        assertContains(
+            "com/aicode/AIEditorApp.kt",
+            "selfDevAutoResume.start()",
+            "应用启动时必须启动续跑检查点消费钩子"
+        )
+        assertContains(
+            "com/aicode/feature/selfdev/resume/SelfDevAutoResume.kt",
+            "agentRunManager.enqueueAgentRequest(",
+            "续跑检查点必须把续跑指令投递回原会话"
+        )
+    }
 }

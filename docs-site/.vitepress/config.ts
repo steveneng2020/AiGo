@@ -124,7 +124,7 @@ export default defineConfig({
           text: '核心工作流',
           items: [
             { text: '聊天界面导览', link: '/guide/chat' },
-            { text: '三种模式（Build / Plan / Auto）', link: '/guide/modes' },
+            { text: '四种模式（Build / Plan / Auto / Expert）', link: '/guide/modes' },
             { text: '会话目标（Goal）', link: '/guide/goal' },
             { text: '检查点与撤销', link: '/guide/checkpoint' },
             { text: '终端', link: '/guide/terminal' },
@@ -156,6 +156,7 @@ export default defineConfig({
           items: [
             { text: 'MCP 服务器', link: '/guide/mcp' },
             { text: '技能', link: '/guide/skills' },
+            { text: '自研功能一览（专家模式 / 技能市场 / 定时任务等）', link: '/guide/selfdev-features' },
             { text: '子代理', link: '/guide/subagent' },
             { text: '插件', link: '/guide/plugins' },
             { text: 'Shizuku 工具', link: '/guide/shizuku' },

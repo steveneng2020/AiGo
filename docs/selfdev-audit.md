@@ -122,3 +122,8 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 - **备份导入预览与已有会话不覆盖**：`feature/backup/selfdev/SelfDevImportPreviewScanner.kt`（扫描 tar，按本机已有会话区分将新增与将跳过，统计会话/消息/待办/记忆/技能/插件/供应商/MCP/授权规则）；`feature/backup/presentation/component/SelfDevImportConfirmDialog.kt`（恢复前确认对话框：新增摘要、已有会话跳过提示、工作区勾选）；`BackupManagerImpl.previewImport` 仅一行委托扫描器；`BackupManagerImpl.restoreFromTar/restoreLegacy` 跳过本地已存在会话及其消息/待办，`RestoreStats.skippedChatSessions` 记录跳过数；`BackupViewModel` 导入预览统一进入 `ImportConfirm` 状态。
 - **技能市场已安装标记**：`:installedCount > 0` 即显示名称后的红色「已安装」（含部分安装的场景包），一行修改，`SelfDevSkillMarketScreen` 本是自研文件。
 - 接线断言：`scripts/check_self_developed_wiring.py` 新增 13 处锚点（114 处/53 文件）；`SelfDevelopedWiringTest` 新增「专家模式、写路径租约与备份预览接线必须保留」。
+
+## 2026-12-16 自研：安装后自动续跑与文档同步机制
+
+- **安装后自动续跑**：`feature/selfdev/resume/SelfDevResumeCheckpoint.kt`（`selfdev_resume.json` 检查点：sessionId/prompt/expectedVersionCode/expiresAt/attempts）、`SelfDevAutoResume.kt`（启动后轮询等待数据库就绪，版本达标且未过期即原子消费并 `enqueueAgentRequest` 投递原会话；失败最多回写重试 2 次）；`AIEditorApp.onCreate` 一行 `selfDevAutoResume.start()` 接线。外部 Root 守护脚本 `/data/local/tmp/aigo_resume_watch.sh` 检测 versionCode 变化后 `am start` 拉起 MainActivity（脚本不属于仓库）。
+- **文档同步机制**：`docs/feature-docs.json` 登记 28 个工具、4 个运行模式与 8 个 feature 的文档关键词；`scripts/check_feature_docs.py` 接入 `run_quality_gate.py`（新工具/新模式未登记或 README/docs-site 缺说明即 FAIL）。同步更新 README.md / README.en.md（四种模式与新增功能、致谢）、docs-site（modes.md 四种模式、selfdev-features.md、overview、config、skills、backup）、NOTICE 修改说明。

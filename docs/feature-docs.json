@@ -1,0 +1,139 @@
+{
+  "_comment": "自研功能文档同步门禁数据：新增工具（AgentModule register）或运行模式（AgentMode 枚举）必须在这里登记，且每个 feature 必须在 README.md / README.en.md / docs-site 对应页面有说明。维护见 scripts/check_feature_docs.py。",
+  "features": {
+    "run-modes": {
+      "docs": {
+        "README.md": [
+          "四种运行模式"
+        ],
+        "README.en.md": [
+          "Four run modes"
+        ],
+        "docs-site/docs/guide/modes.md": [
+          "EXPERT"
+        ]
+      }
+    },
+    "expert-collaboration": {
+      "docs": {
+        "README.md": [
+          "专家模式与子代理协作"
+        ],
+        "README.en.md": [
+          "Expert mode & subagent collaboration"
+        ],
+        "docs-site/docs/guide/selfdev-features.md": [
+          "messagePeer"
+        ]
+      }
+    },
+    "skills-market": {
+      "docs": {
+        "README.md": [
+          "技能市场"
+        ],
+        "README.en.md": [
+          "Skill market"
+        ],
+        "docs-site/docs/guide/skills.md": [
+          "技能市场"
+        ]
+      }
+    },
+    "scheduled-tasks": {
+      "docs": {
+        "README.md": [
+          "定时任务"
+        ],
+        "README.en.md": [
+          "Scheduled tasks"
+        ],
+        "docs-site/docs/guide/selfdev-features.md": [
+          "定时任务"
+        ]
+      }
+    },
+    "data-protection": {
+      "docs": {
+        "README.md": [
+          "数据保护"
+        ],
+        "README.en.md": [
+          "Data protection"
+        ],
+        "docs-site/docs/guide/backup.md": [
+          "恢复前确认"
+        ]
+      }
+    },
+    "handoff-todo": {
+      "docs": {
+        "README.md": [
+          "自动交接"
+        ],
+        "README.en.md": [
+          "Handoff & todo reminders"
+        ],
+        "docs-site/docs/guide/selfdev-features.md": [
+          "自动交接"
+        ]
+      }
+    },
+    "auto-resume": {
+      "docs": {
+        "docs-site/docs/guide/selfdev-features.md": [
+          "安装后自动续跑"
+        ]
+      }
+    },
+    "core-tools": {
+      "docs": {
+        "README.md": [
+          "内置文件读写与编辑"
+        ],
+        "README.en.md": [
+          "Built-in tools"
+        ],
+        "docs-site/docs/guide/overview.md": [
+          "聊天交互与工作区"
+        ]
+      }
+    }
+  },
+  "modes": {
+    "BUILD": "run-modes",
+    "PLAN": "run-modes",
+    "AUTO": "run-modes",
+    "EXPERT": "run-modes"
+  },
+  "tools": {
+    "readFile": "core-tools",
+    "sendFile": "core-tools",
+    "viewImage": "core-tools",
+    "writeFile": "core-tools",
+    "editFile": "core-tools",
+    "generateImage": "core-tools",
+    "Bash": "core-tools",
+    "Shizuku": "core-tools",
+    "Root": "core-tools",
+    "VirtualDisplay": "core-tools",
+    "terminal": "core-tools",
+    "list": "core-tools",
+    "search": "core-tools",
+    "loadSkill": "skills-market",
+    "askUserQuestion": "core-tools",
+    "manageMcp": "core-tools",
+    "websearch": "core-tools",
+    "webfetch": "core-tools",
+    "planMode": "run-modes",
+    "goalStatus": "core-tools",
+    "todo": "core-tools",
+    "PhoneControl": "core-tools",
+    "memory": "core-tools",
+    "task": "expert-collaboration",
+    "messageParent": "expert-collaboration",
+    "messagePeer": "expert-collaboration",
+    "browser": "core-tools",
+    "schedule": "scheduled-tasks"
+  }
+}
