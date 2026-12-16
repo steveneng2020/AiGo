@@ -513,4 +513,21 @@ class GitRepositoryTest {
         assertTrue(e is GitCommandFailureException)
         assertEquals("git 退出码 1", e?.message)
     }
+
+    @Test
+    fun setUpstream_runsBranchSetUpstreamToCommand() = runTest {
+        val engine = mockk<CommandEngine>()
+        val workspace = mockk<WorkspaceRepository>()
+        every { workspace.currentPath() } returns workPath
+        val slot = slot<String>()
+        coEvery { engine.runCommandSyncUnbounded(capture(slot), any(), any()) } returns
+            CommandResult("branch 'topic' set up to track 'origin/main'.", 0)
+        val repo = GitRepository(engine, workspace, ExecutionModeHolder())
+
+        repo.setUpstream("topic", "origin/main")
+        assertEquals(
+            "git -c core.quotepath=false branch --set-upstream-to=origin/main topic",
+            slot.captured
+        )
+    }
 }

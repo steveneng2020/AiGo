@@ -271,6 +271,7 @@ fun GitScreen(
                             onDeleteRemoteBranch = viewModel::deleteRemoteBranch,
                             onRenameBranch = viewModel::renameBranch,
                             onMergeBranch = viewModel::mergeBranch,
+                            onSetUpstream = viewModel::setUpstream,
                             onCreateTag = viewModel::createTag,
                             onDeleteTag = viewModel::deleteTag
                         )

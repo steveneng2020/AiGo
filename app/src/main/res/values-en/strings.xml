@@ -1550,6 +1550,10 @@
     <string name="git_action_delete_branch">Delete branch</string>
     <string name="git_action_delete_remote_branch">Delete remote branch</string>
     <string name="git_action_rename_branch">Rename branch</string>
+    <string name="git_action_set_upstream">Set upstream</string>
+    <string name="git_set_upstream_title">Set upstream</string>
+    <string name="git_set_upstream_hint">Pick the remote branch to track for %1$s:</string>
+    <string name="git_set_upstream_empty">No remote branch available; fetch or push once first.</string>
     <string name="git_action_create_tag">Create tag</string>
     <string name="git_action_delete_tag">Delete tag</string>
     <string name="git_action_view_diff">View diff</string>

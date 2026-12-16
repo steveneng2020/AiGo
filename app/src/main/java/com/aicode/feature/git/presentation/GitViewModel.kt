@@ -551,6 +551,14 @@ class GitViewModel @Inject constructor(
     }
 
     /**
+     * 给本地分支设置上游跟踪分支（git branch --set-upstream-to）。失败经 runAction toast 透出。
+     */
+    fun setUpstream(branch: String, upstream: String) {
+        if (branch.isBlank() || upstream.isBlank()) return
+        runAction(R.string.git_action_set_upstream, { repository.setUpstream(branch, upstream) })
+    }
+
+    /**
      * 创建轻量标签（git tag <name>），指向当前 HEAD 或指定提交。失败经 runAction toast 透出。
      */
     fun createTag(name: String, commitHash: String? = null) {

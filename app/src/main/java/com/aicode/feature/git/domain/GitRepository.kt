@@ -596,6 +596,13 @@ class GitRepository @Inject constructor(
         gitChecked("branch", "-m", oldName, newName)
 
     /**
+     * 给本地分支设置上游跟踪分支（`git branch --set-upstream-to=<upstream> <branch>`）。
+     * [upstream] 是远程引用名（如 `origin/main`），不存在时由 git 报错，经 [gitChecked] 抛给上层。
+     */
+    suspend fun setUpstream(branch: String, upstream: String): String =
+        gitChecked("branch", "--set-upstream-to=$upstream", branch)
+
+    /**
      * 创建轻量标签（`git tag <name>`），指向当前 HEAD 或指定提交。
      */
     suspend fun createTag(name: String, commitHash: String? = null): String =

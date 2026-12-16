@@ -14,11 +14,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,6 +76,7 @@ import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.GitCommit
 import compose.icons.feathericons.GitMerge
+import compose.icons.feathericons.Link
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Tag
 import compose.icons.feathericons.Trash2
@@ -93,6 +97,7 @@ internal fun BranchesTab(
     onDeleteRemoteBranch: (String) -> Unit,
     onRenameBranch: (String, String) -> Unit,
     onMergeBranch: (String, Boolean) -> Unit = { _, _ -> },
+    onSetUpstream: (String, String) -> Unit = { _, _ -> },
     onCreateTag: (String) -> Unit,
     onDeleteTag: (String) -> Unit
 ) {
@@ -138,6 +143,7 @@ internal fun BranchesTab(
     var pendingDeleteTag by remember { mutableStateOf<String?>(null) }
     var pendingMerge by remember { mutableStateOf<String?>(null) }
     var mergeNoFf by remember { mutableStateOf(false) }
+    var pendingSetUpstream by remember { mutableStateOf<String?>(null) }
 
     pendingCheckout?.let { (ref, isRemote) ->
         val isTag = tags.any { it.name == ref }
@@ -414,6 +420,55 @@ internal fun BranchesTab(
         )
     }
 
+    pendingSetUpstream?.let { branchName ->
+        AlertDialog(
+            onDismissRequest = { pendingSetUpstream = null },
+            title = { Text(stringResource(R.string.git_set_upstream_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(
+                        stringResource(R.string.git_set_upstream_hint, branchName),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (remoteBranches.isEmpty()) {
+                        Text(
+                            stringResource(R.string.git_set_upstream_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            remoteBranches.forEach { remote ->
+                                Text(
+                                    text = remote.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            pendingSetUpstream = null
+                                            onSetUpstream(branchName, remote.name)
+                                        }
+                                        .padding(vertical = Spacing.sm)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingSetUpstream = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
     val localTree = remember(localBranches) { buildBranchTree(localBranches) }
     val remoteTree = remember(remoteBranches) { buildBranchTree(remoteBranches) }
 
@@ -464,6 +519,7 @@ internal fun BranchesTab(
                             onCheckout = { ref, remote -> pendingCheckout = ref to remote },
                             onMergeBranch = { pendingMerge = it },
                             onRenameBranch = { pendingRename = it },
+                            onSetUpstreamBranch = { pendingSetUpstream = it },
                             onDeleteBranch = { pendingDelete = it to false },
                             onDeleteRemoteBranch = {}
                         )
@@ -491,6 +547,7 @@ internal fun BranchesTab(
                             onCheckout = { ref, remote -> pendingCheckout = ref to remote },
                             onMergeBranch = { pendingMerge = it },
                             onRenameBranch = {},
+                            onSetUpstreamBranch = {},
                             onDeleteBranch = {},
                             onDeleteRemoteBranch = { pendingDelete = it to true }
                         )
@@ -676,6 +733,7 @@ private sealed class RefAction(
     class Switch(onClick: () -> Unit) : RefAction(R.string.common_switch, FeatherIcons.GitCommit, false, onClick)
     class Merge(onClick: () -> Unit) : RefAction(R.string.git_action_merge, FeatherIcons.GitMerge, false, onClick)
     class Rename(onClick: () -> Unit) : RefAction(R.string.common_rename, FeatherIcons.Edit2, false, onClick)
+    class SetUpstream(onClick: () -> Unit) : RefAction(R.string.git_action_set_upstream, FeatherIcons.Link, false, onClick)
     class Delete(onClick: () -> Unit) : RefAction(R.string.common_delete, FeatherIcons.Trash2, true, onClick)
 }
 
@@ -870,6 +928,7 @@ private fun ColumnScope.renderBranchTree(
     onCheckout: (String, Boolean) -> Unit,
     onMergeBranch: (String) -> Unit,
     onRenameBranch: (String) -> Unit,
+    onSetUpstreamBranch: (String) -> Unit,
     onDeleteBranch: (String) -> Unit,
     onDeleteRemoteBranch: (String) -> Unit
 ) {
@@ -900,6 +959,7 @@ private fun ColumnScope.renderBranchTree(
                             add(RefAction.Merge(onClick = { onMergeBranch(b.name) }))
                         }
                         add(RefAction.Rename(onClick = { onRenameBranch(b.name) }))
+                        add(RefAction.SetUpstream(onClick = { onSetUpstreamBranch(b.name) }))
                         if (!b.current) add(RefAction.Delete(onClick = { onDeleteBranch(b.name) }))
                     }
                 }
@@ -915,7 +975,7 @@ private fun ColumnScope.renderBranchTree(
             }
         }
         if (isFolder && isOpen) {
-            renderBranchTree(node.children, depth + 1, expanded, isRemote, checkoutLoading, onCheckout, onMergeBranch, onRenameBranch, onDeleteBranch, onDeleteRemoteBranch)
+            renderBranchTree(node.children, depth + 1, expanded, isRemote, checkoutLoading, onCheckout, onMergeBranch, onRenameBranch, onSetUpstreamBranch, onDeleteBranch, onDeleteRemoteBranch)
         }
     }
 }

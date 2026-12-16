@@ -1573,6 +1573,10 @@
     <string name="git_action_delete_branch">删除分支</string>
     <string name="git_action_delete_remote_branch">删除远程分支</string>
     <string name="git_action_rename_branch">重命名分支</string>
+    <string name="git_action_set_upstream">设置上游</string>
+    <string name="git_set_upstream_title">设置上游</string>
+    <string name="git_set_upstream_hint">选择 %1$s 要跟踪的远程分支：</string>
+    <string name="git_set_upstream_empty">没有可选的远程分支，请先拉取或推送一次。</string>
     <string name="git_action_create_tag">创建标签</string>
     <string name="git_action_delete_tag">删除标签</string>
     <string name="git_action_view_diff">查看差异</string>
