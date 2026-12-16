@@ -30,6 +30,7 @@ import com.aicode.feature.backup.domain.RemoteMountDto
 import com.aicode.feature.backup.domain.RestoreStats
 import com.aicode.feature.backup.domain.TodoItemDto
 import com.aicode.feature.backup.domain.WorkspaceBackupMeta
+import com.aicode.feature.backup.selfdev.SelfDevImportPreviewScanner
 import com.aicode.feature.backup.domain.toMetadata
 import com.aicode.feature.plugin.runtime.PluginBackupArchiveService
 import com.aicode.feature.settings.data.local.dao.AIProviderDao
@@ -242,81 +243,7 @@ class BackupManagerImpl @Inject constructor(
             runCatching {
                 val existingSessionIds = chatSessionDao.getAllIdsOnce().toSet()
                 openTar(input, pw).use { source ->
-                    val tar = source.tar
-                    var metadata: BackupMetadata? = null
-                    var sessions = 0
-                    var existingSessions = 0
-                    var messages = 0
-                    var todos = 0
-                    var memories = 0
-                    var skills = 0
-                    var pluginFiles = 0
-                    val conflictSessionIds = hashSetOf<String>()
-                    var entry = tar.nextEntry
-                    while (entry != null) {
-                        when {
-                            entry.name == FILE_LEGACY_SNAPSHOT -> {
-                                val plain = tar.readBytes()
-                                val snapshot = json.decodeFromString(BackupSnapshot.serializer(), String(plain, Charsets.UTF_8))
-                                checkVersion(snapshot.schemaVersion)
-                                val meta = snapshot.toMetadata()
-                                val skippedIds = snapshot.chatSessions.filter { it.id in existingSessionIds }.map { it.id }.toSet()
-                                return@use ImportPreview(
-                                    workspaces = meta.workspaces,
-                                    chatSessions = snapshot.chatSessions.size,
-                                    existingChatSessions = skippedIds.size,
-                                    agentMessages = snapshot.agentMessages.count { it.sessionId !in skippedIds },
-                                    todoItems = snapshot.todoItems.count { it.sessionId !in skippedIds },
-                                    providers = meta.providers.size,
-                                    mcpServers = meta.mcpServers.size,
-                                    permissionRules = meta.globalPermissionRules.size
-                                )
-                            }
-                            entry.name == FILE_METADATA -> {
-                                val plain = tar.readBytes()
-                                val parsed = json.decodeFromString(BackupMetadata.serializer(), String(plain, Charsets.UTF_8))
-                                checkVersion(parsed.schemaVersion)
-                                metadata = parsed
-                            }
-                            entry.name == FILE_SESSIONS -> {
-                                sessions += scanJsonl(tar, ChatSessionDto.serializer()) { dto ->
-                                    if (dto.id in existingSessionIds) {
-                                        existingSessions++
-                                        conflictSessionIds += dto.id
-                                    }
-                                }
-                            }
-                            entry.name == FILE_MESSAGES -> {
-                                scanJsonl(tar, AgentMessageDto.serializer()) { dto ->
-                                    if (dto.sessionId !in conflictSessionIds) messages++
-                                }
-                            }
-                            entry.name == FILE_TODOS -> {
-                                scanJsonl(tar, TodoItemDto.serializer()) { dto ->
-                                    if (dto.sessionId !in conflictSessionIds) todos++
-                                }
-                            }
-                            entry.isDirectory -> Unit
-                            entry.name.startsWith("memory/") -> memories++
-                            entry.name.startsWith("skills/") -> skills++
-                            entry.name.startsWith(PLUGIN_PREFIX) -> pluginFiles++
-                        }
-                        entry = tar.nextEntry
-                    }
-                    val meta = metadata
-                    ImportPreview(
-                        workspaces = meta?.workspaces.orEmpty(),
-                        chatSessions = sessions,
-                        existingChatSessions = existingSessions,
-                        agentMessages = messages,
-                        todoItems = todos,
-                        memories = memories,
-                        skills = skills,
-                        pluginFiles = pluginFiles,
-                        providers = meta?.providers?.size ?: 0,
-                        mcpServers = meta?.mcpServers?.size ?: 0,
-                        permissionRules = meta?.globalPermissionRules?.size ?: 0
-                    )
+                    SelfDevImportPreviewScanner.scan(source.tar, json, existingSessionIds, ::checkVersion)
                 }
             }
             .onSuccess {
@@ -329,37 +256,6 @@ class BackupManagerImpl @Inject constructor(
             .onFailure { FileLogger.e(TAG, "导入预览失败", it) }
             .recoverCatching { e -> mapImportError(e, pw) }
         }
-    }
-
-    /** 逐行解析 jsonl 条目并回调（预览统计用），返回该文件总条数。 */
-    private suspend fun <T> scanJsonl(tar: TarArchiveInputStream, serializer: KSerializer<T>, onItem: (T) -> Unit): Int {
-        val buffer = ByteArray(64 * 1024)
-        val line = ByteArrayOutputStream(16 * 1024)
-        var count = 0
-        while (true) {
-            val n = tar.read(buffer)
-            if (n < 0) break
-            var start = 0
-            for (i in 0 until n) {
-                if (buffer[i] == '\n'.code.toByte()) {
-                    line.write(buffer, start, i - start)
-                    start = i + 1
-                    if (line.size() > 0) {
-                        onItem(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
-                        line.reset()
-                        count++
-                    } else {
-                        line.reset()
-                    }
-                }
-            }
-            line.write(buffer, start, n - start)
-        }
-        if (line.size() > 0) {
-            onItem(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
-            count++
-        }
-        return count
     }
 
     /** 把导入异常映射为用户可读的 IllegalArgumentException（解密异常原样抛出）。 */
@@ -1161,13 +1057,13 @@ class BackupManagerImpl @Inject constructor(
     private companion object {
         const val TAG = "BackupManager"
         const val PAGE_SIZE = 500
-        const val FILE_METADATA = "metadata.json"
-        const val FILE_SESSIONS = "chatSessions.jsonl"
-        const val FILE_MESSAGES = "messages.jsonl"
-        const val FILE_TODOS = "todoItems.jsonl"
-        const val FILE_LEGACY_SNAPSHOT = "snapshot.json"
+        const val FILE_METADATA = SelfDevImportPreviewScanner.FILE_METADATA
+        const val FILE_SESSIONS = SelfDevImportPreviewScanner.FILE_SESSIONS
+        const val FILE_MESSAGES = SelfDevImportPreviewScanner.FILE_MESSAGES
+        const val FILE_TODOS = SelfDevImportPreviewScanner.FILE_TODOS
+        const val FILE_LEGACY_SNAPSHOT = SelfDevImportPreviewScanner.FILE_LEGACY_SNAPSHOT
         const val WORKSPACE_PREFIX = "workspaces/"
-        const val PLUGIN_PREFIX = "plugins/"
+        const val PLUGIN_PREFIX = SelfDevImportPreviewScanner.PLUGIN_PREFIX
         const val MAX_PLUGIN_FILE_BYTES = 8L * 1024 * 1024
         const val MAX_PLUGIN_TOTAL_BYTES = 64L * 1024 * 1024
     }
