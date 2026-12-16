@@ -50,6 +50,7 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val healthReport by viewModel.healthReport.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<SelfDevScheduledTask?>(null) }
     var pendingDelete by remember { mutableStateOf<SelfDevScheduledTask?>(null) }
@@ -79,6 +80,20 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.semanticColors.subtleText
                 )
+                if (tasks.isNotEmpty()) {
+                    val hasWarnings = healthReport.warnings.isNotEmpty()
+                    Text(
+                        text = if (hasWarnings) {
+                            "健康检查：${healthReport.attentionCount} 个任务需要关注 · ${healthReport.warnings.first()}"
+                        } else {
+                            "健康检查：${healthReport.enabled} 个已启用任务正常"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasWarnings) MaterialTheme.semanticColors.warning else MaterialTheme.semanticColors.subtleText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             TextButton(onClick = { showAdd = true }, enabled = !busy) { Text("新建") }
         }
@@ -102,6 +117,7 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
                 items(tasks, key = { it.id }) { task ->
                     ScheduledTaskCard(
                         task = task,
+                        healthLevel = healthReport.levels[task.id],
                         busy = busy,
                         expanded = expandedId == task.id,
                         onToggleExpand = { expandedId = if (expandedId == task.id) null else task.id },
@@ -154,6 +170,7 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
 @Composable
 private fun ScheduledTaskCard(
     task: SelfDevScheduledTask,
+    healthLevel: SelfDevTaskHealthLevel?,
     busy: Boolean,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
@@ -196,8 +213,9 @@ private fun ScheduledTaskCard(
             Spacer(Modifier.height(Spacing.xs))
             val nextLabel = if (task.enabled && task.nextRunAt > 0L) "下次 ${formatTime(task.nextRunAt)}" else "未启用"
             val failureLabel = if (task.consecutiveFailures > 0) " · 连续失败 ${task.consecutiveFailures}" else ""
+            val overdueLabel = if (healthLevel == SelfDevTaskHealthLevel.OVERDUE) " · 已错过触发" else ""
             Text(
-                text = "${SelfDevScheduleParser.describe(task.schedule)} · $nextLabel · ${SelfDevScheduledTask.notifyLabel(task.notifyMode)}$failureLabel",
+                text = "${SelfDevScheduleParser.describe(task.schedule)} · $nextLabel · ${SelfDevScheduledTask.notifyLabel(task.notifyMode)}$failureLabel$overdueLabel",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.semanticColors.subtleText
             )
@@ -228,6 +246,12 @@ private fun ScheduledTaskCard(
                 DetailLine("计划原文", task.schedule)
                 DetailLine("通知策略", SelfDevScheduledTask.notifyLabel(task.notifyMode))
                 DetailLine("失败统计", "累计 ${task.failureCount} 次，连续 ${task.consecutiveFailures} 次")
+                val runReport = task.runReport()
+                DetailLine(
+                    "运行报告",
+                    if (runReport.total == 0) "暂无执行记录"
+                    else "成功 ${runReport.success} / 失败 ${runReport.failed}（成功率 ${runReport.successRatePercent}%）"
+                )
                 if (task.lastResult.isNotBlank()) {
                     Spacer(Modifier.height(Spacing.xs))
                     Text("最近结果：${task.lastResult}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,6 +1,10 @@
 package com.aicode.feature.schedule.selfdev
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -11,8 +15,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 用 WorkManager 一次性任务串起下一次触发；执行后由 Worker/Runner 再排下一次。
- * 不用 AlarmManager，避免 Android 12+ 精确闹钟权限与国产 ROM 弹窗限制。
+ * 下一次触发同时交给 WorkManager（兜底）与 AlarmManager（RTC_WAKEUP 靠近绝对时间，
+ * 减少 Doze/国产 ROM 对 WorkManager 的延迟）。执行后由 Worker/Runner 再排下一次。
  */
 @Singleton
 class SelfDevScheduledTaskScheduler @Inject constructor(
@@ -34,11 +38,43 @@ class SelfDevScheduledTaskScheduler @Inject constructor(
             ExistingWorkPolicy.REPLACE,
             request
         )
+        scheduleAlarm(task.id, task.nextRunAt)
+    }
+
+    private fun scheduleAlarm(taskId: String, triggerAt: Long) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            alarmRequestCode(taskId),
+            alarmIntent(taskId),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            // Android 12+ 未获精确闹钟授权时不弹窗索权，退回非精确唤醒。
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        } else {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        }
     }
 
     fun cancel(taskId: String) {
         WorkManager.getInstance(context).cancelUniqueWork(uniqueName(taskId))
+        val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            alarmRequestCode(taskId),
+            alarmIntent(taskId),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        ) ?: return
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
     }
+
+    private fun alarmIntent(taskId: String): Intent =
+        Intent(context, SelfDevScheduledTaskAlarmReceiver::class.java).apply {
+            action = SelfDevScheduledTaskAlarmReceiver.ACTION_ALARM
+            putExtra(SelfDevScheduledTaskWorker.KEY_TASK_ID, taskId)
+        }
 
     suspend fun rescheduleAll() {
         repository.load().forEach { task ->
@@ -48,5 +84,7 @@ class SelfDevScheduledTaskScheduler @Inject constructor(
 
     companion object {
         fun uniqueName(taskId: String) = "aigo-scheduled-task-$taskId"
+
+        fun alarmRequestCode(taskId: String): Int = taskId.hashCode()
     }
 }

@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,8 +32,19 @@ class SelfDevScheduledTaskRunner @Inject constructor(
     private val toolRegistry: ToolRegistry
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val runningTaskIds = ConcurrentHashMap.newKeySet<String>()
 
     suspend fun runTask(task: SelfDevScheduledTask, depth: Int = 0): String {
+        // 同一任务可能同时被 Alarm、WorkManager 与立即执行触发；进程内只允许一个在跑。
+        if (!runningTaskIds.add(task.id)) return "skipped"
+        try {
+            return executeTask(task, depth)
+        } finally {
+            runningTaskIds.remove(task.id)
+        }
+    }
+
+    private suspend fun executeTask(task: SelfDevScheduledTask, depth: Int): String {
         val startedAt = System.currentTimeMillis()
         val session = sessionUseCase.getSessionById(task.sessionId)
         if (session == null) {

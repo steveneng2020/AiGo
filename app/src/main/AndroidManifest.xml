@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Android 16 实时通知（Live Updates）：声明后通知才可能被系统提升到状态栏/锁屏。API 36 引入，低版本忽略。 -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -187,6 +189,21 @@
         <receiver
             android:name=".feature.agent.presentation.notification.AgentApprovalActionReceiver"
             android:exported="false" />
+
+        <!-- 定时任务：AlarmManager 到点唤醒（不对外导出，仅本应用 PendingIntent 触发）。 -->
+        <receiver
+            android:name=".feature.schedule.selfdev.SelfDevScheduledTaskAlarmReceiver"
+            android:exported="false" />
+
+        <!-- 定时任务：开机 / 应用更新后重排下一次触发。 -->
+        <receiver
+            android:name=".feature.schedule.selfdev.SelfDevScheduledTaskBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- 无障碍服务。
              permission 声明是必须的：少了它系统不认这个服务，用户在无障碍设置里看不到，

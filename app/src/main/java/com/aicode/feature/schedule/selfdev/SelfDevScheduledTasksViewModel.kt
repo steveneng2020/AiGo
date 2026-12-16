@@ -7,8 +7,11 @@ import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,6 +26,14 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
 ) : ViewModel() {
 
     val tasks: StateFlow<List<SelfDevScheduledTask>> = repository.tasks
+
+    val healthReport: StateFlow<SelfDevScheduledTaskHealthReport> = repository.tasks
+        .map { tasks -> SelfDevScheduledTaskHealthChecker.check(tasks, System.currentTimeMillis()) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            SelfDevScheduledTaskHealthChecker.check(emptyList(), System.currentTimeMillis())
+        )
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
