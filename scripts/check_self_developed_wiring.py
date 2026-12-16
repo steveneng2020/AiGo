@@ -195,6 +195,11 @@ ANCHORS: list[tuple] = [
      'message.isUserInterjection',
      '插话视觉标识（缺失则分不清哪句是打断运行说的）'),
 
+    # ── 网页卡片与内联 HTML 仅处理助手正文 ──
+    ('feature/agent/presentation/component/MessageBubbles.kt',
+     'message.role == MessageRole.ASSISTANT && isChunkHeader && displayText == null && contentSlice == null',
+     '网页卡片与内联 HTML 仅处理助手正文（缺失则工具结果 JSON 被渲染成错乱卡片）'),
+
     # 协议由显式设置决定，完整 URL 和用户请求头直接传递。
     ('feature/agent/domain/provider/OpenAIAdapter.kt', 'if (useFullUrl) return baseUrl', '完整 URL 按用户配置使用'),
     ('feature/agent/domain/provider/OpenAIAdapter.kt', 'if (useResponseApi) return completeViaResponses', '显式启用 Responses 时使用对应请求体'),

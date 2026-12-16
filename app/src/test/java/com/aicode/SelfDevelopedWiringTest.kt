@@ -513,6 +513,15 @@ class SelfDevelopedWiringTest {
         )
     }
 
+    @Test
+    fun `网页卡片与内联 HTML 只处理助手正文`() {
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+            "message.role == MessageRole.ASSISTANT && isChunkHeader && displayText == null && contentSlice == null",
+            "TOOL 消息 content 是工具结果 transport JSON，解析 URL/HTML 会渲染出错乱卡片"
+        )
+    }
+
     /**
      * 顶栏「安装插件」是本方自研入口（上游没有）。
      *

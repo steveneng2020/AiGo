@@ -303,7 +303,9 @@ internal fun AgentMessageItem(
                         }
                     }
                 }
-                if (!isUser && isChunkHeader && displayText == null && contentSlice == null) {
+                // 链接卡片与内联 HTML/视频只处理助手正文：TOOL 消息的 content 是工具结果 transport
+                // JSON，正文里的 URL/HTML 被当消息内容解析会把工具输出渲染成一堆卡片和错乱 HTML。
+                if (message.role == MessageRole.ASSISTANT && isChunkHeader && displayText == null && contentSlice == null) {
                     SelfDevWebCards(message.content)
                     SelfDevInlineMedia(message.content)
                 }
