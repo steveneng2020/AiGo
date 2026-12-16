@@ -408,7 +408,7 @@ object AgentModule {
         memoryTool: MemoryTool,
         taskTool: TaskTool,
         messageParentTool: MessageParentTool,
-        messagePeerTool: com.aicode.feature.agent.domain.tool.subagent.MessagePeerTool,
+        messagePeerTool: com.aicode.feature.agent.domain.tool.subagent.SelfDevMessagePeerTool,
         browserTool: BrowserTool,
         scheduleTool: com.aicode.feature.schedule.selfdev.SelfDevScheduleTool
     ): ToolRegistry {

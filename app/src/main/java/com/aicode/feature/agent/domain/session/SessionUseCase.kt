@@ -221,7 +221,10 @@ class SessionUseCase @Inject constructor(
      */
     internal fun resolveChildMode(requested: AgentMode?, parentMode: String): String {
         val parent = runCatching { AgentMode.valueOf(parentMode) }.getOrNull() ?: return parentMode
-        return (requested ?: parent).limitedBy(parent).name
+        // EXPERT 是主会话 Lead 的专属模式，子代理不继承、也不能声明：按 BUILD 处理。
+        val childParent = if (parent == AgentMode.EXPERT) AgentMode.BUILD else parent
+        val childRequested = requested?.takeIf { it != AgentMode.EXPERT }
+        return (childRequested ?: childParent).limitedBy(childParent).name
     }
 
     suspend fun upsertSession(entity: ChatSessionEntity) {

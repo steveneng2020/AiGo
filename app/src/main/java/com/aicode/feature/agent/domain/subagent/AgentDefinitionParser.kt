@@ -62,11 +62,12 @@ object AgentDefinitionParser {
         else -> emptyList()
     }
 
-    /** 模式取值：忽略大小写与连字符/下划线差异，非法值回退 null（继承父会话）。 */
+    /** 模式取值：忽略大小写与连字符/下划线差异，非法值回退 null（继承父会话）。EXPERT 是 Lead 专属模式，定义里不接受。 */
     internal fun parseMode(raw: Any?): AgentMode? {
         val token = raw?.toString()?.trim()?.uppercase()
             ?.replace("-", "")?.replace("_", "")
             ?.takeIf { it.isNotEmpty() } ?: return null
+        if (token == "EXPERT") return null
         return AgentMode.entries.firstOrNull { it.name == token }
     }
 

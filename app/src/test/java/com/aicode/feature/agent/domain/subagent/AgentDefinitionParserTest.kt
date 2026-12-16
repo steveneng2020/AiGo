@@ -228,6 +228,12 @@ class AgentDefinitionParserTest {
     }
 
     @Test
+    fun parseMode_rejectsExpertAsLeadOnlyMode() {
+        assertNull(AgentDefinitionParser.parseMode("expert"))
+        assertEquals(AgentMode.BUILD, AgentDefinitionParser.parseMode("build"))
+    }
+
+    @Test
     fun isValidName_rejectsPathSeparatorsAndEmpty() {
         assertTrue(AgentDefinitionRepository.isValidName("researcher"))
         assertTrue(AgentDefinitionRepository.isValidName("代码审查"))

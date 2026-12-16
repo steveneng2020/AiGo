@@ -26,12 +26,20 @@ class SessionUseCaseModeTest {
         assertEquals("PLAN", useCase.resolveChildMode(null, "PLAN"))
         assertEquals("BUILD", useCase.resolveChildMode(null, "BUILD"))
         assertEquals("AUTO", useCase.resolveChildMode(null, "AUTO"))
-        assertEquals("EXPERT", useCase.resolveChildMode(null, "EXPERT"))
     }
 
     @Test
     fun child_cannotWidenExpertBeyondPlanParent() {
         assertEquals("PLAN", useCase.resolveChildMode(AgentMode.EXPERT, "PLAN"))
+    }
+
+    /** EXPERT 是主会话 Lead 的专属模式：子代理不继承（按 BUILD），也不接受声明为 EXPERT。 */
+    @Test
+    fun child_doesNotInheritExpertParentMode() {
+        assertEquals("BUILD", useCase.resolveChildMode(null, "EXPERT"))
+        assertEquals("BUILD", useCase.resolveChildMode(AgentMode.EXPERT, "EXPERT"))
+        assertEquals("PLAN", useCase.resolveChildMode(AgentMode.PLAN, "EXPERT"))
+        assertEquals("BUILD", useCase.resolveChildMode(AgentMode.EXPERT, "BUILD"))
     }
 
     /** PLAN 父会话下，定义写的 BUILD/AUTO 一律降级为 PLAN——这是要堵的那条绕过路径。 */

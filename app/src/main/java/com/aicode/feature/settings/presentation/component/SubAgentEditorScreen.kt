@@ -452,7 +452,7 @@ internal fun SubAgentEditorScreen(
                             showModeSheet = false
                         }
                     )
-                    AgentMode.entries.forEach { item ->
+                    AgentMode.entries.filterNot { it == AgentMode.EXPERT }.forEach { item ->
                         SettingsDivider()
                         PickerRow(
                             title = item.name,
