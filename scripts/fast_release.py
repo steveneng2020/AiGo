@@ -51,6 +51,15 @@ def verify_apk(version: str, code: str, tools: Path) -> None:
     print('正式证书、双架构镜像和 libproot、R8 mapping 检查通过')
 
 
+def stop_gradle_daemons() -> None:
+    """出包前停掉空闲 Gradle daemon 释放内存：设备内存紧张时 R8 会因 swap 慢数倍。"""
+    try:
+        subprocess.run(['sh', 'gradlew', '--stop'], cwd=ROOT, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=60)
+    except Exception:
+        pass
+
+
 def build(version: str, tools: Path, benchmark: bool = False) -> int:
     start = time.monotonic()
     before = snapshot()
@@ -58,11 +67,16 @@ def build(version: str, tools: Path, benchmark: bool = False) -> int:
     print(f'Universal Release | {before[0][:10]} | vc{code} | {version}', flush=True)
     if not (IC / 'last-build.bin').is_file():
         print('未发现主编译增量历史：首次建库可能超过 20 分钟。', flush=True)
+    stop_gradle_daemons()
+    # 堆与并发对齐 CI（-Xmx6144m / 4 workers）：本地 gradle.properties 的 3072m/2 workers
+    # 在 R8 阶段会因内存不足 swap，实测同一个包从 5 分钟拖到 31 分钟。
     # 保留单 JVM；KGP 2.2.21 传统 in-process 路径会清除 IC 状态。
     # Build Tools API 已固化在 gradle.properties；此处不再重复传 -P，避免与普通 gradle
     # 命令的配置缓存属性集合不一致而互相击穿缓存。
     cmd = [
         'sh', 'gradlew', '--offline', '--profile', '--console=plain',
+        '--max-workers=4',
+        '-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC',
         *(['--no-build-cache'] if benchmark else []),
         '-Pkotlin.build.report.output=file',
         f'-PversionNameOverride={version}',
