@@ -474,6 +474,7 @@ object AgentModule {
         fileAccess: FileAccessProvider,
         pluginHookDispatcher: com.aicode.feature.plugin.runtime.PluginHookDispatcher,
         pluginObservations: com.aicode.feature.plugin.runtime.PluginObservationEvents,
+        selfDevLocalProviderGuard: com.aicode.feature.selfdev.provider.SelfDevLocalProviderGuard,
         requestDiagnostics: com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics,
         todoSyncGate: com.aicode.feature.agent.domain.todo.SelfDevTodoSyncGate,
         @ApplicationContext context: Context
@@ -502,6 +503,7 @@ object AgentModule {
             fileAccess,
             pluginHookDispatcher,
             pluginObservations,
+            selfDevLocalProviderGuard,
             requestDiagnostics,
             todoSyncGate,
             context

@@ -703,4 +703,23 @@ class SelfDevelopedWiringTest {
             "自动续跑前必须等待 AI 供应商本地端点就绪"
         )
     }
+
+    @Test
+    fun `插件型本地供应商端点守护接线必须保留`() {
+        assertContains(
+            "com/aicode/AIEditorApp.kt",
+            "selfDevLocalProviderGuard.start()",
+            "应用启动时必须启动插件型本地供应商端点守护"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt",
+            "selfDevLocalProviderGuard.ensureReady(provider.providerId)",
+            "发 LLM 请求前必须确认本地插件供应商端点就绪"
+        )
+        assertContains(
+            "com/aicode/feature/plugin/runtime/PluginHookDispatcher.kt",
+            "suspend fun dispatchAppStartedTo(pluginId: String, appVersion: String = \"\")",
+            "宿主必须能仅向指定插件补发 app.started 事件"
+        )
+    }
 }

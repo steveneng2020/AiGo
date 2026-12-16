@@ -102,6 +102,7 @@ class StatefulAgentWorkflowTest {
         fileAccess = mockk(relaxed = true),
         pluginHookDispatcher = hooks,
         pluginObservations = observations,
+        selfDevLocalProviderGuard = mockk(relaxed = true),
         requestDiagnostics = com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics(),
         todoSyncGate = com.aicode.feature.agent.domain.todo.SelfDevTodoSyncGate(mockk(relaxed = true)),
         appContext = appContext

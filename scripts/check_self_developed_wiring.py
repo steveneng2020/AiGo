@@ -448,6 +448,20 @@ ANCHORS: list[tuple] = [
      'val LOCAL_HOSTS = setOf("127.0.0.1", "localhost", "::1", "0.0.0.0")',
      '供应商就绪检查必须识别本机端点'),
 
+    # ── 插件型本地供应商端点守护（2026-12-16）──
+    ('AIEditorApp.kt',
+     'selfDevLocalProviderGuard.start()',
+     '应用启动时必须启动插件型本地供应商端点守护'),
+    ('feature/agent/domain/workflow/StatefulAgentWorkflow.kt',
+     'selfDevLocalProviderGuard.ensureReady(provider.providerId)',
+     '发 LLM 请求前必须确认本地插件供应商端点就绪并尝试重新拉起'),
+    ('feature/plugin/runtime/PluginHookDispatcher.kt',
+     'suspend fun dispatchAppStartedTo(pluginId: String, appVersion: String = "")',
+     '宿主必须能仅向指定插件补发 app.started 事件'),
+    ('feature/selfdev/provider/SelfDevLocalProviderGuard.kt',
+     'pluginHookDispatcher.dispatchAppStartedTo(pluginId, "")',
+     '端点不通时必须向所属插件补发启动事件'),
+
 ]
 
 

@@ -277,6 +277,29 @@ class PluginHookDispatcher @Inject constructor(
         )
     }
 
+    /**
+     * 仅向指定插件补发一次 `app.started` 事件。
+     *
+     * 用于插件自己的本地服务（如本地 AI 网关）进程被系统回收后按需重新拉起：
+     * 只命中该插件声明的 `app.started` hook，不惊动其它插件；插件未启用或未声明该 hook 时返回 false。
+     */
+    suspend fun dispatchAppStartedTo(pluginId: String, appVersion: String = ""): Boolean {
+        val plugin = findPlugin(pluginId) ?: return false
+        if (!plugin.isActive) return false
+        if (lifecycleHooks(plugin, PluginHookEvents.APP_STARTED).isEmpty()) return false
+        dispatchToPlugin(
+            event = PluginHookEvents.APP_STARTED,
+            plugin = plugin,
+            payload = buildJsonObject {
+                put("launchId", UUID.randomUUID().toString())
+                put("startedAt", System.currentTimeMillis())
+                put("appVersion", appVersion)
+                put("process", "main")
+            }
+        )
+        return true
+    }
+
     fun startObserving(
         appScope: CoroutineScope,
         observations: PluginObservationEvents,

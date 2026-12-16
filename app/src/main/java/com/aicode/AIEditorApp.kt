@@ -247,6 +247,10 @@ class AIEditorApp : Application(), Configuration.Provider {
     @Inject
     lateinit var selfDevAutoResume: com.aicode.feature.selfdev.resume.SelfDevAutoResume
 
+    /** 插件型本地供应商端点守护：定时巡检，被系统回收的本地网关自动重新拉起（自研）。 */
+    @Inject
+    lateinit var selfDevLocalProviderGuard: com.aicode.feature.selfdev.provider.SelfDevLocalProviderGuard
+
     @Inject
     lateinit var pluginObservations: PluginObservationEvents
 
@@ -397,6 +401,7 @@ class AIEditorApp : Application(), Configuration.Provider {
         accessibilityGuard.start()
         agentRunManager.start()
         selfDevAutoResume.start()
+        selfDevLocalProviderGuard.start()
         logDeviceInfo()
         // 补记 Java 未捕获异常处理器覆盖不到的异常退出（native 崩溃 / ANR / 低内存被杀 / 被信号杀死）。
         appScope.launch { reportAbnormalExits() }

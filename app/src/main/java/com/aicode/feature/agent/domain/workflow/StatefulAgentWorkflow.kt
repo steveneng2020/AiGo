@@ -126,6 +126,7 @@ class StatefulAgentWorkflow @Inject constructor(
     private val fileAccess: FileAccessProvider,
     private val pluginHookDispatcher: PluginHookDispatcher,
     private val pluginObservations: PluginObservationEvents,
+    private val selfDevLocalProviderGuard: com.aicode.feature.selfdev.provider.SelfDevLocalProviderGuard,
     private val requestDiagnostics: SelfDevRequestDiagnostics,
     private val todoSyncGate: SelfDevTodoSyncGate,
     @param:ApplicationContext private val appContext: Context
@@ -956,6 +957,8 @@ class StatefulAgentWorkflow @Inject constructor(
                 val outputLimit = modelOutputLimit?.takeIf { it > 0 } ?: ModelContextPolicy.outputReserveTokens(modelMetadata)
                 provider.maxOutputTokens = outputLimit.coerceAtMost(contextWindow - predictedInput)
             }
+            // 本地插件网关（如 magpie）被系统回收后端口会关闭；发请求前确认端点就绪，必要时重新拉起插件。
+            selfDevLocalProviderGuard.ensureReady(provider.providerId)
             // 请求上下文诊断：只记摘要，用于排查网关 400 / 上下文超限，不落库。
             requestDiagnostics.record(
                 providerId = provider.providerId,
