@@ -25,7 +25,9 @@ data class ChangelogRelease(
     val date: String,
     /** 版本标题下的一句话概括正文。 */
     val summary: List<String>,
-    val sections: List<ChangelogSection>
+    val sections: List<ChangelogSection>,
+    /** 当前安装版本对应的 versionCode；历史版本无从得知，为 null。 */
+    val versionCode: Long? = null
 ) {
     /** 粗略条目数：概括段 + 各小节条目，用于「共 N 个版本」以外的辅助展示。 */
     val entryCount: Int
@@ -145,6 +147,13 @@ object ChangelogParser {
         }
         flush()
         return releases
+    }
+
+    /** 版本标题是否对应当前安装版本（忽略 dev/构建后缀）。 */
+    fun matchesInstalledVersion(releaseVersion: String, versionName: String): Boolean {
+        val release = VersionValue.parse(releaseVersion) ?: return false
+        val installed = VersionValue.parse(versionName) ?: return false
+        return release.compareTo(installed) == 0
     }
 
     /**

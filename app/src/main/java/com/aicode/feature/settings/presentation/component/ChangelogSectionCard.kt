@@ -180,8 +180,18 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val appName = stringResource(R.string.app_name)
+            val versionTitle = buildString {
+                append(appName)
+                append(' ')
+                append(release.version)
+                release.versionCode?.let {
+                    append(" vc")
+                    append(it)
+                }
+            }
             Text(
-                text = stringResource(R.string.app_name) + " " + release.version,
+                text = versionTitle,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface

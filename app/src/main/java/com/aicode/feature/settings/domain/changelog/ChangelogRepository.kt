@@ -33,16 +33,36 @@ object ChangelogRepository {
         val releases = runCatching { ChangelogParser.parse(text) }
             .onFailure { FileLogger.w(TAG, "解析更新日记失败：${it.message}") }
             .getOrDefault(emptyList())
-        val versionName = runCatching {
+        val appInfo = runCatching {
             context.applicationContext.packageManager
-                .getPackageInfo(context.packageName, 0).versionName
+                .getPackageInfo(context.packageName, 0)
         }.getOrNull()
+        val versionName = appInfo?.versionName
+        val versionCode = appInfo?.let { info ->
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        }
         val visible = if (versionName.isNullOrBlank()) {
             releases
         } else {
             ChangelogParser.visibleForVersion(releases, versionName)
         }
-        cached = visible
-        visible
+        val withCode = if (versionName.isNullOrBlank() || versionCode == null) {
+            visible
+        } else {
+            visible.map { release ->
+                if (ChangelogParser.matchesInstalledVersion(release.version, versionName)) {
+                    release.copy(versionCode = versionCode)
+                } else {
+                    release
+                }
+            }
+        }
+        cached = withCode
+        withCode
     }
 }

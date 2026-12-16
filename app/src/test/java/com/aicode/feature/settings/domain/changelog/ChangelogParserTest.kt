@@ -2,6 +2,7 @@ package com.aicode.feature.settings.domain.changelog
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChangelogParserTest {
@@ -62,5 +63,13 @@ class ChangelogParserTest {
 
         val stable = ChangelogParser.visibleForVersion(releases, "1.0.0")
         assertEquals(4, stable.size)
+    }
+
+    @Test
+    fun `matchesInstalledVersion strips dev suffix and build metadata`() {
+        assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5"))
+        assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5-dev.3+g1234"))
+        assertFalse(ChangelogParser.matchesInstalledVersion("v1.0.0-rc4", "1.0.0-rc5"))
+        assertFalse(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0"))
     }
 }
