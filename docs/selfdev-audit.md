@@ -121,4 +121,4 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 - **子代理写路径租约**：`feature/agent/domain/subagent/selfdev/SelfDevSubAgentWriteLease.kt`（活跃子代理按路径取租约，TTL 10 分钟、同代理续租；其他子代理写/编辑返回 `WRITE_LEASE_CONFLICT`；离开活跃集合自动回收；主会话不受阻）；`WriteFileTool`/`EditFileTool` 最小接线调用 `acquire`。
 - **备份导入预览与已有会话不覆盖**：`feature/backup/selfdev/SelfDevImportPreviewScanner.kt`（扫描 tar，按本机已有会话区分将新增与将跳过，统计会话/消息/待办/记忆/技能/插件/供应商/MCP/授权规则）；`feature/backup/presentation/component/SelfDevImportConfirmDialog.kt`（恢复前确认对话框：新增摘要、已有会话跳过提示、工作区勾选）；`BackupManagerImpl.previewImport` 仅一行委托扫描器；`BackupManagerImpl.restoreFromTar/restoreLegacy` 跳过本地已存在会话及其消息/待办，`RestoreStats.skippedChatSessions` 记录跳过数；`BackupViewModel` 导入预览统一进入 `ImportConfirm` 状态。
 - **技能市场已安装标记**：`:installedCount > 0` 即显示名称后的红色「已安装」（含部分安装的场景包），一行修改，`SelfDevSkillMarketScreen` 本是自研文件。
-- 接线断言：`scripts/check_self_developed_wiring.py` 新增 14 处锚点（114 处/53 文件）；`SelfDevelopedWiringTest` 新增「专家模式、写路径租约与备份预览接线必须保留」。
+- 接线断言：`scripts/check_self_developed_wiring.py` 新增 13 处锚点（114 处/53 文件）；`SelfDevelopedWiringTest` 新增「专家模式、写路径租约与备份预览接线必须保留」。
