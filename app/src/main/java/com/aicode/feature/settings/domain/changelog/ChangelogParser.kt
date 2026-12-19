@@ -200,8 +200,9 @@ object ChangelogParser {
         companion object {
             fun parse(raw: String): VersionValue? {
                 var value = raw.trim().removePrefix("v").substringBefore('+')
-                // 本地构建的 versionName 带 -dev.N / -dev 后缀（git describe 产出），比较前去掉构建位。
-                value = value.replace(Regex("-dev(?:\\.\\d+)?$"), "")
+                // 本地构建的 versionName 带 -dev.N / -dev 后缀（git describe 产出），比较前去掉构建位；
+                // fast_release 传入的版本名还会带 -g<hash> 后缀（如 1.0.0-dev.17-g3bbce679）。
+                value = value.replace(Regex("-dev(?:\\.\\d+)?(?:-g[0-9a-fA-F]+)?(?:-dirty)?$"), "")
                 val coreText = value.substringBefore('-')
                 val core = coreText.split('.').map { it.toIntOrNull() ?: return null }
                 val preText = value.substringAfter('-', "")

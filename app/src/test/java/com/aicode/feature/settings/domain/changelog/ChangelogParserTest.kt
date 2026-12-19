@@ -61,6 +61,10 @@ class ChangelogParserTest {
         val dev = ChangelogParser.visibleForVersion(releases, "1.0.0-rc4-dev.3+g1234")
         assertEquals(listOf("v1.0.0-rc4", "v1.0.0-rc3", "v0.9.0"), dev.map { it.version })
 
+        // fast_release 版本名尾部带 -g<hash>，也应归一到对应基版本并显示已发布的更新日记
+        val devDash = ChangelogParser.visibleForVersion(releases, "1.0.0-dev.17-g3bbce679")
+        assertEquals(listOf("v1.0.0", "v1.0.0-rc4", "v1.0.0-rc3", "v0.9.0"), devDash.map { it.version })
+
         val stable = ChangelogParser.visibleForVersion(releases, "1.0.0")
         assertEquals(4, stable.size)
     }
@@ -69,6 +73,7 @@ class ChangelogParserTest {
     fun `matchesInstalledVersion strips dev suffix and build metadata`() {
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5"))
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5-dev.3+g1234"))
+        assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0", "1.0.0-dev.17-g3bbce679"))
         assertFalse(ChangelogParser.matchesInstalledVersion("v1.0.0-rc4", "1.0.0-rc5"))
         assertFalse(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0"))
     }
