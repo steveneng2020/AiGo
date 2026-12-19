@@ -438,6 +438,11 @@ ANCHORS: list[tuple] = [
      'backup_preview_sessions_skipped',
      '恢复确认对话框必须显示已有会话将跳过的提示'),
 
+    # ── Git 标签按发版顺序排序（2026-12-20）──
+    ('feature/git/domain/GitRepository.kt',
+     'tags.sortWith(GitTagOrdering.releaseOrderDescending)',
+     'Git 标签列表必须按发版顺序倒序'),
+
     # ── 技能市场：部分已安装也显示标记（2026-12-16）──
     ('feature/settings/selfdev/skillmarket/SelfDevSkillMarketScreen.kt',
      'if (installedCount > 0) {\n                            Text(\n                                text = "已安装",',
