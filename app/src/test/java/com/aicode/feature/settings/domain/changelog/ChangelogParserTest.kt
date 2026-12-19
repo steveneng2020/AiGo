@@ -70,6 +70,37 @@ class ChangelogParserTest {
     }
 
     @Test
+    fun `visibleForVersion binds released sections to versionCode and shows draft after last release`() {
+        val markdown = """
+            ## v1.0.1-rc2 — 2026-12-20
+            草稿说明。
+            - **草稿**：只包含上次发版后新增。
+
+            ## v1.0.1-rc1 — 2026-12-19
+            <!-- aigo-release-vc:1765 -->
+            已发布说明。
+            - **已发布**：rc1。
+
+            ## v1.0.0 — 2026-12-16
+            - **旧版**：没有锚点。
+        """.trimIndent()
+        val releases = ChangelogParser.parse(markdown)
+
+        assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1", "v1.0.0"), releases.map { it.version })
+        assertEquals(null, releases[0].publishedVersionCode)
+        assertEquals(listOf("草稿说明。"), releases[0].summary)
+        assertEquals(1765L, releases[1].publishedVersionCode)
+        assertEquals(listOf("已发布说明。"), releases[1].summary)
+        assertEquals(null, releases[2].publishedVersionCode)
+
+        val devAfterRelease = ChangelogParser.visibleForVersion(releases, "1.0.1-rc1", 1771L)
+        assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1", "v1.0.0"), devAfterRelease.map { it.version })
+
+        val releasedRc1 = ChangelogParser.visibleForVersion(releases, "1.0.1-rc1", 1765L)
+        assertEquals(listOf("v1.0.1-rc1", "v1.0.0"), releasedRc1.map { it.version })
+    }
+
+    @Test
     fun `matchesInstalledVersion strips dev suffix and build metadata`() {
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5"))
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5-dev.3+g1234"))

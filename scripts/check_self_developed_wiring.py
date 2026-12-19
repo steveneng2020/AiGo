@@ -438,6 +438,20 @@ ANCHORS: list[tuple] = [
      'backup_preview_sessions_skipped',
      '恢复确认对话框必须显示已有会话将跳过的提示'),
 
+    # ── 排队消息持久化 / 更新检查兜底 / 外部浏览器（2026-12-20）──
+    ('feature/agent/presentation/run/AgentRunManager.kt',
+     'selfDevQueuedRequestStore.save(_queuedRequests.value)',
+     '排队请求变化必须持久化到磁盘'),
+    ('feature/agent/presentation/run/AgentRunManager.kt',
+     'restoreQueuedRequests()',
+     '应用启动必须恢复持久化排队请求'),
+    ('feature/settings/data/remote/UpdateCheckService.kt',
+     'runCatching { checkViaAtom(',
+     '更新检查 API 失败必须退回 Atom 通道'),
+    ('feature/settings/presentation/component/UpdateCheckDialog.kt',
+     'resolveDefaultBrowserPackage(context)',
+     '外部链接必须优先使用默认浏览器打开'),
+
     # ── Git 标签按发版顺序排序（2026-12-20）──
     ('feature/git/domain/GitRepository.kt',
      'tags.sortWith(GitTagOrdering.releaseOrderDescending)',

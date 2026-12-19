@@ -27,7 +27,9 @@ data class ChangelogRelease(
     val summary: List<String>,
     val sections: List<ChangelogSection>,
     /** 当前安装版本对应的 versionCode；历史版本无从得知，为 null。 */
-    val versionCode: Long? = null
+    val versionCode: Long? = null,
+    /** 该版本发版时写入的 versionCode（`<!-- aigo-release-vc:N -->`）；未发版草稿为 null。 */
+    val publishedVersionCode: Long? = null
 ) {
     /** 粗略条目数：概括段 + 各小节条目，用于「共 N 个版本」以外的辅助展示。 */
     val entryCount: Int
@@ -68,11 +70,14 @@ object ChangelogParser {
     private val HIDDEN_EVIDENCE = Regex("\\s*<!--.*?-->\\s*")
     // 版本之间的 Markdown 分隔线（`---`）：不参与内容，不能拼到上一条正文后面。
     private val HORIZONTAL_RULE = Regex("^(?:-{3,}|\\*{3,}|_{3,})$")
+    // 版本发布锚点：只有已发布版本才写，草稿（尚未发版）不写，用于按 versionCode 定位更新日记。
+    private val RELEASE_VC_LINE = Regex("^<!--\\s*aigo-release-vc:(\\d+)\\s*-->$")
 
     fun parse(markdown: String): List<ChangelogRelease> {
         val releases = mutableListOf<ChangelogRelease>()
         var version: String? = null
         var date: String = ""
+        var publishedVersionCode: Long? = null
         val summary = mutableListOf<String>()
         val sections = mutableListOf<MutableSection>()
         // 代码块里的示例不能被当成真实内容（文档顶部就有格式样例）
@@ -84,10 +89,12 @@ object ChangelogParser {
                 version = v,
                 date = date,
                 summary = summary.toList(),
-                sections = sections.map { ChangelogSection(it.title, it.entries.toList()) }
+                sections = sections.map { ChangelogSection(it.title, it.entries.toList()) },
+                publishedVersionCode = publishedVersionCode
             )
             summary.clear()
             sections.clear()
+            publishedVersionCode = null
         }
 
         markdown.lineSequence().forEach { rawLine ->
@@ -108,13 +115,20 @@ object ChangelogParser {
 
             if (version == null) return@forEach
 
+            val trimmed = line.trim()
+            if (trimmed.startsWith("<!--") && trimmed.endsWith("-->")) {
+                RELEASE_VC_LINE.matchEntire(trimmed)?.let {
+                    publishedVersionCode = it.groupValues[1].toLongOrNull()
+                }
+                return@forEach
+            }
+
             val sectionMatch = SECTION_HEADING.matchEntire(line)
             if (sectionMatch != null) {
                 sections += MutableSection(sectionMatch.groupValues[1])
                 return@forEach
             }
 
-            val trimmed = line.trim()
             if (trimmed.isEmpty()) return@forEach
             if (HORIZONTAL_RULE.matches(trimmed)) return@forEach
 
@@ -162,7 +176,36 @@ object ChangelogParser {
      * 构建期 CHANGELOG.md 会带上尚未发布的下一个版本草稿（如 rc-4 包里已有 v1.0.0 汇总），
      * 关于页不应把它当成已装版本的更新内容展示。解析不出的版本名不参与过滤。
      */
-    fun visibleForVersion(releases: List<ChangelogRelease>, versionName: String): List<ChangelogRelease> {
+    fun visibleForVersion(
+        releases: List<ChangelogRelease>,
+        versionName: String,
+        versionCode: Long? = null
+    ): List<ChangelogRelease> {
+        val hasReleaseCodes = releases.any { it.publishedVersionCode != null }
+        if (versionCode == null || !hasReleaseCodes) return legacyVisibleForVersion(releases, versionName)
+        val latestPublishedCode = releases.mapNotNull { it.publishedVersionCode }.maxOrNull()
+        val current = VersionValue.parse(versionName)
+        val visible = mutableListOf<ChangelogRelease>()
+        var reachedPublished = false
+        for (release in releases) {
+            val published = release.publishedVersionCode
+            if (published != null) {
+                reachedPublished = true
+                if (published <= versionCode) visible += release
+            } else if (!reachedPublished) {
+                // 顶部的无锚点章节是未发布草稿：只有当前构建晚于上一次已发布 vc 时才展示，
+                // 这样未发版的本地 vc 也能看到「上次发版后新增」的更新内容。
+                if (latestPublishedCode == null || versionCode > latestPublishedCode) visible += release
+            } else {
+                // 历史旧章节没有 vc 锚点：保留按版本名过滤的兼容逻辑。
+                val candidate = VersionValue.parse(release.version)
+                if (candidate == null || current == null || candidate.compareTo(current) <= 0) visible += release
+            }
+        }
+        return visible
+    }
+
+    private fun legacyVisibleForVersion(releases: List<ChangelogRelease>, versionName: String): List<ChangelogRelease> {
         val current = VersionValue.parse(versionName) ?: return releases
         return releases.filter { release ->
             val candidate = VersionValue.parse(release.version) ?: return@filter true

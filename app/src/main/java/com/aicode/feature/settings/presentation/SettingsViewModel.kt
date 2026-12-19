@@ -1972,7 +1972,8 @@ class SettingsViewModel @Inject constructor(
             }
             val result = updateCheckService.checkForUpdate(
                 currentVersion = currentVersionName(),
-                channel = updateCheckSettingsRepository.channel
+                channel = updateCheckSettingsRepository.channel,
+                currentVersionCode = currentVersionCode()
             )
             _updateCheckState.value = when (result) {
                 is UpdateCheckResult.UpToDate -> {
@@ -2154,6 +2155,16 @@ class SettingsViewModel @Inject constructor(
     private fun currentVersionName(): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
     }.getOrDefault("unknown")
+
+    private fun currentVersionCode(): Long? = runCatching {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+    }.getOrNull()
 
     // 仅持久化标志位——启停 Service 由 AIEditorApp 监听 enabledFlow 统一完成。
     fun setKeepaliveEnabled(enabled: Boolean) {

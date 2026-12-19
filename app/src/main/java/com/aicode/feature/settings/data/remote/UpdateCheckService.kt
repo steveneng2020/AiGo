@@ -8,6 +8,7 @@ import com.aicode.core.util.parseVersionTag
 import com.aicode.feature.settings.data.repository.UpdateChannel
 import com.google.gson.JsonParser
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,9 @@ data class UpdateAsset(
 data class VersionUpdate(
     val tag: String,
     val changelog: String,
-    val asset: UpdateAsset? = null
+    val asset: UpdateAsset? = null,
+    /** Release 正文里的 `<!-- aigo-versionCode:N -->` 或资产名 `-vcN-` 推断的版本码。 */
+    val versionCode: Long? = null
 )
 
 /** 拉取到的更新信息：最新版本号 + 从当前版本到最新的更新日志。 */
@@ -49,66 +52,155 @@ sealed interface UpdateCheckResult {
     data class Error(val message: String) : UpdateCheckResult
 }
 
+/** 版本更新的新旧判定：同版本号重发时用 versionCode 区分（工作流写入发布版本码）。 */
+internal fun isNewerRelease(
+    releaseVersion: String,
+    releaseVersionCode: Long?,
+    currentVersion: String,
+    currentVersionCode: Long?
+): Boolean {
+    val compare = compareVersions(releaseVersion, currentVersion)
+    if (compare != 0) return compare > 0
+    return releaseVersionCode != null && currentVersionCode != null &&
+        releaseVersionCode > currentVersionCode
+}
+
 /**
  * 从 GitHub Releases 拉取版本信息并生成更新日志。
  *
- * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本的 release，
- * 更新日志按版本从高到低拼接（版本号 + 正文，轻量清理 markdown 标题/粗体）。
- * 结果不落盘，由调用方按需展示。
+ * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本（或同版本号
+ * 但 versionCode 更高）的 release。匿名 GitHub API 按 IP 限流（60 次/小时），公共网络下
+ * 经常 403，因此 API 失败时退到 `releases.atom` + `releases/expanded_assets` 网页通道，
+ * 仍能拿到版本列表、说明、资产链接与 sha256。
  */
 @Singleton
 class UpdateCheckService @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
-    suspend fun checkForUpdate(currentVersion: String, channel: UpdateChannel): UpdateCheckResult =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val req = okhttp3.Request.Builder()
-                    .url("$GITHUB_RELEASES_API?per_page=50")
-                    .header("Accept", "application/vnd.github+json")
-                    .build()
-                SHARED_CLIENT.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        return@use UpdateCheckResult.Error("HTTP ${resp.code}")
-                    }
-                    val body = resp.body?.string().orEmpty()
-                    val array = runCatching { JsonParser.parseString(body).asJsonArray }
-                        .getOrNull()
-                        ?: return@use UpdateCheckResult.Error(context.getString(R.string.about_parse_version_failed))
+    suspend fun checkForUpdate(
+        currentVersion: String,
+        channel: UpdateChannel,
+        currentVersionCode: Long? = null
+    ): UpdateCheckResult = withContext(Dispatchers.IO) {
+        val apiResult = runCatching { checkViaApi(currentVersion, channel, currentVersionCode) }
+            .getOrElse { errorResult(it) }
+        if (apiResult !is UpdateCheckResult.Error) return@withContext apiResult
+        val atomResult = runCatching { checkViaAtom(currentVersion, channel, currentVersionCode) }
+            .getOrElse { errorResult(it) }
+        if (atomResult !is UpdateCheckResult.Error) atomResult else apiResult
+    }
 
-                    val releases = array.mapNotNull { el ->
-                        val obj = el.asJsonObject
-                        val tag = obj.get("tag_name")?.asString ?: return@mapNotNull null
-                        val version = parseVersionTag(tag) ?: return@mapNotNull null
-                        ReleaseInfo(
-                            version = version,
-                            rawTag = tag,
-                            notes = obj.get("body")?.asString.orEmpty(),
-                            prerelease = obj.get("prerelease")?.asBoolean ?: false,
-                            assets = parseAssets(obj)
-                        )
-                    }
-
-                    val updates = releases
-                        .filter { if (channel == UpdateChannel.STABLE) !it.prerelease else true }
-                        .filter { compareVersions(it.version, currentVersion) > 0 }
-                        .sortedWith { a, b -> compareVersions(b.version, a.version) }
-
-                    if (updates.isEmpty()) {
-                        UpdateCheckResult.UpToDate
-                    } else {
-                        val versionUpdates = updates.map { toVersionUpdate(it) }
-                        UpdateCheckResult.NewVersion(
-                            UpdateInfo(
-                                latestTag = versionUpdates.first().tag,
-                                changelog = versionUpdates.joinToString("\n\n") { "${it.tag}\n${it.changelog}" },
-                                updates = versionUpdates
-                            )
-                        )
-                    }
-                }
-            }.getOrElse { UpdateCheckResult.Error(it.message ?: context.getString(R.string.about_network_error)) }
+    private fun checkViaApi(
+        currentVersion: String,
+        channel: UpdateChannel,
+        currentVersionCode: Long?
+    ): UpdateCheckResult {
+        val body = getText("$GITHUB_RELEASES_API?per_page=50")
+        val array = runCatching { JsonParser.parseString(body).asJsonArray }
+            .getOrNull() ?: return UpdateCheckResult.Error(context.getString(R.string.about_parse_version_failed))
+        val releases = array.mapNotNull { el ->
+            val obj = el.asJsonObject
+            val tag = obj.get("tag_name")?.asString ?: return@mapNotNull null
+            val version = parseVersionTag(tag) ?: return@mapNotNull null
+            val rawNotes = obj.get("body")?.asString.orEmpty()
+            val versionCode = VERSION_CODE_COMMENT.find(rawNotes)?.groupValues?.get(1)?.toLongOrNull()
+            val notes = VERSION_CODE_COMMENT.replace(rawNotes, "").trim()
+            ReleaseInfo(
+                version = version,
+                rawTag = tag,
+                notes = notes,
+                prerelease = obj.get("prerelease")?.asBoolean ?: false,
+                assets = parseAssets(obj),
+                versionCode = versionCode
+            )
         }
+        return buildResult(releases, currentVersion, channel, currentVersionCode)
+    }
+
+    private fun checkViaAtom(
+        currentVersion: String,
+        channel: UpdateChannel,
+        currentVersionCode: Long?
+    ): UpdateCheckResult {
+        val xml = getText(RELEASES_ATOM_URL)
+        val entries = UpdateCheckAtomParser.parseReleases(xml)
+        if (entries.isEmpty()) {
+            return UpdateCheckResult.Error(context.getString(R.string.about_parse_version_failed))
+        }
+        val candidates = entries.mapNotNull { entry ->
+            val version = parseVersionTag(entry.tag) ?: return@mapNotNull null
+            val prerelease = version.substringAfter('-', "").isNotEmpty()
+            if (channel == UpdateChannel.STABLE && prerelease) return@mapNotNull null
+            if (compareVersions(version, currentVersion) < 0) return@mapNotNull null
+            ReleaseInfo(
+                version = version,
+                rawTag = entry.tag,
+                notes = entry.notes,
+                prerelease = prerelease,
+                assets = emptyList(),
+                versionCode = null
+            )
+        }.sortedWith { a, b -> compareVersions(b.version, a.version) }
+        if (candidates.isEmpty()) return UpdateCheckResult.UpToDate
+
+        val abiToken = preferredAbiToken(Build.SUPPORTED_ABIS.toList())
+        val updates = mutableListOf<VersionUpdate>()
+        for (candidate in candidates) {
+            val assets = runCatching { fetchExpandedAssets(candidate.rawTag) }.getOrDefault(emptyList())
+            val versionCode = UpdateCheckAtomParser.releaseVersionCode(assets)
+            if (!isNewerRelease(candidate.version, versionCode, currentVersion, currentVersionCode)) continue
+            val notes = candidate.notes.trim()
+            updates += VersionUpdate(
+                tag = candidate.rawTag,
+                changelog = if (notes.isEmpty()) {
+                    context.getString(R.string.about_no_changelog)
+                } else {
+                    notes
+                },
+                asset = selectUpdateAsset(assets, candidate.rawTag, abiToken),
+                versionCode = versionCode
+            )
+        }
+        if (updates.isEmpty()) return UpdateCheckResult.UpToDate
+        return UpdateCheckResult.NewVersion(
+            UpdateInfo(
+                latestTag = updates.first().tag,
+                changelog = updates.joinToString("\n\n") { "${it.tag}\n${it.changelog}" },
+                updates = updates
+            )
+        )
+    }
+
+    private fun buildResult(
+        releases: List<ReleaseInfo>,
+        currentVersion: String,
+        channel: UpdateChannel,
+        currentVersionCode: Long?
+    ): UpdateCheckResult {
+        val updates = releases
+            .filter { if (channel == UpdateChannel.STABLE) !it.prerelease else true }
+            .filter { isNewerRelease(it.version, it.versionCode, currentVersion, currentVersionCode) }
+            .sortedWith { a, b ->
+                val byVersion = compareVersions(b.version, a.version)
+                if (byVersion != 0) byVersion
+                else compareValues(b.versionCode ?: 0L, a.versionCode ?: 0L)
+            }
+        if (updates.isEmpty()) return UpdateCheckResult.UpToDate
+        val versionUpdates = updates.map { toVersionUpdate(it) }
+        return UpdateCheckResult.NewVersion(
+            UpdateInfo(
+                latestTag = versionUpdates.first().tag,
+                changelog = versionUpdates.joinToString("\n\n") { "${it.tag}\n${it.changelog}" },
+                updates = versionUpdates
+            )
+        )
+    }
+
+    private fun fetchExpandedAssets(tag: String): List<UpdateAsset> {
+        val encoded = URLEncoder.encode(tag, "UTF-8")
+        val html = getText("$GITHUB_RELEASES_URL/expanded_assets/$encoded")
+        return UpdateCheckAtomParser.parseExpandedAssets(html)
+    }
 
     private fun toVersionUpdate(release: ReleaseInfo): VersionUpdate {
         val notes = release.notes.trim()
@@ -119,9 +211,25 @@ class UpdateCheckService @Inject constructor(
             } else {
                 cleanMarkdown(notes)
             },
-            asset = selectUpdateAsset(release.assets, release.rawTag, preferredAbiToken(Build.SUPPORTED_ABIS.toList()))
+            asset = selectUpdateAsset(release.assets, release.rawTag, preferredAbiToken(Build.SUPPORTED_ABIS.toList())),
+            versionCode = release.versionCode
         )
     }
+
+    private fun getText(url: String): String {
+        val req = okhttp3.Request.Builder()
+            .url(url)
+            .header("Accept", "application/vnd.github+json, application/atom+xml, text/html")
+            .header("User-Agent", "AiGo-UpdateChecker")
+            .build()
+        SHARED_CLIENT.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) error("HTTP ${resp.code}")
+            return resp.body?.string().orEmpty()
+        }
+    }
+
+    private fun errorResult(error: Throwable): UpdateCheckResult.Error =
+        UpdateCheckResult.Error(error.message ?: context.getString(R.string.about_network_error))
 
     /** 轻量清理 markdown：去掉行首标题符与粗体标记，并删除 GitHub 自动生成的标题/链接行，保留纯文本便于直接阅读。 */
     private fun cleanMarkdown(text: String): String = text
@@ -141,7 +249,8 @@ class UpdateCheckService @Inject constructor(
         val rawTag: String,
         val notes: String,
         val prerelease: Boolean,
-        val assets: List<UpdateAsset>
+        val assets: List<UpdateAsset>,
+        val versionCode: Long? = null
     )
 
     /** 解析 Release 的资产列表；`digest` 只认 sha256，其它算法（或缺失）一律置 null。 */
@@ -162,11 +271,11 @@ class UpdateCheckService @Inject constructor(
         } ?: emptyList()
 
     private companion object {
-        // 更新源指向本 fork（steveneng2020/AiGo），否则会拿到上游 AiCode 的包并提示更新。
-        // 注意：上游包 applicationId 是 com.aicode，与本应用 com.aigo 不同，无法覆盖安装；
-        // 检测到的更新包仍会被 ApkVerifier 的包名自检拦下，不会误装。
         const val GITHUB_RELEASES_API = "https://api.github.com/repos/steveneng2020/AiGo/releases"
+        const val GITHUB_RELEASES_URL = "https://github.com/steveneng2020/AiGo/releases"
+        const val RELEASES_ATOM_URL = "https://github.com/steveneng2020/AiGo/releases.atom"
         const val SHA256_PREFIX = "sha256:"
+        val VERSION_CODE_COMMENT = Regex("<!--\\s*aigo-versionCode:(\\d+)\\s*-->", RegexOption.IGNORE_CASE)
         val SHARED_CLIENT by lazy {
             okhttp3.OkHttpClient.Builder()
                 .proxyAuthenticator(com.aicode.core.net.AppProxy.okHttpAuthenticator)
@@ -191,16 +300,14 @@ internal fun preferredAbiToken(supportedAbis: List<String>): String? =
 /**
  * 从 Release 资产里挑出更新包。
  *
- * 资产命名由 CI 决定（`aicode-<架构>-<版本>.apk`，见 `.github/workflows/android-release.yml`）。
- * 同一 Release 里还混着 `mapping.txt.gz`，所以只认 `.apk` 结尾；精确名没命中时依次退让为
- * 「含架构段」→ `universal`，都不命中返回 null（该版本没有可用安装包，只能去浏览器下载）。
- * 一律按 API 返回的资产名匹配，不自己拼下载 URL——CI 曾因段序拼错导致资产匹配不上。
+ * 资产命名由 CI 决定（`AiGo-<abi>-<版本>-vc<VC>-<日期>.apk`，兼容旧的 `aicode-*` 命名），
+ * 同一 Release 里还混着 `mapping.txt.gz`，所以只认 `.apk` 结尾；精确架构未命中时退让为
+ * `universal`，都不命中返回 null（该版本没有可用安装包，只能去浏览器下载）。
  */
 internal fun selectUpdateAsset(assets: List<UpdateAsset>, rawTag: String, abiToken: String?): UpdateAsset? {
     val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
     if (abiToken != null) {
-        apks.firstOrNull { it.name.equals("aicode-$abiToken-$rawTag.apk", ignoreCase = true) }?.let { return it }
-        apks.firstOrNull { it.name.startsWith("aicode-$abiToken-", ignoreCase = true) }?.let { return it }
+        apks.firstOrNull { it.name.contains("-$abiToken-", ignoreCase = true) }?.let { return it }
     }
-    return apks.firstOrNull { it.name.startsWith("aicode-universal-", ignoreCase = true) }
+    return apks.firstOrNull { it.name.contains("-universal-", ignoreCase = true) }
 }

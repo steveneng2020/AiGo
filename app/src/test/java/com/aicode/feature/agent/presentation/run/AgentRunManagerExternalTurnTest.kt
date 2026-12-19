@@ -173,6 +173,8 @@ class AgentRunManagerExternalTurnTest {
                 }
             },
             rootSettings = mockk(relaxed = true),
+            selfDevQueuedRequestStore = mockk(relaxed = true),
+            selfDevProviderReadiness = mockk(relaxed = true),
             context = context
         )
     }

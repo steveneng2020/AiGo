@@ -101,6 +101,24 @@ class UpdateAssetSelectorTest {
     }
 
     @Test
+    fun selectUpdateAsset_aiGoAssetNamesWithVersionCode() {
+        val assets = listOf(
+            asset("AiGo-arm64-1.0.1-rc1-vc1765-20261219.apk"),
+            asset("AiGo-universal-1.0.1-rc1-vc1765-20261219.apk"),
+            asset("AiGo-x86_64-1.0.1-rc1-vc1765-20261219.apk"),
+            asset("AiGo-universal-1.0.1-rc1-mapping.txt.gz")
+        )
+        assertEquals(
+            "AiGo-arm64-1.0.1-rc1-vc1765-20261219.apk",
+            selectUpdateAsset(assets, "v1.0.1-rc1", "arm64")?.name
+        )
+        assertEquals(
+            "AiGo-universal-1.0.1-rc1-vc1765-20261219.apk",
+            selectUpdateAsset(assets, "v1.0.1-rc1", null)?.name
+        )
+    }
+
+    @Test
     fun selectUpdateAsset_nullWhenNoApk() {
         assertNull(
             selectUpdateAsset(

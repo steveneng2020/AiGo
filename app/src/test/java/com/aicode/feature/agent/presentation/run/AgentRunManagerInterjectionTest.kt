@@ -203,6 +203,8 @@ class AgentRunManagerInterjectionTest {
                 every { bindBrowserWorkspace(any()) } returns null
             },
             rootSettings = mockk(relaxed = true),
+            selfDevQueuedRequestStore = mockk(relaxed = true),
+            selfDevProviderReadiness = mockk(relaxed = true),
             context = mockk(relaxed = true) {
                 every { getSystemService(Context.POWER_SERVICE) } returns power
                 every { getString(R.string.agent_interrupted_by_interjection) } returns "插话中断"

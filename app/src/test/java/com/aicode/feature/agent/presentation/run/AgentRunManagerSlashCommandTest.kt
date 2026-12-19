@@ -236,6 +236,8 @@ class AgentRunManagerSlashCommandTest {
             pluginObservations = mockk(relaxed = true),
             workspaceRepository = workspaceRepository,
             rootSettings = mockk(relaxed = true),
+            selfDevQueuedRequestStore = mockk(relaxed = true),
+            selfDevProviderReadiness = mockk(relaxed = true),
             context = context
         )
     }

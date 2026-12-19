@@ -46,21 +46,18 @@ object ChangelogRepository {
                 info.versionCode.toLong()
             }
         }
-        val visible = if (versionName.isNullOrBlank()) {
+        val visible = if (versionName.isNullOrBlank() && versionCode == null) {
             releases
         } else {
-            ChangelogParser.visibleForVersion(releases, versionName)
+            ChangelogParser.visibleForVersion(releases, versionName.orEmpty(), versionCode)
         }
-        val withCode = if (versionName.isNullOrBlank() || versionCode == null) {
-            visible
-        } else {
-            visible.map { release ->
-                if (ChangelogParser.matchesInstalledVersion(release.version, versionName)) {
-                    release.copy(versionCode = versionCode)
-                } else {
-                    release
-                }
+        val withCode = visible.map { release ->
+            val displayCode = release.publishedVersionCode ?: run {
+                if (!versionName.isNullOrBlank() && versionCode != null &&
+                    ChangelogParser.matchesInstalledVersion(release.version, versionName)
+                ) versionCode else null
             }
+            if (displayCode != null) release.copy(versionCode = displayCode) else release
         }
         cached = withCode
         withCode
