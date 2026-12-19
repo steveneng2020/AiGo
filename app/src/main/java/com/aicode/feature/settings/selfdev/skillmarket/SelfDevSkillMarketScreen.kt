@@ -1,5 +1,7 @@
 package com.aicode.feature.settings.selfdev.skillmarket
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -30,15 +32,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
@@ -89,6 +97,45 @@ internal fun SelfDevSkillMarketScreen(
     val projectKind by viewModel.projectKind.collectAsStateWithLifecycle()
     val recommendedIds = remember(projectKind) {
         SelfDevSkillMarketRecommendation.recommendedEntryIds(projectKind)
+    }
+    val customImporting by viewModel.customImporting.collectAsStateWithLifecycle()
+    val customImportError by viewModel.customImportError.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var showCustomImport by remember { mutableStateOf(false) }
+    var customUrl by remember { mutableStateOf("") }
+    var customLocalError by remember { mutableStateOf<String?>(null) }
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val name = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "custom-skill.zip"
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val out = ByteArrayOutputStream()
+                            val buffer = ByteArray(16 * 1024)
+                            var total = 0
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                total += read
+                                if (total > SelfDevSkillCustomSource.MAX_ARCHIVE_BYTES) {
+                                    error("ZIP 超过上限（32MB）")
+                                }
+                                out.write(buffer, 0, read)
+                            }
+                            out.toByteArray()
+                        } ?: error("无法读取所选文件")
+                        name to bytes
+                    }
+                }
+                result.onSuccess { (name, bytes) ->
+                    viewModel.importCustomLocalZip(name, bytes) { showCustomImport = false }
+                }.onFailure { error ->
+                    customLocalError = error.message ?: "读取本地 ZIP 失败"
+                }
+            }
+        }
     }
     val installed by viewModel.installed.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
@@ -161,6 +208,18 @@ internal fun SelfDevSkillMarketScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.semanticColors.subtleText,
                 modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "自定义来源",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable {
+                        viewModel.clearCustomImportError()
+                        customLocalError = null
+                        showCustomImport = true
+                    }
+                    .padding(horizontal = Spacing.xs, vertical = Spacing.xs)
             )
             Text(
                 text = sortMode.label,
@@ -319,6 +378,65 @@ internal fun SelfDevSkillMarketScreen(
                 }) { Text("安装全部") }
             },
             dismissButton = { TextButton(onClick = { pendingBundle = null }) { Text("取消") } }
+        )
+    }
+    if (showCustomImport) {
+        AlertDialog(
+            onDismissRequest = { if (!customImporting) showCustomImport = false },
+            title = { Text("自定义来源导入") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(
+                        "粘贴 GitHub 仓库链接（owner/repo 或 /tree/分支），或选择本地 ZIP。仅解析 SKILL.md 并计算 SHA-256，临时加入当前列表，不修改市场注册表。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                    OutlinedTextField(
+                        value = customUrl,
+                        onValueChange = { customUrl = it },
+                        placeholder = { Text("https://github.com/owner/repo") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    val errorText = customLocalError ?: customImportError
+                    if (errorText != null) {
+                        Text(errorText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    if (customImporting) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(Spacing.xs))
+                            Text("正在解析…", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !customImporting && customUrl.isNotBlank(),
+                    onClick = {
+                        customLocalError = null
+                        viewModel.importCustomGitHub(customUrl.trim()) {
+                            showCustomImport = false
+                            customUrl = ""
+                        }
+                    }
+                ) { Text("从 GitHub 添加") }
+            },
+            dismissButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        enabled = !customImporting,
+                        onClick = {
+                            customLocalError = null
+                            zipPicker.launch(
+                                arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream", "*/*")
+                            )
+                        }
+                    ) { Text("选择本地 ZIP") }
+                    TextButton(enabled = !customImporting, onClick = { showCustomImport = false }) { Text("关闭") }
+                }
+            }
         )
     }
 }

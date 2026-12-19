@@ -27,6 +27,14 @@ class SelfDevSkillMarketViewModel @Inject constructor(
     private val _projectKind = MutableStateFlow(SelfDevProjectKind.GENERAL)
     val projectKind: StateFlow<SelfDevProjectKind> = _projectKind.asStateFlow()
 
+    private val _customImporting = MutableStateFlow(false)
+    val customImporting: StateFlow<Boolean> = _customImporting.asStateFlow()
+
+    private val _customImportError = MutableStateFlow<String?>(null)
+    val customImportError: StateFlow<String?> = _customImportError.asStateFlow()
+
+    private val customEntries = linkedMapOf<String, SelfDevSkillMarketEntry>()
+
     private val _installed = MutableStateFlow<Set<String>>(emptySet())
     val installed: StateFlow<Set<String>> = _installed.asStateFlow()
 
@@ -54,11 +62,11 @@ class SelfDevSkillMarketViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val bundled = repository.loadBundled()
-            _entries.value = bundled
+            _entries.value = withCustom(bundled)
             refreshInstalled()
             _loading.value = true
             val remote = repository.loadRemote()
-            if (!remote.isNullOrEmpty()) _entries.value = remote
+            if (!remote.isNullOrEmpty()) _entries.value = withCustom(remote)
             _loading.value = false
             refreshInstalled()
         }
@@ -81,11 +89,11 @@ class SelfDevSkillMarketViewModel @Inject constructor(
             _loading.value = true
             val remote = repository.loadRemote()
             if (!remote.isNullOrEmpty()) {
-                _entries.value = remote
+                _entries.value = withCustom(remote)
                 _message.value = "已刷新技能市场（${remote.size} 项）"
             } else {
                 val bundled = repository.loadBundled()
-                if (bundled.isNotEmpty()) _entries.value = bundled
+                if (bundled.isNotEmpty()) _entries.value = withCustom(bundled)
                 _message.value = "远程注册表不可用，继续显示内置列表"
             }
             _loading.value = false
@@ -161,6 +169,53 @@ class SelfDevSkillMarketViewModel @Inject constructor(
                 _message.value = "预览失败：${it.message ?: "未知错误"}"
             }
         }
+    }
+
+    fun clearCustomImportError() {
+        _customImportError.value = null
+    }
+
+    fun importCustomGitHub(rawUrl: String, onSuccess: () -> Unit = {}) {
+        if (_customImporting.value) return
+        viewModelScope.launch {
+            _customImporting.value = true
+            _customImportError.value = null
+            runCatching { repository.entryFromGitHubUrl(rawUrl) }
+                .onSuccess { entry ->
+                    addCustomEntry(entry)
+                    _message.value = "已添加自定义技能条目：${entry.name}"
+                    onSuccess()
+                }
+                .onFailure { error -> _customImportError.value = error.message ?: "GitHub 仓库解析失败" }
+            _customImporting.value = false
+        }
+    }
+
+    fun importCustomLocalZip(fileName: String, bytes: ByteArray, onSuccess: () -> Unit = {}) {
+        if (_customImporting.value) return
+        viewModelScope.launch {
+            _customImporting.value = true
+            _customImportError.value = null
+            runCatching { repository.entryFromLocalZip(fileName, bytes) }
+                .onSuccess { entry ->
+                    addCustomEntry(entry)
+                    _message.value = "已添加本地技能条目：${entry.name}（仅本次运行有效）"
+                    onSuccess()
+                }
+                .onFailure { error -> _customImportError.value = error.message ?: "本地 ZIP 解析失败" }
+            _customImporting.value = false
+        }
+    }
+
+    private fun addCustomEntry(entry: SelfDevSkillMarketEntry) {
+        customEntries[entry.id] = entry
+        _entries.value = withCustom(_entries.value)
+    }
+
+    private fun withCustom(entries: List<SelfDevSkillMarketEntry>): List<SelfDevSkillMarketEntry> {
+        if (customEntries.isEmpty()) return entries
+        val custom = customEntries.values.toList()
+        return custom + entries.filter { it.id !in customEntries }
     }
 
     fun clearMessage() {

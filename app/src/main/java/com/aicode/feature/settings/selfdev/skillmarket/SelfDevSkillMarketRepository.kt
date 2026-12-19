@@ -35,6 +35,7 @@ class SelfDevSkillMarketRepository @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val recordMutex = Mutex()
     private val previewCache = ConcurrentHashMap<String, String>()
+    private val customLocalBytes = ConcurrentHashMap<String, ByteArray>()
     private val recordsFile: File get() = File(context.filesDir, "skill_market_installed.json")
 
     suspend fun loadBundled(): List<SelfDevSkillMarketEntry> = withContext(Dispatchers.IO) {
@@ -63,6 +64,41 @@ class SelfDevSkillMarketRepository @Inject constructor(
     fun installedSkillNames(): Set<String> =
         skillRepository.listOwnSkills().map { it.skill.name.lowercase() }.toSet()
 
+    /** 自定义 GitHub 仓库来源：下载 ZIP、计算 SHA-256 并解析 SKILL.md，仅返回临时条目。 */
+    suspend fun entryFromGitHubUrl(rawUrl: String): SelfDevSkillMarketEntry = withContext(Dispatchers.IO) {
+        val repo = SelfDevSkillCustomSource.parseGitHubRepoUrl(rawUrl)
+            ?: error("仅支持 GitHub 仓库链接，例如 https://github.com/owner/repo")
+        val bytes = downloadZip(repo.archiveUrl)
+        val sha = sha256Hex(bytes)
+        val inspected = SelfDevSkillCustomSource.inspectZip(bytes, repo.repo)
+        inspected.toEntry(
+            id = "custom-github-${sha.take(12)}",
+            fallbackName = repo.repo,
+            author = "GitHub 自定义",
+            sourceRepo = repo.repoUrl,
+            downloadUrl = repo.archiveUrl,
+            sha256 = sha
+        )
+    }
+
+    /** 自定义本地 ZIP：限制体积、校验路径与 SKILL.md，条目与内容仅保存在内存中。 */
+    suspend fun entryFromLocalZip(fileName: String, bytes: ByteArray): SelfDevSkillMarketEntry = withContext(Dispatchers.IO) {
+        if (bytes.size > SelfDevSkillCustomSource.MAX_ARCHIVE_BYTES) error("ZIP 超过上限（32MB）")
+        val sha = sha256Hex(bytes)
+        val fallback = fileName.substringBeforeLast('.').ifBlank { "custom-skill" }
+        val inspected = SelfDevSkillCustomSource.inspectZip(bytes, fallback)
+        val entry = inspected.toEntry(
+            id = "custom-local-${sha.take(12)}",
+            fallbackName = fallback,
+            author = "本地 ZIP",
+            sourceRepo = "本地 ZIP：$fileName",
+            downloadUrl = "",
+            sha256 = sha
+        )
+        customLocalBytes[entry.id] = bytes
+        entry
+    }
+
     suspend fun installedRecords(): Map<String, SelfDevSkillMarketInstallRecord> =
         recordMutex.withLock { readRecords() }
 
@@ -88,10 +124,15 @@ class SelfDevSkillMarketRepository @Inject constructor(
     /** 读取技能包内第一份 SKILL.md 的前 1600 字，供安装前预览。 */
     suspend fun previewSkillMarkdown(entry: SelfDevSkillMarketEntry): String = withContext(Dispatchers.IO) {
         previewCache[entry.id]?.let { return@withContext it }
-        if (entry.downloadUrl.isBlank() || !entry.downloadUrl.startsWith("https://")) {
-            error("条目没有合法的 HTTPS 下载地址")
+        val local = customLocalBytes[entry.id]
+        val bytes = if (local != null) {
+            local
+        } else {
+            if (entry.downloadUrl.isBlank() || !entry.downloadUrl.startsWith("https://")) {
+                error("条目没有合法的 HTTPS 下载地址")
+            }
+            downloadZip(entry.downloadUrl)
         }
-        val bytes = downloadZip(entry.downloadUrl)
         if (!sha256Hex(bytes).equals(entry.sha256, ignoreCase = true)) error("SHA-256 校验失败，已拒绝预览")
         val text = readFirstSkillPreview(bytes)
         previewCache[entry.id] = text
@@ -102,14 +143,19 @@ class SelfDevSkillMarketRepository @Inject constructor(
         entry: SelfDevSkillMarketEntry,
         overwrite: Boolean
     ): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
-        if (entry.downloadUrl.isBlank()) return@withContext SelfDevSkillInstallResult.Failure("条目没有下载地址")
-        if (!entry.downloadUrl.startsWith("https://")) {
-            return@withContext SelfDevSkillInstallResult.Failure("只允许 HTTPS 下载地址")
-        }
         if (entry.sha256.isBlank()) return@withContext SelfDevSkillInstallResult.Failure("条目缺少 SHA-256 校验值")
-        val bytes = runCatching { downloadZip(entry.downloadUrl) }
-            .onFailure { FileLogger.w(TAG, "下载技能包失败: ${entry.id} ${it.message}") }
-            .getOrNull() ?: return@withContext SelfDevSkillInstallResult.Failure("下载技能包失败")
+        val local = customLocalBytes[entry.id]
+        val bytes = if (local != null) {
+            local
+        } else {
+            if (entry.downloadUrl.isBlank()) return@withContext SelfDevSkillInstallResult.Failure("条目没有下载地址")
+            if (!entry.downloadUrl.startsWith("https://")) {
+                return@withContext SelfDevSkillInstallResult.Failure("只允许 HTTPS 下载地址")
+            }
+            runCatching { downloadZip(entry.downloadUrl) }
+                .onFailure { FileLogger.w(TAG, "下载技能包失败: ${entry.id} ${it.message}") }
+                .getOrNull() ?: return@withContext SelfDevSkillInstallResult.Failure("下载技能包失败")
+        }
         val actual = sha256Hex(bytes)
         if (!actual.equals(entry.sha256, ignoreCase = true)) {
             return@withContext SelfDevSkillInstallResult.Failure("SHA-256 校验失败，已拒绝安装")
