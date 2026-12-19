@@ -23,7 +23,9 @@ class HandoffCandidateCoordinatorTest {
     private val session = ChatSessionEntity(
         id = "chat", title = "Chat", createdAt = 0L, updatedAt = 0L, totalInputTokens = tokenThreshold,
     )
-    private val sessions = mockk<ChatSessionDao>()
+    private val sessions = mockk<ChatSessionDao> {
+        coEvery { getSubagentInputTokens(any()) } returns 0L
+    }
     private val settings = mockk<HandoffSettingsRepository> {
         coEvery { isEnabled() } returns true
         coEvery { threshold() } returns tokenThreshold
@@ -69,6 +71,17 @@ class HandoffCandidateCoordinatorTest {
         coordinator.checkAfterTurn(other.id)
         runCurrent()
         assertEquals(setOf(session.id), coordinator.candidates.value)
+    }
+
+    @Test
+    fun subagentInputTokensCountTowardThreshold() = runTest {
+        val mainBelow = session.copy(totalInputTokens = tokenThreshold - 100L)
+        coEvery { sessions.getById(mainBelow.id) } returns mainBelow
+        coEvery { sessions.getSubagentInputTokens(mainBelow.id) } returns 100L
+        val coordinator = coordinator(this)
+        coordinator.checkAfterTurn(mainBelow.id)
+        runCurrent()
+        assertEquals(setOf(mainBelow.id), coordinator.candidates.value)
     }
 
     @Test

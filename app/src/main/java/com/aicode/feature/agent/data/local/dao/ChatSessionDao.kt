@@ -332,6 +332,21 @@ interface ChatSessionDao {
     @Query("UPDATE chat_sessions SET totalInputTokens = totalInputTokens + :inputTokens, totalOutputTokens = totalOutputTokens + :outputTokens WHERE id = :id")
     suspend fun addTokenUsage(id: String, inputTokens: Int, outputTokens: Int)
 
+    /** 主会话所有层级子代理的累计输入 tokens（含递归派生）；不含主会话自身。 */
+    @Query(
+        """
+        WITH RECURSIVE descendants(id) AS (
+            SELECT id FROM chat_sessions WHERE parentId = :parentSessionId
+            UNION
+            SELECT c.id FROM chat_sessions c
+            JOIN descendants d ON c.parentId = d.id
+        )
+        SELECT COALESCE(SUM(totalInputTokens), 0) FROM chat_sessions
+        WHERE id IN (SELECT id FROM descendants)
+        """
+    )
+    suspend fun getSubagentInputTokens(parentSessionId: String): Long
+
     @Query("UPDATE chat_sessions SET lastInputTokens = :lastInputTokens WHERE id = :id")
     suspend fun updateLastInputTokens(id: String, lastInputTokens: Int)
 

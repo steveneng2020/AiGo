@@ -3029,10 +3029,10 @@
     <string name="standards_delete_message">确定删除「%1$s」？删除后它不再发送给 AI。</string>
     <string name="settings_handoff">自动交接</string>
     <string name="handoff_enable">自动交接</string>
-    <string name="handoff_enable_summary">一轮结束后输入 tokens 超过阈值时，自动写交接文档并切到新会话</string>
+    <string name="handoff_enable_summary">一轮结束后输入 tokens（含子代理）超过阈值时，自动写交接文档并切到新会话</string>
     <string name="handoff_threshold">触发阈值</string>
     <string name="handoff_threshold_value">%1$dM tokens</string>
-    <string name="handoff_threshold_hint">会话累计输入达到 %1$dM tokens 时提示交接</string>
+    <string name="handoff_threshold_hint">会话累计输入（含子代理）达到 %1$dM tokens 时提示交接</string>
     <string name="handoff_summary_model">交接摘要模型</string>
     <string name="handoff_summary_model_unset">未设置，将使用本地兜底摘要</string>
     <string name="handoff_no_models">暂无可用模型，请先在「提供商」里配置</string>

@@ -28,7 +28,8 @@ internal class HandoffCandidateCoordinator(
             try {
                 if (!settings.isEnabled() || synchronized(lock) { sessionId in handedOff }) return@launch
                 val session = sessions.getById(sessionId) ?: return@launch
-                if (!trigger.shouldPrompt(true, session.totalInputTokens, settings.threshold(),
+                val cumulativeInputTokens = session.totalInputTokens + sessions.getSubagentInputTokens(sessionId)
+                if (!trigger.shouldPrompt(true, cumulativeInputTokens, settings.threshold(),
                         settings.snoozeUntil(sessionId), session.handedOffAt > 0)) return@launch
 
                 // 查库、读设置期间用户可能已经完成交接。发布前与 markHandedOff 在同一把锁下复核。
@@ -36,7 +37,7 @@ internal class HandoffCandidateCoordinator(
                     if (sessionId in handedOff) return@launch
                     pending.value = pending.value + sessionId
                 }
-                FileLogger.i(TAG, "会话 $sessionId 达到交接阈值（累计 ${session.totalInputTokens} tokens），登记待确认")
+                FileLogger.i(TAG, "会话 $sessionId 达到交接阈值（累计输入 $cumulativeInputTokens tokens，含子代理），登记待确认")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -53,7 +54,11 @@ internal class HandoffCandidateCoordinator(
         dismiss(sessionId)
         scope.launch {
             try {
-                settings.snoozeAt(sessionId, sessions.getById(sessionId)?.totalInputTokens ?: 0L)
+                val session = sessions.getById(sessionId)
+                val cumulativeInputTokens = session?.let {
+                    it.totalInputTokens + sessions.getSubagentInputTokens(sessionId)
+                } ?: 0L
+                settings.snoozeAt(sessionId, cumulativeInputTokens)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -3008,10 +3008,10 @@
     <string name="standards_delete_message">Delete "%1$s"? It will no longer be sent to the AI.</string>
     <string name="settings_handoff">Auto handoff</string>
     <string name="handoff_enable">Auto handoff</string>
-    <string name="handoff_enable_summary">When a turn ends with cumulative input above the threshold, write a handoff document and switch to a new session</string>
+    <string name="handoff_enable_summary">When a turn ends with cumulative input tokens (including subagents) above the threshold, write a handoff document and switch to a new session</string>
     <string name="handoff_threshold">Trigger threshold</string>
     <string name="handoff_threshold_value">%1$dM tokens</string>
-    <string name="handoff_threshold_hint">Prompt for handoff once the session reaches %1$dM input tokens</string>
+    <string name="handoff_threshold_hint">Prompt for handoff once the session reaches %1$dM input tokens (including subagents)</string>
     <string name="handoff_summary_model">Handoff summary model</string>
     <string name="handoff_summary_model_unset">Not set; the local fallback summary will be used</string>
     <string name="handoff_no_models">No models available; configure one under Providers first</string>
