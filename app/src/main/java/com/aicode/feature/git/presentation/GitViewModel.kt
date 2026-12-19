@@ -441,7 +441,7 @@ class GitViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         pushPreviewLoading = false,
-                        toast = context.getString(R.string.git_push_preview_failed, GitErrorMessage.friendly(reason ?: ""))
+                        toast = context.getString(R.string.git_push_preview_failed, GitErrorMessage.friendly(context, reason ?: ""))
                     )
                 }
             }

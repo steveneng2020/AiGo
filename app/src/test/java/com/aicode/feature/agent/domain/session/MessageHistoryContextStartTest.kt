@@ -1,5 +1,6 @@
 package com.aicode.feature.agent.domain.session
 
+import android.content.Context
 import androidx.room.InvalidationTracker
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
 import com.aicode.feature.agent.data.local.dao.ChatSessionDao
@@ -43,7 +44,7 @@ class MessageHistoryContextStartTest {
             first.copy(id = "latest", timestamp = 6)
         )
         val persistence = MessagePersistenceUseCase(messages, db, PluginObservationEvents { null })
-        val editor = SessionUseCase(sessions, messages)
+        val editor = SessionUseCase(sessions, messages, mockk<Context>(relaxed = true))
         suspend fun replay(marker: String = "[running]") = persistence.buildHistory("s", marker)
 
         val full = replay()
