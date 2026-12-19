@@ -8,7 +8,7 @@
 
 【判据】
 扫 `../文档/*.md` 里出现的 `vcNNNN`（四位数字），对每个编号检查：
-  - `../安装包/` 下有 `*vc<NNNN>*.apk` → OK
+  - `../安装包/`（含 `开发测试/` 等子目录）下有 `*vc<NNNN>*.apk` → OK
   - 没有，但该版本号 > 当前 HEAD 提交数 → 视为「未来版本」，跳过（文档可能先写了计划）
   - 没有且 <= 当前提交数 → 报「引用了不存在的历史 APK」
 
@@ -61,7 +61,7 @@ def archived_vcs() -> set[int]:
     if not ARCHIVE.is_dir():
         return set()
     out = set()
-    for p in ARCHIVE.glob("*.apk"):
+    for p in ARCHIVE.rglob("*.apk"):
         for m in VC_RE.finditer(p.name):
             out.add(int(m.group(1)))
     return out
@@ -133,7 +133,7 @@ def main() -> int:
     if missing:
         print(f"[FAIL] {len(missing)} 处文档引用了不存在的 APK 归档：")
         for name, vc in missing:
-            print(f"  - {name} 引用 vc{vc}，但 安装包/ 下没有 *vc{vc}*.apk")
+            print(f"  - {name} 引用 vc{vc}，但 安装包/（含子目录）下没有 *vc{vc}*.apk")
         print()
         print(f"  当前 HEAD 提交数 {current}，归档目录已有: "
               f"{sorted(have) if have else '（空）'}")
