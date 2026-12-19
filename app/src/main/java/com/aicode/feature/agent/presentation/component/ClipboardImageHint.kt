@@ -44,6 +44,9 @@ private const val IMAGE_HINT_RETRY_DELAY_MS = 400L
 
 private const val IMAGE_HINT_PREFS = "image_hint_state"
 private const val KEY_SCREENSHOT_BASELINE = "screenshot_baseline_id"
+private const val KEY_HANDLED_CLIPBOARD_SIGNATURE = "handled_clipboard_signature"
+private const val KEY_ACTIVE_HINT_SIGNATURE = "active_hint_signature"
+private const val KEY_ACTIVE_HINT_SHOWN_AT = "active_hint_shown_at"
 
 /**
  * 监听恢复前台、窗口重新获焦和首次进入时的剪贴板图片与新系统截图。
@@ -51,26 +54,27 @@ private const val KEY_SCREENSHOT_BASELINE = "screenshot_baseline_id"
  * 系统截图浮层可能不触发 ON_RESUME，因此焦点恢复时补查；立即读取还未拿到剪贴板内容或
  * 截图尚未入库时，用短重试覆盖系统写入延迟。避免轮询，减少跨进程系统服务调用。
  *
- * 有些系统截屏（如 HyperOS）不把截图写入剪贴板，只保存到相册，因此额外按媒体库
- * DCIM/Screenshots 下的新 `_ID` 识别截图。首次组合只记录基线，不会把旧截图当成新截图。
+ * HyperOS 等系统的截屏浮层不改变窗口焦点/生命周期，只靠获焦与 ON_RESUME 收不到通知，
+ * 因此前台期间还监听媒体库图片表变更，新截图入库时主动检查。
  *
- * 不能只用布尔量：插入图片或点 X 之后剪贴板里还是同一张图，下次 ON_RESUME / 获焦再查
- * 就会又把提示拉起来。这里记录「已处理过的剪贴板指纹」：同一份内容只在首次出现时提示，
- * 插入 / 点 X / 出现 3 分钟都标为已处理，重新截图（内容变了）才再次提示。
+ * 首次出现时间持久化：切到设置等页面再回聊天（聊天面板重建）只延续剩余倒计时，
+ * 不会把同一张截图的 3 分钟重新计时。点 X / 插入 / 超时后该图指纹标为已处理。
  */
 @Composable
 fun rememberClipboardImageHintState(): ClipboardImageHintState {
     val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences(IMAGE_HINT_PREFS, Context.MODE_PRIVATE)
+    }
     var available by remember { mutableStateOf(false) }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
     var fromScreenshot by remember { mutableStateOf(false) }
     var activeSignature by remember { mutableStateOf<String?>(null) }
-    // 用户已经处理过（插入 / 点 X / 超时）的剪贴板指纹。
-    var handledSignature by remember { mutableStateOf<String?>(null) }
-    var currentScreenshotId by remember { mutableStateOf<Long?>(null) }
-    val prefs = remember(context) {
-        context.getSharedPreferences(IMAGE_HINT_PREFS, Context.MODE_PRIVATE)
+    var activeShownAt by remember { mutableStateOf(0L) }
+    var handledSignature by remember {
+        mutableStateOf(prefs.getString(KEY_HANDLED_CLIPBOARD_SIGNATURE, null))
     }
+    var currentScreenshotId by remember { mutableStateOf<Long?>(null) }
     var screenshotBaselineId by remember {
         mutableStateOf(
             if (prefs.contains(KEY_SCREENSHOT_BASELINE)) {
@@ -89,16 +93,76 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
         prefs.edit().putLong(KEY_SCREENSHOT_BASELINE, id).apply()
     }
 
+    fun persistActiveHint(signature: String, shownAt: Long) {
+        activeShownAt = shownAt
+        prefs.edit()
+            .putString(KEY_ACTIVE_HINT_SIGNATURE, signature)
+            .putLong(KEY_ACTIVE_HINT_SHOWN_AT, shownAt)
+            .apply()
+    }
+
+    fun clearActiveHint() {
+        activeShownAt = 0L
+        prefs.edit()
+            .remove(KEY_ACTIVE_HINT_SIGNATURE)
+            .remove(KEY_ACTIVE_HINT_SHOWN_AT)
+            .apply()
+    }
+
+    fun markScreenshotHandled(id: Long) {
+        setScreenshotBaseline(maxOf(screenshotBaselineId ?: 0L, id))
+        clearActiveHint()
+    }
+
+    fun markClipboardHandled(signature: String) {
+        handledSignature = signature
+        prefs.edit().putString(KEY_HANDLED_CLIPBOARD_SIGNATURE, signature).apply()
+        clearActiveHint()
+    }
+
+    fun presentHint(
+        signature: String,
+        uri: Uri?,
+        screenshotId: Long?,
+        screenshot: Boolean
+    ) {
+        if (available && activeSignature == signature) return
+        val now = System.currentTimeMillis()
+        val storedSignature = prefs.getString(KEY_ACTIVE_HINT_SIGNATURE, null)
+        val storedAt = prefs.getLong(KEY_ACTIVE_HINT_SHOWN_AT, 0L)
+        val shownAt = if (signature == storedSignature && storedAt > 0L) storedAt else now
+        if (now - shownAt >= CLIPBOARD_HINT_TIMEOUT_MS) {
+            if (screenshot && screenshotId != null) {
+                markScreenshotHandled(screenshotId)
+            } else {
+                markClipboardHandled(signature)
+            }
+            available = false
+            activeSignature = null
+            return
+        }
+        if (signature != storedSignature || shownAt != storedAt) {
+            persistActiveHint(signature, shownAt)
+        }
+        imageUri = uri
+        fromScreenshot = screenshot
+        currentScreenshotId = screenshotId
+        activeSignature = signature
+        activeShownAt = shownAt
+        available = true
+    }
+
     /** 剪贴板有未处理的新图优先提示，否则检查是否出现了新的系统截图。 */
     fun refreshImageHint() {
         val clipboardSignature = if (clipboardHasImage(context)) clipboardImageSignature(context) else null
         if (clipboardSignature != null && clipboardSignature != handledSignature) {
-            imageUri = clipboardImageUri(context)
-            fromScreenshot = false
-            currentScreenshotId = null
-            activeSignature = clipboardSignature
-            available = true
-            return
+            presentHint(
+                signature = clipboardSignature,
+                uri = clipboardImageUri(context),
+                screenshotId = null,
+                screenshot = false
+            )
+            if (available) return
         }
         val baseline = screenshotBaselineId
         if (baseline == null) {
@@ -111,11 +175,12 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
         }
         val screenshot = ScreenshotImageReader.latest(context, afterId = baseline)
         if (screenshot != null) {
-            imageUri = screenshot.uri
-            fromScreenshot = true
-            currentScreenshotId = screenshot.id
-            activeSignature = "screenshot:${screenshot.id}:${screenshot.dateAdded}"
-            available = true
+            presentHint(
+                signature = "screenshot:${screenshot.id}:${screenshot.dateAdded}",
+                uri = screenshot.uri,
+                screenshotId = screenshot.id,
+                screenshot = true
+            )
             return
         }
         available = false
@@ -124,13 +189,12 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
 
     fun dismissImageHint() {
         if (fromScreenshot) {
-            currentScreenshotId?.let { id ->
-                setScreenshotBaseline(maxOf(screenshotBaselineId ?: 0L, id))
-            }
+            currentScreenshotId?.let { id -> markScreenshotHandled(id) }
         } else {
-            activeSignature?.let { handledSignature = it }
+            activeSignature?.let { signature -> markClipboardHandled(signature) }
         }
         available = false
+        activeSignature = null
     }
 
     fun scheduleRefreshRetries() {
@@ -145,8 +209,6 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
     }
 
     DisposableEffect(context) {
-        // HyperOS 等系统的截屏浮层不改变窗口焦点/生命周期，仅靠获焦与 ON_RESUME 收不到通知，
-        // 因此在前台期间监听媒体库图片表变更，新截图入库时主动检查。
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 refreshImageHint()
@@ -187,10 +249,12 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
         refreshImageHint()
     }
 
-    // 提示条挂了 3 分钟无人理就自己收掉；同一张图之后不再提示，新截图照常提示。
+    // 提示条挂了 3 分钟无人理就自己收掉；剩余时间按首次出现时间算，面板重建不重置。
     LaunchedEffect(available, activeSignature) {
         if (!available) return@LaunchedEffect
-        delay(CLIPBOARD_HINT_TIMEOUT_MS)
+        val elapsed = System.currentTimeMillis() - activeShownAt
+        val remaining = CLIPBOARD_HINT_TIMEOUT_MS - elapsed
+        if (remaining > 0L) delay(remaining)
         dismissImageHint()
     }
 
