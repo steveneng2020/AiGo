@@ -419,11 +419,11 @@ class AgentRunManager @Inject constructor(
     private fun rejectRun(sessionId: String): Job {
         setAgentState(sessionId, AgentUIState.Error(context.getString(R.string.chat_workspace_unavailable)))
         _queuedRequests.update { it - sessionId }
-        persistQueuedRequests()
+        savePendingRequests()
         return Job().apply { complete() }
     }
 
-    private fun persistQueuedRequests() {
+    private fun savePendingRequests() {
         selfDevQueuedRequestStore.save(_queuedRequests.value)
     }
 
@@ -431,7 +431,7 @@ class AgentRunManager @Inject constructor(
      * 进程重启后恢复排队消息（自研）：按会话过滤已删除会话，等旧运行占用释放、本地
      * 供应商端点就绪后再继续消费；恢复失败时保留在文件里，下次启动仍会重试。
      */
-    private suspend fun restoreQueuedRequests() {
+    private suspend fun restorePendingRequests() {
         val stored = runCatching { selfDevQueuedRequestStore.load() }.getOrDefault(emptyMap())
         if (stored.isEmpty()) return
         val valid = LinkedHashMap<String, List<QueuedRequest>>()
@@ -441,7 +441,7 @@ class AgentRunManager @Inject constructor(
             valid[sessionId] = requests
         }
         if (valid.isEmpty()) {
-            persistQueuedRequests()
+            savePendingRequests()
             return
         }
         val currentBefore = _queuedRequests.value
@@ -462,13 +462,13 @@ class AgentRunManager @Inject constructor(
                 "恢复排队请求 ${restoredOnly.values.sumOf { it.size }} 条（${restoredOnly.keys.size} 个会话）"
             )
         }
-        persistQueuedRequests()
+        savePendingRequests()
         restoredOnly.keys.forEach { sessionId ->
-            scope.launch { drainRestoredQueue(sessionId) }
+            scope.launch { resumeRestoredRequests(sessionId) }
         }
     }
 
-    private suspend fun drainRestoredQueue(sessionId: String) {
+    private suspend fun resumeRestoredRequests(sessionId: String) {
         if (_queuedRequests.value[sessionId].isNullOrEmpty() || isSessionBusy(sessionId)) return
         val session = sessionUseCase.getSessionById(sessionId) ?: return
         val providerId = selfDevProviderReadiness.resolveProviderId(session.providerId)
@@ -485,7 +485,7 @@ class AgentRunManager @Inject constructor(
     fun start() {
         if (started) return
         started = true
-        scope.launch { restoreQueuedRequests() }
+        scope.launch { restorePendingRequests() }
         agentChatRequestBus.attach(chatRequestConsumerId)
         scope.launch {
             try {
@@ -835,7 +835,7 @@ class AgentRunManager @Inject constructor(
             persistUserMessage = persistUserMessage
         )
         _queuedRequests.update { all -> all + (sid to ((all[sid] ?: emptyList()) + req)) }
-        persistQueuedRequests()
+        savePendingRequests()
         // 入队期间阻塞方可能刚好结束并已走完消费队列的步骤，这里复查一次避免请求滞留。
         processNextInQueue(sid)
     }
@@ -847,7 +847,7 @@ class AgentRunManager @Inject constructor(
                 val queue = all[sessionId] ?: return@update all
                 all + (sessionId to queue.filterNot { req -> req.id == id })
             }
-            persistQueuedRequests()
+            savePendingRequests()
         }
     }
 
@@ -857,7 +857,7 @@ class AgentRunManager @Inject constructor(
             if (fromIndex !in queue.indices || toIndex !in queue.indices || fromIndex == toIndex) return@update all
             all + (sessionId to queue.toMutableList().apply { add(toIndex, removeAt(fromIndex)) })
         }
-        persistQueuedRequests()
+        savePendingRequests()
     }
 
     /**
@@ -881,7 +881,7 @@ class AgentRunManager @Inject constructor(
                 }
                 )
         }
-        persistQueuedRequests()
+        savePendingRequests()
     }
 
     fun updateQueuedRequest(sessionId: String, id: String, newText: String) {
@@ -896,7 +896,7 @@ class AgentRunManager @Inject constructor(
                 }
                 )
         }
-        persistQueuedRequests()
+        savePendingRequests()
     }
 
     private fun syncQueuedModelRequest(req: QueuedRequest, newText: String): String {
@@ -970,7 +970,7 @@ class AgentRunManager @Inject constructor(
             val queue = all[sessionId] ?: return@update all
             all + (sessionId to queue.filterNot { it.id == next.id })
         }
-        persistQueuedRequests()
+        savePendingRequests()
     }
 
     /** 命令执行结束后的接续：清理命令占用并按需启动后续动作或消费队列。 */
@@ -1029,7 +1029,7 @@ class AgentRunManager @Inject constructor(
             interjectionSettlingSessions.remove(sessionId)
             localJobs[sessionId].orEmpty().toList()
         }
-        persistQueuedRequests()
+        savePendingRequests()
         try {
             agentNotificationCenter.clear(sessionId)
             jobs.forEach { it.cancel() }
@@ -1686,7 +1686,7 @@ class AgentRunManager @Inject constructor(
         val jobs = sessionJobs.values.filter { it.isActive }
         agentNotificationCenter.clearAll()
         _queuedRequests.value = emptyMap()
-        persistQueuedRequests()
+        savePendingRequests()
         synchronized(sessionJobs) {
             interjectionTurnPolicy.clearAll()
             interjectionSettlingSessions.clear()
@@ -1719,7 +1719,7 @@ class AgentRunManager @Inject constructor(
         subAgentEventBus.release(sessionId)
         agentNotificationCenter.clear(sessionId)
         _queuedRequests.update { it - sessionId }
-        persistQueuedRequests()
+        savePendingRequests()
         sessionJobs[sessionId]?.cancel()
         sessionJobs.remove(sessionId)
         externalSessionIds.remove(sessionId)

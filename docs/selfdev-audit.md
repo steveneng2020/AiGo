@@ -142,7 +142,7 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 
 ## 2026-12-20 自研：排队消息持久化、更新检查兜底与更新日记 vc 绑定
 
-- **排队消息持久化**（`feature/agent/presentation/run/SelfDevQueuedRequestStore.kt`）：每个会话的排队请求（request/modelRequest/上下文/图片/附件/标志位）编码为 `filesDir/selfdev_queued_requests.json`，版本号防乱序写入；`AgentRunManager` 在入队、移除、排序、编辑、追加附件、消费、回滚、停止、清会话时落盘；进程启动 `restoreQueuedRequests` 过滤已删除会话、恢复队列，并等 `SelfDevProviderReadiness` 本地链路就绪后继续消费。
+- **排队消息持久化**（`feature/agent/presentation/run/SelfDevQueuedRequestStore.kt`）：每个会话的排队请求（request/modelRequest/上下文/图片/附件/标志位）编码为 `filesDir/selfdev_queued_requests.json`，版本号防乱序写入；`AgentRunManager` 在入队、移除、排序、编辑、追加附件、消费、回滚、停止、清会话时落盘；进程启动 `restorePendingRequests` 过滤已删除会话、恢复队列，并等 `SelfDevProviderReadiness` 本地链路就绪后继续消费。
 - **更新检查兜底与 versionCode 判定**（`UpdateCheckService.kt`、`UpdateCheckFallback.kt`）：GitHub API 403（匿名 60 次/小时）时回退 `releases.atom` 解析版本/说明，并用 `releases/expanded_assets/<tag>` 解析资产名称/链接/sha256；同时读取 release 正文 `<!-- aigo-versionCode:N -->` 或资产名 `-vcN-`，同版本号重发但 vc 更高也判为更新；资产选择兼容 `AiGo-<abi>-...` 与旧的 `aicode-*` 命名。
 - **默认浏览器打开外部链接**（`UpdateCheckDialog.kt`）：`openUrl` 先探测 `example.com` 的默认 VIEW（设备实测解析到 `mark.via`），显式带包名启动避免被 GitHub 客户端 App Links 接管；探测不到再回退隐式 Intent。
 - **更新日记与 vc 绑定**（`ChangelogParser/Repository`、`CHANGELOG.md`、`docs/RELEASE.md`）：已发布章节写 `<!-- aigo-release-vc:N -->` 锚点，关于页按当前 versionCode 选择；顶部无锚点草稿只在当前 vc 晚于最新已发布 vc 时展示，无锚点历史章节按版本名兼容；已发布 `v1.0.1-rc1` 章节恢复发布时内容，发版后新增内容移到顶部 `v1.0.1-rc2` 草稿。同版本重发时更新章节与锚点，旧包内嵌旧日记不变，新包显示新内容。

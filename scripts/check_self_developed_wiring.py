@@ -443,7 +443,7 @@ ANCHORS: list[tuple] = [
      'selfDevQueuedRequestStore.save(_queuedRequests.value)',
      '排队请求变化必须持久化到磁盘'),
     ('feature/agent/presentation/run/AgentRunManager.kt',
-     'restoreQueuedRequests()',
+     'restorePendingRequests()',
      '应用启动必须恢复持久化排队请求'),
     ('feature/settings/data/remote/UpdateCheckService.kt',
      'runCatching { checkViaAtom(',
