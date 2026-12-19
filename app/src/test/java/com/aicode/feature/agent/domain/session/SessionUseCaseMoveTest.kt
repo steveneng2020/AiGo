@@ -48,7 +48,7 @@ class SessionUseCaseMoveTest {
         ).allowMainThreadQueries().build()
         sessions = db.chatSessionDao()
         messages = db.agentMessageDao()
-        useCase = SessionUseCase(sessions, messages)
+        useCase = SessionUseCase(sessions, messages, ApplicationProvider.getApplicationContext())
     }
 
     @After

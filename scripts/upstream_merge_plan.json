@@ -1,87 +1,153 @@
 {
   "schema_version": 1,
-  "reviewed_upstream": "a40e0bb2bd6a8abd0f92014e92432edd59277107",
+  "reviewed_upstream": "2c67640fa99cf8de87f4f8ed04bd239a35005b90",
   "previous_batch": {
-    "base": "11d0b8348e7b1918aaa0715bef1a9941151e6d80",
-    "target": "a40e0bb2bd6a8abd0f92014e92432edd59277107",
+    "base": "144477e14f0932caa1d3f473dacaa95b1c2d3448",
+    "target": "2c67640fa99cf8de87f4f8ed04bd239a35005b90",
     "commits": [
       {
-        "sha": "016350b3c405b5f944768c54059297c6b08aae2c",
-        "decision": "excluded",
-        "reason": "上游仅在 README 赞助商区块新增 FlowLoss 赞助条目；AiGo 本地 README 已移除上游赞助商/广告区块，保留本地 README 不合入该条目。",
-        "evidence": "README.md; README.en.md"
+        "sha": "29686a8e037458ebd7db2e6e63fa43e32dfd9f7b",
+        "decision": "merged",
+        "reason": "l10n: extract hardcoded Chinese UI strings into string resources (zh/en)；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/permission/ShellCommandParser.kt; app/src/main/java/com/aicode/feature/agent/domain/permission/ToolPermissionPolicyEngine.kt; app/src/main/java/com/aicode/feature/agent/domain/session/SessionUseCase.kt"
       },
       {
-        "sha": "6b44d5b8e7c0ce0d07d240c67e54a2b580bf8544",
+        "sha": "04485a7afbd7a7cb95517bf7f3503aa0db479784",
         "decision": "merged",
-        "reason": "聊天分页与导航条查询改为列投影 AgentMessageUiRow 减少内存；按上游合入，并补齐本地 isUserInterjection 列及 getMessagesBySessionPagedUntil 投影 + 测试环境守卫。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/data/local/entity/AgentMessageEntity.kt; app/src/main/java/com/aicode/feature/agent/data/local/dao/AgentMessageDao.kt; AgentMessageDaoUiProjectionTest.kt"
+        "reason": "fix(l10n): address review findings；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/ExternalSessionUiMapper.kt; app/src/main/res/values-en/strings.xml"
       },
       {
-        "sha": "2c9112be6f70142309fd793fab18075299d096ec",
+        "sha": "4a687fc76a2c0f7704bc8ddce0e67b34d0a1f2e5",
         "decision": "merged",
-        "reason": "上下文历史缓存按会话数 LRU 淘汰（最多 4 个会话）；保留本地自研 SessionHistoryCache 独立块，把 LRU 语义适配进该类的访问序 LinkedHashMap。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/session/SessionHistoryCache.kt; MessagePersistenceUseCaseHistoryCacheTest.kt"
-      },
-      {
-        "sha": "095f7e937e461782892d8ab9997c380b522ab1ed",
-        "decision": "merged",
-        "reason": "聊天分页上限封顶 1500 条避免早期消息整页读入内存；按上游原样合入。",
+        "reason": "fix(l10n): reproject external session messages on language change；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
         "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "04d3fb26c44702f361fb93e03ecd84d9371747e8",
+        "sha": "bda3208f22756772595b9630b18554fe48f54458",
         "decision": "merged",
-        "reason": "terminal startForeground 失败时停掉未进前台的保活服务；按上游原样合入。",
-        "evidence": "app/src/main/java/com/aicode/feature/terminal/domain/TerminalKeepaliveService.kt"
+        "reason": "fix(l10n): guard reprojection against stale raw and system-locale race；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "56250049624107ba651382317b11dee457839247",
+        "sha": "966d1d2cebd7a70644b65bc7d858aa0f93cee01a",
         "decision": "merged",
-        "reason": "文件指纹改为流式分块 SHA-256 哈希避免整文件读入堆；按上游原样合入。",
-        "evidence": "app/src/main/java/com/aicode/feature/workspace/domain/FileAccessProvider.kt; LocalFileAccess.kt"
+        "reason": "fix(l10n): project external attachments with the selected language；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "f248f181354ceffd2365de27445e1d739d8477a9",
+        "sha": "a0c63019feaf38abc6903f3bfbc7a2e39bc85d60",
         "decision": "merged",
-        "reason": "插件经 tools.execute 调用 Shizuku 工具须过声明与授权校验；按上游原样合入。",
-        "evidence": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginShizukuRunner.kt; PluginToolService.kt; PluginToolServiceTest.kt"
+        "reason": "fix(l10n): keep raw/UI alignment guards tight around external reloads；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "88ed96dd51996ae296e0dcfd03515af217577609",
+        "sha": "3ce29c04f33a31120f5daf2a13527cfd9b2d4c02",
         "decision": "merged",
-        "reason": "修复内置 FTP release 包登录恒 530：UserManager 具名化并 keep 阻止 R8 合并；按上游原样合入。",
-        "evidence": "app/src/main/java/com/aicode/feature/workspace/domain/remote/ftp/FtpServerUserManager.kt; app/proguard-rules.pro; FtpServerUserManagerTest.kt"
+        "reason": "fix(l10n): one-shot retry, ui-revision guard, tag-derived locale context；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "4104ea845a904d09739d36894c1e611b131f586e",
+        "sha": "f41bc6dcae9144efb19c1494f23dae956a2bfc85",
         "decision": "merged",
-        "reason": "刷新 1.14.1-rc2 内置数据快照 api.official.json；按上游原样合入。",
-        "evidence": "app/src/main/assets/api.official.json"
+        "reason": "fix(l10n): scope snapshot retry to its session selection；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "394967b391ae35a12b426f9eaf91df6452d10cb4",
+        "sha": "549f8527d337b7e0f1676bac5c18226037c84144",
         "decision": "merged",
-        "reason": "修复内置 FTP release 包登录 530：ftpserver/MINA 不参与 R8 优化；按上游原样合入。",
-        "evidence": "app/proguard-rules.pro; FtpServerUserManager.kt"
+        "reason": "fix(l10n): only a full snapshot may clear the raw/UI stale flag；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "2d2bb7fa4576cfe03debf33927f153aecc4d63fa",
+        "sha": "358f7a8dbcba9d51bad47f316e367b6b170fb3bd",
         "decision": "merged",
-        "reason": "刷新 1.14.1-rc3 内置数据快照 api.official.json；按上游原样合入。",
-        "evidence": "app/src/main/assets/api.official.json"
+        "reason": "fix(l10n): reset pagination loading state when rejecting a stale read；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
       },
       {
-        "sha": "fef2ff928a4cbfe56eb905f8631c4ebd357b049d",
+        "sha": "18fd4261edc22779812ea2b25cd06f6c5cca9ff4",
         "decision": "merged",
-        "reason": "上游 hotfix/v1.14.1-rc1 合并提交，树内容随前后提交一并合入。",
-        "evidence": "git merge commit fef2ff92"
+        "reason": "fix(l10n): align unit tests with resource-backed strings；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/test/java/com/aicode/feature/agent/domain/permission/ToolPermissionPolicyEngineTest.kt; app/src/test/java/com/aicode/feature/agent/presentation/run/AgentRunManagerSlashCommandTest.kt"
       },
       {
-        "sha": "a40e0bb2bd6a8abd0f92014e92432edd59277107",
+        "sha": "f38bc9d1852a5b6187f7bdfb9ba422856edf3266",
         "decision": "merged",
-        "reason": "Shizuku 兜底 newProcess 超时单位改为 TimeUnit 名称；按上游原样合入。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/shizuku/ShizukuManager.kt"
+        "reason": "fix(l10n): strengthen test mocks to catch rendering regressions；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/test/java/com/aicode/feature/agent/domain/permission/ToolPermissionPolicyEngineTest.kt; app/src/test/java/com/aicode/feature/agent/presentation/run/AgentRunManagerSlashCommandTest.kt"
+      },
+      {
+        "sha": "2aea6d1175c599f157b15461d24a824c3bd7ea9f",
+        "decision": "merged",
+        "reason": "fix(l10n): expect nested construct in unanalyzable denial test；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/test/java/com/aicode/feature/agent/domain/permission/ToolPermissionPolicyEngineTest.kt"
+      },
+      {
+        "sha": "904742e7e4f93130cd3d09f54e5c9c5ea7e5f116",
+        "decision": "merged",
+        "reason": "test(plugin): PluginWorkflowAttachmentRegistryTest 显式声明 Robolectric 配置，不再拉起完整 AIEditorApp；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/test/java/com/aicode/feature/plugin/runtime/PluginWorkflowAttachmentRegistryTest.kt"
+      },
+      {
+        "sha": "320b7e97f9ec496d5432ef73cd4ee01fccb64173",
+        "decision": "merged",
+        "reason": "build(app): 单元测试 JVM 堆上限提到 2g，避免全量单测 OOM；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/build.gradle.kts"
+      },
+      {
+        "sha": "df6f20827234c3134c82e012466843c79c3a3659",
+        "decision": "merged",
+        "reason": "docs: 补充单测堆配置与 Robolectric 测试约定；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "CLAUDE.md; README.en.md; README.md"
+      },
+      {
+        "sha": "e94d52b72dd7662c75078665eb6644d18f768916",
+        "decision": "merged",
+        "reason": "docs: 按维护者反馈回退单测堆与 Robolectric 约定的文档补充；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "CLAUDE.md; README.en.md; README.md"
+      },
+      {
+        "sha": "0dd100cad9e77a398e83812d3caf15fdd3877134",
+        "decision": "merged",
+        "reason": "refactor(agent): 按维护者反馈精简外部会话快照对齐机制；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
+      },
+      {
+        "sha": "c1c9ccbf5c310f6e70a39c300bc91fca51288526",
+        "decision": "merged",
+        "reason": "fix(l10n): 会话默认标题改用专用资源键 + 合并重复 KDoc；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/session/SessionUseCase.kt; app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt; app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt"
+      },
+      {
+        "sha": "56b1736f089eea6da95b898890d97fb6a2c876f0",
+        "decision": "merged",
+        "reason": "fix(agent): 本机外部轮次启动时作废在途快照，防止迟到的语言快照覆盖本地消息；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
+      },
+      {
+        "sha": "5b42fb54e083430f9aab8e6f5906d7183a7cb982",
+        "decision": "merged",
+        "reason": "fix(agent): 轮次启动被拒时恢复 watch 订阅，轮次结束快照绑定本轮 epoch；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
+      },
+      {
+        "sha": "e817ff15b07687a629a12e19261ed009cb67d20f",
+        "decision": "merged",
+        "reason": "fix(l10n): 快照/订阅发布路径按已选语言投影附件占位文案；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
+      },
+      {
+        "sha": "cb867d905a48f40a43c58a01347a3e5c14365674",
+        "decision": "merged",
+        "reason": "fix(l10n): 区分「尚未收到语言值」与跟随系统的 null；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
+      },
+      {
+        "sha": "2c67640fa99cf8de87f4f8ed04bd239a35005b90",
+        "decision": "merged",
+        "reason": "Merge pull request #104 from n0dustoll3ns/l10n/hardcoded-strings；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "git merge commit 2c67640f (PR #104)"
       }
     ]
   },
