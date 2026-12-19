@@ -618,7 +618,6 @@
     <string name="chat_attachment_load_failed">Cannot load this attachment, please retry later</string>
     <string name="chat_attachment_plugin_failed">Attachment handling failed, please choose again</string>
     <string name="chat_unsupported_image_type">Unrecognized image type, only jpg/png/gif/webp supported</string>
-    <string name="chat_new_session_btn">New Chat</string>
     <string name="chat_default_session_title">New Chat</string>
     <string name="chat_open_sidebar">Open sidebar</string>
     <string name="selfdev_pick_apk_title">Pick APK from installed apps</string>
