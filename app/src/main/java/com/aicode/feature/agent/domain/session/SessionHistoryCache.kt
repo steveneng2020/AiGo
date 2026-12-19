@@ -17,7 +17,11 @@ internal class SessionHistoryCache {
         var entry: Pair<HistoryReplayPolicy, List<AgentMessage>>? = null
     }
 
-    private val slots = mutableMapOf<String, Slot>()
+    // 访问序 LinkedHashMap：每份缓存是整段会话消息（含图片 base64），按最近使用淘汰超上限会话。
+    private val slots = object : LinkedHashMap<String, Slot>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Slot>?): Boolean =
+            size > MAX_CACHED_SESSIONS
+    }
 
     // 失效时摘掉整个槽：正在重建的协程即使稍后完成，也不会写回新的缓存。
     fun invalidate(sessionId: String) { synchronized(slots) { slots.remove(sessionId) } }
@@ -37,5 +41,9 @@ internal class SessionHistoryCache {
             if (cached != null && cached.first == policy) cached.second
             else build(policy).also { slot.entry = policy to it }
         }
+    }
+
+    private companion object {
+        const val MAX_CACHED_SESSIONS = 4
     }
 }
