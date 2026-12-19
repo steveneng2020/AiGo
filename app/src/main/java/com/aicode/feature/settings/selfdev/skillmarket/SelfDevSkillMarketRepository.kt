@@ -34,9 +34,11 @@ class SelfDevSkillMarketRepository @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val recordMutex = Mutex()
+    private val updatesSeenMutex = Mutex()
     private val previewCache = ConcurrentHashMap<String, String>()
     private val customLocalBytes = ConcurrentHashMap<String, ByteArray>()
     private val recordsFile: File get() = File(context.filesDir, "skill_market_installed.json")
+    private val updatesSeenFile: File get() = File(context.filesDir, "skill_market_updates_seen.json")
 
     suspend fun loadBundled(): List<SelfDevSkillMarketEntry> = withContext(Dispatchers.IO) {
         runCatching {
@@ -101,6 +103,16 @@ class SelfDevSkillMarketRepository @Inject constructor(
 
     suspend fun installedRecords(): Map<String, SelfDevSkillMarketInstallRecord> =
         recordMutex.withLock { readRecords() }
+
+    suspend fun seenUpdates(): Map<String, String> =
+        updatesSeenMutex.withLock { readSeenUpdates() }
+
+    suspend fun markUpdatesSeen(updates: Map<String, String>): Map<String, String> =
+        updatesSeenMutex.withLock {
+            val next = readSeenUpdates() + updates
+            writeSeenUpdates(next)
+            next
+        }
 
     suspend fun uninstall(entry: SelfDevSkillMarketEntry): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
         val record = recordMutex.withLock { readRecords()[entry.id] }
@@ -215,6 +227,20 @@ class SelfDevSkillMarketRepository @Inject constructor(
         runCatching {
             recordsFile.writeText(json.encodeToString(records.values.toList()))
         }.onFailure { FileLogger.w(TAG, "保存已安装技能包记录失败: ${it.message}") }
+    }
+
+    private fun readSeenUpdates(): Map<String, String> {
+        if (!updatesSeenFile.exists()) return emptyMap()
+        return runCatching {
+            json.decodeFromString<SelfDevSkillMarketUpdateSeen>(updatesSeenFile.readText()).seen
+        }.onFailure { FileLogger.w(TAG, "读取技能包更新提醒状态失败: ${it.message}") }
+            .getOrDefault(emptyMap())
+    }
+
+    private fun writeSeenUpdates(seen: Map<String, String>) {
+        runCatching {
+            updatesSeenFile.writeText(json.encodeToString(SelfDevSkillMarketUpdateSeen(seen)))
+        }.onFailure { FileLogger.w(TAG, "保存技能包更新提醒状态失败: ${it.message}") }
     }
 
     private fun readFirstSkillPreview(bytes: ByteArray): String {

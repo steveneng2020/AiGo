@@ -18,13 +18,40 @@ jobs:
 
       - name: Verify registry and pinned skill archives
         id: check
-        run: python3 scripts/check_skills_registry.py --fetch
+        run: |
+          set -o pipefail
+          python3 scripts/check_skills_registry.py --fetch 2>&1 | tee registry-check.log
 
-      - name: Open issue when validation fails
+      - name: Open or update issue when validation fails
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create \
-            --title "技能市场注册表校验失败（$(date -u +%Y-%m-%d)）" \
-            --body "每周技能市场校验失败，请检查 Actions 日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          set -euo pipefail
+          LOG_FILE="registry-check.log"
+          BODY_FILE="$(mktemp)"
+          if [ -f "$LOG_FILE" ]; then
+            # 只保留失败日志末尾，避免 issue 正文过长
+            LOG_TAIL="$(tail -c 4000 "$LOG_FILE" | tail -n 60)"
+          else
+            LOG_TAIL="（未找到校验日志文件 $LOG_FILE）"
+          fi
+          {
+            echo "每周技能市场注册表校验失败，请检查 Actions 日志：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo "失败日志末尾摘要："
+            echo '```text'
+            echo "$LOG_TAIL"
+            echo '```'
+          } > "$BODY_FILE"
+
+          EXISTING_ISSUE="$(gh issue list --state open --limit 100 --json number,title \
+            --jq '[.[] | select(.title | startswith("技能市场注册表校验失败")) | .number] | first // empty')"
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue comment "$EXISTING_ISSUE" --body-file "$BODY_FILE"
+          else
+            gh issue create \
+              --title "技能市场注册表校验失败（$(date -u +%Y-%m-%d)）" \
+              --body-file "$BODY_FILE"
+          fi
+          rm -f "$BODY_FILE"

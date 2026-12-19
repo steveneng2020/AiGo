@@ -85,6 +85,20 @@ object SelfDevSkillMarketBundles {
             description = "Web 质量、动效设计与 Playwright 自动化",
             icon = "globe",
             entryIds = listOf("addyosmani-web-quality-skills", "lottiefiles-motion-design-skill", "lackeyjb-playwright-skill")
+        ),
+        SelfDevSkillMarketBundle(
+            id = "research",
+            name = "研究与提示词包",
+            description = "系统化调研、提示词与工程工作流",
+            icon = "book",
+            entryIds = listOf("obra-superpowers", "feiskyer-claude-code-settings", "nidhinjs-prompt-master")
+        ),
+        SelfDevSkillMarketBundle(
+            id = "design",
+            name = "设计与演示包",
+            description = "动效设计、演示文稿与自然写作",
+            icon = "edit3",
+            entryIds = listOf("lottiefiles-motion-design-skill", "gabberflast-academic-pptx-skill", "blader-humanizer")
         )
     )
 }

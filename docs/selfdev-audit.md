@@ -131,3 +131,11 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 ## 2026-12-16 自研：自动续跑前的 AI 供应商链路就绪等待
 
 覆盖安装后应用重启，插件型网关（如 magpie）进程尚未就绪会导致首个续跑请求失败。`feature/selfdev/resume/SelfDevProviderReadiness.kt` 解析会话实际使用的 provider（会话绑定优先，回退默认模型），对本地端点（127.0.0.1 / localhost / ::1 / 0.0.0.0）轮询 TCP 连通性，最多等待 90 秒；远程端点、未配置或找不到 provider 时直接放行。`SelfDevAutoResume.tryResume` 在消费检查点前调用 `awaitReady`，未就绪时保留检查点稍后重试（启动后总等待上限 3 分钟）。单测：`SelfDevAutoResumeTest`（未就绪不消费）+ `SelfDevProviderReadinessTest`（本地探测/截止/远程放行/回退默认模型）。
+
+## 2026-12-20 自研：技能市场更新提醒、动态分类与周检查增强
+
+按「技能市场 P3 第一批」实施：更新提醒、更多分类标签与场景包维护、注册表周检查增强；评分/评论暂缓。
+
+- **更新提醒**（`SelfDevSkillMarketUpdateReminder.kt`、`SelfDevSkillMarketViewModel/Repository`）：已安装记录 SHA-256 与当前注册表不一致时记为可更新；`skill_market_updates_seen.json` 持久化已查看的条目 SHA-256。技能市场页签与市场顶部显示未查看更新数量，点击「查看」切到「有更新」筛选并记录当前版本；同一 SHA 不重复提醒，注册表换成新 SHA 后再次提醒。
+- **动态分类与场景包**（`SelfDevSkillMarketFilters.kt`、`SelfDevSkillMarketModels.kt`）：分类筛选从注册表 `tags` 动态生成（固定标签优先、其余按频次，最多 24 个，排除 UI 保留筛选名），不再只限固定 9 项；新增「研究与提示词包」「设计与演示包」两个场景包。
+- **注册表维护/周检查**（`scripts/check_skills_registry.py`、`.github/workflows/skills-registry-check.yml`）：新增顶层与条目字段（id/tags/version/updatedAt/skillCount/下载地址对齐）校验、解析 `SelfDevSkillMarketModels.kt` 校验场景包 id/entryIds 引用、`--stats` 只读统计；`--fetch` 增加 ZIP 成员路径安全与解压总大小校验并逐项输出结果；周工作流把失败日志末尾写入 issue，并对已有 open 的失败 issue 追加评论避免重复新建。

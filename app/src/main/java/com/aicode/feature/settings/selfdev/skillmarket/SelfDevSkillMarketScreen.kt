@@ -85,8 +85,6 @@ private enum class MarketSortMode(val label: String) {
     }
 }
 
-private val FILTER_CHIPS = listOf("全部", "已安装", "有更新", "工程", "Android", "写作", "设计", "文档", "产品")
-
 /** 技能市场（自研）：搜索、分类筛选、场景包、排序、卡片展开详情/预览、已安装与更新/卸载。 */
 @Composable
 internal fun SelfDevSkillMarketScreen(
@@ -139,6 +137,8 @@ internal fun SelfDevSkillMarketScreen(
     }
     val installed by viewModel.installed.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
+    val availableUpdateIds by viewModel.availableUpdateIds.collectAsStateWithLifecycle()
+    val unseenUpdateIds by viewModel.unseenUpdateIds.collectAsStateWithLifecycle()
     val previews by viewModel.previews.collectAsStateWithLifecycle()
     val previewLoadingId by viewModel.previewLoadingId.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -163,15 +163,14 @@ internal fun SelfDevSkillMarketScreen(
             if (!queryMatch) return@filter false
             val installedCount = entry.skills.count { it.lowercase() in installed }
             val record = records[entry.id]
-            when (activeFilter) {
-                "全部" -> true
-                "推荐" -> entry.id in recommendedIds
-                "已安装" -> installedCount > 0
-                "有更新" -> record != null && !record.sha256.equals(entry.sha256, ignoreCase = true)
-                else -> entry.tags.any { it.contains(activeFilter, ignoreCase = true) } ||
-                    entry.name.contains(activeFilter, ignoreCase = true) ||
-                    entry.description.contains(activeFilter, ignoreCase = true)
-            }
+            val hasUpdate = record != null && !record.sha256.equals(entry.sha256, ignoreCase = true)
+            SelfDevSkillMarketFilters.matches(
+                entry = entry,
+                filter = activeFilter,
+                installedCount = installedCount,
+                hasUpdate = hasUpdate,
+                recommended = entry.id in recommendedIds
+            )
         }
         when (sortMode) {
             MarketSortMode.STARS -> filtered.sortedWith(
@@ -204,7 +203,10 @@ internal fun SelfDevSkillMarketScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "共 ${entries.size} 个技能",
+                text = buildString {
+                    append("共 ${entries.size} 个技能")
+                    if (availableUpdateIds.isNotEmpty()) append(" · ${availableUpdateIds.size} 个可更新")
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.semanticColors.subtleText,
                 modifier = Modifier.weight(1f)
@@ -230,10 +232,38 @@ internal fun SelfDevSkillMarketScreen(
                     .padding(horizontal = Spacing.xs, vertical = Spacing.xs)
             )
         }
-        val filterChips = remember(recommendedIds) {
-            listOf("全部") +
-                (if (recommendedIds.isNotEmpty()) listOf("推荐") else emptyList()) +
-                FILTER_CHIPS.drop(1)
+        if (unseenUpdateIds.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Spacing.xs)
+                    .background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        RoundedCornerShape(Radius.lg)
+                    )
+                    .clickable {
+                        activeFilter = SelfDevSkillMarketFilters.UPDATES
+                        viewModel.acknowledgeUpdates()
+                    }
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "发现 ${unseenUpdateIds.size} 个技能包有更新",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "查看",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        val filterChips = remember(entries, recommendedIds) {
+            SelfDevSkillMarketFilters.chips(entries, recommendedIds)
         }
         if (recommendedIds.isNotEmpty()) {
             Text(

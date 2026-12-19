@@ -27,4 +27,16 @@ class SelfDevSkillMarketModelsTest {
         assertEquals(2, entry.effectiveSkillCount)
         assertTrue(entry.skills.contains("s2"))
     }
+
+    @Test
+    fun `bundles have unique ids and nonempty entries`() {
+        val bundles = SelfDevSkillMarketBundles.all
+        assertEquals(bundles.size, bundles.map { it.id }.toSet().size)
+        bundles.forEach { bundle ->
+            assertTrue("${bundle.id} entryIds must not be empty", bundle.entryIds.isNotEmpty())
+            assertEquals("${bundle.id} entryIds must be unique", bundle.entryIds.size, bundle.entryIds.toSet().size)
+            assertTrue(bundle.name.isNotBlank())
+            assertTrue(bundle.description.isNotBlank())
+        }
+    }
 }

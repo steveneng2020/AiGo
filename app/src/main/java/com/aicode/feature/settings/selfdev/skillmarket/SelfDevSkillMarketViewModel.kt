@@ -41,6 +41,14 @@ class SelfDevSkillMarketViewModel @Inject constructor(
     private val _records = MutableStateFlow<Map<String, SelfDevSkillMarketInstallRecord>>(emptyMap())
     val records: StateFlow<Map<String, SelfDevSkillMarketInstallRecord>> = _records.asStateFlow()
 
+    private val _availableUpdateIds = MutableStateFlow<Set<String>>(emptySet())
+    val availableUpdateIds: StateFlow<Set<String>> = _availableUpdateIds.asStateFlow()
+
+    private val _unseenUpdateIds = MutableStateFlow<Set<String>>(emptySet())
+    val unseenUpdateIds: StateFlow<Set<String>> = _unseenUpdateIds.asStateFlow()
+
+    private var seenUpdates: Map<String, String> = emptyMap()
+
     private val _previews = MutableStateFlow<Map<String, String>>(emptyMap())
     val previews: StateFlow<Map<String, String>> = _previews.asStateFlow()
 
@@ -61,6 +69,9 @@ class SelfDevSkillMarketViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            seenUpdates = withContext(Dispatchers.IO) {
+                runCatching { repository.seenUpdates() }.getOrDefault(emptyMap())
+            }
             val bundled = repository.loadBundled()
             _entries.value = withCustom(bundled)
             refreshInstalled()
@@ -222,6 +233,25 @@ class SelfDevSkillMarketViewModel @Inject constructor(
         _message.value = null
     }
 
+    /** 用户点击「查看」后记录当前更新版本，后续注册表未再变化时不重复提醒。 */
+    fun acknowledgeUpdates() {
+        val acknowledgements = SelfDevSkillMarketUpdatePolicy.acknowledgements(
+            _entries.value,
+            _records.value,
+            seenUpdates
+        )
+        if (acknowledgements.isEmpty()) return
+        seenUpdates = seenUpdates + acknowledgements
+        recomputeUpdateReminders()
+        viewModelScope.launch {
+            val persisted = runCatching {
+                withContext(Dispatchers.IO) { repository.markUpdatesSeen(acknowledgements) }
+            }.getOrNull() ?: return@launch
+            seenUpdates = seenUpdates + persisted
+            recomputeUpdateReminders()
+        }
+    }
+
     private suspend fun installInternal(entry: SelfDevSkillMarketEntry): SelfDevSkillInstallResult =
         runCatching { repository.install(entry, overwrite = true) }
             .getOrElse { SelfDevSkillInstallResult.Failure(it.message ?: "安装失败") }
@@ -242,5 +272,13 @@ class SelfDevSkillMarketViewModel @Inject constructor(
         _records.value = withContext(Dispatchers.IO) {
             runCatching { repository.installedRecords() }.getOrDefault(emptyMap())
         }
+        recomputeUpdateReminders()
+    }
+
+    private fun recomputeUpdateReminders() {
+        val entries = _entries.value
+        val records = _records.value
+        _availableUpdateIds.value = SelfDevSkillMarketUpdatePolicy.availableUpdateIds(entries, records)
+        _unseenUpdateIds.value = SelfDevSkillMarketUpdatePolicy.unseenUpdateIds(entries, records, seenUpdates)
     }
 }
