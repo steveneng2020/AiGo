@@ -1,7 +1,11 @@
 package com.aicode.feature.agent.presentation.component
 
 import android.content.Context
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -138,6 +142,23 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
                 if (available) return@launch
             }
         }
+    }
+
+    DisposableEffect(context) {
+        // HyperOS 等系统的截屏浮层不改变窗口焦点/生命周期，仅靠获焦与 ON_RESUME 收不到通知，
+        // 因此在前台期间监听媒体库图片表变更，新截图入库时主动检查。
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                refreshImageHint()
+                if (!available) scheduleRefreshRetries()
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            true,
+            observer
+        )
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
 
     DisposableEffect(lifecycleOwner) {
