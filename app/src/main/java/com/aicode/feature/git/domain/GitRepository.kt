@@ -348,7 +348,7 @@ class GitRepository @Inject constructor(
      *
      * `%(refname:short)` 短名、`%(objectname)` 指向的完整哈希、`%(HEAD)` 标记当前分支（输出 `*` 或空）。
      * 本地分支（refs/heads）isRemote=false，远程分支（refs/remotes）isRemote=true，标签（refs/tags）isBranch=false。
-     * 标签按 refname 倒序（纯字符串比较，不读对象内容），避免 `--sort=-creatordate` 遍历所有 tag 对象的 8s 开销。
+     * 标签按发版顺序倒序（版本号解析比较，不读对象内容），避免 `--sort=-creatordate` 遍历所有 tag 对象的 8s 开销。
      */
     data class AllRefs(
         val branches: List<GitBranch>,
@@ -392,8 +392,8 @@ class GitRepository @Inject constructor(
                 tags.add(GitTag(name, hash.take(7)))
             }
         }
-        // for-each-ref 默认按 refname 排序（本地分支、远程分支、标签各自有序），标签再倒序与原行为对齐。
-        tags.reverse()
+        // for-each-ref 默认按 refname 排序（本地分支、远程分支、标签各自有序），标签按发版顺序倒序。
+        tags.sortWith(GitTagOrdering.releaseOrderDescending)
         AllRefs(branches, tags, refsByCommit)
     }
 
@@ -613,7 +613,7 @@ class GitRepository @Inject constructor(
         return push()
     }
 
-    /** 本地标签列表，按创建时间倒序（最新在前）。 */
+    /** 本地标签列表，按发版顺序倒序（最新版本在前）。 */
     suspend fun listTags(): List<GitTag> = loadAllRefs().tags
 
     /**

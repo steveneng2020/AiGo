@@ -222,15 +222,16 @@ class GitRepositoryTest {
     }
 
     @Test
-    fun loadAllRefs_tagsReversedByRefname() = runTest {
-        // for-each-ref 按 refname 升序输出 v0.9 在前，解析后须反转为 [v1.0, v0.9]
+    fun loadAllRefs_tagsSortedByReleaseOrder() = runTest {
+        // for-each-ref 按 refname 升序输出；正式版 v1.0.0 必须排在 v1.0.0-rc5 前、v1.0.1-rc1 后
         val repo = createRepo(
-            "v0.9\u001f1a2b3c4d5e6f\u001f\u001frefs/tags/v0.9\u001f\u001f\n" +
-                "v1.0\u001f7f2a1b3c4d5e\u001f\u001frefs/tags/v1.0\u001f\u001f"
+            "v1.0.0\u001f11d0b8348e7b1\u001f\u001frefs/tags/v1.0.0\u001f\u001f\n" +
+                "v1.0.0-rc5\u001f3035c3841d1e0\u001f\u001frefs/tags/v1.0.0-rc5\u001f\u001f\n" +
+                "v1.0.1-rc1\u001f1feed3f5dd4cb\u001f\u001frefs/tags/v1.0.1-rc1\u001f\u001f"
         )
         val refs = repo.loadAllRefs()
-        assertEquals(listOf("v1.0", "v0.9"), refs.tags.map { it.name })
-        assertEquals("7f2a1b3", refs.tags[0].shortHash)
+        assertEquals(listOf("v1.0.1-rc1", "v1.0.0", "v1.0.0-rc5"), refs.tags.map { it.name })
+        assertEquals("1feed3f", refs.tags[0].shortHash)
     }
 
     @Test
