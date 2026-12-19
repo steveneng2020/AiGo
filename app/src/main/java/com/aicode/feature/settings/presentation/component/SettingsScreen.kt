@@ -307,7 +307,8 @@ fun SettingsScreen(
      * 再由设置页自己弹选择器。消费后立即复位，避免用户取消后再次进入又弹一次。
      */
     autoPickPlugin: Boolean = false,
-    onAutoPickPluginConsumed: () -> Unit = {}
+    onAutoPickPluginConsumed: () -> Unit = {},
+    onTrialSkillPrompt: (String) -> Unit = {}
 ) {
     val providers by viewModel.providers.collectAsStateWithLifecycle()
     val logLevel by viewModel.logLevel.collectAsStateWithLifecycle()
@@ -1629,6 +1630,7 @@ fun SettingsScreen(
                             selectedTab = skillsHubTab,
                             onSelectTab = { skillsHubTab = it },
                             marketViewModel = marketViewModel,
+                            onTrialSkill = onTrialSkillPrompt,
                             skillsContent = skillsContent
                         )
                     } else {

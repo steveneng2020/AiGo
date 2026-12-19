@@ -606,8 +606,8 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             "com/aicode/feature/settings/selfdev/SelfDevSkillsHub.kt",
-            "SelfDevSkillMarketScreen(marketViewModel)",
-            "技能市场页签必须渲染市场页面"
+            "SelfDevSkillMarketScreen(marketViewModel, onTrialSkill = onTrialSkill)",
+            "技能市场页签必须渲染市场页面与试用回调"
         )
         assertContains(
             "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",

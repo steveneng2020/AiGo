@@ -2,22 +2,30 @@ package com.aicode.feature.settings.selfdev.skillmarket
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aicode.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class SelfDevSkillMarketViewModel @Inject constructor(
-    private val repository: SelfDevSkillMarketRepository
+    private val repository: SelfDevSkillMarketRepository,
+    private val workspaceRepository: WorkspaceRepository
 ) : ViewModel() {
 
     private val _entries = MutableStateFlow<List<SelfDevSkillMarketEntry>>(emptyList())
     val entries: StateFlow<List<SelfDevSkillMarketEntry>> = _entries.asStateFlow()
+
+    private val _projectKind = MutableStateFlow(SelfDevProjectKind.GENERAL)
+    val projectKind: StateFlow<SelfDevProjectKind> = _projectKind.asStateFlow()
 
     private val _installed = MutableStateFlow<Set<String>>(emptySet())
     val installed: StateFlow<Set<String>> = _installed.asStateFlow()
@@ -53,6 +61,13 @@ class SelfDevSkillMarketViewModel @Inject constructor(
             if (!remote.isNullOrEmpty()) _entries.value = remote
             _loading.value = false
             refreshInstalled()
+        }
+        viewModelScope.launch {
+            workspaceRepository.current.map { it?.path }.distinctUntilChanged().collect { path ->
+                _projectKind.value = withContext(Dispatchers.IO) {
+                    SelfDevSkillMarketRecommendation.detect(path)
+                }
+            }
         }
     }
 

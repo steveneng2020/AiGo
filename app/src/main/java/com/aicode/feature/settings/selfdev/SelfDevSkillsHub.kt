@@ -20,6 +20,7 @@ internal fun SelfDevSkillsHub(
     selectedTab: String,
     onSelectTab: (String) -> Unit,
     marketViewModel: SelfDevSkillMarketViewModel,
+    onTrialSkill: (String) -> Unit = {},
     skillsContent: @Composable () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -34,7 +35,7 @@ internal fun SelfDevSkillsHub(
         )
         Box(modifier = Modifier.weight(1f)) {
             if (selectedTab == SKILLS_HUB_TAB_MARKET) {
-                SelfDevSkillMarketScreen(marketViewModel)
+                SelfDevSkillMarketScreen(marketViewModel, onTrialSkill = onTrialSkill)
             } else {
                 skillsContent()
             }

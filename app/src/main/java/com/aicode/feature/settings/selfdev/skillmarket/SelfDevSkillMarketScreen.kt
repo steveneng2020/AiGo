@@ -81,8 +81,15 @@ private val FILTER_CHIPS = listOf("全部", "已安装", "有更新", "工程", 
 
 /** 技能市场（自研）：搜索、分类筛选、场景包、排序、卡片展开详情/预览、已安装与更新/卸载。 */
 @Composable
-internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
+internal fun SelfDevSkillMarketScreen(
+    viewModel: SelfDevSkillMarketViewModel,
+    onTrialSkill: (String) -> Unit = {}
+) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
+    val projectKind by viewModel.projectKind.collectAsStateWithLifecycle()
+    val recommendedIds = remember(projectKind) {
+        SelfDevSkillMarketRecommendation.recommendedEntryIds(projectKind)
+    }
     val installed by viewModel.installed.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
     val previews by viewModel.previews.collectAsStateWithLifecycle()
@@ -97,7 +104,7 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
     var pendingUninstall by remember { mutableStateOf<SelfDevSkillMarketEntry?>(null) }
     var pendingBundle by remember { mutableStateOf<SelfDevSkillMarketBundle?>(null) }
 
-    val visible = remember(entries, query, sortMode, activeFilter, installed, records) {
+    val visible = remember(entries, query, sortMode, activeFilter, installed, records, recommendedIds) {
         val q = query.trim().lowercase()
         val filtered = entries.filter { entry ->
             val queryMatch = q.isEmpty() ||
@@ -111,6 +118,7 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
             val record = records[entry.id]
             when (activeFilter) {
                 "全部" -> true
+                "推荐" -> entry.id in recommendedIds
                 "已安装" -> installedCount > 0
                 "有更新" -> record != null && !record.sha256.equals(entry.sha256, ignoreCase = true)
                 else -> entry.tags.any { it.contains(activeFilter, ignoreCase = true) } ||
@@ -163,11 +171,24 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
                     .padding(horizontal = Spacing.xs, vertical = Spacing.xs)
             )
         }
+        val filterChips = remember(recommendedIds) {
+            listOf("全部") +
+                (if (recommendedIds.isNotEmpty()) listOf("推荐") else emptyList()) +
+                FILTER_CHIPS.drop(1)
+        }
+        if (recommendedIds.isNotEmpty()) {
+            Text(
+                text = "根据当前项目（${projectKind.label}）为你推荐",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = Spacing.xs)
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
         ) {
-            FILTER_CHIPS.forEach { chip ->
+            filterChips.forEach { chip ->
                 val selected = activeFilter == chip
                 Box(
                     modifier = Modifier
@@ -248,6 +269,7 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
                         installedCount = installedCount,
                         totalSkills = total,
                         hasUpdate = hasUpdate,
+                        recommended = entry.id in recommendedIds,
                         installing = installingId == entry.id,
                         expanded = expandedId == entry.id,
                         preview = previews[entry.id],
@@ -257,6 +279,7 @@ internal fun SelfDevSkillMarketScreen(viewModel: SelfDevSkillMarketViewModel) {
                         },
                         onInstall = { viewModel.install(entry) },
                         onUninstall = { pendingUninstall = entry },
+                        onTrialInChat = { onTrialSkill(SelfDevSkillTrial.prompt(entry)) },
                         onLoadPreview = { viewModel.loadPreview(entry) }
                     )
                 }
@@ -306,6 +329,7 @@ private fun SkillEntryCard(
     installedCount: Int,
     totalSkills: Int,
     hasUpdate: Boolean,
+    recommended: Boolean,
     installing: Boolean,
     expanded: Boolean,
     preview: String?,
@@ -313,6 +337,7 @@ private fun SkillEntryCard(
     onToggleExpand: () -> Unit,
     onInstall: () -> Unit,
     onUninstall: () -> Unit,
+    onTrialInChat: () -> Unit,
     onLoadPreview: () -> Unit
 ) {
     val allInstalled = installedCount > 0 && installedCount >= totalSkills
@@ -379,6 +404,7 @@ private fun SkillEntryCard(
                         if (entry.updatedAt.isNotBlank()) append(" · ${entry.updatedAt}")
                         if (installedCount > 0) append(" · 已安装 $installedCount/$totalSkills")
                         if (hasUpdate) append(" · 有更新")
+                        if (recommended) append(" · 推荐")
                     }
                     Text(
                         text = status,
@@ -436,6 +462,7 @@ private fun SkillEntryCard(
                         Text(if (previewLoading) "正在读取 SKILL.md…" else "预览 SKILL.md")
                     }
                     if (installedCount > 0) {
+                        TextButton(onClick = onTrialInChat, enabled = !installing) { Text("在聊天中试用") }
                         TextButton(onClick = onUninstall, enabled = !installing) { Text("卸载") }
                     }
                 }

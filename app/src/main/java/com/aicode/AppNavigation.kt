@@ -1034,6 +1034,16 @@ fun AppNavigation(
                         }
                     },
                     onShowStarPrompt = { starPromptCoordinator.showManual() },
+                    onTrialSkillPrompt = { prompt ->
+                        val existing = agentViewModel.inputDraft.value
+                        agentViewModel.updateInputDraft(if (existing.isBlank()) prompt else existing + "\n" + prompt)
+                        scope.launch {
+                            revealChatOnPhone()
+                            navController.navigate("chat") {
+                                popUpTo("chat") { inclusive = false }
+                            }
+                        }
+                    },
                     onboardingStep = onboardingUiState.step.takeIf { onboardingUiState.active },
                     onOnboardingModelAdded = {
                         if (onboardingUiState.active && onboardingUiState.step == OnboardingStep.SIMULATE_FETCH_DIALOG) {
