@@ -599,6 +599,7 @@
     <!-- AI Chat Panel -->
     <string name="chat_attachment_prefix">Attachments:</string>
     <string name="chat_clipboard_image_hint">An image is in your clipboard. Tap to attach it.</string>
+    <string name="chat_screenshot_image_hint">New screenshot detected. Tap to attach it.</string>
     <string name="chat_clipboard_image_dismiss">Do not attach this image</string>
     <string name="chat_attachment_max">Up to %1$s attachments at once</string>
     <string name="chat_attachment_uploaded">%1$s attachments uploaded</string>

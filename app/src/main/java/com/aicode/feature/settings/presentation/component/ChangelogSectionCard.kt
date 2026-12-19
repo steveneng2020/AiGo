@@ -45,6 +45,9 @@ import com.aicode.feature.settings.domain.changelog.ChangelogSection
 /** 默认完全展开的版本数：只展示最新一个版本，其余版本收进底部「更多更新日记」。 */
 private const val LATEST_EXPANDED_RELEASE_COUNT = 1
 
+/** 展开「更多更新日记」后整块最多展示的版本数（含最新版），更早版本不再列出。 */
+private const val RECENT_RELEASE_WINDOW = 3
+
 /**
  * 把一行文本里的 `**粗体**` 转成带样式的 [AnnotatedString]。
  *
@@ -103,8 +106,9 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, rad
  * 关于页的「更新内容」区块。
  *
  * 数据来自 APK 内置的 `CHANGELOG.md`（构建期从仓库根复制），与 GitHub Release 页同源。
- * 最近 [LATEST_EXPANDED_RELEASE_COUNT] 个版本完整展开，其余版本全部收起，
- * 由底部「更多更新日记（共 N 个版本）」一次性展开——翻旧版本是低频动作，
+ * 最近 [LATEST_EXPANDED_RELEASE_COUNT] 个版本完整展开，其余版本最多再展示
+ * [RECENT_RELEASE_WINDOW] - [LATEST_EXPANDED_RELEASE_COUNT] 个，由底部
+ * 「更多更新日记（共 N 个版本）」一次性展开——翻旧版本是低频动作，
  * 不该让它在首屏占掉大半屏。
  *
  * 每个版本一个小节标题（新增 / 优化 / 修复 / 上游同步），条目内粗体短语单独成行加粗，
@@ -120,6 +124,8 @@ internal fun ChangelogSectionCard(
     var showAll by remember { mutableStateOf(false) }
     val initial = releases.take(LATEST_EXPANDED_RELEASE_COUNT)
     val rest = releases.drop(LATEST_EXPANDED_RELEASE_COUNT)
+        .take(RECENT_RELEASE_WINDOW - LATEST_EXPANDED_RELEASE_COUNT)
+    val visibleVersionCount = initial.size + rest.size
 
     SettingsGroup(modifier = modifier) {
         // 「更新内容」放在卡片内部顶端加横线，与参考实现的版式一致：
@@ -161,7 +167,7 @@ internal fun ChangelogSectionCard(
         if (rest.isNotEmpty()) {
             ChangelogMoreRow(
                 expanded = showAll,
-                versionCount = releases.size,
+                versionCount = visibleVersionCount,
                 onClick = { showAll = !showAll }
             )
         }

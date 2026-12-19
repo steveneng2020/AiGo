@@ -170,8 +170,10 @@ internal fun ChatInputBar(
     onFastModeChange: (Boolean) -> Unit,
     pendingAttachments: List<PendingUploadAttachment>,
     onRemoveAttachment: (Int) -> Unit,
-    /** 剪贴板里有图片（系统截图后会进剪贴板），在输入框上方提示一键插入。 */
+    /** 剪贴板或系统新截图里有图片，在输入框上方提示一键插入。 */
     clipboardImageAvailable: Boolean = false,
+    /** 提示条是否为系统新截图来源（决定提示文案）。 */
+    clipboardImageFromScreenshot: Boolean = false,
     onPasteClipboardImage: () -> Unit = {},
     onDismissClipboardImage: () -> Unit = {},
     canUploadFiles: Boolean,
@@ -540,6 +542,7 @@ internal fun ChatInputBar(
                     exit = shrinkVertically(animationSpec = tween(160)) + fadeOut()
                 ) {
                     ClipboardImageHint(
+                        fromScreenshot = clipboardImageFromScreenshot,
                         onClick = onPasteClipboardImage,
                         onDismiss = onDismissClipboardImage
                     )

@@ -622,6 +622,7 @@
     <!-- AI Chat Panel -->
     <string name="chat_attachment_prefix">附件：</string>
     <string name="chat_clipboard_image_hint">剪贴板有图片，点此作为附件插入</string>
+    <string name="chat_screenshot_image_hint">检测到新截图，点此作为附件插入</string>
     <string name="chat_clipboard_image_dismiss">不插入这张图</string>
     <string name="chat_attachment_max">最多可同时发送 %1$s 个附件</string>
     <string name="chat_attachment_uploaded">已上传 %1$s 个附件</string>

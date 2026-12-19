@@ -1746,11 +1746,12 @@ fun AIChatPanel(
                 arcColorId = settingsViewModel?.arcColorId?.collectAsStateWithLifecycle()?.value ?: "theme",
                 onRefreshSessionStats = contextUsage.onRefreshSessionStats,
                 contextUsageEnabled = true,
-                // 剪贴板图片提示条：截图后图片进剪贴板，输入框上方出现一键插入提示。
+                // 剪贴板/新截图提示条：有图片可插入时在输入框上方一键插入。
                 clipboardImageAvailable = clipboardImageHint.available,
+                clipboardImageFromScreenshot = clipboardImageHint.fromScreenshot,
                 onPasteClipboardImage = {
-                    val uri = clipboardImageUri(context)
-                    // 先收起提示再开始上传：同一张图在剪贴板里之后不会再弹。
+                    val uri = clipboardImageHint.imageUri ?: clipboardImageUri(context)
+                    // 先收起提示再开始上传：同一张图之后不会再弹。
                     clipboardImageHint.dismiss()
                     if (uri != null) handlePickedAttachments(listOf(uri), images = true)
                 },

@@ -557,6 +557,7 @@ class SelfDevelopedWiringTest {
             calleeName = "ChatInputBar",
             requiredParams = listOf(
                 "clipboardImageAvailable",
+                "clipboardImageFromScreenshot",
                 "onPasteClipboardImage",
                 "onDismissClipboardImage",
             ),

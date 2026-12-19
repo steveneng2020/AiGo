@@ -25,15 +25,16 @@ import compose.icons.feathericons.Image
 import compose.icons.feathericons.X
 
 /**
- * 输入框上方的「剪贴板里有图片」提示条。
+ * 输入框上方的图片插入提示条。
  *
- * 系统截图后图片会进剪贴板，这条提示让用户一键把它变成附件，
- * 省掉「点 + → 选图片 → 翻相册找刚截的图」这一步。
+ * 来源可能是剪贴板里的图片，也可能是系统新截图（有些系统截屏只存相册不进剪贴板），
+ * 这条提示让用户一键把它变成附件，省掉「点 + → 选图片 → 翻相册找刚截的图」这一步。
  *
  * 整行可点（插入图片），右侧 X 只收起提示不插入。
  */
 @Composable
 internal fun ClipboardImageHint(
+    fromScreenshot: Boolean,
     onClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -54,7 +55,9 @@ internal fun ClipboardImageHint(
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = stringResource(R.string.chat_clipboard_image_hint),
+            text = stringResource(
+                if (fromScreenshot) R.string.chat_screenshot_image_hint else R.string.chat_clipboard_image_hint
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f)
