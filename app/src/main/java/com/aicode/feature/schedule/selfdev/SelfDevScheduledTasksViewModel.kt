@@ -54,7 +54,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         completionSourceTaskId: String = "",
         keepSessionActive: Boolean = false,
         prefillToolName: String = "",
-        prefillToolArgs: String = ""
+        prefillToolArgs: String = "",
+        useTodoContext: Boolean = false,
+        triggerHandoffCheck: Boolean = false
     ) {
         viewModelScope.launch {
             val p = prompt.trim()
@@ -87,7 +89,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 completionSourceTaskId = completionSourceTaskId,
                 keepSessionActive = keepSessionActive,
                 prefillToolName = prefillToolName,
-                prefillToolArgs = prefillToolArgs
+                prefillToolArgs = prefillToolArgs,
+                useTodoContext = useTodoContext,
+                triggerHandoffCheck = triggerHandoffCheck
             )
             if (task == null) {
                 _message.value = "无法计算下一次触发时间"
@@ -108,7 +112,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         completionSourceTaskId: String = "",
         keepSessionActive: Boolean = false,
         prefillToolName: String = "",
-        prefillToolArgs: String = ""
+        prefillToolArgs: String = "",
+        useTodoContext: Boolean = false,
+        triggerHandoffCheck: Boolean = false
     ) {
         viewModelScope.launch {
             val task = repository.get(id) ?: return@launch
@@ -137,6 +143,8 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 keepSessionActive = keepSessionActive,
                 prefillToolName = prefillToolName.trim(),
                 prefillToolArgs = prefillToolArgs.trim(),
+                useTodoContext = useTodoContext,
+                triggerHandoffCheck = triggerHandoffCheck,
                 nextRunAt = if (task.enabled) next ?: 0L else task.nextRunAt
             )
             repository.save(updated)

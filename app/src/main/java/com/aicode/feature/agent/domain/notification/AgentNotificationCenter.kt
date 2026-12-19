@@ -44,6 +44,7 @@ data class PendingNotification(
     val newMode: AgentMode? = null,
     val resultExcerpt: String? = null,
     val changedFiles: List<String> = emptyList(),
+    val verdict: String? = null,
     val seq: Long = 0,
     /**
      * 用户插话携带的图片。

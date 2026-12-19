@@ -410,7 +410,8 @@ object AgentModule {
         messageParentTool: MessageParentTool,
         messagePeerTool: com.aicode.feature.agent.domain.tool.subagent.SelfDevMessagePeerTool,
         browserTool: BrowserTool,
-        scheduleTool: com.aicode.feature.schedule.selfdev.SelfDevScheduleTool
+        scheduleTool: com.aicode.feature.schedule.selfdev.SelfDevScheduleTool,
+        teamTool: com.aicode.feature.team.selfdev.SelfDevTeamTool
     ): ToolRegistry {
         return ToolRegistry().apply {
             register("readFile", readFileTool)
@@ -441,6 +442,7 @@ object AgentModule {
             register("messagePeer", messagePeerTool)
             register("browser", browserTool)
             register("schedule", scheduleTool)
+            register("team", teamTool)
         }
     }
 

@@ -89,6 +89,7 @@ object AgentNotificationFormatter {
                 changedFiles.takeIf { it.isNotEmpty() }?.let { files ->
                     appendLine("  <changed-files>${escapeXml(files.joinToString(", "))}</changed-files>")
                 }
+                verdict?.takeIf { it.isNotBlank() }?.let { appendLine("  <verdict>$it</verdict>") }
                 resultExcerpt?.takeIf { it.isNotBlank() }?.let { excerpt ->
                     appendLine("  <result-excerpt>${escapeXml(excerpt)}</result-excerpt>")
                 }
@@ -135,6 +136,7 @@ object AgentNotificationFormatter {
                 if (changedFiles.isNotEmpty()) {
                     put("changed_files", JsonArray(changedFiles.map { JsonPrimitive(it) }))
                 }
+                verdict?.takeIf { it.isNotBlank() }?.let { put("verdict", JsonPrimitive(it)) }
                 resultExcerpt?.takeIf { it.isNotBlank() }?.let { put("result_excerpt", JsonPrimitive(it)) }
             }
             AgentNotificationKind.AGENT_MESSAGE -> {

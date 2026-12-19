@@ -16,6 +16,11 @@ object SelfDevSubAgentForkPolicy {
     const val MAX_FORK_MESSAGES = 8
     const val MAX_FORK_CHARS = 12_000
 
+    /**
+     * 从父会话**最早**的可 fork 消息开始按原顺序逐字复制，不做截断：
+     * 与父对话请求共享相同的前缀消息，provider 前缀缓存（prompt cache）才有机会命中。
+     * 预算不够时停在完整消息边界，不截断已选消息。
+     */
     fun buildForkMessages(
         parentMessages: List<AgentMessageEntity>,
         childSessionId: String,
@@ -23,28 +28,23 @@ object SelfDevSubAgentForkPolicy {
     ): List<AgentMessageEntity> {
         val selected = mutableListOf<Pair<String, String>>()
         var used = 0
-        for (message in parentMessages.asReversed()) {
+        for (message in parentMessages) {
             if (selected.size >= MAX_FORK_MESSAGES) break
             if (!isForkable(message)) continue
-            val remaining = MAX_FORK_CHARS - used
-            if (remaining <= 0) break
-            val content = message.content.trim().let {
-                if (it.length > remaining) it.take(remaining).trimEnd() + "…"
-                else it
-            }
+            val content = message.content.trim()
             if (content.isBlank()) continue
+            if (used + content.length > MAX_FORK_CHARS) break
             selected += message.role to content
             used += content.length
         }
         if (selected.isEmpty()) return emptyList()
-        val ordered = selected.asReversed()
-        return ordered.mapIndexed { index, (role, content) ->
+        return selected.mapIndexed { index, (role, content) ->
             AgentMessageEntity(
                 id = UUID.randomUUID().toString(),
                 sessionId = childSessionId,
                 role = role,
                 content = content,
-                timestamp = now - (ordered.size - index) * 1_000L
+                timestamp = now - (selected.size - index) * 1_000L
             )
         }
     }

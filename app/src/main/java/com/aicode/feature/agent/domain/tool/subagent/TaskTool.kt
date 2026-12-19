@@ -22,6 +22,7 @@ import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetMonitor
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentForkPolicy
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentResultSpill
 import com.aicode.feature.agent.domain.tool.AbstractContextualTool
 import com.aicode.feature.agent.domain.tool.ParameterType
 import com.aicode.feature.agent.domain.tool.ToolCapability
@@ -151,6 +152,12 @@ class TaskTool @Inject constructor(
             name = "id",
             type = ParameterType.STRING,
             description = "子会话 id（read/send/resume/stop/del 必填，取自 task 返回的 id）",
+            required = false
+        ),
+        "page" to ToolParameter(
+            name = "page",
+            type = ParameterType.INTEGER,
+            description = "read 读取超限结果时的分页页码（1 开始）；结果超 8000 字自动分页落盘到工作区 .aigo/subagent-results/ 并默认返回第 1 页",
             required = false
         ),
         "description" to ToolParameter(
@@ -665,6 +672,30 @@ class TaskTool @Inject constructor(
             else -> "（子代理会话为空）"
         }
         val last = runCatching { messages.lastOrNull()?.timestamp ?: 0L }.getOrDefault(0L)
+        if (SelfDevSubAgentResultSpill.needsSpill(content)) {
+            val spill = runCatching {
+                SelfDevSubAgentResultSpill.spill(context.projectRoot, subSessionId, content)
+            }.getOrNull()
+            val pages = spill?.pages ?: SelfDevSubAgentResultSpill.pageCount(content)
+            val requested = (((args["page"] as? JsonPrimitive)?.intOrNull) ?: 1).coerceIn(1, maxOf(1, pages))
+            return ToolResult.Success(
+                buildJsonObject {
+                    put("id", subSessionId)
+                    put("title", sub.title)
+                    put("updatedAt", last)
+                    put("spilled", true)
+                    put("page", requested)
+                    put("pages", pages)
+                    put("totalChars", content.length)
+                    spill?.let {
+                        put("spillDir", it.relativeDir)
+                        if (it.truncated) put("spillTruncated", true)
+                    }
+                    if (requested < pages) put("nextPage", requested + 1)
+                    put("lastOutput", SelfDevSubAgentResultSpill.page(content, requested))
+                }
+            )
+        }
         return ToolResult.Success(
             buildJsonObject {
                 put("id", subSessionId)

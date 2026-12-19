@@ -33,7 +33,7 @@ class SelfDevSubAgentForkPolicyTest {
     }
 
     @Test
-    fun `fork respects message and char budgets`() {
+    fun `fork preserves parent prefix and char budget without truncating`() {
         val parent = (1..20).map { i ->
             AgentMessageEntity(
                 id = "$i",
@@ -46,6 +46,14 @@ class SelfDevSubAgentForkPolicyTest {
         val fork = SelfDevSubAgentForkPolicy.buildForkMessages(parent, "child", 9_999_999L)
         assertTrue(fork.size <= SelfDevSubAgentForkPolicy.MAX_FORK_MESSAGES)
         assertTrue(fork.sumOf { it.content.length } <= SelfDevSubAgentForkPolicy.MAX_FORK_CHARS)
-        assertTrue(fork.last().content.startsWith("消息20"))
+        assertEquals("消息1" + "x".repeat(10), fork.first().content)
+        assertTrue(fork.last().content.startsWith("消息8"))
+
+        val huge = listOf(
+            AgentMessageEntity(id = "a", sessionId = "p", role = "USER", content = "x".repeat(9_000), timestamp = 1),
+            AgentMessageEntity(id = "b", sessionId = "p", role = "ASSISTANT", content = "y".repeat(4_000), timestamp = 2)
+        )
+        val boundary = SelfDevSubAgentForkPolicy.buildForkMessages(huge, "child", 9_999_999L)
+        assertEquals(listOf("x".repeat(9_000)), boundary.map { it.content })
     }
 }

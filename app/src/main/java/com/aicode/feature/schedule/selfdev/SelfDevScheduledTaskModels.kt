@@ -34,6 +34,10 @@ data class SelfDevScheduledTask(
     /** 触发前预先执行的只读工具（可为空），省掉一轮模型工具决策 */
     val prefillToolName: String = "",
     val prefillToolArgs: String = "",
+    /** 触发前把当前会话未完成待办拼进指令（任务可读写当前待办）。 */
+    val useTodoContext: Boolean = false,
+    /** 任务结束后触发一次自动交接候选检查。 */
+    val triggerHandoffCheck: Boolean = false,
     val failureCount: Int = 0,
     val consecutiveFailures: Int = 0,
     val history: List<SelfDevScheduledRun> = emptyList()

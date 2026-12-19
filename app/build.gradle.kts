@@ -11,6 +11,11 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+hilt {
+    // 构建提速：关闭 Hilt 聚合任务，避免每次源码改动重跑全量依赖聚合，恢复 Kotlin 增量编译。
+    enableAggregatingTask = false
+}
+
 // 从本地 keystore.properties 读取 release 签名密钥（已 gitignore，不入库）。
 // 若文件不存在（如 CI 环境）则跳过，release 产出 unsigned 包。
 val keystorePropertiesFile = file("keystore.properties")

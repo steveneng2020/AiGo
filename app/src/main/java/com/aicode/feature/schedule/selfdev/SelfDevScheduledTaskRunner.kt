@@ -2,6 +2,7 @@ package com.aicode.feature.schedule.selfdev
 
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
+import com.aicode.feature.agent.data.local.dao.TodoItemDao
 import com.aicode.feature.agent.domain.model.AgentContext
 import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
@@ -29,7 +30,8 @@ class SelfDevScheduledTaskRunner @Inject constructor(
     private val runStateStore: AgentRunStateStore,
     private val agentMessageDao: AgentMessageDao,
     private val notifier: SelfDevScheduledTaskNotifier,
-    private val toolRegistry: ToolRegistry
+    private val toolRegistry: ToolRegistry,
+    private val todoItemDao: TodoItemDao
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val runningTaskIds = ConcurrentHashMap.newKeySet<String>()
@@ -50,7 +52,13 @@ class SelfDevScheduledTaskRunner @Inject constructor(
         if (session == null) {
             return finish(task, "failed", "绑定的会话不存在，任务已停止", depth)
         }
-        val prompt = applyPrefillTool(task, session.workspacePath, session.id)
+        val basePrompt = applyPrefillTool(task, session.workspacePath, session.id)
+        val prompt = if (task.useTodoContext) {
+            val todos = runCatching { todoItemDao.getBySessionOnce(task.sessionId) }
+                .getOrDefault(emptyList())
+                .map { it.toDomain() }
+            SelfDevScheduledTaskLinkage.appendTodoContext(basePrompt, todos)
+        } else basePrompt
         try {
             agentRunManager.enqueueAgentRequest(
                 request = prompt,
@@ -68,6 +76,10 @@ class SelfDevScheduledTaskRunner @Inject constructor(
             runCatching { agentRunManager.stopAgentSession(session.id) }
         }
         val result = latestAssistantText(session.id, startedAt)
+        if (task.triggerHandoffCheck) {
+            runCatching { agentRunManager.checkHandoffCandidate(session.id) }
+                .onFailure { FileLogger.w(TAG, "定时任务触发交接检查失败: ${task.id} ${it.message}") }
+        }
         return finish(task, status, result, depth)
     }
 

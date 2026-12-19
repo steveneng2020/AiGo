@@ -583,6 +583,9 @@ class AgentRunManager @Inject constructor(
         _agentStates.update { it + (sessionId to state) }
     }
 
+    /** 定时任务等非聊天轮次结束后，复用同一套交接候选检查。 */
+    fun checkHandoffCandidate(sessionId: String) = handoffCoordinator.checkAfterTurn(sessionId)
+
     fun dismissHandoffCandidate(sessionId: String) = handoffCoordinator.dismiss(sessionId)
 
     fun snoozeHandoff(sessionId: String) = handoffCoordinator.snooze(sessionId)
@@ -1684,6 +1687,7 @@ class AgentRunManager @Inject constructor(
                     status = status,
                     excerpt = digest?.excerpt ?: previous?.excerpt,
                     changedFiles = digest?.changedFiles?.takeIf { it.isNotEmpty() } ?: previous?.changedFiles.orEmpty(),
+                    verdict = digest?.verdict ?: previous?.verdict,
                     elapsedMs = System.currentTimeMillis() - startedAt,
                     startedAt = startedAt
                 )
@@ -1753,7 +1757,8 @@ class AgentRunManager @Inject constructor(
                 },
                 detail = event.detail.takeIf { it.isNotBlank() && event.type == SubAgentEventType.FAILED },
                 resultExcerpt = digest?.excerpt,
-                changedFiles = digest?.changedFiles.orEmpty()
+                changedFiles = digest?.changedFiles.orEmpty(),
+                verdict = digest?.verdict
             )
         }
     }
@@ -1838,7 +1843,8 @@ class AgentRunManager @Inject constructor(
         outcome: NotificationOutcome,
         detail: String?,
         resultExcerpt: String? = null,
-        changedFiles: List<String> = emptyList()
+        changedFiles: List<String> = emptyList(),
+        verdict: String? = null
     ) {
         val item = PendingNotification(
             kind = AgentNotificationKind.SUBAGENT,
@@ -1847,7 +1853,8 @@ class AgentRunManager @Inject constructor(
             outcome = outcome,
             detail = detail,
             resultExcerpt = resultExcerpt,
-            changedFiles = changedFiles
+            changedFiles = changedFiles,
+            verdict = verdict
         )
         deliverSystemEvent(parentSessionId, item)
     }

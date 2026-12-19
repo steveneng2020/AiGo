@@ -355,6 +355,8 @@ data class SubAgentCardState(
     val status: SubAgentCardStatus = SubAgentCardStatus.RUNNING,
     val excerpt: String? = null,
     val changedFiles: List<String> = emptyList(),
+    /** 结构化结果裁定（success / failed / partial / blocked），未提供结构化块时为 null。 */
+    val verdict: String? = null,
     val elapsedMs: Long? = null,
     val startedAt: Long = System.currentTimeMillis()
 )

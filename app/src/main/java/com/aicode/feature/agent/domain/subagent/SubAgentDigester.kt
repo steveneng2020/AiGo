@@ -1,6 +1,7 @@
 package com.aicode.feature.agent.domain.subagent
 
 import com.aicode.feature.agent.data.local.entity.AgentMessageEntity
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentVerdictParser
 import com.aicode.feature.agent.presentation.MessageRole
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -15,7 +16,9 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 data class SubAgentDigest(
     val excerpt: String? = null,
-    val changedFiles: List<String> = emptyList()
+    val changedFiles: List<String> = emptyList(),
+    /** 从最终回复 JSON 块解析出的结构化裁定（success / failed / partial / blocked），无则为 null。 */
+    val verdict: String? = null
 )
 
 /**
@@ -45,20 +48,22 @@ object SubAgentDigester {
     private val json = Json { ignoreUnknownKeys = true }
 
     fun digest(messages: List<AgentMessageEntity>): SubAgentDigest {
+        val lastAssistant = lastAssistantContent(messages)
         return SubAgentDigest(
-            excerpt = lastAssistantText(messages),
-            changedFiles = changedFiles(messages)
+            excerpt = lastAssistant?.let(::truncate),
+            changedFiles = changedFiles(messages),
+            verdict = SelfDevSubAgentVerdictParser.parse(lastAssistant)?.verdict
         )
     }
 
-    private fun lastAssistantText(messages: List<AgentMessageEntity>): String? =
+    private fun lastAssistantContent(messages: List<AgentMessageEntity>): String? =
         messages.lastOrNull {
             // 压缩产生的内部摘要行也是 ASSISTANT 角色，但它不是子代理的最终答复，必须排除。
             it.role == MessageRole.ASSISTANT.name &&
                 it.content.isNotBlank() &&
                 !it.isContextSummary &&
                 !it.isCompactionMarker
-        }?.content?.trim()?.takeIf { it.isNotEmpty() }?.let(::truncate)
+        }?.content?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun changedFiles(messages: List<AgentMessageEntity>): List<String> =
         messages.asSequence()

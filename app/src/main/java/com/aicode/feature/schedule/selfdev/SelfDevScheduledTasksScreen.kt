@@ -135,8 +135,8 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
         ScheduledTaskDialog(
             initial = null,
             onDismiss = { showAdd = false },
-            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs ->
-                viewModel.create(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs)
+            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck ->
+                viewModel.create(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck)
                 showAdd = false
             }
         )
@@ -145,8 +145,8 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
         ScheduledTaskDialog(
             initial = task,
             onDismiss = { editingTask = null },
-            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs ->
-                viewModel.update(task.id, title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs)
+            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck ->
+                viewModel.update(task.id, title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck)
                 editingTask = null
             }
         )
@@ -279,7 +279,7 @@ private fun ScheduledTaskCard(
 private fun ScheduledTaskDialog(
     initial: SelfDevScheduledTask?,
     onDismiss: () -> Unit,
-    onSave: (title: String, prompt: String, schedule: String, notifyMode: String, triggerKind: String, completionSourceTaskId: String, keepSessionActive: Boolean, prefillToolName: String, prefillToolArgs: String) -> Unit
+    onSave: (title: String, prompt: String, schedule: String, notifyMode: String, triggerKind: String, completionSourceTaskId: String, keepSessionActive: Boolean, prefillToolName: String, prefillToolArgs: String, useTodoContext: Boolean, triggerHandoffCheck: Boolean) -> Unit
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var prompt by remember(initial?.id) { mutableStateOf(initial?.prompt.orEmpty()) }
@@ -290,6 +290,8 @@ private fun ScheduledTaskDialog(
     var keepActive by remember(initial?.id) { mutableStateOf(initial?.keepSessionActive ?: false) }
     var prefillName by remember(initial?.id) { mutableStateOf(initial?.prefillToolName.orEmpty()) }
     var prefillArgs by remember(initial?.id) { mutableStateOf(initial?.prefillToolArgs.orEmpty()) }
+    var useTodo by remember(initial?.id) { mutableStateOf(initial?.useTodoContext ?: false) }
+    var handoffCheck by remember(initial?.id) { mutableStateOf(initial?.triggerHandoffCheck ?: false) }
     val modeIndex = NOTIFY_MODES.indexOf(notifyMode).coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -365,6 +367,14 @@ private fun ScheduledTaskDialog(
                     Checkbox(checked = keepActive, onCheckedChange = { keepActive = it })
                     Text("保持会话活跃等待", style = MaterialTheme.typography.bodyMedium)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = useTodo, onCheckedChange = { useTodo = it })
+                    Text("触发前附上当前未完成待办", style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = handoffCheck, onCheckedChange = { handoffCheck = it })
+                    Text("结束后触发自动交接检查", style = MaterialTheme.typography.bodyMedium)
+                }
                 OutlinedTextField(
                     value = prefillName,
                     onValueChange = { prefillName = it },
@@ -383,7 +393,7 @@ private fun ScheduledTaskDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs) },
+                onClick = { onSave(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck) },
                 enabled = prompt.isNotBlank() &&
                     (if (triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) sourceId.isNotBlank() else schedule.isNotBlank())
             ) { Text(if (initial == null) "创建" else "保存") }

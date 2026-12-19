@@ -1561,7 +1561,8 @@ fun SettingsScreen(
                         viewModel.reorderProviders(fromIndex, toIndex)
                     },
                     onBatchDelete = { ids -> viewModel.deleteProviders(ids) },
-                    onBatchSetEnabled = { ids, enabled -> viewModel.setProvidersEnabled(ids, enabled) }
+                    onBatchSetEnabled = { ids, enabled -> viewModel.setProvidersEnabled(ids, enabled) },
+                    onSaveProfile = { viewModel.saveProvider(it) }
                 )
                 SettingsSection.DefaultModels -> DefaultModelsSection(
                     providers = providers,

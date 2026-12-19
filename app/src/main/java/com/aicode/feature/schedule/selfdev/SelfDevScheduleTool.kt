@@ -116,6 +116,18 @@ class SelfDevScheduleTool @Inject constructor(
             type = ParameterType.STRING,
             description = "预填工具参数 JSON（可选），如 {\"path\":\"~/workspace/a.md\"}",
             required = false
+        ),
+        "useTodoContext" to ToolParameter(
+            name = "useTodoContext",
+            type = ParameterType.BOOLEAN,
+            description = "触发前是否把当前会话未完成待办附在指令后（默认 false）",
+            required = false
+        ),
+        "triggerHandoffCheck" to ToolParameter(
+            name = "triggerHandoffCheck",
+            type = ParameterType.BOOLEAN,
+            description = "任务结束后是否触发自动交接候选检查（默认 false）",
+            required = false
         )
     )
 
@@ -160,13 +172,17 @@ class SelfDevScheduleTool @Inject constructor(
         val keepSessionActive = (args["keepSessionActive"] as? JsonPrimitive)?.booleanOrNull ?: false
         val prefillToolName = (args["prefillToolName"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
         val prefillToolArgs = (args["prefillToolArgs"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val useTodoContext = (args["useTodoContext"] as? JsonPrimitive)?.booleanOrNull ?: false
+        val triggerHandoffCheck = (args["triggerHandoffCheck"] as? JsonPrimitive)?.booleanOrNull ?: false
         val task = repository.create(
             title, prompt, sessionId, schedule, notifyMode,
             triggerKind = normalizedTrigger,
             completionSourceTaskId = completionSourceId,
             keepSessionActive = keepSessionActive,
             prefillToolName = prefillToolName,
-            prefillToolArgs = prefillToolArgs
+            prefillToolArgs = prefillToolArgs,
+            useTodoContext = useTodoContext,
+            triggerHandoffCheck = triggerHandoffCheck
         ) ?: return ToolResult.Error("无法创建定时任务：计划无效或缺少源任务", "INVALID_SCHEDULE")
         if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(task)
         return ToolResult.Success(
@@ -179,6 +195,8 @@ class SelfDevScheduleTool @Inject constructor(
                 put("completionSourceTaskId", task.completionSourceTaskId)
                 put("keepSessionActive", task.keepSessionActive)
                 put("prefillToolName", task.prefillToolName)
+                put("useTodoContext", task.useTodoContext)
+                put("triggerHandoffCheck", task.triggerHandoffCheck)
                 put("nextRunAt", task.nextRunAt)
                 put("enabled", task.enabled)
                 put("message", if (task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) "完成触发任务已创建" else "定时任务已创建，下次触发时间戳 ${task.nextRunAt}")
@@ -239,6 +257,8 @@ class SelfDevScheduleTool @Inject constructor(
                             put("completionSourceTaskId", task.completionSourceTaskId)
                             put("keepSessionActive", task.keepSessionActive)
                             put("prefillToolName", task.prefillToolName)
+                            put("useTodoContext", task.useTodoContext)
+                            put("triggerHandoffCheck", task.triggerHandoffCheck)
                             put("failureCount", task.failureCount)
                             put("consecutiveFailures", task.consecutiveFailures)
                             put("history", buildJsonArray {

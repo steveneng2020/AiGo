@@ -54,6 +54,8 @@ class SelfDevScheduledTaskRepository @Inject constructor(
         keepSessionActive: Boolean = false,
         prefillToolName: String = "",
         prefillToolArgs: String = "",
+        useTodoContext: Boolean = false,
+        triggerHandoffCheck: Boolean = false,
         now: Long = System.currentTimeMillis()
     ): SelfDevScheduledTask? = mutex.withLock {
         loadLocked()
@@ -76,7 +78,9 @@ class SelfDevScheduledTaskRepository @Inject constructor(
             completionSourceTaskId = sourceId,
             keepSessionActive = keepSessionActive,
             prefillToolName = prefillToolName.trim(),
-            prefillToolArgs = prefillToolArgs.trim()
+            prefillToolArgs = prefillToolArgs.trim(),
+            useTodoContext = useTodoContext,
+            triggerHandoffCheck = triggerHandoffCheck
         )
         val updated = _tasks.value + task
         persistLocked(updated)

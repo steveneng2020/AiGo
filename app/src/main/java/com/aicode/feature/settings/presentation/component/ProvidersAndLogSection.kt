@@ -74,7 +74,8 @@ internal fun ProvidersSection(
     onDelete: (AIProviderConfig) -> Unit,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
     onBatchDelete: (Set<String>) -> Unit,
-    onBatchSetEnabled: (Set<String>, Boolean) -> Unit
+    onBatchSetEnabled: (Set<String>, Boolean) -> Unit,
+    onSaveProfile: (AIProviderConfig) -> Unit = {}
 ) {
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     val allKeys = remember(providers) { providers.map { it.id } }
@@ -108,6 +109,14 @@ internal fun ProvidersSection(
             ),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (!selection.isActive) {
+                item(key = "selfdev_model_profile_entry") {
+                    com.aicode.feature.settings.selfdev.modelprofile.SelfDevModelProfileEntry(
+                        providers = providers,
+                        onApply = onSaveProfile
+                    )
+                }
+            }
             itemsIndexed(
                 items = providers,
                 key = { _, provider -> provider.id }

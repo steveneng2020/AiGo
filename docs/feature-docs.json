@@ -134,6 +134,7 @@
     "messageParent": "expert-collaboration",
     "messagePeer": "expert-collaboration",
     "browser": "core-tools",
-    "schedule": "scheduled-tasks"
+    "schedule": "scheduled-tasks",
+    "team": "expert-collaboration"
   }
 }
