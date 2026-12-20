@@ -39,6 +39,7 @@ import re
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -103,6 +104,10 @@ def main() -> int:
     parser.add_argument("--compile", action="store_true", help="追加冒烟编译")
     parser.add_argument("--tests", action="store_true", help="追加单元测试")
     parser.add_argument("--artifact", action="store_true", help="要求归档中有匹配本 tree 的 APK")
+    parser.add_argument(
+        "--defer-build-freshness", action="store_true",
+        help="跳过构建产物新鲜度检查，由 release_pipeline 在打包后单独复核",
+    )
     parser.add_argument("--archive", help="APK 归档目录，默认 ~/workspace/build-output")
     parser.add_argument(
         "--list", action="store_true",
@@ -207,24 +212,31 @@ def main() -> int:
                 "--archive", args.archive or str(Path.home() / "workspace" / "build-output"),
             ],
         ))
+    if args.defer_build_freshness:
+        checks = [(label, command) for label, command in checks if label != "build artifacts freshness"]
+        print("[info] build artifacts freshness 延后到流水线构建完成后复核", flush=True)
 
     failures = []
-    for label, command in checks:
-        print(f"\n== {label} ==", flush=True)
-        ok, output = _run(command)
-        if output:
-            print(output)
-        if not ok:
-            failures.append(label)
-            continue
-        # fail-closed：通过时也必须留下明确结论（2026-12-08 审计 D 的 P1-2）。
-        # 没有这条时，checker 在 --quiet 下什么都不打印，读者无法区分
-        # 「真的检查过且通过」与「脚本崩了但退出码侥幸是 0」。
-        last = output.splitlines()[-1].strip() if output.strip() else ""
-        if not re.match(r'^\[(PASS|SKIP[:：])', last):
-            print(f"[FAIL] {label} 未输出明确结论（最后一行：{last or '空'}）")
-            print("       按 fail-closed 处理：无法确认它检查过。")
-            failures.append(f"{label}（无明确结论）")
+    # 32 项多为只读检查，串行约 2 分钟；并行跑完再按原顺序输出结果。
+    workers = min(4, os.cpu_count() or 1, len(checks))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(_run, command) for _, command in checks]
+        for (label, _), future in zip(checks, futures):
+            print(f"\n== {label} ==", flush=True)
+            ok, output = future.result()
+            if output:
+                print(output)
+            if not ok:
+                failures.append(label)
+                continue
+            # fail-closed：通过时也必须留下明确结论（2026-12-08 审计 D 的 P1-2）。
+            # 没有这条时，checker 在 --quiet 下什么都不打印，读者无法区分
+            # 「真的检查过且通过」与「脚本崩了但退出码侥幸是 0」。
+            last = output.splitlines()[-1].strip() if output.strip() else ""
+            if not re.match(r'^\[(PASS|SKIP[:：])', last):
+                print(f"[FAIL] {label} 未输出明确结论（最后一行：{last or '空'}）")
+                print("       按 fail-closed 处理：无法确认它检查过。")
+                failures.append(f"{label}（无明确结论）")
 
     if args.compile:
         print("\n== smoke compile ==", flush=True)
