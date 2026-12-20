@@ -242,7 +242,7 @@ verify ──► build (matrix × 3) ──► release
 
 **`verify` 里的门禁与单测是硬门槛。** 任一项失败，三个 APK 都建好了也出不了 Release。
 
-CI 的 `Fetch upstream provenance history` 只把上游历史放进 `upstream-provenance/main` 供更新日记来源校验，不把未评估的新上游 tip 当作发版祖先基线；上游同步仍由本地显式评估后做真实 merge。
+CI 的 `Fetch upstream provenance history` 把上游最新历史放进 `upstream-provenance/main` 供更新日记来源校验，并把 `upstream/main` 指向 `upstream_merge_plan.json` 中已审核的 `reviewed_upstream` 供祖先与自研成块门禁对照，不把未评估的新上游 tip 当作发版基线；上游同步仍由本地显式评估后做真实 merge。
 
 ### 发布后把 tag 拉到本地
 

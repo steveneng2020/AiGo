@@ -149,10 +149,11 @@ jobs:
 
       - name: Fetch upstream provenance history
         run: |
-          # check_changelog_claims 需要上游历史核验「上游同步」条目的来源 commit。
-          # 使用独立 provenance 引用，避免把尚未评估的最新 upstream/main 带进发版祖先门禁；
-          # 上游同步由本地显式评估与真实 merge 流程负责。
+          # check_changelog_claims / 自研成块需要上游历史；祖先与决策门禁对照已审核基线。
+          # 不得把上游尚未评估的新 tip 当作发版基线，上游同步由本地显式评估 + 真实 merge 负责。
           git fetch https://github.com/jieapi/AiCode.git +refs/heads/main:refs/remotes/upstream-provenance/main
+          reviewed=$(python3 -c 'import json; print(json.load(open("scripts/upstream_merge_plan.json"))["reviewed_upstream"])')
+          git update-ref refs/remotes/upstream/main "$reviewed"
 
       - name: Install gate dependencies
         run: sh scripts/install-gate-deps.sh
