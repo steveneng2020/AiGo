@@ -164,6 +164,20 @@ class SelfDevOnlineSkillSearchTest {
     }
 
     @Test
+    fun `cache policy keeps newer bundled catalog over stale remote or old cache`() {
+        assertTrue(SelfDevSkillMarketCachePolicy.isRemoteOlder("2026-12-15", "2026-12-20"))
+        assertFalse(SelfDevSkillMarketCachePolicy.isRemoteOlder("2026-12-20", "2026-12-20"))
+        assertFalse(SelfDevSkillMarketCachePolicy.isRemoteOlder("2026-12-21", "2026-12-20"))
+        assertTrue(SelfDevSkillMarketCachePolicy.needsRepair(16, "", 40, "2026-12-20"))
+        assertTrue(SelfDevSkillMarketCachePolicy.needsRepair(16, "2026-12-15", 40, "2026-12-20"))
+        assertTrue(SelfDevSkillMarketCachePolicy.needsRepair(16, "2026-12-20", 40, "2026-12-20"))
+        assertFalse(SelfDevSkillMarketCachePolicy.needsRepair(40, "2026-12-20", 40, "2026-12-20"))
+        assertFalse(SelfDevSkillMarketCachePolicy.needsRepair(40, "2026-12-21", 40, "2026-12-20"))
+        assertTrue(SelfDevSkillMarketCachePolicy.isCacheFreshForBundled("2026-12-20", "2026-12-20"))
+        assertFalse(SelfDevSkillMarketCachePolicy.isCacheFreshForBundled("2026-12-15", "2026-12-20"))
+    }
+
+    @Test
     fun `hot filter participates in chips and matching`() {
         val hot = SelfDevSkillMarketEntry(
             id = "hot",

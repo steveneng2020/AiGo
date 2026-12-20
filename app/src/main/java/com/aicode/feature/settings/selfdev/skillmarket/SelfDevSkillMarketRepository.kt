@@ -58,22 +58,48 @@ class SelfDevSkillMarketRepository @Inject constructor(
     private val updatesSeenFile: File get() = File(context.filesDir, "skill_market_updates_seen.json")
     private val catalogCacheFile: File get() = File(context.filesDir, "skill_market_catalog_cache.json")
 
+    private data class DecodedCatalog(
+        val skills: List<SelfDevSkillMarketEntry>,
+        val updatedAt: String
+    )
+
     suspend fun loadBundled(): List<SelfDevSkillMarketEntry> = withContext(Dispatchers.IO) {
-        runCatching {
-            context.assets.open(ASSET_REGISTRY)
-                .bufferedReader()
-                .use { it.readText() }
-                .let { json.decodeFromString<SelfDevSkillMarketRegistry>(it).skills }
-        }.onFailure { FileLogger.w(TAG, "读取内置技能市场失败: ${it.message}") }
-            .getOrDefault(emptyList())
+        readBundledCatalog()?.skills.orEmpty()
     }
+
+    private fun readBundledCatalog(): DecodedCatalog? = runCatching {
+        context.assets.open(ASSET_REGISTRY)
+            .bufferedReader()
+            .use { it.readText() }
+            .let { decodeCatalog(it) }
+    }.onFailure { FileLogger.w(TAG, "读取内置技能市场失败: ${it.message}") }.getOrNull()
 
     suspend fun loadCachedCatalog(): List<SelfDevSkillMarketEntry>? = withContext(Dispatchers.IO) {
         readCatalogCache()?.let { mergeCatalog(it.curated, it.hot) }?.takeIf { it.isNotEmpty() }
     }
 
     suspend fun loadCachedOrBundled(): List<SelfDevSkillMarketEntry> = withContext(Dispatchers.IO) {
-        loadCachedCatalog()?.takeIf { it.isNotEmpty() } ?: loadBundled()
+        val cache = readCatalogCache()
+        val bundled = readBundledCatalog()
+        val cachedEntries = cache?.let { mergeCatalog(it.curated, it.hot) }?.takeIf { it.isNotEmpty() }
+        val cacheFresh = cache != null && bundled != null &&
+            SelfDevSkillMarketCachePolicy.isCacheFreshForBundled(cache.curatedUpdatedAt, bundled.updatedAt)
+        if (cachedEntries != null && (bundled == null || cacheFresh)) return@withContext cachedEntries
+        bundled?.skills?.takeIf { it.isNotEmpty() } ?: cachedEntries ?: emptyList()
+    }
+
+    /** 旧版/旧缓存（无 updatedAt 或落后于内置快照）需要无视当天成功标记立即自修复。 */
+    suspend fun cachedCatalogNeedsRepair(): Boolean = withContext(Dispatchers.IO) {
+        val cache = readCatalogCache() ?: return@withContext false
+        if (cache.curated.isEmpty()) return@withContext true
+        val bundled = readBundledCatalog() ?: return@withContext false
+        if (bundled.skills.isEmpty()) return@withContext false
+        SelfDevSkillMarketCachePolicy.needsRepair(
+            cachedCount = cache.curated.size,
+            cachedUpdatedAt = cache.curatedUpdatedAt,
+            bundledCount = bundled.skills.size,
+            bundledUpdatedAt = bundled.updatedAt
+        )
     }
 
     /** 兼容旧调用：强制检查远程目录并返回合并结果。 */
@@ -88,7 +114,9 @@ class SelfDevSkillMarketRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             catalogMutex.withLock {
                 val old = readCatalogCache()
+                val bundled = readBundledCatalog()
                 var curated = old?.curated.orEmpty()
+                var curatedUpdatedAt = old?.curatedUpdatedAt.orEmpty()
                 var hot = old?.hot.orEmpty()
                 var curatedEtag = old?.curatedEtag
                 var curatedLastModified = old?.curatedLastModified
@@ -108,10 +136,18 @@ class SelfDevSkillMarketRepository @Inject constructor(
                         fetched.code == 304 && curated.isNotEmpty() -> curatedUpdated = true
                         fetched.code in 200..299 -> {
                             val parsed = decodeCatalog(fetched.body.orEmpty())
-                            if (parsed.isEmpty()) error("远程精选目录为空")
-                            curated = parsed
-                            curatedEtag = fetched.etag
-                            curatedLastModified = fetched.lastModified
+                            if (parsed.skills.isEmpty()) error("远程精选目录为空")
+                            if (isOlderThanBundled(parsed, bundled)) {
+                                curated = bundled!!.skills
+                                curatedUpdatedAt = bundled.updatedAt
+                                curatedEtag = null
+                                curatedLastModified = null
+                            } else {
+                                curated = parsed.skills
+                                curatedUpdatedAt = parsed.updatedAt
+                                curatedEtag = fetched.etag
+                                curatedLastModified = fetched.lastModified
+                            }
                             curatedUpdated = true
                         }
                         fetched.code == 404 -> error("自动精选目录分支尚不存在")
@@ -127,12 +163,18 @@ class SelfDevSkillMarketRepository @Inject constructor(
                         )
                         if (fetched.code !in 200..299) error("HTTP ${fetched.code}")
                         decodeCatalog(fetched.body.orEmpty()).also {
-                            if (it.isEmpty()) error("回退精选目录为空")
+                            if (it.skills.isEmpty()) error("回退精选目录为空")
                         }
                     }
-                    val fallbackEntries = fallback.getOrNull()
-                    if (fallbackEntries != null) {
-                        curated = fallbackEntries
+                    val fallbackCatalog = fallback.getOrNull()
+                    if (fallbackCatalog != null) {
+                        if (isOlderThanBundled(fallbackCatalog, bundled)) {
+                            curated = bundled!!.skills
+                            curatedUpdatedAt = bundled.updatedAt
+                        } else {
+                            curated = fallbackCatalog.skills
+                            curatedUpdatedAt = fallbackCatalog.updatedAt
+                        }
                         curatedEtag = null
                         curatedLastModified = null
                         curatedUpdated = true
@@ -160,7 +202,7 @@ class SelfDevSkillMarketRepository @Inject constructor(
                     when {
                         fetched.code == 304 -> Unit
                         fetched.code in 200..299 -> {
-                            hot = decodeCatalog(fetched.body.orEmpty())
+                            hot = decodeCatalog(fetched.body.orEmpty()).skills
                             hotEtag = fetched.etag
                             hotLastModified = fetched.lastModified
                         }
@@ -180,6 +222,7 @@ class SelfDevSkillMarketRepository @Inject constructor(
                             curatedLastModified = curatedLastModified,
                             hotEtag = hotEtag,
                             hotLastModified = hotLastModified,
+                            curatedUpdatedAt = curatedUpdatedAt,
                             curated = curated,
                             hot = hot
                         )
@@ -231,8 +274,16 @@ class SelfDevSkillMarketRepository @Inject constructor(
         }
     }
 
-    private fun decodeCatalog(body: String): List<SelfDevSkillMarketEntry> =
-        json.decodeFromString<SelfDevSkillMarketRegistry>(body).skills
+    private fun decodeCatalog(body: String): DecodedCatalog {
+        val registry = json.decodeFromString<SelfDevSkillMarketRegistry>(body)
+        return DecodedCatalog(registry.skills, registry.updatedAt)
+    }
+
+    private fun isOlderThanBundled(
+        remote: DecodedCatalog,
+        bundled: DecodedCatalog?
+    ): Boolean = bundled != null && bundled.skills.isNotEmpty() &&
+        SelfDevSkillMarketCachePolicy.isRemoteOlder(remote.updatedAt, bundled.updatedAt)
 
     private fun mergeCatalog(
         curated: List<SelfDevSkillMarketEntry>,

@@ -35,11 +35,14 @@ class SelfDevSkillMarketUpdater @Inject constructor(
                 val now = System.currentTimeMillis()
                 val today = dateKey(now)
                 val state = readState()
+                val repair = runCatching { repository.cachedCatalogNeedsRepair() }.getOrDefault(false)
                 if (!force) {
-                    if (state.lastSuccessDate == today) return@withLock null
-                    if (state.lastAttemptDate == today) {
-                        if (state.attemptsToday >= 2) return@withLock null
-                        if (now - state.lastAttemptAt < RETRY_COOLDOWN_MS) return@withLock null
+                    if (!repair) {
+                        if (state.lastSuccessDate == today) return@withLock null
+                        if (state.lastAttemptDate == today) {
+                            if (state.attemptsToday >= 2) return@withLock null
+                            if (now - state.lastAttemptAt < RETRY_COOLDOWN_MS) return@withLock null
+                        }
                     }
                 } else if (now - state.lastManualAt < MANUAL_COOLDOWN_MS) {
                     return@withLock null
