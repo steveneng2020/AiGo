@@ -2,6 +2,7 @@ package com.aicode.feature.settings.selfdev.skillmarket
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +27,13 @@ class SelfDevSkillMarketModelsTest {
         assertEquals(122990, entry.stars)
         assertEquals(2, entry.effectiveSkillCount)
         assertTrue(entry.skills.contains("s2"))
+    }
+
+    @Test
+    fun `preview success clears only stale preview failure message`() {
+        assertNull(clearStalePreviewFailure("预览失败：压缩包过大"))
+        assertNull(clearStalePreviewFailure(null))
+        assertEquals("已安装 1 个技能：skill-creator", clearStalePreviewFailure("已安装 1 个技能：skill-creator"))
     }
 
     @Test

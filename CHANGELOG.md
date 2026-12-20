@@ -78,6 +78,7 @@
 - **检查更新不再被 GitHub API 限流 403**：GitHub API 达到匿名配额时自动改用 Releases Atom 与资产页通道，仍能显示新版本与更新说明；同版本号重发但 versionCode 更高也能识别。 <!-- UpdateCheckAtomParser -->
 - **关于页外部链接改用默认浏览器**：GitHub 仓库、许可证、隐私政策等链接不再被 GitHub 客户端接管，优先交给系统默认浏览器（如 Via）打开。 <!-- resolveDefaultBrowserPackage -->
 - **更新日记按 versionCode 绑定**：已发布章节带发布版本码锚点，关于页按当前 versionCode 展示；未发版的本地 vc 在最新已发布版本之后显示顶部草稿增量，不再污染已发布版本说明。 <!-- publishedVersionCode -->
+- **在线技能预览成功后不再残留旧失败提示**：同一页面先预览失败、再预览成功后，成功回调只清理旧的「预览失败：…」消息，不再一直显示直到安装结果更新，也不影响安装结果等其它状态消息。 <!-- clearStalePreviewFailure -->
 
 ---
 

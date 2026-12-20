@@ -17,6 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+internal fun clearStalePreviewFailure(message: String?): String? =
+    message?.takeUnless { it.startsWith("预览失败：") }
+
 @HiltViewModel
 class SelfDevSkillMarketViewModel @Inject constructor(
     private val repository: SelfDevSkillMarketRepository,
@@ -291,6 +294,7 @@ class SelfDevSkillMarketViewModel @Inject constructor(
             _previewLoadingId.value = null
             result.onSuccess { text ->
                 _previews.value = _previews.value + (key to text)
+                _message.value = clearStalePreviewFailure(_message.value)
             }.onFailure {
                 _message.value = "预览失败：${it.message ?: "未知错误"}"
             }
@@ -306,6 +310,7 @@ class SelfDevSkillMarketViewModel @Inject constructor(
             _previewLoadingId.value = null
             result.onSuccess { text ->
                 _previews.value = _previews.value + (key to text)
+                _message.value = clearStalePreviewFailure(_message.value)
             }.onFailure {
                 _message.value = "预览失败：${it.message ?: "未知错误"}"
             }
