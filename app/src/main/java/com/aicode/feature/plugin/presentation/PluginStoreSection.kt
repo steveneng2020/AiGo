@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -1099,10 +1098,11 @@ private fun UnofficialPluginInstallSheet(
     onDismiss: () -> Unit
 ) {
     var step by rememberSaveable(item.source.id, item.plugin.id) { mutableStateOf(0) }
-    var repositoryInput by rememberSaveable(item.source.id, item.plugin.id) { mutableStateOf("") }
+    var repositoryInput by rememberSaveable(item.source.id, item.plugin.id) {
+        mutableStateOf(repositoryInputInitialValue(item.plugin.repository))
+    }
     val repositoryValue = repositoryConfirmationValue(item.plugin.repository)
-    val repositoryMatches = normalizeRepositoryInput(repositoryInput) ==
-        normalizeRepositoryInput(item.plugin.repository)
+    val repositoryMatches = repositoryInputMatches(repositoryInput, item.plugin.repository)
     val languageTag = currentLanguageTag()
     val context = LocalContext.current
     val lastStep = 2
@@ -1259,14 +1259,11 @@ private fun UnofficialPluginInstallSheet(
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        SelectionContainer {
-                            Text(
-                                text = repositoryValue,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        RepositoryAddressRow(
+                            text = repositoryValue,
+                            textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            textColor = MaterialTheme.colorScheme.onSurface
+                        )
                         AppTextField(
                             value = repositoryInput,
                             onValueChange = { repositoryInput = it },

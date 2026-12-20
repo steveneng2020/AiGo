@@ -196,6 +196,7 @@ fun AppNavigation(
     val editorTabs by codeEditorViewModel.tabs.collectAsStateWithLifecycle()
     SideEffect { agentViewModel.configureSavedSessionRestore(restoreSavedSession) }
     val settingsViewModel: SettingsViewModel = hiltViewModel()
+    val skillMarketRefreshViewModel: com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketRefreshViewModel = hiltViewModel()
     val workspaceViewModel: WorkspaceViewModel = hiltViewModel()
     val projectToolsViewModel: ProjectToolsViewModel = hiltViewModel()
     val pluginsViewModel: PluginsViewModel = hiltViewModel()
@@ -264,7 +265,10 @@ fun AppNavigation(
 
     // 自动检查更新：进入主页时异步检测（开关开启且 12 小时内最多一次，失败静默）
     LaunchedEffect(agreementAccepted) {
-        if (agreementAccepted) settingsViewModel.checkUpdate(manual = false)
+        if (agreementAccepted) {
+            settingsViewModel.checkUpdate(manual = false)
+            skillMarketRefreshViewModel.refreshIfDue()
+        }
     }
 
     // 侧边栏已打开或正在打开时，系统返回键先收起侧边栏；正在关闭的抽屉不再吞返回。

@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "targetCount": 40,
+  "minCount": 38,
+  "minStars": 150,
+  "maxRepoSizeKb": 80000,
+  "maxArchiveBytes": 33554432,
+  "maxUncompressedBytes": 33554432,
+  "maxZipEntries": 2000,
+  "maxSkillDocBytes": 524288,
+  "maxScanFileBytes": 524288,
+  "maxScanTotalBytes": 8388608,
+  "priorRetentionDays": 30,
+  "priorRetentionBonus": 20,
+  "trendRetentionDays": 30,
+  "defaultVersion": "1.0.0",
+  "categories": [
+    {
+      "id": "android",
+      "tag": "Android",
+      "label": "Android 开发",
+      "icon": "smartphone",
+      "quota": 5,
+      "keywords": ["android", "kotlin", "jetpack compose", "compose", "gradle", "camerax", "apk", "material3", "room", "wear os", "安卓"]
+    },
+    {
+      "id": "web",
+      "tag": "Web",
+      "label": "Web 前端",
+      "icon": "globe",
+      "quota": 6,
+      "keywords": ["web", "frontend", "react", "next.js", "nextjs", "javascript", "typescript", "css", "html", "browser", "playwright", "accessibility", "seo", "tailwind", "vite", "node.js", "前端", "网页", "浏览器"]
+    },
+    {
+      "id": "engineering",
+      "tag": "工程",
+      "label": "软件工程",
+      "icon": "code",
+      "quota": 9,
+      "keywords": ["engineering", "code review", "refactor", "refactoring", "testing", "test-driven", "tdd", "debug", "debugging", "devops", "git", "architecture", "software", "backend", "database", "security", "ci/cd", "clean code", "api", "performance", "工程", "代码审查", "测试", "调试", "质量", "重构", "自动化", "安全", "软件"]
+    },
+    {
+      "id": "writing",
+      "tag": "写作",
+      "label": "写作与提示词",
+      "icon": "writing",
+      "quota": 5,
+      "keywords": ["writing", "writer", "copywriting", "humanizer", "prompt", "prompts", "editing", "editor", "blog", "content", "markdown", "translation", "rewrite", "中文写作", "写作", "提示词", "网文", "文案", "润色", "编辑"]
+    },
+    {
+      "id": "design",
+      "tag": "设计",
+      "label": "设计与演示",
+      "icon": "image",
+      "quota": 6,
+      "keywords": ["design", "ui/ux", "ui ux", "figma", "motion", "animation", "ppt", "pptx", "presentation", "slide", "diagram", "graphic", "illustration", "theme", "typography", "branding", "visual", "设计", "演示", "视觉", "动画", "动效"]
+    },
+    {
+      "id": "productivity",
+      "tag": "效率",
+      "label": "效率与自动化",
+      "icon": "zap",
+      "quota": 5,
+      "keywords": ["productivity", "automation", "note", "notes", "obsidian", "task", "calendar", "email", "adhd", "handoff", "memory", "mcp", "shortcut", "efficiency", "organization", "效率", "自动化", "笔记", "文档", "工作流"]
+    },
+    {
+      "id": "research",
+      "tag": "研究",
+      "label": "研究与数据",
+      "icon": "book",
+      "quota": 4,
+      "keywords": ["research", "paper", "papers", "science", "scientific", "academic", "literature", "data", "analysis", "analytics", "statistics", "study", "survey", "论文", "科研", "研究", "学术", "数据", "科学"]
+    },
+    {
+      "id": "product",
+      "tag": "产品",
+      "label": "产品与运营",
+      "icon": "package",
+      "quota": 4,
+      "keywords": ["product", "prd", "marketing", "growth", "sales", "business", "startup", "mvp", "user research", "strategy", "career", "crm", "运营", "产品", "营销", "商业"]
+    }
+  ],
+  "tagRules": [
+    {"tag": "Android", "keywords": ["android", "kotlin", "jetpack compose", "gradle", "apk"]},
+    {"tag": "Web", "keywords": ["web", "frontend", "react", "next.js", "css", "html", "javascript", "typescript"]},
+    {"tag": "代码审查", "keywords": ["code review", "review", "审查"]},
+    {"tag": "测试", "keywords": ["testing", "test-driven", "tdd", "unit test", "e2e", "测试"]},
+    {"tag": "调试", "keywords": ["debug", "debugging", "troubleshoot", "诊断"]},
+    {"tag": "质量", "keywords": ["quality", "clean code", "lint", "guard", "质量"]},
+    {"tag": "设计", "keywords": ["design", "ui", "ux", "figma", "interface", "视觉"]},
+    {"tag": "动效", "keywords": ["motion", "animation", "animate", "动效"]},
+    {"tag": "演示", "keywords": ["pptx", "ppt", "presentation", "slide", "演示"]},
+    {"tag": "写作", "keywords": ["writing", "writer", "copywriting", "rewrite", "humanizer", "写作"]},
+    {"tag": "提示词", "keywords": ["prompt", "prompts", "提示词"]},
+    {"tag": "中文", "keywords": ["中文", "chinese", "汉化"]},
+    {"tag": "文档", "keywords": ["documentation", "docs", "markdown", "文档"]},
+    {"tag": "笔记", "keywords": ["obsidian", "note", "notes", "笔记"]},
+    {"tag": "研究", "keywords": ["research", "paper", "academic", "science", "研究"]},
+    {"tag": "数据", "keywords": ["data", "analysis", "analytics", "sql", "数据"]},
+    {"tag": "产品", "keywords": ["product", "prd", "mvp", "startup", "saas", "产品"]},
+    {"tag": "营销", "keywords": ["marketing", "growth", "seo", "copywriting", "营销"]},
+    {"tag": "效率", "keywords": ["productivity", "automation", "efficiency", "workflow", "效率"]},
+    {"tag": "自动化", "keywords": ["automation", "browser", "playwright", "cli", "自动化"]},
+    {"tag": "安全", "keywords": ["security", "audit", "permission", "安全"]},
+    {"tag": "浏览器", "keywords": ["browser", "playwright", "puppeteer", "chrome", "浏览器"]},
+    {"tag": "工作流", "keywords": ["workflow", "handoff", "planning", "工作流"]}
+  ],
+  "githubQueries": [
+    {"q": "android skill in:name,description stars:>=30", "categoryHint": "android", "perPage": 40},
+    {"q": "web skill in:name,description stars:>=30", "categoryHint": "web", "perPage": 40},
+    {"q": "writing skill in:name,description stars:>=30", "categoryHint": "writing", "perPage": 40},
+    {"q": "design skill in:name,description stars:>=30", "categoryHint": "design", "perPage": 40},
+    {"q": "productivity skill in:name,description stars:>=30", "categoryHint": "productivity", "perPage": 40},
+    {"q": "research skill in:name,description stars:>=30", "categoryHint": "research", "perPage": 40},
+    {"q": "product skill in:name,description stars:>=30", "categoryHint": "product", "perPage": 40},
+    {"q": "skill in:name stars:>=200", "categoryHint": "engineering", "perPage": 50},
+    {"q": "topic:agent-skills stars:>=100", "categoryHint": "engineering", "perPage": 50}
+  ],
+  "skillsmpQueries": [
+    {"q": "android", "categoryHint": "android", "limit": 50},
+    {"q": "web frontend", "categoryHint": "web", "limit": 50},
+    {"q": "code review testing", "categoryHint": "engineering", "limit": 50},
+    {"q": "writing prompt", "categoryHint": "writing", "limit": 50},
+    {"q": "design ui ux", "categoryHint": "design", "limit": 50},
+    {"q": "productivity automation", "categoryHint": "productivity", "limit": 50},
+    {"q": "research academic", "categoryHint": "research", "limit": 50},
+    {"q": "product marketing", "categoryHint": "product", "limit": 50},
+    {"q": "skill", "categoryHint": "engineering", "limit": 50}
+  ],
+  "scoring": {
+    "starsWeight": 30,
+    "starGrowthWeight": 20,
+    "downloadsGrowthWeight": 15,
+    "recencyWeight": 15,
+    "completenessWeight": 15,
+    "securityWeight": 10,
+    "skillCollisionPenalty": 4,
+    "maxCollisionPenalty": 24,
+    "primaryCollisionPenalty": 10,
+    "maxPerCategoryShare": 0.35
+  },
+  "hot": {
+    "maxEntries": 20,
+    "ttlDays": 14,
+    "minSnapshots": 2,
+    "stars7d": 200,
+    "starsGrowthMin": 80,
+    "starsGrowthRate": 0.30,
+    "starsTotalMin": 200,
+    "downloads7d": 500,
+    "downloadsGrowthMin": 200,
+    "downloadsGrowthRate": 0.50
+  }
+}

@@ -2595,10 +2595,11 @@
     <string name="plugins_install_source_official">来源：%1$s（官方索引）</string>
     <string name="plugins_install_source_community">来源：%1$s（非官方索引）</string>
     <string name="plugins_install_repository_header">确认插件来源</string>
-    <string name="plugins_install_repository_reason">非官方来源需要手动输入该插件的源码仓库地址；每次安装或更新都要重新输入。</string>
+    <string name="plugins_install_repository_reason">非官方来源需要确认插件的源码仓库地址。已自动填入包声明的地址，请核对后手动确认安装；地址可修改。</string>
     <string name="plugins_install_repository_label">插件源码仓库</string>
-    <string name="plugins_install_repository_hint">请输入上方显示的完整源码仓库地址</string>
+    <string name="plugins_install_repository_hint">已自动填入，请核对后手动确认安装</string>
     <string name="plugins_install_repository_mismatch">地址不匹配，无法继续</string>
+    <string name="plugins_repository_copied">仓库地址已复制</string>
     <string name="plugins_repository_short_hint">owner/repository</string>
     <string name="plugins_unofficial_install_title">安装 %1$s</string>
     <string name="plugins_unofficial_install_step">第 %1$d 步，共 3 步</string>
@@ -2607,9 +2608,24 @@
     <string name="plugins_unofficial_risk_source">该插件并非官方团队发布或审核。官方不对其稳定性、安全性、合规性及后续版本行为承担担保责任。</string>
     <string name="plugins_unofficial_risk_files">插件声明的运行时、工具和页面可能访问它获准使用的宿主能力，并处理文件、网络请求或会话数据。</string>
     <string name="plugins_unofficial_risk_footer">该插件并非官方团队发布。请仅在你完全信任其作者与来源时继续。</string>
-    <string name="plugins_unofficial_repository_prompt">如需确认，请在下方输入框中键入该插件的仓库地址</string>
+    <string name="plugins_unofficial_repository_prompt">已自动填入该插件的仓库地址，请核对后手动确认并点击「安装」</string>
     <string name="plugins_unofficial_acknowledge">我已阅读并理解上述风险</string>
     <string name="plugins_unofficial_continue">继续</string>
+
+    <string name="plugins_batch_install_title">批量安装插件</string>
+    <string name="plugins_batch_progress">正在处理 %1$d/%2$d</string>
+    <string name="plugins_batch_confirm_install">确认并安装</string>
+    <string name="plugins_batch_skip">跳过当前</string>
+    <string name="plugins_batch_stop">停止后续</string>
+    <string name="plugins_batch_stopping">当前安装结束后停止</string>
+    <string name="plugins_batch_summary_title">批量安装结果</string>
+    <string name="plugins_batch_summary_counts">成功 %1$d，跳过 %2$d，失败 %3$d</string>
+    <string name="plugins_batch_all_success">已成功安装 %1$d 个插件</string>
+    <string name="plugins_batch_toast_success">已安装 %1$d 个插件</string>
+    <string name="plugins_batch_result_installed">已安装</string>
+    <string name="plugins_batch_result_skipped">已跳过</string>
+    <string name="plugins_batch_result_stopped">已停止</string>
+    <string name="plugins_batch_result_failed">失败：%1$s</string>
 
     <string name="plugins_export_share_title">导出并分享</string>
     <string name="plugins_export_share_subtitle">打包插件文件，可发微信或导入其他设备</string>

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -52,6 +53,7 @@ import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.feature.settings.presentation.component.SettingsDivider
 import com.aicode.feature.settings.presentation.component.SettingsGroup
+import com.aicode.feature.settings.presentation.component.openUrl
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.CheckCircle
@@ -145,9 +147,12 @@ internal fun SelfDevSkillMarketScreen(
     val loading by viewModel.loading.collectAsStateWithLifecycle()
     val installingId by viewModel.installingId.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val onlineState by viewModel.onlineSearch.collectAsStateWithLifecycle()
     var sortMode by rememberSaveable { mutableStateOf(MarketSortMode.STARS) }
     var activeFilter by rememberSaveable { mutableStateOf("全部") }
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedOnlineKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingOnlineInstall by remember { mutableStateOf<SelfDevOnlineSkillResult?>(null) }
     var pendingUninstall by remember { mutableStateOf<SelfDevSkillMarketEntry?>(null) }
     var pendingBundle by remember { mutableStateOf<SelfDevSkillMarketBundle?>(null) }
 
@@ -172,15 +177,22 @@ internal fun SelfDevSkillMarketScreen(
                 recommended = entry.id in recommendedIds
             )
         }
-        when (sortMode) {
-            MarketSortMode.STARS -> filtered.sortedWith(
-                compareByDescending<SelfDevSkillMarketEntry> { it.stars }.thenBy { it.name.lowercase() }
-            )
-            MarketSortMode.UPDATED -> filtered.sortedWith(
-                compareByDescending<SelfDevSkillMarketEntry> { it.updatedAt }.thenByDescending { it.stars }
-            )
-            MarketSortMode.NAME -> filtered.sortedBy { it.name.lowercase() }
+        if (q.isNotEmpty()) {
+            SelfDevOnlineSearchRanking.rankLocal(filtered, q)
+        } else {
+            when (sortMode) {
+                MarketSortMode.STARS -> filtered.sortedWith(
+                    compareByDescending<SelfDevSkillMarketEntry> { it.stars }.thenBy { it.name.lowercase() }
+                )
+                MarketSortMode.UPDATED -> filtered.sortedWith(
+                    compareByDescending<SelfDevSkillMarketEntry> { it.updatedAt }.thenByDescending { it.stars }
+                )
+                MarketSortMode.NAME -> filtered.sortedBy { it.name.lowercase() }
+            }
         }
+    }
+    val onlineResults = remember(onlineState.results, entries, query) {
+        SelfDevOnlineSearchRanking.visibleOnline(onlineState.results, entries, query)
     }
 
     Column(
@@ -192,8 +204,15 @@ internal fun SelfDevSkillMarketScreen(
         OutlinedTextField(
             value = query,
             onValueChange = viewModel::setQuery,
-            placeholder = { Text("搜索（名称 / 描述 / 作者）") },
+            placeholder = { Text("搜索精选；输入 2 字以上可搜索在线技能") },
             leadingIcon = { Icon(FeatherIcons.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotBlank()) {
+                    IconButton(onClick = viewModel::searchOnlineNow) {
+                        Icon(FeatherIcons.Globe, contentDescription = "搜索在线技能")
+                    }
+                }
+            },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm)
         )
@@ -202,14 +221,23 @@ internal fun SelfDevSkillMarketScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val curatedEntries = entries.filter { !it.online }
             Text(
                 text = buildString {
-                    append("共 ${entries.size} 个技能")
+                    append("共 ${curatedEntries.size} 个精选技能包 · 覆盖 ${curatedEntries.sumOf { it.effectiveSkillCount }} 个技能")
                     if (availableUpdateIds.isNotEmpty()) append(" · ${availableUpdateIds.size} 个可更新")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.semanticColors.subtleText,
                 modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "刷新",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable { viewModel.refresh() }
+                    .padding(horizontal = Spacing.xs, vertical = Spacing.xs)
             )
             Text(
                 text = "自定义来源",
@@ -331,12 +359,13 @@ internal fun SelfDevSkillMarketScreen(
                 modifier = Modifier.padding(vertical = Spacing.xs)
             )
         }
-        if (loading && entries.isEmpty()) {
+        val hasOnlineBlock = query.trim().length >= 2
+        if (loading && entries.isEmpty() && !hasOnlineBlock) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
                 horizontalArrangement = Arrangement.Center
             ) { CircularProgressIndicator() }
-        } else if (visible.isEmpty()) {
+        } else if (visible.isEmpty() && !hasOnlineBlock) {
             Text(
                 text = if (entries.isEmpty()) "暂无可用的市场条目" else "没有匹配的技能",
                 style = MaterialTheme.typography.bodySmall,
@@ -372,10 +401,87 @@ internal fun SelfDevSkillMarketScreen(
                         onLoadPreview = { viewModel.loadPreview(entry) }
                     )
                 }
+                if (hasOnlineBlock) {
+                    item(key = "online-status") {
+                        OnlineSearchStatusRow(
+                            state = onlineState,
+                            query = query,
+                            onRetry = viewModel::retryOnlineSearch
+                        )
+                    }
+                    items(onlineResults, key = { "online:${it.key}" }) { candidate ->
+                        val previewKey = viewModel.onlinePreviewKey(candidate)
+                        val expanded = expandedOnlineKey == candidate.key
+                        OnlineSkillCard(
+                            candidate = candidate,
+                            installed = viewModel.onlineInstalled(candidate),
+                            installing = installingId == previewKey,
+                            expanded = expanded,
+                            preview = previews[previewKey],
+                            previewLoading = previewLoadingId == previewKey,
+                            onToggleExpand = {
+                                expandedOnlineKey = if (expanded) null else candidate.key
+                            },
+                            onPreview = { viewModel.loadOnlinePreview(candidate) },
+                            onInstall = { pendingOnlineInstall = candidate },
+                            onOpenRepository = { openUrl(context, candidate.repoUrl) }
+                        )
+                    }
+                    if (onlineState.hasMore && onlineResults.isNotEmpty()) {
+                        item(key = "online-more") {
+                            TextButton(
+                                onClick = viewModel::loadMoreOnline,
+                                enabled = !onlineState.loadingMore,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (onlineState.loadingMore) "正在加载更多…" else "加载更多在线结果")
+                            }
+                        }
+                    } else if (!onlineState.loading && onlineState.error == null &&
+                        onlineResults.isEmpty() && onlineState.provider.isNotBlank()
+                    ) {
+                        item(key = "online-empty") {
+                            Text(
+                                text = "在线搜索没有找到更多技能",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.semanticColors.subtleText,
+                                modifier = Modifier.padding(vertical = Spacing.xs)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 
+    pendingOnlineInstall?.let { candidate ->
+        AlertDialog(
+            onDismissRequest = { pendingOnlineInstall = null },
+            title = { Text("安装在线技能") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text("「${candidate.name}」来自外部在线搜索，未经过自动精选校验。")
+                    Text(
+                        text = candidate.repoUrl,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                    Text(
+                        text = "安装会导入该技能并覆盖同名技能；建议先展开预览 SKILL.md 并确认来源可信。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.installOnline(candidate)
+                    pendingOnlineInstall = null
+                }) { Text("确认安装") }
+            },
+            dismissButton = { TextButton(onClick = { pendingOnlineInstall = null }) { Text("取消") } }
+        )
+    }
     pendingUninstall?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingUninstall = null },
@@ -550,6 +656,8 @@ private fun SkillEntryCard(
                     val status = buildString {
                         append("${entry.author} · ★ ${entry.stars} · v${entry.version} · skill")
                         if (entry.updatedAt.isNotBlank()) append(" · ${entry.updatedAt}")
+                        if (entry.hot) append(" · 热门")
+                        if (entry.online) append(" · 在线来源")
                         if (installedCount > 0) append(" · 已安装 $installedCount/$totalSkills")
                         if (hasUpdate) append(" · 有更新")
                         if (recommended) append(" · 推荐")
@@ -562,15 +670,17 @@ private fun SkillEntryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                TextButton(onClick = onInstall, enabled = !installing) {
-                    Text(
-                        when {
-                            installing -> "安装中…"
-                            hasUpdate -> "更新"
-                            allInstalled -> "重新安装"
-                            else -> "安装"
-                        }
-                    )
+                if (!entry.online) {
+                    TextButton(onClick = onInstall, enabled = !installing) {
+                        Text(
+                            when {
+                                installing -> "安装中…"
+                                hasUpdate -> "更新"
+                                allInstalled -> "重新安装"
+                                else -> "安装"
+                            }
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(Spacing.xs))
@@ -606,8 +716,10 @@ private fun SkillEntryCard(
                 }
                 Spacer(Modifier.height(Spacing.xs))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onLoadPreview, enabled = !previewLoading) {
-                        Text(if (previewLoading) "正在读取 SKILL.md…" else "预览 SKILL.md")
+                    if (!entry.online) {
+                        TextButton(onClick = onLoadPreview, enabled = !previewLoading) {
+                            Text(if (previewLoading) "正在读取 SKILL.md…" else "预览 SKILL.md")
+                        }
                     }
                     if (installedCount > 0) {
                         TextButton(onClick = onTrialInChat, enabled = !installing) { Text("在聊天中试用") }

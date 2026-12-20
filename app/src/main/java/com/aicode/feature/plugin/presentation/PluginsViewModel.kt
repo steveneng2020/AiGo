@@ -2,6 +2,7 @@ package com.aicode.feature.plugin.presentation
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aicode.R
@@ -69,9 +70,11 @@ import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,7 +121,10 @@ sealed interface PluginImportState {
         /** 来源是否在宿主官方白名单内；只有它为 true 时跳过手输仓库。 */
         val officialSource: Boolean = false,
         /** 官方商店插件通过包校验后自动安装。 */
-        val installImmediately: Boolean = false
+        val installImmediately: Boolean = false,
+        /** 批量导入当前项的位置（从 1 开始）与总数；单包 / 商店导入为 null。 */
+        val batchPosition: Int? = null,
+        val batchTotal: Int? = null
     ) : PluginImportState
 
     data class Failed(val errors: List<PluginError>) : PluginImportState
@@ -246,6 +252,16 @@ class PluginsViewModel @Inject constructor(
     private val _importState = MutableStateFlow<PluginImportState>(PluginImportState.Idle)
     val importState: StateFlow<PluginImportState> = _importState.asStateFlow()
 
+    private val _batchState = MutableStateFlow<PluginBatchUiState?>(null)
+    val batchState: StateFlow<PluginBatchUiState?> = _batchState.asStateFlow()
+
+    private var batchJob: Job? = null
+    private var batchQueue: PluginBatchQueue<PluginBatchItem>? = null
+    private var batchDecision: CompletableDeferred<PluginBatchDecision>? = null
+    private val batchPluginNames = mutableMapOf<Int, LocalizedText>()
+
+    private enum class PluginBatchDecision { CONFIRM, SKIP, STOP }
+
     /** 依赖准备由应用级单例执行，离开插件页/设置页后状态仍然存在。 */
     val dependencyStates: StateFlow<Map<String, PluginDependencyUiState>> = dependencyCoordinator.states
 
@@ -314,57 +330,374 @@ class PluginsViewModel @Inject constructor(
     }
 
     fun import(uri: Uri) {
-        if (_importState.value !is PluginImportState.Idle && _importState.value !is PluginImportState.Failed) return
-        _importState.value = PluginImportState.Reading
-        viewModelScope.launch(Dispatchers.IO) {
-            val result = try {
-                context.contentResolver.openInputStream(uri)?.use { manager.preview(it) }
-                    ?: PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
-            } catch (e: IOException) {
-                FileLogger.w(TAG, "打开插件包失败", e)
-                PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
-            } catch (e: SecurityException) {
-                FileLogger.w(TAG, "没有读取插件包的权限", e)
-                PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+        importBatch(listOf(uri))
+    }
+
+    /**
+     * 按选择顺序逐个读取、安装；同一时刻只保留一个暂存包，
+     * 当前项确认 / 完成 / 失败 / 跳过后才 preview 下一项。
+     */
+    fun importBatch(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        if (isBatchActive()) return
+        val current = _importState.value
+        if (current !is PluginImportState.Idle && current !is PluginImportState.Failed) return
+        _importState.value = PluginImportState.Idle
+        val items = uris.map { uri -> PluginBatchItem(uri, queryDisplayName(uri)) }
+        val queue = PluginBatchQueue(items)
+        batchPluginNames.clear()
+        batchQueue = queue
+        batchDecision = null
+        _batchState.value = batchUiState(
+            queue = queue,
+            phase = if (queue.isFinished) PluginBatchUiPhase.FINISHED else PluginBatchUiPhase.PROCESSING,
+            currentItem = queue.currentItem,
+            currentPluginName = null,
+            installing = false
+        )
+        batchJob = viewModelScope.launch { runBatch(queue) }
+    }
+
+    private suspend fun runBatch(queue: PluginBatchQueue<PluginBatchItem>) {
+        var pendingPreview: PluginPreview? = null
+        var pendingItem: PluginBatchItem? = null
+        try {
+            while (!queue.isFinished) {
+                when (queue.step) {
+                    PluginBatchStep.PREVIEW -> {
+                        val index = queue.currentIndex
+                        val item = queue.currentItem ?: break
+                        pendingPreview = null
+                        pendingItem = item
+                        publishBatch(queue, PluginBatchUiPhase.PROCESSING, item, null, installing = false)
+                        val result = previewUri(item.uri)
+                        // 读取期间用户跳过或停止：丢弃当前暂存包，不再进入确认 / 安装。
+                        if (queue.isFinished || queue.currentIndex != index) {
+                            if (result is PluginPreviewResult.Ready) manager.discard(result.preview.token)
+                            pendingItem = null
+                            continue
+                        }
+                        when (result) {
+                            is PluginPreviewResult.Failed -> {
+                                queue.previewFailed(
+                                    result.errors.firstOrNull()
+                                        ?: PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)
+                                )
+                                pendingItem = null
+                                publishBatch(queue, phaseFor(queue), queue.currentItem, null, installing = false)
+                            }
+                            is PluginPreviewResult.Ready -> {
+                                val preview = result.preview
+                                batchPluginNames[index] = preview.manifest.name
+                                pendingPreview = preview
+                                val source = resolveLocalPluginSource(preview.manifest.repository)
+                                if (source.requiresManualConfirmation) {
+                                    queue.previewSucceeded(true)
+                                    batchDecision = CompletableDeferred()
+                                    _importState.value = PluginImportState.Preview(
+                                        preview = preview,
+                                        origin = PluginInstallOrigin(),
+                                        expectedRepository = source.expectedRepository,
+                                        officialSource = source.officialSource,
+                                        batchPosition = index + 1,
+                                        batchTotal = queue.total
+                                    )
+                                    publishBatch(
+                                        queue,
+                                        PluginBatchUiPhase.AWAITING_CONFIRMATION,
+                                        item,
+                                        preview.manifest.name,
+                                        installing = false
+                                    )
+                                } else {
+                                    queue.previewSucceeded(false)
+                                    publishBatch(
+                                        queue,
+                                        PluginBatchUiPhase.PROCESSING,
+                                        item,
+                                        preview.manifest.name,
+                                        installing = true
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    PluginBatchStep.AWAITING_CONFIRMATION -> {
+                        val preview = pendingPreview
+                        val decision = awaitBatchDecision()
+                        batchDecision = null
+                        if (preview == null) {
+                            _importState.value = PluginImportState.Idle
+                            if (queue.step == PluginBatchStep.AWAITING_CONFIRMATION) queue.skipCurrent()
+                            pendingItem = null
+                            publishBatch(queue, phaseFor(queue), queue.currentItem, null, installing = false)
+                            continue
+                        }
+                        when (decision) {
+                            PluginBatchDecision.CONFIRM -> {
+                                if (queue.confirmCurrent()) {
+                                    val state = _importState.value
+                                    if (state is PluginImportState.Preview) {
+                                        _importState.value = state.copy(installing = true, error = null)
+                                    }
+                                    publishBatch(
+                                        queue,
+                                        PluginBatchUiPhase.PROCESSING,
+                                        pendingItem,
+                                        preview.manifest.name,
+                                        installing = true
+                                    )
+                                } else {
+                                    manager.discard(preview.token)
+                                    pendingPreview = null
+                                    pendingItem = null
+                                    _importState.value = PluginImportState.Idle
+                                }
+                            }
+                            PluginBatchDecision.SKIP -> {
+                                manager.discard(preview.token)
+                                pendingPreview = null
+                                pendingItem = null
+                                _importState.value = PluginImportState.Idle
+                                if (queue.step == PluginBatchStep.AWAITING_CONFIRMATION) queue.skipCurrent()
+                                publishBatch(queue, phaseFor(queue), queue.currentItem, null, installing = false)
+                            }
+                            PluginBatchDecision.STOP -> {
+                                manager.discard(preview.token)
+                                pendingPreview = null
+                                pendingItem = null
+                                _importState.value = PluginImportState.Idle
+                                queue.requestStop()
+                                publishBatch(queue, phaseFor(queue), queue.currentItem, null, installing = false)
+                            }
+                        }
+                    }
+                    PluginBatchStep.INSTALL -> {
+                        val preview = pendingPreview
+                        val item = pendingItem
+                        if (preview == null) {
+                            _importState.value = PluginImportState.Idle
+                            queue.installFailed(PluginError(PluginErrorCode.PREVIEW_EXPIRED))
+                            pendingItem = null
+                            publishBatch(queue, phaseFor(queue), queue.currentItem, null, installing = false)
+                            continue
+                        }
+                        val origin = PluginInstallOrigin()
+                        publishBatch(queue, PluginBatchUiPhase.PROCESSING, item, preview.manifest.name, installing = true)
+                        val installResult = try {
+                            withContext(Dispatchers.IO) { manager.install(preview.token, origin) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            FileLogger.w(TAG, "安装插件异常: ${preview.manifest.id}", e)
+                            PluginInstallResult.Failed(PluginError(PluginErrorCode.STORAGE_FAILED, e.javaClass.simpleName))
+                        }
+                        when (installResult) {
+                            is PluginInstallResult.Installed -> {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        completePluginInstall(installResult.pluginId, preview, origin, sourceDirName = null)
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    FileLogger.w(TAG, "插件安装收尾失败: ${installResult.pluginId}", e)
+                                }
+                                queue.installSucceeded()
+                            }
+                            is PluginInstallResult.Failed -> {
+                                manager.discard(preview.token)
+                                queue.installFailed(installResult.error)
+                            }
+                        }
+                        pendingPreview = null
+                        pendingItem = null
+                        _importState.value = PluginImportState.Idle
+                        publishBatch(queue, phaseFor(queue), queue.currentItem, null, installing = false)
+                    }
+                    PluginBatchStep.FINISHED -> Unit
+                }
             }
-            _importState.value = when (result) {
-                is PluginPreviewResult.Ready -> PluginImportState.Preview(
-                    preview = result.preview
+        } catch (e: CancellationException) {
+            pendingPreview?.let { runCatching { withContext(NonCancellable) { manager.discard(it.token) } } }
+            throw e
+        } finally {
+            batchDecision = null
+            _batchState.value = batchUiState(
+                queue = queue,
+                phase = PluginBatchUiPhase.FINISHED,
+                currentItem = null,
+                currentPluginName = null,
+                installing = false
+            )
+            batchJob = null
+            batchQueue = null
+        }
+    }
+
+    private suspend fun previewUri(uri: Uri): PluginPreviewResult = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.openInputStream(uri)?.use { manager.preview(it) }
+                ?: PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            FileLogger.w(TAG, "打开插件包失败", e)
+            PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+        } catch (e: SecurityException) {
+            FileLogger.w(TAG, "没有读取插件包的权限", e)
+            PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+        } catch (e: Exception) {
+            FileLogger.w(TAG, "读取插件包异常", e)
+            PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+        }
+    }
+
+    private suspend fun awaitBatchDecision(): PluginBatchDecision =
+        (batchDecision ?: CompletableDeferred<PluginBatchDecision>().also { batchDecision = it }).await()
+
+    private fun queryDisplayName(uri: Uri): String {
+        val queried = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        return queried ?: uri.lastPathSegment?.substringAfterLast('/') ?: uri.toString()
+    }
+
+    private fun isBatchActive(): Boolean = batchJob?.isActive == true
+
+    private fun phaseFor(queue: PluginBatchQueue<*>): PluginBatchUiPhase = when (queue.step) {
+        PluginBatchStep.AWAITING_CONFIRMATION -> PluginBatchUiPhase.AWAITING_CONFIRMATION
+        PluginBatchStep.FINISHED -> PluginBatchUiPhase.FINISHED
+        else -> PluginBatchUiPhase.PROCESSING
+    }
+
+    private fun publishBatch(
+        queue: PluginBatchQueue<PluginBatchItem>,
+        phase: PluginBatchUiPhase,
+        currentItem: PluginBatchItem?,
+        currentPluginName: LocalizedText?,
+        installing: Boolean
+    ) {
+        _batchState.value = batchUiState(queue, phase, currentItem, currentPluginName, installing)
+    }
+
+    private fun batchUiState(
+        queue: PluginBatchQueue<PluginBatchItem>,
+        phase: PluginBatchUiPhase,
+        currentItem: PluginBatchItem?,
+        currentPluginName: LocalizedText?,
+        installing: Boolean
+    ): PluginBatchUiState {
+        val item = currentItem ?: queue.currentItem
+        return PluginBatchUiState(
+            total = queue.total,
+            currentIndex = queue.currentIndex,
+            phase = phase,
+            currentDisplayName = item?.displayName,
+            currentPluginName = currentPluginName ?: batchPluginNames[queue.currentIndex],
+            installing = installing,
+            stopRequested = queue.stopRequested,
+            results = queue.results.map { result ->
+                PluginBatchEntryUi(
+                    displayName = result.item.displayName,
+                    pluginName = batchPluginNames[result.index],
+                    outcome = result.outcome,
+                    error = result.error,
+                    skipReason = result.skipReason
                 )
-                is PluginPreviewResult.Failed -> PluginImportState.Failed(result.errors)
             }
+        )
+    }
+
+    /** 等待确认页点击「确认并安装」。 */
+    fun confirmBatchInstall() {
+        val state = _importState.value as? PluginImportState.Preview ?: return
+        if (state.batchPosition == null || state.installing) return
+        if (batchDecision?.complete(PluginBatchDecision.CONFIRM) == true) {
+            _importState.value = state.copy(installing = true, error = null)
+        }
+    }
+
+    /** 跳过当前项；安装事务中不打断当前项。 */
+    fun skipBatchCurrent() {
+        val state = _importState.value as? PluginImportState.Preview
+        if (state?.batchPosition != null && !state.installing) {
+            if (batchDecision?.complete(PluginBatchDecision.SKIP) == true) {
+                _importState.value = PluginImportState.Idle
+                return
+            }
+        }
+        val queue = batchQueue ?: return
+        if (queue.step == PluginBatchStep.PREVIEW && queue.skipCurrent()) {
+            publishBatch(queue, phaseFor(queue), queue.currentItem, null, installing = false)
+        }
+    }
+
+    /** 停止后续；安装事务中只记下停止请求，等当前项结束后再停止。 */
+    fun stopBatch() {
+        val queue = batchQueue ?: return
+        if (queue.isFinished) return
+        if (batchDecision?.complete(PluginBatchDecision.STOP) == true) {
+            _importState.value = PluginImportState.Idle
+        }
+        if (queue.requestStop()) {
+            publishBatch(
+                queue,
+                phaseFor(queue),
+                queue.currentItem,
+                null,
+                installing = queue.step == PluginBatchStep.INSTALL
+            )
+        }
+    }
+
+    fun dismissBatch() {
+        if (isBatchActive()) return
+        _batchState.value = null
+        batchQueue = null
+    }
+
+    private suspend fun completePluginInstall(
+        pluginId: String,
+        preview: PluginPreview,
+        origin: PluginInstallOrigin,
+        sourceDirName: String?
+    ) {
+        pluginRuntimeManager.closePlugin(pluginId)
+        if (chatDisplayPermissionRepository.current().containsKey(pluginId)) {
+            // 同 ID 安装 / 升级 / 重装都会换安装代际，该插件的旧授权不能自动恢复。
+            chatDisplayPermissionRepository.revoke(pluginId)
+        }
+        if (installSourceChanged(preview, origin)) {
+            // 来源变了就不沿用旧包拿到的高危授权，启用状态保持原样
+            shizukuPermissionRepository.revoke(pluginId)
+            overlayManager.revokePermissionAndClosePlugin(pluginId)
+        }
+        syncProviders(pluginId)
+        pluginHookDispatcher.dispatchPluginInstalled(pluginId, preview.installedVersion)
+        sourceDirName?.let { dirName ->
+            if (!manager.bindDevelopment(pluginId, dirName)) {
+                FileLogger.w(TAG, "绑定开发插件失败: $dirName")
+            }
+            devLastLoaded[dirName] = devDirModified(dirName)
+            refreshDevProjects()
         }
     }
 
     fun confirmInstall() {
         val state = _importState.value as? PluginImportState.Preview ?: return
+        if (state.batchPosition != null) {
+            confirmBatchInstall()
+            return
+        }
         if (state.installing) return
         _importState.value = state.copy(installing = true, error = null)
         viewModelScope.launch(Dispatchers.IO) {
             when (val result = manager.install(state.preview.token, state.origin)) {
                 is PluginInstallResult.Installed -> {
-                    pluginRuntimeManager.closePlugin(result.pluginId)
-                    if (chatDisplayPermissionRepository.current().containsKey(result.pluginId)) {
-                        // 同 ID 安装 / 升级 / 重装都会换安装代际，该插件的旧授权不能自动恢复。
-                        chatDisplayPermissionRepository.revoke(result.pluginId)
-                    }
-                    if (installSourceChanged(state.preview, state.origin)) {
-                        // 来源变了就不沿用旧包拿到的高危授权，启用状态保持原样
-                        shizukuPermissionRepository.revoke(result.pluginId)
-                        overlayManager.revokePermissionAndClosePlugin(result.pluginId)
-                    }
-                    syncProviders(result.pluginId)
-                    pluginHookDispatcher.dispatchPluginInstalled(
-                        result.pluginId,
-                        state.preview.installedVersion
-                    )
-                    state.sourceDirName?.let { dirName ->
-                        if (!manager.bindDevelopment(result.pluginId, dirName)) {
-                            FileLogger.w(TAG, "绑定开发插件失败: $dirName")
-                        }
-                        devLastLoaded[dirName] = devDirModified(dirName)
-                        refreshDevProjects()
-                    }
+                    completePluginInstall(result.pluginId, state.preview, state.origin, state.sourceDirName)
                     _importState.value = PluginImportState.Idle
                 }
                 is PluginInstallResult.Failed -> _importState.update { current ->
@@ -376,6 +709,7 @@ class PluginsViewModel @Inject constructor(
 
     /** 在线商店已完成下载与包校验后，把暂存包交给统一预览/安装弹层。 */
     fun showPreview(storePreview: PluginStorePreview) {
+        if (isBatchActive()) return
         if (_importState.value !is PluginImportState.Idle && _importState.value !is PluginImportState.Failed) return
         showPreview(
             preview = storePreview.preview,
@@ -396,6 +730,7 @@ class PluginsViewModel @Inject constructor(
         officialSource: Boolean,
         installImmediately: Boolean = false
     ) {
+        if (isBatchActive()) return
         if (_importState.value !is PluginImportState.Idle && _importState.value !is PluginImportState.Failed) return
         _importState.value = PluginImportState.Preview(
             preview = preview,
@@ -410,6 +745,10 @@ class PluginsViewModel @Inject constructor(
     /** 关闭预览 / 错误提示；预览中的暂存包同时丢弃。 */
     fun dismissImport() {
         val state = _importState.value
+        if (state is PluginImportState.Preview && state.batchPosition != null) {
+            stopBatch()
+            return
+        }
         if (state is PluginImportState.Preview && state.installing) return
         _importState.value = PluginImportState.Idle
         if (state is PluginImportState.Preview) {
@@ -484,6 +823,7 @@ class PluginsViewModel @Inject constructor(
 
     /** 从开发目录打 zip 后走现有预览流程，安装仍需使用者在预览里确认。 */
     fun installDevProject(project: PluginDevProject) {
+        if (isBatchActive()) return
         if (_importState.value !is PluginImportState.Idle && _importState.value !is PluginImportState.Failed) return
         if (project.error != null) {
             _importState.value = PluginImportState.Failed(listOf(PluginError(project.error)))

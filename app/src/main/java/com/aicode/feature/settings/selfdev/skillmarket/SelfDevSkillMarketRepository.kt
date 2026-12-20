@@ -9,14 +9,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.net.URLEncoder
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
@@ -37,8 +50,13 @@ class SelfDevSkillMarketRepository @Inject constructor(
     private val updatesSeenMutex = Mutex()
     private val previewCache = ConcurrentHashMap<String, String>()
     private val customLocalBytes = ConcurrentHashMap<String, ByteArray>()
+    private val onlineBytesCache = ConcurrentHashMap<String, ByteArray>()
+    private val catalogMutex = Mutex()
+    private val _catalogRevision = MutableStateFlow(0L)
+    val catalogRevision: StateFlow<Long> = _catalogRevision.asStateFlow()
     private val recordsFile: File get() = File(context.filesDir, "skill_market_installed.json")
     private val updatesSeenFile: File get() = File(context.filesDir, "skill_market_updates_seen.json")
+    private val catalogCacheFile: File get() = File(context.filesDir, "skill_market_catalog_cache.json")
 
     suspend fun loadBundled(): List<SelfDevSkillMarketEntry> = withContext(Dispatchers.IO) {
         runCatching {
@@ -50,17 +68,210 @@ class SelfDevSkillMarketRepository @Inject constructor(
             .getOrDefault(emptyList())
     }
 
-    suspend fun loadRemote(): List<SelfDevSkillMarketEntry>? = withContext(Dispatchers.IO) {
-        runCatching {
-            val request = Request.Builder().url(REMOTE_REGISTRY_URL).build()
-            httpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val body = response.body?.string().orEmpty()
-                if (body.length > MAX_REGISTRY_CHARS) return@use null
-                json.decodeFromString<SelfDevSkillMarketRegistry>(body).skills.takeIf { it.isNotEmpty() }
+    suspend fun loadCachedCatalog(): List<SelfDevSkillMarketEntry>? = withContext(Dispatchers.IO) {
+        readCatalogCache()?.let { mergeCatalog(it.curated, it.hot) }?.takeIf { it.isNotEmpty() }
+    }
+
+    suspend fun loadCachedOrBundled(): List<SelfDevSkillMarketEntry> = withContext(Dispatchers.IO) {
+        loadCachedCatalog()?.takeIf { it.isNotEmpty() } ?: loadBundled()
+    }
+
+    /** 兼容旧调用：强制检查远程目录并返回合并结果。 */
+    suspend fun loadRemote(): List<SelfDevSkillMarketEntry>? =
+        refreshRemoteCatalog(force = true).takeIf { it.success }?.entries?.takeIf { it.isNotEmpty() }
+
+    /**
+     * 条件请求远程自动精选 + 热门目录（skills-data 分支），失败回退上次缓存；
+     * 不修改 main，也不在每次打开市场时调用（每日调度/manual 刷新触发）。
+     */
+    suspend fun refreshRemoteCatalog(force: Boolean): SelfDevSkillMarketCatalogRefreshResult =
+        withContext(Dispatchers.IO) {
+            catalogMutex.withLock {
+                val old = readCatalogCache()
+                var curated = old?.curated.orEmpty()
+                var hot = old?.hot.orEmpty()
+                var curatedEtag = old?.curatedEtag
+                var curatedLastModified = old?.curatedLastModified
+                var hotEtag = old?.hotEtag
+                var hotLastModified = old?.hotLastModified
+                var curatedUpdated = false
+                var fromCache = false
+                var message: String? = null
+                try {
+                    val fetched = fetchCatalogFile(
+                        url = REMOTE_CATALOG_URL,
+                        etag = curatedEtag,
+                        lastModified = curatedLastModified,
+                        conditional = !force
+                    )
+                    when {
+                        fetched.code == 304 && curated.isNotEmpty() -> curatedUpdated = true
+                        fetched.code in 200..299 -> {
+                            val parsed = decodeCatalog(fetched.body.orEmpty())
+                            if (parsed.isEmpty()) error("远程精选目录为空")
+                            curated = parsed
+                            curatedEtag = fetched.etag
+                            curatedLastModified = fetched.lastModified
+                            curatedUpdated = true
+                        }
+                        fetched.code == 404 -> error("自动精选目录分支尚不存在")
+                        else -> error("HTTP ${fetched.code}")
+                    }
+                } catch (e: Exception) {
+                    val fallback = runCatching {
+                        val fetched = fetchCatalogFile(
+                            url = FALLBACK_CATALOG_URL,
+                            etag = null,
+                            lastModified = null,
+                            conditional = false
+                        )
+                        if (fetched.code !in 200..299) error("HTTP ${fetched.code}")
+                        decodeCatalog(fetched.body.orEmpty()).also {
+                            if (it.isEmpty()) error("回退精选目录为空")
+                        }
+                    }
+                    val fallbackEntries = fallback.getOrNull()
+                    if (fallbackEntries != null) {
+                        curated = fallbackEntries
+                        curatedEtag = null
+                        curatedLastModified = null
+                        curatedUpdated = true
+                    } else if (curated.isNotEmpty()) {
+                        fromCache = true
+                        message = fallback.exceptionOrNull()?.message ?: e.message
+                    } else {
+                        val reason = fallback.exceptionOrNull()?.message ?: e.message ?: "网络错误"
+                        return@withLock SelfDevSkillMarketCatalogRefreshResult(
+                            entries = emptyList(),
+                            success = false,
+                            changed = false,
+                            fromCache = false,
+                            message = "技能目录更新失败：$reason"
+                        )
+                    }
+                }
+                try {
+                    val fetched = fetchCatalogFile(
+                        url = REMOTE_HOT_URL,
+                        etag = hotEtag,
+                        lastModified = hotLastModified,
+                        conditional = !force
+                    )
+                    when {
+                        fetched.code == 304 -> Unit
+                        fetched.code in 200..299 -> {
+                            hot = decodeCatalog(fetched.body.orEmpty())
+                            hotEtag = fetched.etag
+                            hotLastModified = fetched.lastModified
+                        }
+                        fetched.code == 404 -> Unit
+                    }
+                } catch (e: Exception) {
+                    FileLogger.w(TAG, "拉取自动热门技能目录失败: ${e.message}")
+                }
+                val merged = mergeCatalog(curated, hot)
+                val oldMerged = old?.let { mergeCatalog(it.curated, it.hot) }.orEmpty()
+                val changed = merged != oldMerged
+                if (curatedUpdated || changed || old == null) {
+                    writeCatalogCache(
+                        SelfDevSkillMarketCatalogCache(
+                            savedAt = System.currentTimeMillis(),
+                            curatedEtag = curatedEtag,
+                            curatedLastModified = curatedLastModified,
+                            hotEtag = hotEtag,
+                            hotLastModified = hotLastModified,
+                            curated = curated,
+                            hot = hot
+                        )
+                    )
+                }
+                if (changed) _catalogRevision.value = _catalogRevision.value + 1
+                SelfDevSkillMarketCatalogRefreshResult(
+                    entries = merged,
+                    success = true,
+                    changed = changed,
+                    fromCache = fromCache,
+                    message = message
+                )
             }
-        }.onFailure { FileLogger.w(TAG, "拉取远程技能市场失败: ${it.message}") }
-            .getOrNull()
+        }
+
+    private data class CatalogFetchResult(
+        val code: Int,
+        val body: String?,
+        val etag: String?,
+        val lastModified: String?
+    )
+
+    private fun fetchCatalogFile(
+        url: String,
+        etag: String?,
+        lastModified: String?,
+        conditional: Boolean
+    ): CatalogFetchResult {
+        val builder = Request.Builder()
+            .url(url)
+            .header("Accept", "application/vnd.github+json, application/json")
+            .header("User-Agent", "AiGo-Android")
+        if (conditional && !etag.isNullOrBlank()) builder.header("If-None-Match", etag)
+        if (conditional && !lastModified.isNullOrBlank()) builder.header("If-Modified-Since", lastModified)
+        httpClient.newCall(builder.build()).execute().use { response ->
+            val code = response.code
+            val newEtag = response.header("ETag")
+            val newLastModified = response.header("Last-Modified")
+            if (code == 304) return CatalogFetchResult(code, null, newEtag, newLastModified)
+            val body = if (response.isSuccessful) {
+                val text = response.body?.string().orEmpty()
+                if (text.length > MAX_REGISTRY_CHARS) error("远程技能目录过大")
+                text
+            } else {
+                null
+            }
+            return CatalogFetchResult(code, body, newEtag, newLastModified)
+        }
+    }
+
+    private fun decodeCatalog(body: String): List<SelfDevSkillMarketEntry> =
+        json.decodeFromString<SelfDevSkillMarketRegistry>(body).skills
+
+    private fun mergeCatalog(
+        curated: List<SelfDevSkillMarketEntry>,
+        hot: List<SelfDevSkillMarketEntry>
+    ): List<SelfDevSkillMarketEntry> {
+        val curatedIds = curated.mapTo(HashSet()) { it.id }
+        val curatedRepos = curated.mapNotNull { entry ->
+            normalizeRepoKey(entry.sourceRepo).takeIf { it.isNotBlank() }
+        }.toSet()
+        val hotEntries = hot.asSequence()
+            .filter { it.id !in curatedIds }
+            .filter { entry -> normalizeRepoKey(entry.sourceRepo) !in curatedRepos }
+            .distinctBy { it.id }
+            .map { entry ->
+                entry.copy(
+                    hot = true,
+                    hotReason = entry.hotReason.ifBlank { "近期增长" },
+                    hotScore = entry.hotScore.takeIf { it > 0.0 } ?: entry.stars.toDouble()
+                )
+            }
+            .toList()
+        return curated + hotEntries
+    }
+
+    private fun normalizeRepoKey(url: String): String =
+        SelfDevOnlineSearchParsers.parseGitHubLocation(url)?.repoKey
+            ?: url.trim().trimEnd('/').removeSuffix(".git").lowercase(Locale.ROOT)
+
+    private fun readCatalogCache(): SelfDevSkillMarketCatalogCache? {
+        if (!catalogCacheFile.isFile) return null
+        return runCatching {
+            json.decodeFromString<SelfDevSkillMarketCatalogCache>(catalogCacheFile.readText())
+        }.onFailure { FileLogger.w(TAG, "读取技能目录缓存失败: ${it.message}") }.getOrNull()
+    }
+
+    private fun writeCatalogCache(cache: SelfDevSkillMarketCatalogCache) {
+        runCatching {
+            catalogCacheFile.writeText(json.encodeToString(cache))
+        }.onFailure { FileLogger.w(TAG, "写入技能目录缓存失败: ${it.message}") }
     }
 
     fun installedSkillNames(): Set<String> =
@@ -153,7 +364,8 @@ class SelfDevSkillMarketRepository @Inject constructor(
 
     suspend fun install(
         entry: SelfDevSkillMarketEntry,
-        overwrite: Boolean
+        overwrite: Boolean,
+        onlineKey: String = ""
     ): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
         if (entry.sha256.isBlank()) return@withContext SelfDevSkillInstallResult.Failure("条目缺少 SHA-256 校验值")
         val local = customLocalBytes[entry.id]
@@ -199,12 +411,18 @@ class SelfDevSkillMarketRepository @Inject constructor(
         val allSkills = (entry.skills + report.imported).distinct()
         recordMutex.withLock {
             val records = readRecords().toMutableMap()
+            if (onlineKey.isNotBlank()) {
+                records.entries.removeAll { (_, value) -> value.onlineKey == onlineKey && value.entryId != entry.id }
+            }
             records[entry.id] = SelfDevSkillMarketInstallRecord(
                 entryId = entry.id,
                 version = entry.version,
                 sha256 = entry.sha256,
                 installedAt = System.currentTimeMillis(),
-                skills = allSkills
+                skills = allSkills,
+                onlineKey = onlineKey,
+                online = entry.online,
+                snapshot = entry.copy(skills = allSkills, skillCount = allSkills.size)
             )
             writeRecords(records)
         }
@@ -212,6 +430,125 @@ class SelfDevSkillMarketRepository @Inject constructor(
             installed = report.imported,
             skipped = report.failures.map { it.name }
         )
+    }
+
+    /** 在线搜索结果预览：下载并准备固定字节，复用已下载缓存。 */
+    suspend fun previewOnline(candidate: SelfDevOnlineSkillResult): String = withContext(Dispatchers.IO) {
+        val bytes = onlineBytes(candidate)
+        val cacheKey = "online:${candidate.key}"
+        previewCache[cacheKey]?.let { return@withContext it }
+        val text = readFirstSkillPreview(bytes)
+        previewCache[cacheKey] = text
+        text
+    }
+
+    /** 在线搜索结果安装：校验 ZIP、写入快照安装记录，来源标记为在线。 */
+    suspend fun installOnline(candidate: SelfDevOnlineSkillResult): SelfDevSkillInstallResult =
+        withContext(Dispatchers.IO) {
+            val bytes = runCatching { onlineBytes(candidate) }
+                .getOrElse { return@withContext SelfDevSkillInstallResult.Failure(it.message ?: "下载在线技能失败") }
+            val sha = sha256Hex(bytes)
+            val inspected = runCatching {
+                SelfDevSkillCustomSource.inspectZip(bytes, candidate.repo)
+            }.getOrElse { return@withContext SelfDevSkillInstallResult.Failure(it.message ?: "技能包解析失败") }
+            val entry = SelfDevOnlineSkillPackage.buildEntry(candidate, bytes, inspected, sha)
+            customLocalBytes[entry.id] = bytes
+            install(entry, overwrite = true, onlineKey = candidate.key)
+        }
+
+    private suspend fun onlineBytes(candidate: SelfDevOnlineSkillResult): ByteArray {
+        onlineBytesCache[candidate.key]?.let { return it }
+        val target = withContext(Dispatchers.IO) { fetchOnlineBytes(candidate) }
+        if (target.isEmpty() || target.size > MAX_ARCHIVE_BYTES) error("技能包超出体积上限")
+        SelfDevSkillCustomSource.inspectZip(target, candidate.repo)
+        if (onlineBytesCache.size > 16) onlineBytesCache.clear()
+        onlineBytesCache[candidate.key] = target
+        return target
+    }
+
+    private suspend fun fetchOnlineBytes(candidate: SelfDevOnlineSkillResult): ByteArray = withContext(Dispatchers.IO) {
+        val branch = candidate.branch?.takeIf { it.isNotBlank() }
+        val commit = resolveGitHubCommit(candidate.owner, candidate.repo, branch ?: "HEAD")
+        val skillPath = candidate.skillPath?.trim('/')?.takeIf { it.isNotBlank() }
+        if (skillPath != null) {
+            val built = runCatching {
+                buildSubdirZipViaApi(candidate, commit ?: branch ?: "HEAD", skillPath)
+            }.getOrNull()
+            if (built != null) return@withContext built
+            val archive = downloadBytes(onlineArchiveUrl(candidate.owner, candidate.repo, commit, branch))
+            return@withContext SelfDevOnlineSkillPackage.filterZipToSubdir(archive, skillPath, candidate.repo)
+        }
+        downloadBytes(onlineArchiveUrl(candidate.owner, candidate.repo, commit, branch))
+    }
+
+    private fun resolveGitHubCommit(owner: String, repo: String, ref: String): String? = runCatching {
+        val url = "https://api.github.com/repos/$owner/$repo/commits/${encodePath(ref)}"
+        getApiJson(url).jsonObject["sha"]?.jsonPrimitive?.contentOrNull
+            ?.takeIf { it.matches(Regex("[0-9a-fA-F]{40}")) }
+            ?.lowercase(Locale.ROOT)
+    }.getOrNull()
+
+    private fun buildSubdirZipViaApi(
+        candidate: SelfDevOnlineSkillResult,
+        ref: String,
+        skillPath: String
+    ): ByteArray {
+        val owner = candidate.owner
+        val repo = candidate.repo
+        val treeUrl = "https://api.github.com/repos/$owner/$repo/git/trees/${encodePath(ref)}?recursive=1"
+        val tree = getApiJson(treeUrl).jsonObject["tree"] as? JsonArray ?: error("技能目录树为空")
+        val prefix = "$skillPath/"
+        val blobs = tree.mapNotNull { element ->
+            val obj = element as? JsonObject ?: return@mapNotNull null
+            val path = (obj["path"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull.orEmpty()
+            val type = (obj["type"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            val mode = (obj["mode"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            if (type != "blob" || mode == "120000" || !path.startsWith(prefix)) return@mapNotNull null
+            val size = (obj["size"] as? JsonPrimitive)?.longOrNull ?: 0L
+            Triple(path, path.removePrefix(prefix), size)
+        }
+        if (blobs.isEmpty()) error("指定技能目录为空")
+        if (blobs.size > 500) error("技能目录文件过多")
+        if (blobs.sumOf { it.third } > MAX_ARCHIVE_BYTES) error("技能目录超过体积上限")
+        val refPath = encodePath(ref, keepSlash = true)
+        val files = ArrayList<Pair<String, ByteArray>>(blobs.size)
+        var total = 0L
+        blobs.forEach { (path, relative, _) ->
+            val rawUrl = "https://raw.githubusercontent.com/$owner/$repo/$refPath/${encodePath(path, keepSlash = true)}"
+            val bytes = downloadBytes(rawUrl, MAX_ARCHIVE_BYTES - total)
+            total += bytes.size
+            if (total > MAX_ARCHIVE_BYTES) error("技能目录超过体积上限")
+            files += relative to bytes
+        }
+        return SelfDevOnlineSkillPackage.buildZipFromFiles(files, skillPath, repo)
+    }
+
+    private fun onlineArchiveUrl(owner: String, repo: String, commit: String?, branch: String?): String =
+        when {
+            commit != null -> "https://github.com/$owner/$repo/archive/$commit.zip"
+            branch != null -> "https://github.com/$owner/$repo/archive/refs/heads/${encodePath(branch, keepSlash = true)}.zip"
+            else -> "https://github.com/$owner/$repo/archive/HEAD.zip"
+        }
+
+    private fun getApiJson(url: String): JsonObject {
+        val request = Request.Builder()
+            .url(url)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "AiGo-Android")
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("GitHub API HTTP ${response.code}")
+            val body = response.body?.string().orEmpty()
+            if (body.length > MAX_API_RESPONSE_CHARS) error("GitHub API 响应过大")
+            return json.parseToJsonElement(body).jsonObject
+        }
+    }
+
+    private fun encodePath(value: String, keepSlash: Boolean = false): String {
+        val encoded = value.split('/').joinToString("/") {
+            URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+        }
+        return if (keepSlash) encoded else encoded.replace("/", "%2F")
     }
 
     private fun readRecords(): Map<String, SelfDevSkillMarketInstallRecord> {
@@ -261,12 +598,14 @@ class SelfDevSkillMarketRepository @Inject constructor(
         error("压缩包中没有找到 SKILL.md")
     }
 
-    private fun downloadZip(url: String): ByteArray {
-        val request = Request.Builder().url(url).build()
+    private fun downloadZip(url: String): ByteArray = downloadBytes(url, MAX_ARCHIVE_BYTES)
+
+    private fun downloadBytes(url: String, maxBytes: Long = MAX_ARCHIVE_BYTES): ByteArray {
+        val request = Request.Builder().url(url).header("User-Agent", "AiGo-Android").build()
         httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("HTTP ${response.code}")
             val body = response.body ?: error("Empty body")
-            if (body.contentLength() > MAX_ARCHIVE_BYTES) error("压缩包过大")
+            if (body.contentLength() > maxBytes) error("压缩包过大")
             val out = ByteArrayOutputStream()
             val buffer = ByteArray(16 * 1024)
             var total = 0L
@@ -275,7 +614,7 @@ class SelfDevSkillMarketRepository @Inject constructor(
                     val read = input.read(buffer)
                     if (read < 0) break
                     total += read
-                    if (total > MAX_ARCHIVE_BYTES) error("压缩包过大")
+                    if (total > maxBytes) error("压缩包过大")
                     out.write(buffer, 0, read)
                 }
             }
@@ -292,9 +631,14 @@ class SelfDevSkillMarketRepository @Inject constructor(
     companion object {
         private const val TAG = "SelfDevSkillMarket"
         private const val ASSET_REGISTRY = "skills-market/registry.json"
-        private const val REMOTE_REGISTRY_URL =
+        private const val REMOTE_CATALOG_URL =
+            "https://raw.githubusercontent.com/steveneng2020/AiGo/skills-data/skills-registry.json"
+        private const val REMOTE_HOT_URL =
+            "https://raw.githubusercontent.com/steveneng2020/AiGo/skills-data/skills-hot.json"
+        private const val FALLBACK_CATALOG_URL =
             "https://raw.githubusercontent.com/steveneng2020/AiGo/main/skills-registry.json"
         private const val MAX_REGISTRY_CHARS = 2 * 1024 * 1024
+        private const val MAX_API_RESPONSE_CHARS = 8 * 1024 * 1024
         private const val MAX_ARCHIVE_BYTES = 32L * 1024 * 1024
         private const val PREVIEW_MAX_CHARS = 1600
     }

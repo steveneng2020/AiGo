@@ -1,5 +1,6 @@
 package com.aicode.feature.plugin.presentation
 
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,12 +21,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,21 +64,59 @@ internal fun normalizeRepositoryInput(raw: String): String {
     }.getOrDefault(text)
 }
 
-/** 导入流程的全部弹层：读取中、失败列表、预览与授权确认。放在设置页底部与其他对话框并列。 */
+/** 导入流程的全部弹层：读取中、失败列表、预览与授权确认、批量进度与汇总。放在设置页底部与其他对话框并列。 */
 @Composable
 internal fun PluginImportHost(viewModel: PluginsViewModel) {
     val state by viewModel.importState.collectAsStateWithLifecycle()
-    when (val current = state) {
-        PluginImportState.Idle -> Unit
-        PluginImportState.Reading -> ProgressDialog(R.string.plugins_reading)
-        is PluginImportState.Failed -> ImportFailedDialog(current.errors, onDismiss = viewModel::dismissImport)
-        is PluginImportState.Preview -> if (!current.installImmediately || !current.installing) {
-            // 商店安装进度由详情页底部按钮展示，这里不再弹「安装中」对话框。
+    val batch by viewModel.batchState.collectAsStateWithLifecycle()
+    val batchState = batch
+    if (batchState != null && batchState.phase == PluginBatchUiPhase.AWAITING_CONFIRMATION) {
+        val current = state as? PluginImportState.Preview
+        if (current != null) {
             PluginPreviewSheet(
                 state = current,
-                onInstall = viewModel::confirmInstall,
-                onDismiss = viewModel::dismissImport
+                onInstall = viewModel::confirmBatchInstall,
+                onDismiss = viewModel::stopBatch,
+                onSkip = viewModel::skipBatchCurrent,
+                onStop = viewModel::stopBatch
             )
+        }
+    } else if (batchState != null) {
+        PluginBatchProgressSheet(
+            state = batchState,
+            onSkipCurrent = viewModel::skipBatchCurrent,
+            onStop = viewModel::stopBatch,
+            onDismiss = viewModel::dismissBatch
+        )
+        BatchFinishedToast(batchState)
+    } else {
+        when (val current = state) {
+            PluginImportState.Idle -> Unit
+            PluginImportState.Reading -> ProgressDialog(R.string.plugins_reading)
+            is PluginImportState.Failed -> ImportFailedDialog(current.errors, onDismiss = viewModel::dismissImport)
+            is PluginImportState.Preview -> if (!current.installImmediately || !current.installing) {
+                // 商店安装进度由详情页底部按钮展示，这里不再弹「安装中」对话框。
+                PluginPreviewSheet(
+                    state = current,
+                    onInstall = viewModel::confirmInstall,
+                    onDismiss = viewModel::dismissImport
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchFinishedToast(state: PluginBatchUiState) {
+    val context = LocalContext.current
+    val finishedAllInstalled = state.phase == PluginBatchUiPhase.FINISHED && state.allInstalled
+    LaunchedEffect(state.phase, finishedAllInstalled, state.results.size) {
+        if (finishedAllInstalled) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.plugins_batch_toast_success, state.results.size),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 }
@@ -119,18 +160,21 @@ private fun ImportFailedDialog(errors: List<PluginError>, onDismiss: () -> Unit)
 private fun PluginPreviewSheet(
     state: PluginImportState.Preview,
     onInstall: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSkip: (() -> Unit)? = null,
+    onStop: (() -> Unit)? = null
 ) {
     val preview = state.preview
     val manifest = preview.manifest
     val languageTag = currentLanguageTag()
     val expectedRepository = state.expectedRepository
     val requiresManualRepository = expectedRepository != null && !state.officialSource
+    val isBatch = state.batchPosition != null && state.batchTotal != null
     var repositoryInput by rememberSaveable(state.preview.token) {
-        mutableStateOf(state.expectedRepository.takeIf { state.installImmediately }.orEmpty())
+        mutableStateOf(repositoryInputInitialValue(state.expectedRepository))
     }
     val repositoryMatches = !requiresManualRepository ||
-        normalizeRepositoryInput(repositoryInput) == normalizeRepositoryInput(expectedRepository.orEmpty())
+        repositoryInputMatches(repositoryInput, expectedRepository)
 
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -151,6 +195,17 @@ private fun PluginPreviewSheet(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
+            if (isBatch) {
+                Text(
+                    text = stringResource(
+                        R.string.plugins_batch_progress,
+                        state.batchPosition ?: 0,
+                        state.batchTotal ?: 0
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(
                 text = manifest.name.resolve(languageTag),
                 style = MaterialTheme.typography.titleLarge,
@@ -201,10 +256,10 @@ private fun PluginPreviewSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Text(
+                RepositoryAddressRow(
                     text = expectedRepository.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    textColor = MaterialTheme.colorScheme.onSurface
                 )
                 AppTextField(
                     value = repositoryInput,
@@ -240,8 +295,21 @@ private fun PluginPreviewSheet(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss, enabled = !state.installing) {
-                    Text(stringResource(R.string.common_cancel))
+                if (isBatch && onSkip != null) {
+                    TextButton(onClick = onSkip, enabled = !state.installing) {
+                        Text(stringResource(R.string.plugins_batch_skip))
+                    }
+                    Spacer(Modifier.width(Spacing.sm))
+                }
+                TextButton(
+                    onClick = if (isBatch && onStop != null) onStop else onDismiss,
+                    enabled = !state.installing
+                ) {
+                    Text(
+                        stringResource(
+                            if (isBatch) R.string.plugins_batch_stop else R.string.common_cancel
+                        )
+                    )
                 }
                 Spacer(Modifier.width(Spacing.sm))
                 Button(onClick = onInstall, enabled = !state.installing && repositoryMatches) {
@@ -250,8 +318,12 @@ private fun PluginPreviewSheet(
                     } else {
                         Text(
                             stringResource(
-                                if (preview.installedVersion != null) R.string.plugins_install_replace
-                                else R.string.plugins_install
+                                when {
+                                    isBatch && preview.installedVersion == null ->
+                                        R.string.plugins_batch_confirm_install
+                                    preview.installedVersion != null -> R.string.plugins_install_replace
+                                    else -> R.string.plugins_install
+                                }
                             )
                         )
                     }

@@ -18,6 +18,14 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
+try:
+    from skill_catalog_core import inspect_archive
+except Exception:
+    try:
+        from scripts.skill_catalog_core import inspect_archive
+    except Exception:
+        inspect_archive = None
+
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = ROOT / "skills-registry.json"
 ASSET = ROOT / "app/src/main/assets/skills-market/registry.json"
@@ -167,20 +175,32 @@ def print_stats(entries: list, bundles: list[tuple[str, list[str] | None]]) -> N
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fetch", action="store_true", help="下载归档并核对 SHA-256/SKILL.md")
+    ap.add_argument("--security", action="store_true", help="下载归档并执行高危内容静态扫描（隐含 --fetch）")
     ap.add_argument("--stats", action="store_true", help="额外打印条目、标签与场景包统计")
+    ap.add_argument("--registry", help="待校验的注册表路径（默认仓库根 skills-registry.json）")
+    ap.add_argument("--asset", help="内置 asset 路径（默认 app/src/main/assets/skills-market/registry.json）")
     args = ap.parse_args()
+    registry_path = Path(args.registry).resolve() if args.registry else REGISTRY
+    if args.asset:
+        asset_path: Path | None = Path(args.asset).resolve()
+    elif args.registry:
+        asset_path = None
+    else:
+        asset_path = ASSET
+    fetch_enabled = args.fetch or args.security
 
     problems: list[str] = []
-    if not REGISTRY.is_file():
-        print("[FAIL] 缺少 skills-registry.json")
+    if not registry_path.is_file():
+        print(f"[FAIL] 缺少 {registry_path}")
         return 1
-    if not ASSET.is_file():
-        print("[FAIL] 缺少 app/src/main/assets/skills-market/registry.json")
-        return 1
-    if REGISTRY.read_bytes() != ASSET.read_bytes():
-        problems.append("skills-registry.json 与内置 asset 不一致，请重新复制")
+    if asset_path is not None:
+        if not asset_path.is_file():
+            print(f"[FAIL] 缺少 {asset_path}")
+            return 1
+        if registry_path.read_bytes() != asset_path.read_bytes():
+            problems.append("skills-registry.json 与内置 asset 不一致，请重新复制")
     try:
-        doc = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        doc = json.loads(registry_path.read_text(encoding="utf-8"))
     except Exception as exc:
         print(f"[FAIL] 注册表不是合法 JSON: {exc}")
         return 1
@@ -316,7 +336,7 @@ def main() -> int:
             if entry_id not in registry_ids:
                 problems.append(f"{prefix}.entryIds 引用了不存在的注册表条目: {entry_id}")
 
-    if args.fetch and not problems:
+    if fetch_enabled and not problems:
         for i, entry in enumerate(entries):
             prefix = f"skills[{i}]"
             eid = str(entry.get("id", "")) if isinstance(entry, dict) else prefix
@@ -348,6 +368,21 @@ def main() -> int:
                         )
                     if not names:
                         problems.append(f"{prefix} 归档内没有 SKILL.md 或 CLAUDE.md")
+                if args.security:
+                    if inspect_archive is None:
+                        problems.append(f"{prefix} 安全扫描模块缺失，无法验证归档内容")
+                    else:
+                        inspection = inspect_archive(data, eid, scan_security=True)
+                        for err in inspection.errors:
+                            problems.append(f"{prefix} 安全校验失败: {err}")
+                        for finding in inspection.security_findings[:5]:
+                            problems.append(
+                                f"{prefix} 归档存在高危模式 {finding['rule']}（{finding['path']}:{finding['line']}）"
+                            )
+                        if len(inspection.security_findings) > 5:
+                            problems.append(
+                                f"{prefix} 归档存在更多高危模式（共 {len(inspection.security_findings)} 处）"
+                            )
             except Exception as exc:
                 problems.append(f"{prefix} 归档检查失败: {exc}")
             status = "OK" if len(problems) == before else "FAIL"
@@ -361,7 +396,7 @@ def main() -> int:
         for p in problems:
             print(f"  - {p}")
         return 1
-    mode = "结构 + 归档 SHA-256" if args.fetch else "结构"
+    mode = "结构 + 归档 SHA-256 + 安全扫描" if args.security else ("结构 + 归档 SHA-256" if fetch_enabled else "结构")
     print(f"[PASS] 技能市场注册表校验通过（{len(entries)} 项，{mode}）")
     return 0
 

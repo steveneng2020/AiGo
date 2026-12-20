@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.aicode.feature.workspace.data.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,8 +20,16 @@ import javax.inject.Inject
 @HiltViewModel
 class SelfDevSkillMarketViewModel @Inject constructor(
     private val repository: SelfDevSkillMarketRepository,
-    private val workspaceRepository: WorkspaceRepository
+    private val workspaceRepository: WorkspaceRepository,
+    private val onlineSearchService: SelfDevOnlineSkillSearchService,
+    private val updater: SelfDevSkillMarketUpdater
 ) : ViewModel() {
+
+    private var baseEntries: List<SelfDevSkillMarketEntry> = emptyList()
+    private var onlineSearchJob: Job? = null
+
+    private val _onlineSearch = MutableStateFlow(SelfDevOnlineSearchUiState())
+    val onlineSearch: StateFlow<SelfDevOnlineSearchUiState> = _onlineSearch.asStateFlow()
 
     private val _entries = MutableStateFlow<List<SelfDevSkillMarketEntry>>(emptyList())
     val entries: StateFlow<List<SelfDevSkillMarketEntry>> = _entries.asStateFlow()
@@ -72,14 +82,29 @@ class SelfDevSkillMarketViewModel @Inject constructor(
             seenUpdates = withContext(Dispatchers.IO) {
                 runCatching { repository.seenUpdates() }.getOrDefault(emptyMap())
             }
-            val bundled = repository.loadBundled()
-            _entries.value = withCustom(bundled)
-            refreshInstalled()
             _loading.value = true
-            val remote = repository.loadRemote()
-            if (!remote.isNullOrEmpty()) _entries.value = withCustom(remote)
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { repository.loadCachedOrBundled() }.getOrDefault(emptyList())
+            }
+            val records = withContext(Dispatchers.IO) {
+                runCatching { repository.installedRecords() }.getOrDefault(emptyMap())
+            }
+            baseEntries = loaded
+            _records.value = records
+            rebuildEntries()
             _loading.value = false
             refreshInstalled()
+        }
+        viewModelScope.launch {
+            repository.catalogRevision.collect {
+                val cached = withContext(Dispatchers.IO) {
+                    runCatching { repository.loadCachedCatalog() }.getOrNull()
+                }
+                if (!cached.isNullOrEmpty()) {
+                    baseEntries = cached
+                    rebuildEntries()
+                }
+            }
         }
         viewModelScope.launch {
             workspaceRepository.current.map { it?.path }.distinctUntilChanged().collect { path ->
@@ -92,20 +117,109 @@ class SelfDevSkillMarketViewModel @Inject constructor(
 
     fun setQuery(value: String) {
         _query.value = value
+        scheduleOnlineSearch(value, immediate = false)
+    }
+
+    fun searchOnlineNow() {
+        scheduleOnlineSearch(_query.value, immediate = true)
+    }
+
+    fun retryOnlineSearch() {
+        searchOnlineNow()
+    }
+
+    fun loadMoreOnline() {
+        val current = _onlineSearch.value
+        if (current.loading || current.loadingMore || !current.hasMore || current.query.length < 2) return
+        val query = current.query
+        onlineSearchJob?.cancel()
+        _onlineSearch.value = current.copy(loadingMore = true, error = null)
+        onlineSearchJob = viewModelScope.launch {
+            when (val outcome = onlineSearchService.search(query, current.page + 1)) {
+                is SelfDevOnlineSearchOutcome.Success -> {
+                    val page = outcome.page
+                    val merged = (_onlineSearch.value.results + page.results).distinctBy { it.key }
+                    _onlineSearch.value = _onlineSearch.value.copy(
+                        loadingMore = false,
+                        results = merged,
+                        provider = providerLabel(page.provider),
+                        page = current.page + 1,
+                        hasMore = page.hasMore,
+                        fromCache = page.fromCache,
+                        error = null
+                    )
+                }
+                is SelfDevOnlineSearchOutcome.Failure -> {
+                    _onlineSearch.value = _onlineSearch.value.copy(
+                        loadingMore = false,
+                        error = outcome.message
+                    )
+                }
+            }
+        }
+    }
+
+    private fun scheduleOnlineSearch(rawQuery: String, immediate: Boolean) {
+        onlineSearchJob?.cancel()
+        val query = rawQuery.trim()
+        if (query.length < 2) {
+            _onlineSearch.value = SelfDevOnlineSearchUiState()
+            return
+        }
+        _onlineSearch.value = SelfDevOnlineSearchUiState(query = query, loading = true)
+        onlineSearchJob = viewModelScope.launch {
+            if (!immediate) delay(700)
+            when (val outcome = onlineSearchService.search(query, page = 1)) {
+                is SelfDevOnlineSearchOutcome.Success -> {
+                    val page = outcome.page
+                    _onlineSearch.value = SelfDevOnlineSearchUiState(
+                        query = query,
+                        loading = false,
+                        results = page.results,
+                        provider = providerLabel(page.provider),
+                        page = 1,
+                        hasMore = page.hasMore,
+                        fromCache = page.fromCache,
+                        error = null
+                    )
+                }
+                is SelfDevOnlineSearchOutcome.Failure -> {
+                    _onlineSearch.value = SelfDevOnlineSearchUiState(
+                        query = query,
+                        loading = false,
+                        error = outcome.message
+                    )
+                }
+            }
+        }
+    }
+
+    private fun providerLabel(provider: String): String = when (provider) {
+        "github" -> "GitHub 仓库搜索"
+        "skillsmp" -> "SkillsMP 目录"
+        else -> provider
     }
 
     fun refresh() {
         if (_loading.value) return
         viewModelScope.launch {
             _loading.value = true
-            val remote = repository.loadRemote()
-            if (!remote.isNullOrEmpty()) {
-                _entries.value = withCustom(remote)
-                _message.value = "已刷新技能市场（${remote.size} 项）"
+            val result = runCatching { updater.refreshIfDue(force = true) }.getOrNull()
+            if (result?.success == true) {
+                val cached = withContext(Dispatchers.IO) {
+                    runCatching { repository.loadCachedCatalog() }.getOrNull()
+                }
+                if (!cached.isNullOrEmpty()) baseEntries = cached
+                rebuildEntries()
+                _message.value = when {
+                    result.fromCache -> "远程目录不可用，继续显示上次缓存"
+                    result.changed -> "已刷新技能目录（${baseEntries.size} 项）"
+                    else -> "技能目录已是最新"
+                }
+            } else if (result == null) {
+                _message.value = "刚刚已检查过，请稍后再试"
             } else {
-                val bundled = repository.loadBundled()
-                if (bundled.isNotEmpty()) _entries.value = withCustom(bundled)
-                _message.value = "远程注册表不可用，继续显示内置列表"
+                _message.value = result.message ?: "远程目录不可用，继续显示内置列表"
             }
             _loading.value = false
             refreshInstalled()
@@ -169,18 +283,64 @@ class SelfDevSkillMarketViewModel @Inject constructor(
     }
 
     fun loadPreview(entry: SelfDevSkillMarketEntry) {
-        if (_previewLoadingId.value != null || _previews.value.containsKey(entry.id)) return
+        val key = entry.id
+        if (_previewLoadingId.value != null || _previews.value.containsKey(key)) return
         viewModelScope.launch {
-            _previewLoadingId.value = entry.id
+            _previewLoadingId.value = key
             val result = runCatching { repository.previewSkillMarkdown(entry) }
             _previewLoadingId.value = null
             result.onSuccess { text ->
-                _previews.value = _previews.value + (entry.id to text)
+                _previews.value = _previews.value + (key to text)
             }.onFailure {
                 _message.value = "预览失败：${it.message ?: "未知错误"}"
             }
         }
     }
+
+    fun loadOnlinePreview(candidate: SelfDevOnlineSkillResult) {
+        val key = "online:${candidate.key}"
+        if (_previewLoadingId.value != null || _previews.value.containsKey(key)) return
+        viewModelScope.launch {
+            _previewLoadingId.value = key
+            val result = runCatching { repository.previewOnline(candidate) }
+            _previewLoadingId.value = null
+            result.onSuccess { text ->
+                _previews.value = _previews.value + (key to text)
+            }.onFailure {
+                _message.value = "预览失败：${it.message ?: "未知错误"}"
+            }
+        }
+    }
+
+    fun onlinePreviewKey(candidate: SelfDevOnlineSkillResult): String = "online:${candidate.key}"
+
+    fun onlinePreviewFor(key: String): String? = _previews.value[key]
+
+    fun isOnlinePreviewLoading(candidate: SelfDevOnlineSkillResult): Boolean =
+        _previewLoadingId.value == onlinePreviewKey(candidate)
+
+    fun installOnline(candidate: SelfDevOnlineSkillResult) {
+        if (_installingId.value != null) return
+        val key = "online:${candidate.key}"
+        viewModelScope.launch {
+            _installingId.value = key
+            _message.value = "正在下载并安装「${candidate.name}」…"
+            val result = runCatching { repository.installOnline(candidate) }
+                .getOrElse { SelfDevSkillInstallResult.Failure(it.message ?: "安装失败") }
+            _installingId.value = null
+            _message.value = when (result) {
+                is SelfDevSkillInstallResult.Success -> {
+                    val skipped = if (result.skipped.isNotEmpty()) "，跳过 ${result.skipped.size} 个同名技能" else ""
+                    "已安装 ${result.installed.size} 个技能${skipped}：${result.installed.take(5).joinToString("、")}"
+                }
+                is SelfDevSkillInstallResult.Failure -> "安装失败：${result.reason}"
+            }
+            refreshInstalled()
+        }
+    }
+
+    fun onlineInstalled(candidate: SelfDevOnlineSkillResult): Boolean =
+        _records.value.values.any { it.onlineKey == candidate.key }
 
     fun clearCustomImportError() {
         _customImportError.value = null
@@ -229,6 +389,30 @@ class SelfDevSkillMarketViewModel @Inject constructor(
         return custom + entries.filter { it.id !in customEntries }
     }
 
+    private fun rebuildEntries() {
+        _entries.value = withCustom(withInstalledSnapshots(baseEntries, _records.value))
+        recomputeUpdateReminders()
+    }
+
+    /** 已安装但在当前目录中消失/在线来源的条目，用安装记录里的快照继续展示与卸载。 */
+    private fun withInstalledSnapshots(
+        entries: List<SelfDevSkillMarketEntry>,
+        records: Map<String, SelfDevSkillMarketInstallRecord>
+    ): List<SelfDevSkillMarketEntry> {
+        val known = entries.mapTo(HashSet()) { it.id }
+        val snapshots = records.values.asSequence()
+            .filter { record ->
+                val snapshot = record.snapshot ?: return@filter false
+                snapshot.id !in known && (record.online || snapshot.online || record.entryId !in known)
+            }
+            .mapNotNull { record ->
+                record.snapshot?.copy(online = record.online || record.snapshot.online, hot = false)
+            }
+            .distinctBy { it.id }
+            .toList()
+        return entries + snapshots
+    }
+
     fun clearMessage() {
         _message.value = null
     }
@@ -272,7 +456,7 @@ class SelfDevSkillMarketViewModel @Inject constructor(
         _records.value = withContext(Dispatchers.IO) {
             runCatching { repository.installedRecords() }.getOrDefault(emptyMap())
         }
-        recomputeUpdateReminders()
+        rebuildEntries()
     }
 
     private fun recomputeUpdateReminders() {

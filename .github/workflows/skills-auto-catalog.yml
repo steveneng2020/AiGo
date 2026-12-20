@@ -1,0 +1,129 @@
+name: Skills Auto Catalog
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: skills-auto-catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Load previous skills-data snapshot
+        id: previous
+        run: |
+          set -euo pipefail
+          rm -rf previous out
+          mkdir -p previous out
+          if git ls-remote --exit-code --heads origin skills-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin skills-data
+            for file in skills-registry.json skills-hot.json skills-trends.json; do
+              if git cat-file -e "FETCH_HEAD:${file}" 2>/dev/null; then
+                git show "FETCH_HEAD:${file}" > "previous/${file}"
+              fi
+            done
+            echo "has_previous=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_previous=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Refresh catalog automatically
+        id: refresh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/refresh_skill_catalog.py \
+            --token "$GITHUB_TOKEN" \
+            --previous-dir previous \
+            --out-dir out \
+            --refresh-upstream 2>&1 | tee catalog-refresh.log
+
+      - name: Validate generated registry and archives
+        id: validate
+        if: success()
+        run: |
+          set -o pipefail
+          python3 scripts/check_skills_registry.py \
+            --registry out/skills-registry.json \
+            --asset out/skills-registry.json \
+            --fetch --security --stats 2>&1 | tee catalog-validate.log
+
+      - name: Publish snapshot to skills-data branch
+        id: publish
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin skills-data >/dev/null 2>&1; then
+            git fetch --depth=1 origin skills-data
+            git checkout -B skills-data FETCH_HEAD
+          else
+            git checkout --orphan skills-data
+            git rm -rf --cached . >/dev/null 2>&1 || true
+            git clean -fdx -e out -e previous -e catalog-refresh.log -e catalog-validate.log >/dev/null 2>&1 || true
+          fi
+          cp out/skills-registry.json out/skills-hot.json out/skills-trends.json .
+          git add skills-registry.json skills-hot.json skills-trends.json
+          if git diff --cached --quiet; then
+            echo "没有目录变化，不提交。"
+            exit 0
+          fi
+          git commit -m "chore(skills-data): 自动刷新技能目录 $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin HEAD:refs/heads/skills-data
+
+      - name: Open or update failure issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BODY_FILE="$(mktemp)"
+          {
+            echo "技能市场自动目录更新失败，请检查 Actions 日志：${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo "线上 skills-data 分支保持上一轮内容，未写入失败产物。"
+            echo
+            echo "失败日志末尾摘要："
+            echo '```text'
+            if [ -f catalog-refresh.log ] || [ -f catalog-validate.log ]; then
+              for file in catalog-refresh.log catalog-validate.log; do
+                if [ -f "$file" ]; then
+                  echo "--- $file ---"
+                  tail -c 3000 "$file" | tail -n 50 || true
+                fi
+              done
+            else
+              echo "（未找到刷新/校验日志文件）"
+            fi
+            echo '```'
+          } > "$BODY_FILE"
+
+          EXISTING_ISSUE="$(gh issue list --state open --limit 100 --json number,title \
+            --jq '[.[] | select(.title | startswith("技能市场自动目录更新失败")) | .number] | first // empty')"
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue comment "$EXISTING_ISSUE" --body-file "$BODY_FILE"
+          else
+            gh issue create \
+              --title "技能市场自动目录更新失败（$(date -u +%Y-%m-%d)）" \
+              --body-file "$BODY_FILE"
+          fi
+          rm -f "$BODY_FILE"

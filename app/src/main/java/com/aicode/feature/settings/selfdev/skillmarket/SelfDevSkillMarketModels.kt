@@ -20,7 +20,14 @@ data class SelfDevSkillMarketEntry(
     val tags: List<String> = emptyList(),
     val icon: String = "",
     val skills: List<String> = emptyList(),
-    val skillCount: Int = 0
+    val skillCount: Int = 0,
+    /** 来自 skills-hot.json 的自动热门条目。 */
+    val hot: Boolean = false,
+    val hotReason: String = "",
+    val hotScore: Double = 0.0,
+    val hotUntil: String = "",
+    /** 用户从外部在线搜索安装的条目快照（不在自动精选注册表中）。 */
+    val online: Boolean = false
 ) {
     val effectiveSkillCount: Int get() = if (skills.isNotEmpty()) skills.size else skillCount
 }
@@ -39,7 +46,12 @@ data class SelfDevSkillMarketInstallRecord(
     val version: String,
     val sha256: String,
     val installedAt: Long,
-    val skills: List<String>
+    val skills: List<String>,
+    /** 在线来源稳定标识（provider:owner/repo:path），精选/本地导入为空。 */
+    val onlineKey: String = "",
+    val online: Boolean = false,
+    /** 条目快照：注册表下架或在线安装后仍可展示与卸载。 */
+    val snapshot: SelfDevSkillMarketEntry? = null
 )
 
 sealed class SelfDevSkillInstallResult {

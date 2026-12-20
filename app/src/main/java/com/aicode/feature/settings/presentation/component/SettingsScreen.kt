@@ -578,8 +578,8 @@ fun SettingsScreen(
             }
     }
     var activePluginPage by remember { mutableStateOf<PluginPage?>(null) }
-    val pluginZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) pluginsViewModel.import(uri)
+    val pluginZipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) pluginsViewModel.importBatch(uris)
     }
     // 从聊天页「安装插件」进来：先把当前页切到插件列表（导入后的预览/确认界面长在这里），
     // 再自动拉起文件选择器。两件事都要做——只弹选择器而停在菜单页的话，

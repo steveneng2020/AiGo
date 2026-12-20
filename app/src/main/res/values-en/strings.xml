@@ -2573,10 +2573,11 @@
     <string name="plugins_install_source_official">Source: %1$s (official index)</string>
     <string name="plugins_install_source_community">Source: %1$s (community index)</string>
     <string name="plugins_install_repository_header">Confirm plugin source</string>
-    <string name="plugins_install_repository_reason">Community sources require typing the plugin\'s source repository. This is required for every install and update.</string>
+    <string name="plugins_install_repository_reason">Community sources require confirming the plugin\'s source repository. The address declared by the package has been filled in automatically; check it and confirm the install manually. You can edit it.</string>
     <string name="plugins_install_repository_label">Plugin source repository</string>
-    <string name="plugins_install_repository_hint">Type the full source repository shown above</string>
+    <string name="plugins_install_repository_hint">Filled in automatically; check it and confirm the install manually</string>
     <string name="plugins_install_repository_mismatch">The addresses do not match</string>
+    <string name="plugins_repository_copied">Repository address copied</string>
     <string name="plugins_repository_short_hint">owner/repository</string>
     <string name="plugins_unofficial_install_title">Install %1$s</string>
     <string name="plugins_unofficial_install_step">Step %1$d of 3</string>
@@ -2585,9 +2586,24 @@
     <string name="plugins_unofficial_risk_source">This plugin was not published or reviewed by the official team. The official team makes no guarantees about its stability, security, compliance, or future versions.</string>
     <string name="plugins_unofficial_risk_files">The plugin\'s declared runtimes, tools, and pages may access the host capabilities granted to them and process files, network requests, or session data.</string>
     <string name="plugins_unofficial_risk_footer">This plugin is not published by the official team. Continue only if you fully trust its author and source.</string>
-    <string name="plugins_unofficial_repository_prompt">To confirm, type the plugin\'s repository address below</string>
+    <string name="plugins_unofficial_repository_prompt">The plugin\'s repository address has been filled in automatically; check it and tap Install to confirm manually</string>
     <string name="plugins_unofficial_acknowledge">I have read and understand these risks</string>
     <string name="plugins_unofficial_continue">Continue</string>
+
+    <string name="plugins_batch_install_title">Batch install plugins</string>
+    <string name="plugins_batch_progress">Processing %1$d/%2$d</string>
+    <string name="plugins_batch_confirm_install">Confirm and install</string>
+    <string name="plugins_batch_skip">Skip current</string>
+    <string name="plugins_batch_stop">Stop remaining</string>
+    <string name="plugins_batch_stopping">Will stop after the current install finishes</string>
+    <string name="plugins_batch_summary_title">Batch install result</string>
+    <string name="plugins_batch_summary_counts">%1$d installed, %2$d skipped, %3$d failed</string>
+    <string name="plugins_batch_all_success">Installed %1$d plugins</string>
+    <string name="plugins_batch_toast_success">Installed %1$d plugins</string>
+    <string name="plugins_batch_result_installed">Installed</string>
+    <string name="plugins_batch_result_skipped">Skipped</string>
+    <string name="plugins_batch_result_stopped">Stopped</string>
+    <string name="plugins_batch_result_failed">Failed: %1$s</string>
 
     <string name="plugins_export_share_title">Export and share</string>
     <string name="plugins_export_share_subtitle">Package the plugin to share or install on another device</string>
