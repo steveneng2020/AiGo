@@ -1,5 +1,6 @@
 package com.aicode.feature.settings.presentation.component
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -73,6 +75,7 @@ internal fun SkillsSection(
     onBatchSetEnabled: (List<SkillUiEntry>, Boolean) -> Unit,
     contentBottomPadding: Dp = Spacing.xl
 ) {
+    val context = LocalContext.current
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val normalizedQuery = searchQuery.trim()
     val searching = normalizedQuery.isNotEmpty()
@@ -277,7 +280,13 @@ internal fun SkillsSection(
                             LazyGroupItem {
                                 SkillRow(
                                     entry = entry,
-                                    onDelete = {},
+                                    onDelete = {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.skills_plugin_delete_hint),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
                                     onClick = { onOpenDetail(entry) },
                                     selectionMode = selection.isActive,
                                     selected = false,
@@ -383,7 +392,7 @@ private fun SkillRow(
     SwipeToDeleteRow(
         onDelete = onDelete,
         onClick = onClick,
-        deleteEnabled = !isPlugin,
+        deleteEnabled = true,
         selectable = !isPlugin,
         selectionMode = selectionMode,
         selected = selected,

@@ -134,7 +134,7 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 
 ## 2026-12-20 自研：技能市场更新提醒、动态分类与周检查增强
 
-按「技能市场 P3 第一批」实施：更新提醒、更多分类标签与场景包维护、注册表周检查增强；评分/评论暂缓。
+按「技能市场 P3 第一批」实施：更新提醒、更多分类标签与场景包维护、注册表周检查增强；评分/评论与后台更新通知见本日后续批次。
 
 - **更新提醒**（`SelfDevSkillMarketUpdateReminder.kt`、`SelfDevSkillMarketViewModel/Repository`）：已安装记录 SHA-256 与当前注册表不一致时记为可更新；`skill_market_updates_seen.json` 持久化已查看的条目 SHA-256。技能市场页签与市场顶部显示未查看更新数量，点击「查看」切到「有更新」筛选并记录当前版本；同一 SHA 不重复提醒，注册表换成新 SHA 后再次提醒。
 - **动态分类与场景包**（`SelfDevSkillMarketFilters.kt`、`SelfDevSkillMarketModels.kt`）：分类筛选从注册表 `tags` 动态生成（固定标签优先、其余按频次，最多 24 个，排除 UI 保留筛选名），不再只限固定 9 项；新增「研究与提示词包」「设计与演示包」两个场景包。
@@ -154,3 +154,11 @@ Checkpoint 上限为 8 MiB；快照必须保持原始文件字节，不能把任
 - **技能目录全自动精选**（`scripts/refresh_skill_catalog.py`、`scripts/skill_catalog_core.py`、`scripts/skill_catalog_policy.json`、`.github/workflows/skills-auto-catalog.yml`）：GitHub Search（失败/限流回退 SkillsMP）、许可证/固定 commit/SHA-256/ZIP 安全/SKILL.md/高危静态扫描、评分类别配额与稳定缓冲；自动刷新上游 HEAD；热门阈值（7 日 stars≥200 或 ≥80+30%，release 资产下载≥500 或 ≥200+50%）、最多 20 条、14 天 TTL；每 6 小时只写 `skills-data` 分支（`skills-registry.json`/`skills-hot.json`/`skills-trends.json`），不推高 main 版本码。初始自动生成 40 条（保留/刷新 16 条+新增 24 条，558 技能），根注册表/内置 asset 一致，`--fetch --security` 全通过。
 - **每日更新与缓存**（`SelfDevSkillMarketUpdater.kt`、`SelfDevSkillMarketRepository.kt`、`SelfDevSkillMarketCache.kt`）：`AppNavigation` 在同意协议后每天首次进主界面调用 `refreshIfDue()`，失败 6h 重试最多两次，成功后当天跳过；`skills-data` 两个 JSON 条件请求/ETag 缓存/失败回退主分支及内置快照；ViewModel 通过 `catalogRevision` 热加载；手动刷新 30s 冷却。
 - **在线技能搜索与安装**（`SelfDevOnlineSkillSearch.kt`、`SelfDevOnlineSkillPackage.kt`、`SelfDevOnlineSkillComponents.kt`、`SelfDevSkillMarketViewModel/Screen/Models`）：SkillsMP 主通道 + GitHub 仓库搜索回退，700ms 防抖、24h 缓存、6s 限流、重试/错误态、分页；本地精选/热门优先并去重，在线按相关度/星数/名称排序；GitHub 子目录技能通过 tree API/raw 文件重打包或整仓 ZIP 裁剪；ZIP 安全校验、SHA-256、手动安装确认、在线来源快照记录重启后仍可展示/卸载；在线条目标记 `online`，不写入精选注册表。
+
+## 2026-12-20 自研：技能市场评分评论/后台通知、部分卸载一致性、插话编排独立
+
+- **本机评分与评论**（`SelfDevSkillMarketFeedback.kt`、`SelfDevSkillMarketViewModel.kt`、`SelfDevSkillMarketScreen.kt`）：展开技能包详情可点 1–5 星、填写并保存最多 200 字评价；`SelfDevSkillMarketFeedbackStore` 写入 `filesDir/skill_market_feedback.json`，支持修改/清除，不上传，不伪造社区数据。纯策略单测：`SelfDevSkillMarketFeedbackTest`。
+- **后台更新通知**（`SelfDevSkillMarketBackground.kt`、`SelfDevSkillMarketUpdater.kt`）：复用 Hilt Worker/WorkManager 与通知通道，`SelfDevSkillMarketBackgroundScheduler` 在应用启动刷新调度中登记约每 12 小时、联网触发的 `SelfDevSkillMarketBackgroundWorker`；复用 `SelfDevSkillMarketUpdatePolicy` 计算已安装技能包未查看更新，`SelfDevSkillMarketNotification` 发送系统通知，同一更新签名只通知一次，无通知权限/通知关闭时静默不写入已通知状态；不写入应用内已查看标记，避免吞掉角标。纯策略测试在 `SelfDevSkillMarketUpdateReminderTest`。
+- **技能包部分卸载后一致性**（`SelfDevSkillMarketRepository.kt` 的 `reconcileDeletedMarketRecords`/`syncDeletedGlobalSkills`、`SkillImport.kt` 的 `excludedNames`、`SkillRepository.importZip`、`SettingsViewModel.deleteSkills`）：从设置页成功删除全局技能后同步安装记录，剩余记录写入 `excludedSkills`，快照同步更新；部分删除保留记录，全部删除移除记录；技能包更新只导入仍安装的技能，跳过排除名单和未安装子集，冲突检测也只针对目标技能；安装记录的 `skills` 以实际导入清单为准。市场 ViewModel 订阅 `recordsRevision` 与技能配置变化刷新；`uninstall` 改为按记录内的技能清理且失败不丢记录。测试：`SelfDevSkillMarketRecordSyncTest`、`SkillImporterTest`。
+- **排队/插话编排独立**（`SelfDevInterjectionCoordinator.kt`）：将自研队列状态、落盘、重启恢复、插话优先级 `InterjectionTurnPolicy`、旧轮结算屏障与出队选择收拢到协调器；协调器与 `AgentRunManager.sessionJobs` 共享同一锁对象，宿主保留 `stopAgentSession`、部分回复落库与 `executeAgentRequestStream` 生命周期，回调保留「取消旧 run → 等待旧 job 退出/结算 → 启动优先项」顺序。`clearSessionRuntimeState` 统一走协调器同时清理优先级与结算屏障。接线门禁与 `SelfDevelopedWiringTest` 锚点迁到协调器并增加宿主真实委托断言。
+- **插件技能只读提示**（`SkillsSection.kt`、`strings.xml`）：插件技能行左滑仍可点击删除按钮，但只弹 Toast「插件技能请在插件详情卸载插件；单个技能可进详情关闭启用」，不调用删除；全局/项目技能删除不变。

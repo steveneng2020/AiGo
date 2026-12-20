@@ -25,7 +25,9 @@ class SelfDevSkillMarketViewModel @Inject constructor(
     private val repository: SelfDevSkillMarketRepository,
     private val workspaceRepository: WorkspaceRepository,
     private val onlineSearchService: SelfDevOnlineSkillSearchService,
-    private val updater: SelfDevSkillMarketUpdater
+    private val updater: SelfDevSkillMarketUpdater,
+    private val feedbackStore: SelfDevSkillMarketFeedbackStore,
+    private val skillConfigRepository: com.aicode.feature.agent.domain.skill.SkillConfigRepository
 ) : ViewModel() {
 
     private var baseEntries: List<SelfDevSkillMarketEntry> = emptyList()
@@ -53,6 +55,9 @@ class SelfDevSkillMarketViewModel @Inject constructor(
 
     private val _records = MutableStateFlow<Map<String, SelfDevSkillMarketInstallRecord>>(emptyMap())
     val records: StateFlow<Map<String, SelfDevSkillMarketInstallRecord>> = _records.asStateFlow()
+
+    private val _feedback = MutableStateFlow<Map<String, SelfDevSkillMarketFeedback>>(emptyMap())
+    val feedback: StateFlow<Map<String, SelfDevSkillMarketFeedback>> = _feedback.asStateFlow()
 
     private val _availableUpdateIds = MutableStateFlow<Set<String>>(emptySet())
     val availableUpdateIds: StateFlow<Set<String>> = _availableUpdateIds.asStateFlow()
@@ -92,8 +97,12 @@ class SelfDevSkillMarketViewModel @Inject constructor(
             val records = withContext(Dispatchers.IO) {
                 runCatching { repository.installedRecords() }.getOrDefault(emptyMap())
             }
+            val feedbackMap = withContext(Dispatchers.IO) {
+                runCatching { feedbackStore.load() }.getOrDefault(emptyMap())
+            }
             baseEntries = loaded
             _records.value = records
+            _feedback.value = feedbackMap
             rebuildEntries()
             _loading.value = false
             refreshInstalled()
@@ -115,6 +124,36 @@ class SelfDevSkillMarketViewModel @Inject constructor(
                     SelfDevSkillMarketRecommendation.detect(path)
                 }
             }
+        }
+        viewModelScope.launch {
+            skillConfigRepository.changes.collect {
+                refreshInstalled()
+            }
+        }
+        viewModelScope.launch {
+            repository.recordsRevision.collect {
+                refreshInstalled()
+            }
+        }
+    }
+
+    fun saveFeedback(entryId: String, rating: Int, comment: String) {
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                runCatching { feedbackStore.save(entryId, rating, comment) }.getOrNull()
+            } ?: return@launch
+            _feedback.value = updated
+            _message.value = if (updated.containsKey(entryId)) "已保存评分与评论" else "已清除评分与评论"
+        }
+    }
+
+    fun clearFeedback(entryId: String) {
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                runCatching { feedbackStore.clear(entryId) }.getOrNull()
+            } ?: return@launch
+            _feedback.value = updated
+            _message.value = "已清除评分与评论"
         }
     }
 

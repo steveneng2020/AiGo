@@ -122,9 +122,21 @@ class SkillRepository @Inject constructor(
     fun importMarkdown(text: String, fallbackName: String, scope: SkillScope): SkillImportReport =
         SkillImporter.importMarkdown(fileAccess, skillsRoot(scope), existingNamesIn(scope), text, fallbackName)
 
-    /** 从 zip 输入流导入技能（可含多个技能目录）到指定作用域。 */
-    fun importZip(input: InputStream, fallbackName: String, scope: SkillScope): SkillImportReport =
-        SkillImporter.importArchive(fileAccess, skillsRoot(scope), existingNamesIn(scope), input, fallbackName)
+    /** 从 zip 输入流导入技能（可含多个技能目录）到指定作用域；[excludedNames] 中的技能跳过不写。 */
+    fun importZip(
+        input: InputStream,
+        fallbackName: String,
+        scope: SkillScope,
+        excludedNames: Set<String> = emptySet()
+    ): SkillImportReport =
+        SkillImporter.importArchive(
+            fileAccess,
+            skillsRoot(scope),
+            existingNamesIn(scope),
+            input,
+            fallbackName,
+            excludedNames
+        )
 
     /** 指定作用域下已有技能名（小写），供导入查重。 */
     private fun existingNamesIn(scope: SkillScope): Set<String> =

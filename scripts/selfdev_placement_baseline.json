@@ -147,7 +147,7 @@
       "path": "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
       "upstream_commits_90d": 19,
       "local_changed_lines": 222,
-      "plan": "轮末候选登记与稍后提醒由 HandoffCandidateCoordinator 持有。插话 by InterjectionTurnPolicy；会话任务和启停结算必须共享原 Manager 锁。",
+      "plan": "轮末候选登记与稍后提醒由 HandoffCandidateCoordinator 持有；插话优先级/结算屏障/排队落盘恢复由 SelfDevInterjectionCoordinator 持有，与 AgentRunManager 共享 sessionJobs 锁，宿主保留 run 生命周期与部分回复落库接线。",
       "classification": "reasonable_wiring"
     },
     {

@@ -431,7 +431,8 @@ class SettingsViewModel @Inject constructor(
     private val proxySettingsRepository: ProxySettingsRepository,
     private val lspLocalRuntime: LspLocalRuntime
 ,
-    private val selfDevArcColorRepository: com.aicode.feature.settings.data.repository.SelfDevArcColorRepository
+    private val selfDevArcColorRepository: com.aicode.feature.settings.data.repository.SelfDevArcColorRepository,
+    private val skillMarketRepository: com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketRepository
 ) : ViewModel() {
     private companion object {
         /** 正式包的 applicationId：只有它能应用内覆盖安装 GitHub Releases 里的包。 */
@@ -1711,9 +1712,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
+                    val removedGlobal = mutableListOf<String>()
                     targets.forEach { (name, scope) ->
-                        skillRepository.deleteSkill(name, scope)
+                        val removed = skillRepository.deleteSkill(name, scope)
+                        if (removed && scope == SkillScope.GLOBAL) removedGlobal += name
                         _skillDeleting.value = _skillDeleting.value - name
+                    }
+                    if (removedGlobal.isNotEmpty()) {
+                        runCatching { skillMarketRepository.syncDeletedGlobalSkills(removedGlobal) }
                     }
                 }
                 refreshSkills()

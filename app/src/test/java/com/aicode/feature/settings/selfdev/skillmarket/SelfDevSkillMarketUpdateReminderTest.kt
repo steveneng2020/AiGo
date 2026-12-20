@@ -72,4 +72,22 @@ class SelfDevSkillMarketUpdateReminderTest {
         assertEquals(mapOf("demo" to "b".repeat(64)), acks)
         assertEquals(emptyMap<String, String>(), SelfDevSkillMarketUpdatePolicy.acknowledgements(entries, records, acks))
     }
+
+    @Test
+    fun `background notification signature dedupes until a new unseen version`() {
+        val entries = listOf(
+            entry(id = "demo", sha = "b".repeat(64)),
+            entry(id = "other", sha = "d".repeat(64))
+        )
+        val records = mapOf(
+            "demo" to record(id = "demo", sha = "a".repeat(64)),
+            "other" to record(id = "other", sha = "d".repeat(64))
+        )
+        val unseenIds = SelfDevSkillMarketUpdatePolicy.unseenUpdateIds(entries, records, emptyMap())
+        val signature = SelfDevSkillMarketBackgroundPolicy.unseenSignature(entries, unseenIds)
+        assertEquals("demo:" + "b".repeat(64), signature)
+        assertTrue(SelfDevSkillMarketBackgroundPolicy.shouldNotify(signature, ""))
+        assertFalse(SelfDevSkillMarketBackgroundPolicy.shouldNotify(signature, signature))
+        assertFalse(SelfDevSkillMarketBackgroundPolicy.shouldNotify("", ""))
+    }
 }

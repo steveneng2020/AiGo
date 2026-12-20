@@ -320,11 +320,38 @@ class AgentRunManager @Inject constructor(
     private val _keySwitchStates = MutableStateFlow<Map<String, KeySwitchState?>>(emptyMap())
     val keySwitchStates: StateFlow<Map<String, KeySwitchState?>> = _keySwitchStates.asStateFlow()
 
-    private val _queuedRequests = MutableStateFlow<Map<String, List<QueuedRequest>>>(emptyMap())
-    val queuedRequests: StateFlow<Map<String, List<QueuedRequest>>> = _queuedRequests.asStateFlow()
-    private val interjectionTurnPolicy = InterjectionTurnPolicy()
-    /** Prevent cancellation completion from starting ordinary queue work before interjection settlement. */
-    private val interjectionSettlingSessions = mutableSetOf<String>()
+    private val interjectionCoordinator by lazy {
+        SelfDevInterjectionCoordinator(
+            lock = sessionJobs,
+            selfDevQueuedRequestStore = selfDevQueuedRequestStore,
+            selfDevProviderReadiness = selfDevProviderReadiness,
+            scope = scope,
+            isSessionBusy = ::isSessionBusy,
+            isSessionActive = { id -> sessionJobs[id]?.isActive == true },
+            sessionExists = { id ->
+                runCatching { sessionUseCase.getSessionById(id) }.getOrNull() != null
+            },
+            sessionProviderId = { id -> sessionUseCase.getSessionById(id)?.providerId },
+            startRequest = { sessionId, next, prioritized ->
+                executeAgentRequestStream(
+                    request = next.request,
+                    modelRequest = next.modelRequest,
+                    currentFile = next.currentFile,
+                    selectedCode = next.selectedCode,
+                    projectRoot = next.projectRoot,
+                    inputImages = next.inputImages,
+                    inputAttachments = next.inputAttachments,
+                    targetSessionId = sessionId,
+                    isAutoTrigger = next.isAutoTrigger,
+                    persistUserMessage = next.persistUserMessage,
+                    userMessageIsInterjection = prioritized
+                )
+            },
+            stopActiveSession = { id -> stopAgentSession(id) }
+        )
+    }
+    val queuedRequests: StateFlow<Map<String, List<QueuedRequest>>>
+        get() = interjectionCoordinator.queuedRequests
 
     private val _runningCommandSessions = MutableStateFlow<Set<String>>(emptySet())
     val runningCommandSessions: StateFlow<Set<String>> = _runningCommandSessions.asStateFlow()
@@ -418,74 +445,15 @@ class AgentRunManager @Inject constructor(
     /** 运行上下文不可用：显式报错并清空该会话的排队请求，避免表单在错误项目里继续执行。 */
     private fun rejectRun(sessionId: String): Job {
         setAgentState(sessionId, AgentUIState.Error(context.getString(R.string.chat_workspace_unavailable)))
-        _queuedRequests.update { it - sessionId }
-        savePendingRequests()
+        interjectionCoordinator.dropSession(sessionId)
         return Job().apply { complete() }
-    }
-
-    private fun savePendingRequests() {
-        selfDevQueuedRequestStore.save(_queuedRequests.value)
-    }
-
-    /**
-     * 进程重启后恢复排队消息（自研）：按会话过滤已删除会话，等旧运行占用释放、本地
-     * 供应商端点就绪后再继续消费；恢复失败时保留在文件里，下次启动仍会重试。
-     */
-    private suspend fun restorePendingRequests() {
-        val stored = runCatching { selfDevQueuedRequestStore.load() }.getOrDefault(emptyMap())
-        if (stored.isEmpty()) return
-        val valid = LinkedHashMap<String, List<QueuedRequest>>()
-        stored.forEach { (sessionId, requests) ->
-            if (requests.isEmpty()) return@forEach
-            if (runCatching { sessionUseCase.getSessionById(sessionId) }.getOrNull() == null) return@forEach
-            valid[sessionId] = requests
-        }
-        if (valid.isEmpty()) {
-            savePendingRequests()
-            return
-        }
-        val currentBefore = _queuedRequests.value
-        val restoredOnly = valid.mapValues { (sessionId, requests) ->
-            val existingIds = currentBefore[sessionId].orEmpty().mapTo(HashSet()) { it.id }
-            requests.filter { it.id !in existingIds }
-        }.filterValues { it.isNotEmpty() }
-        if (restoredOnly.isNotEmpty()) {
-            _queuedRequests.update { current ->
-                val merged = LinkedHashMap<String, List<QueuedRequest>>(current)
-                restoredOnly.forEach { (sessionId, requests) ->
-                    merged[sessionId] = requests + merged[sessionId].orEmpty()
-                }
-                merged
-            }
-            FileLogger.i(
-                TAG,
-                "恢复排队请求 ${restoredOnly.values.sumOf { it.size }} 条（${restoredOnly.keys.size} 个会话）"
-            )
-        }
-        savePendingRequests()
-        restoredOnly.keys.forEach { sessionId ->
-            scope.launch { resumeRestoredRequests(sessionId) }
-        }
-    }
-
-    private suspend fun resumeRestoredRequests(sessionId: String) {
-        if (_queuedRequests.value[sessionId].isNullOrEmpty() || isSessionBusy(sessionId)) return
-        val session = sessionUseCase.getSessionById(sessionId) ?: return
-        val providerId = selfDevProviderReadiness.resolveProviderId(session.providerId)
-        if (!selfDevProviderReadiness.awaitReady(providerId, QUEUE_RESTORE_PROVIDER_WAIT_MS)) {
-            FileLogger.w(TAG, "恢复排队请求等待供应商超时，保留队列: session=$sessionId")
-            return
-        }
-        if (_queuedRequests.value[sessionId].isNullOrEmpty() || isSessionBusy(sessionId)) return
-        FileLogger.i(TAG, "恢复排队请求并继续执行: session=$sessionId")
-        processNextInQueue(sessionId)
     }
 
     /** 进程启动时拉起订阅；重复调用幂等。 */
     fun start() {
         if (started) return
         started = true
-        scope.launch { restorePendingRequests() }
+        scope.launch { interjectionCoordinator.restorePendingRequests() }
         agentChatRequestBus.attach(chatRequestConsumerId)
         scope.launch {
             try {
@@ -834,30 +802,15 @@ class AgentRunManager @Inject constructor(
             isAutoTrigger = isAutoTrigger,
             persistUserMessage = persistUserMessage
         )
-        _queuedRequests.update { all -> all + (sid to ((all[sid] ?: emptyList()) + req)) }
-        savePendingRequests()
-        // 入队期间阻塞方可能刚好结束并已走完消费队列的步骤，这里复查一次避免请求滞留。
-        processNextInQueue(sid)
+        interjectionCoordinator.enqueueRequest(sid, req)
     }
 
     fun removeQueuedRequest(sessionId: String, id: String) {
-        synchronized(sessionJobs) {
-            interjectionTurnPolicy.remove(sessionId, id)
-            _queuedRequests.update { all ->
-                val queue = all[sessionId] ?: return@update all
-                all + (sessionId to queue.filterNot { req -> req.id == id })
-            }
-            savePendingRequests()
-        }
+        interjectionCoordinator.removeRequest(sessionId, id)
     }
 
     fun moveQueuedRequest(sessionId: String, fromIndex: Int, toIndex: Int) {
-        _queuedRequests.update { all ->
-            val queue = all[sessionId] ?: return@update all
-            if (fromIndex !in queue.indices || toIndex !in queue.indices || fromIndex == toIndex) return@update all
-            all + (sessionId to queue.toMutableList().apply { add(toIndex, removeAt(fromIndex)) })
-        }
-        savePendingRequests()
+        interjectionCoordinator.moveRequest(sessionId, fromIndex, toIndex)
     }
 
     /**
@@ -869,108 +822,15 @@ class AgentRunManager @Inject constructor(
         image: AgentImage?,
         attachment: AgentAttachment
     ) {
-        _queuedRequests.update { all ->
-            val queue = all[sessionId] ?: return@update all
-            all + (
-                sessionId to queue.map { req ->
-                    if (req.id != id) req
-                    else req.copy(
-                        inputImages = if (image != null) req.inputImages + image else req.inputImages,
-                        inputAttachments = req.inputAttachments + attachment
-                    )
-                }
-                )
-        }
-        savePendingRequests()
+        interjectionCoordinator.appendAttachments(sessionId, id, image, attachment)
     }
 
     fun updateQueuedRequest(sessionId: String, id: String, newText: String) {
-        val text = newText.trim()
-        if (text.isEmpty()) return
-        _queuedRequests.update { all ->
-            val queue = all[sessionId] ?: return@update all
-            all + (
-                sessionId to queue.map { req ->
-                    if (req.id != id) req
-                    else req.copy(request = text, modelRequest = syncQueuedModelRequest(req, text))
-                }
-                )
-        }
-        savePendingRequests()
-    }
-
-    private fun syncQueuedModelRequest(req: QueuedRequest, newText: String): String {
-        if (req.modelRequest == req.request) return newText
-        val prefix = req.request.trimEnd()
-        return if (req.modelRequest.startsWith(prefix)) {
-            newText.trimEnd() + req.modelRequest.removePrefix(prefix)
-        } else {
-            newText
-        }
+        interjectionCoordinator.updateRequestText(sessionId, id, newText)
     }
 
     fun interjectQueuedRequest(sessionId: String, id: String) {
-        val shouldStop = synchronized(sessionJobs) {
-            val req = _queuedRequests.value[sessionId]?.firstOrNull { it.id == id } ?: return
-            if (!interjectionTurnPolicy.promote(sessionId, req.id)) return
-            // Interrupt only an active workflow run. Commands/rewinds drain this prioritized item normally.
-            val isBusy = sessionJobs[sessionId]?.isActive == true
-            isBusy && interjectionSettlingSessions.add(sessionId)
-        }
-        // 强制插话（队列项上的 ⚡）：打断当前轮，立刻用这条内容起新一轮。
-        //
-        // 与「普通排队」严格区分：
-        //   - 不点 ⚡ 的消息走 enqueueAgentRequest，留在队列里，等上一轮自然结束才发；
-        //   - 只有点了 ⚡ 才走这里，才会真正打断。
-        //
-        // 旧实现只投一条 USER_MESSAGE 通知，但 flushPendingNotifications 开头就有
-        // 「会话 busy 就直接 return」，通知根本送不进去——它要等本轮彻底结束才发，
-        // 那已经不能叫「插话」，只是下一轮普通消息。
-        //
-        // 中止是安全的：stopAgentSession 会把已生成的内容用 settlePartial 落库，
-        // 用户不会丢掉 AI 已经写出来的部分，只是不再继续往下写。
-        //
-        // 不在外面预先落库：buildHistory 在 run 内部、在落库之前执行，
-        // 先落库会让这句话同时出现在历史与本次 request 里，模型会看到两遍。
-        // 交给 executeAgentRequestStream 带着 userMessageIsInterjection 落库，
-        // 顺序就是「历史在前、本条在后」。
-        scope.launch {
-            if (shouldStop) {
-                FileLogger.i(TAG, "interject: 强制插话，中断当前轮 sid=$sessionId")
-                stopAgentSession(sessionId)
-            } else if (synchronized(sessionJobs) { sessionId !in interjectionSettlingSessions }) {
-                // No active turn to interrupt, or another interjection already owns settlement.
-                // The owner will drain the shared priority queue after the old run exits.
-                processNextInQueue(sessionId)
-            }
-        }
-    }
-
-    private fun processNextInQueue(sessionId: String) = synchronized(sessionJobs) {
-        if (sessionId in interjectionSettlingSessions) return@synchronized
-        val queue = _queuedRequests.value[sessionId] ?: return@synchronized
-        val prioritized = interjectionTurnPolicy.next(sessionId, queue)
-        val next = prioritized ?: queue.firstOrNull() ?: return@synchronized
-        // 先准入再出队：会话仍被占用时请求留在队列里，由占用方结束时的 finally/finishCommand 继续消费。
-        executeAgentRequestStream(
-            request = next.request,
-            modelRequest = next.modelRequest,
-            currentFile = next.currentFile,
-            selectedCode = next.selectedCode,
-            projectRoot = next.projectRoot,
-            inputImages = next.inputImages,
-            inputAttachments = next.inputAttachments,
-            targetSessionId = sessionId,
-            isAutoTrigger = next.isAutoTrigger,
-            persistUserMessage = next.persistUserMessage,
-            userMessageIsInterjection = prioritized != null
-        ) ?: return@synchronized
-        interjectionTurnPolicy.remove(sessionId, next.id)
-        _queuedRequests.update { all ->
-            val queue = all[sessionId] ?: return@update all
-            all + (sessionId to queue.filterNot { it.id == next.id })
-        }
-        savePendingRequests()
+        interjectionCoordinator.interjectQueuedRequest(sessionId, id)
     }
 
     /** 命令执行结束后的接续：清理命令占用并按需启动后续动作或消费队列。 */
@@ -1004,7 +864,7 @@ class AgentRunManager @Inject constructor(
             }
         }
         flushPendingNotifications(sessionId)
-        processNextInQueue(sessionId)
+        interjectionCoordinator.processNextInQueue(sessionId)
     }
 
     suspend fun withSessionRewind(sessionId: String, rewind: suspend () -> Unit): Boolean {
@@ -1024,12 +884,9 @@ class AgentRunManager @Inject constructor(
                 return false
             }
             rewindingSessions.update { it + sessionId }
-            _queuedRequests.update { it - sessionId }
-            interjectionTurnPolicy.clear(sessionId)
-            interjectionSettlingSessions.remove(sessionId)
+            interjectionCoordinator.dropSession(sessionId)
             localJobs[sessionId].orEmpty().toList()
         }
-        savePendingRequests()
         try {
             agentNotificationCenter.clear(sessionId)
             jobs.forEach { it.cancel() }
@@ -1055,7 +912,7 @@ class AgentRunManager @Inject constructor(
         } finally {
             synchronized(sessionJobs) { rewindingSessions.update { it - sessionId } }
             flushPendingNotifications(sessionId)
-            processNextInQueue(sessionId)
+            interjectionCoordinator.processNextInQueue(sessionId)
         }
     }
 
@@ -1541,8 +1398,8 @@ class AgentRunManager @Inject constructor(
         val job = sessionJobs[sessionId]
         if (job == null || !job.isActive) {
             // The run may finish between interjection's active check and this call.
-            if (synchronized(sessionJobs) { interjectionSettlingSessions.remove(sessionId) }) {
-                processNextInQueue(sessionId)
+            if (interjectionCoordinator.clearSettlingIfPresent(sessionId)) {
+                interjectionCoordinator.processNextInQueue(sessionId)
             }
             return
         }
@@ -1566,9 +1423,7 @@ class AgentRunManager @Inject constructor(
         val pendingPermission = if (isExternal) null else toolPermissionManager.pendingChatForSession(sessionId)
         // 插话导致的中断不能写成「已被用户停止」：用户没点停止，只是提了新要求，
         // 写成停止会让人以为任务被放弃了。
-        val interjectionStop = synchronized(sessionJobs) {
-            sessionId in interjectionSettlingSessions
-        }
+        val interjectionStop = interjectionCoordinator.isSettling(sessionId)
         val stoppedText = context.getString(
             if (interjectionStop) R.string.agent_interrupted_by_interjection
             else R.string.agent_stopped_by_user
@@ -1639,10 +1494,9 @@ class AgentRunManager @Inject constructor(
                 // Cancellation completion can race this settlement; wait until the old run has exited
                 // before allowing the prioritized request (and then ordinary requests) to start.
                 withContext(NonCancellable) { job.join() }
-                synchronized(sessionJobs) { interjectionSettlingSessions.remove(sessionId) }
-                processNextInQueue(sessionId)
+                interjectionCoordinator.completeInterjectionSettlement(sessionId)
             } else {
-                processNextInQueue(sessionId)
+                interjectionCoordinator.processNextInQueue(sessionId)
             }
         }
         synchronized(sessionJobs) {
@@ -1685,12 +1539,7 @@ class AgentRunManager @Inject constructor(
     fun stopAllAgents() {
         val jobs = sessionJobs.values.filter { it.isActive }
         agentNotificationCenter.clearAll()
-        _queuedRequests.value = emptyMap()
-        savePendingRequests()
-        synchronized(sessionJobs) {
-            interjectionTurnPolicy.clearAll()
-            interjectionSettlingSessions.clear()
-        }
+        interjectionCoordinator.clearAll()
         goalEmptyTurnCounts.clear()
         val activeSubIds = subAgentEventBus.activeSubSessionIds.value
         for (id in activeSubIds) {
@@ -1718,8 +1567,7 @@ class AgentRunManager @Inject constructor(
         streamingAssistantStore.clearSession(sessionId)
         subAgentEventBus.release(sessionId)
         agentNotificationCenter.clear(sessionId)
-        _queuedRequests.update { it - sessionId }
-        savePendingRequests()
+        interjectionCoordinator.dropSession(sessionId)
         sessionJobs[sessionId]?.cancel()
         sessionJobs.remove(sessionId)
         externalSessionIds.remove(sessionId)
@@ -2588,7 +2436,7 @@ class AgentRunManager @Inject constructor(
                     flushPendingNotifications(sessionId)
                 }
                 if (turnSucceeded) runCatching { maybeQueueGoalContinuation(sessionId, isGoalTurn, turnHadActivity) }
-                processNextInQueue(sessionId)
+                interjectionCoordinator.processNextInQueue(sessionId)
             }
             if (activeSessionIds().isEmpty()) {
                 releaseKeepalive()
@@ -2610,7 +2458,7 @@ class AgentRunManager @Inject constructor(
                 val removed = sessionJobs.remove(sessionId, job)
                 _cancellingSessions.update { it - sessionId }
                 streamingAssistantStore.finishRun(sessionId, runToken)
-                if (removed) processNextInQueue(sessionId)
+                if (removed) interjectionCoordinator.processNextInQueue(sessionId)
             }
             job.start()
         }
@@ -2965,7 +2813,7 @@ class AgentRunManager @Inject constructor(
         val session = sessionUseCase.getSessionById(sessionId) ?: return
         val goal = session.goal?.takeIf { it.isNotBlank() } ?: return
         if (session.goalStatus != GoalStatus.ACTIVE.name) return
-        if (!_queuedRequests.value[sessionId].isNullOrEmpty()) return
+        if (!interjectionCoordinator.queuedRequests.value[sessionId].isNullOrEmpty()) return
         if (isGoalTurn) {
             if (hadActivity) {
                 goalEmptyTurnCounts.remove(sessionId)
@@ -3126,7 +2974,6 @@ class AgentRunManager @Inject constructor(
         const val MAX_GOAL_CHARS = 2000
         const val KEEPALIVE_TIMEOUT_MS = 60 * 60 * 1000L
         const val WAKE_LOCK_RENEW_MARGIN_MS = 10 * 60 * 1000L
-        const val QUEUE_RESTORE_PROVIDER_WAIT_MS = 90_000L
         val TASK_NOTIFICATION_TITLE_REGEX = Regex("<title>([^<]+)</title>")
     }
 }

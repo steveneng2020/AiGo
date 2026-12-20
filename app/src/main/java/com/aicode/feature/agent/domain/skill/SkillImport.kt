@@ -93,11 +93,13 @@ internal object SkillImporter {
         skillsRoot: String,
         existingNames: Set<String>,
         input: InputStream,
-        fallbackName: String
+        fallbackName: String,
+        excludedNames: Set<String> = emptySet()
     ): SkillImportReport {
+        val excluded = excludedNames.mapTo(HashSet()) { it.trim().lowercase() }
         val skills = when (val read = readArchive(input, fallbackName)) {
             is ArchiveRead.Failed -> return SkillImportReport(emptyList(), fatal = read.error)
-            is ArchiveRead.Ok -> read.skills
+            is ArchiveRead.Ok -> read.skills.filter { it.name.trim().lowercase() !in excluded }
         }
 
         val imported = mutableListOf<String>()

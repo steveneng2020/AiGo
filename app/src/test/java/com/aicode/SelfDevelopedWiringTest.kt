@@ -185,14 +185,19 @@ class SelfDevelopedWiringTest {
 
     @Test
     fun `强制插话必须保留队列请求并由优先策略调度`() {
-        assertContains(agentRunManager, "interjectionTurnPolicy.promote(sessionId, req.id)",
+        val coordinatorPath = "com/aicode/feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt"
+        assertContains(coordinatorPath, "interjectionTurnPolicy.promote(sessionId, req.id)",
             "点击插话必须只提升原队列请求，不得复制或提前移除")
-        assertContains(agentRunManager, "interjectionTurnPolicy.next(sessionId, queue)",
+        assertContains(coordinatorPath, "interjectionTurnPolicy.next(sessionId, queue)",
             "生产队列消费必须查询插话优先策略")
-        assertContains(agentRunManager, "interjectionSettlingSessions",
+        assertContains(coordinatorPath, "interjectionSettlingSessions",
             "旧轮取消和部分消息结算期间不得消费普通队列")
-        assertContains(agentRunManager, "userMessageIsInterjection = prioritized != null",
+        assertContains(agentRunManager, "userMessageIsInterjection = prioritized",
             "被优先消费的请求必须保留插话身份并按原请求上下文执行")
+        assertContains(agentRunManager, "interjectionCoordinator.interjectQueuedRequest(sessionId, id)",
+            "强制插话入口必须委托独立编排协调器")
+        assertContains(agentRunManager, "interjectionCoordinator.completeInterjectionSettlement(sessionId)",
+            "旧轮部分回复结算完成后必须由协调器解除屏障并消费队列")
     }
 
     @Test

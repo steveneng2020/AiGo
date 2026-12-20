@@ -139,6 +139,7 @@ internal fun SelfDevSkillMarketScreen(
     }
     val installed by viewModel.installed.collectAsStateWithLifecycle()
     val records by viewModel.records.collectAsStateWithLifecycle()
+    val feedback by viewModel.feedback.collectAsStateWithLifecycle()
     val availableUpdateIds by viewModel.availableUpdateIds.collectAsStateWithLifecycle()
     val unseenUpdateIds by viewModel.unseenUpdateIds.collectAsStateWithLifecycle()
     val previews by viewModel.previews.collectAsStateWithLifecycle()
@@ -392,13 +393,16 @@ internal fun SelfDevSkillMarketScreen(
                         expanded = expandedId == entry.id,
                         preview = previews[entry.id],
                         previewLoading = previewLoadingId == entry.id,
+                        feedback = feedback[entry.id],
                         onToggleExpand = {
                             expandedId = if (expandedId == entry.id) null else entry.id
                         },
                         onInstall = { viewModel.install(entry) },
                         onUninstall = { pendingUninstall = entry },
                         onTrialInChat = { onTrialSkill(SelfDevSkillTrial.prompt(entry)) },
-                        onLoadPreview = { viewModel.loadPreview(entry) }
+                        onLoadPreview = { viewModel.loadPreview(entry) },
+                        onSaveFeedback = { rating, comment -> viewModel.saveFeedback(entry.id, rating, comment) },
+                        onClearFeedback = { viewModel.clearFeedback(entry.id) }
                     )
                 }
                 if (hasOnlineBlock) {
@@ -588,11 +592,14 @@ private fun SkillEntryCard(
     expanded: Boolean,
     preview: String?,
     previewLoading: Boolean,
+    feedback: SelfDevSkillMarketFeedback?,
     onToggleExpand: () -> Unit,
     onInstall: () -> Unit,
     onUninstall: () -> Unit,
     onTrialInChat: () -> Unit,
-    onLoadPreview: () -> Unit
+    onLoadPreview: () -> Unit,
+    onSaveFeedback: (Int, String) -> Unit,
+    onClearFeedback: () -> Unit
 ) {
     val allInstalled = installedCount > 0 && installedCount >= totalSkills
     SettingsGroup {
@@ -743,6 +750,12 @@ private fun SkillEntryCard(
                         )
                     }
                 }
+                SkillMarketFeedbackEditor(
+                    entryId = entry.id,
+                    feedback = feedback,
+                    onSave = onSaveFeedback,
+                    onClear = onClearFeedback
+                )
             }
         }
     }

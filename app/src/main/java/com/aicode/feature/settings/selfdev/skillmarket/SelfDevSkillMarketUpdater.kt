@@ -125,9 +125,11 @@ class SelfDevSkillMarketUpdater @Inject constructor(
 
 @HiltViewModel
 class SelfDevSkillMarketRefreshViewModel @Inject constructor(
-    private val updater: SelfDevSkillMarketUpdater
+    private val updater: SelfDevSkillMarketUpdater,
+    private val backgroundScheduler: SelfDevSkillMarketBackgroundScheduler
 ) : ViewModel() {
     fun refreshIfDue() {
+        backgroundScheduler.ensureScheduled()
         viewModelScope.launch { runCatching { updater.refreshIfDue(force = false) } }
     }
 }

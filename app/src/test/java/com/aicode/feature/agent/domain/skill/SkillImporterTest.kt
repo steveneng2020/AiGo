@@ -151,6 +151,28 @@ class SkillImporterTest {
     }
 
     @Test
+    fun importArchive_excludedSkillsAreSkipped() {
+        val root = tempRoot()
+        try {
+            val bytes = zipOf(
+                "skills/a/SKILL.md" to "---\nname: a\n---\nA",
+                "skills/a/run.py" to "print('a')",
+                "skills/b/SKILL.md" to "---\nname: b\n---\nB",
+                "skills/b/run.py" to "print('b')"
+            )
+            val report = SkillImporter.importArchive(
+                provider, root.absolutePath, emptySet(), ByteArrayInputStream(bytes), "archive", setOf("B")
+            )
+            assertEquals(listOf("a"), report.imported)
+            assertTrue(File(root, "a/SKILL.md").exists())
+            assertTrue(File(root, "a/run.py").exists())
+            assertFalse(File(root, "b").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun importArchive_rejectsZipSlipEntries() {
         val root = tempRoot()
         try {

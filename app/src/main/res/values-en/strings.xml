@@ -2789,6 +2789,7 @@
     <string name="subagents_group_plugin">From Plugins</string>
     <string name="plugins_scope_badge">Plugin</string>
     <string name="plugins_item_readonly_hint">This item is provided by plugin \"%1$s\". Manage or disable it in Plugin Settings.</string>
+    <string name="skills_plugin_delete_hint">Plugin skills can be removed by uninstalling the plugin in its details; individual skills can be disabled in skill details</string>
     <string name="plugins_add_parameter">Add Parameter</string>
 
     <string name="plugins_current_project">Current Project</string>

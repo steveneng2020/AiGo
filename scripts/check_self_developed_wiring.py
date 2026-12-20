@@ -65,18 +65,24 @@ ANCHORS: list[tuple] = [
      '手动压缩回调'),
 
     # ── 插话队列策略的生产接线 ──
-    ('feature/agent/presentation/run/AgentRunManager.kt',
+    ('feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt',
      'interjectionTurnPolicy.promote(sessionId, req.id)',
      '强制插话必须登记原队列项优先级，而非复制/丢弃请求'),
-    ('feature/agent/presentation/run/AgentRunManager.kt',
+    ('feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt',
      'interjectionTurnPolicy.next(sessionId, queue)',
      '生产队列调度必须查询插话优先策略'),
-    ('feature/agent/presentation/run/AgentRunManager.kt',
+    ('feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt',
      'interjectionSettlingSessions',
      '旧轮停止结算期间必须阻止普通队列抢先消费'),
     ('feature/agent/presentation/run/AgentRunManager.kt',
-     'userMessageIsInterjection = prioritized != null',
+     'userMessageIsInterjection = prioritized',
      '优先队列请求落库必须保留插话身份'),
+    ('feature/agent/presentation/run/AgentRunManager.kt',
+     'interjectionCoordinator.interjectQueuedRequest(sessionId, id)',
+     '强制插话入口必须委托独立编排协调器'),
+    ('feature/agent/presentation/run/AgentRunManager.kt',
+     'interjectionCoordinator.completeInterjectionSettlement(sessionId)',
+     '旧轮部分回复结算完成后必须由协调器解除屏障并消费队列'),
 
     # ── 内存与上下文用量独立组件的生产接线 ──
     ('feature/agent/presentation/component/ChatHeaderComponents.kt',
@@ -481,11 +487,11 @@ ANCHORS: list[tuple] = [
      '恢复确认对话框必须显示已有会话将跳过的提示'),
 
     # ── 排队消息持久化 / 更新检查兜底 / 外部浏览器（2026-12-20）──
-    ('feature/agent/presentation/run/AgentRunManager.kt',
+    ('feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt',
      'selfDevQueuedRequestStore.save(_queuedRequests.value)',
      '排队请求变化必须持久化到磁盘'),
     ('feature/agent/presentation/run/AgentRunManager.kt',
-     'restorePendingRequests()',
+     'interjectionCoordinator.restorePendingRequests()',
      '应用启动必须恢复持久化排队请求'),
     ('feature/settings/data/remote/UpdateCheckService.kt',
      'runCatching { checkViaAtom(',

@@ -50,6 +50,8 @@ data class SelfDevSkillMarketInstallRecord(
     /** 在线来源稳定标识（provider:owner/repo:path），精选/本地导入为空。 */
     val onlineKey: String = "",
     val online: Boolean = false,
+    /** 用户删除过的技能（小写归一化匹配），更新/重装时不再写回。 */
+    val excludedSkills: List<String> = emptyList(),
     /** 条目快照：注册表下架或在线安装后仍可展示与卸载。 */
     val snapshot: SelfDevSkillMarketEntry? = null
 )

@@ -54,6 +54,8 @@ class SelfDevSkillMarketRepository @Inject constructor(
     private val catalogMutex = Mutex()
     private val _catalogRevision = MutableStateFlow(0L)
     val catalogRevision: StateFlow<Long> = _catalogRevision.asStateFlow()
+    private val _recordsRevision = MutableStateFlow(0L)
+    val recordsRevision: StateFlow<Long> = _recordsRevision.asStateFlow()
     private val recordsFile: File get() = File(context.filesDir, "skill_market_installed.json")
     private val updatesSeenFile: File get() = File(context.filesDir, "skill_market_updates_seen.json")
     private val catalogCacheFile: File get() = File(context.filesDir, "skill_market_catalog_cache.json")
@@ -326,7 +328,10 @@ class SelfDevSkillMarketRepository @Inject constructor(
     }
 
     fun installedSkillNames(): Set<String> =
-        skillRepository.listOwnSkills().map { it.skill.name.lowercase() }.toSet()
+        skillRepository.listOwnSkills()
+            .filter { it.scope == SkillScope.GLOBAL }
+            .map { it.skill.name.lowercase() }
+            .toSet()
 
     /** 自定义 GitHub 仓库来源：下载 ZIP、计算 SHA-256 并解析 SKILL.md，仅返回临时条目。 */
     suspend fun entryFromGitHubUrl(rawUrl: String): SelfDevSkillMarketEntry = withContext(Dispatchers.IO) {
@@ -366,6 +371,16 @@ class SelfDevSkillMarketRepository @Inject constructor(
     suspend fun installedRecords(): Map<String, SelfDevSkillMarketInstallRecord> =
         recordMutex.withLock { readRecords() }
 
+    /** 设置页删除全局技能后同步市场安装记录，并记下用户删除过的技能。 */
+    suspend fun syncDeletedGlobalSkills(deletedNames: Collection<String>) = withContext(Dispatchers.IO) {
+        if (deletedNames.isEmpty()) return@withContext
+        recordMutex.withLock {
+            val current = readRecords()
+            val updated = reconcileDeletedMarketRecords(current, deletedNames)
+            if (updated != current) writeRecords(updated)
+        }
+    }
+
     suspend fun seenUpdates(): Map<String, String> =
         updatesSeenMutex.withLock { readSeenUpdates() }
 
@@ -378,14 +393,16 @@ class SelfDevSkillMarketRepository @Inject constructor(
 
     suspend fun uninstall(entry: SelfDevSkillMarketEntry): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
         val record = recordMutex.withLock { readRecords()[entry.id] }
-        val names = (entry.skills + record?.skills.orEmpty()).distinct()
+        val names = (record?.skills ?: entry.skills).distinct()
         val removed = names.filter { name ->
             runCatching { skillRepository.deleteSkill(name, SkillScope.GLOBAL) }.getOrDefault(false)
         }
-        recordMutex.withLock {
-            val records = readRecords().toMutableMap()
-            records.remove(entry.id)
-            writeRecords(records)
+        if (removed.isNotEmpty()) {
+            recordMutex.withLock {
+                val records = readRecords().toMutableMap()
+                records.remove(entry.id)
+                writeRecords(records)
+            }
         }
         skillRepository.refreshDirectoryCache()
         if (removed.isEmpty()) {
@@ -436,7 +453,28 @@ class SelfDevSkillMarketRepository @Inject constructor(
             return@withContext SelfDevSkillInstallResult.Failure("SHA-256 校验失败，已拒绝安装")
         }
         val existing = installedSkillNames()
-        val conflicts = entry.skills.filter { it.lowercase() in existing }
+        val previousRecords = recordMutex.withLock { readRecords() }
+        val previous = previousRecords[entry.id]
+            ?: onlineKey.takeIf { it.isNotBlank() }?.let { key ->
+                previousRecords.values.firstOrNull { it.onlineKey == key }
+            }
+        val excluded = previous?.excludedSkills.orEmpty()
+            .mapTo(HashSet()) { it.trim().lowercase() }
+        val previousSkills = previous?.skills.orEmpty()
+            .mapTo(HashSet()) { it.trim().lowercase() }
+        val updateOnlyInstalled = overwrite && previous != null &&
+            previousSkills.isNotEmpty() &&
+            !previous.sha256.equals(entry.sha256, ignoreCase = true)
+        val importExcluded = excluded.toMutableSet().apply {
+            if (updateOnlyInstalled) {
+                entry.skills.forEach { name ->
+                    val normalized = name.trim().lowercase()
+                    if (normalized !in previousSkills) add(normalized)
+                }
+            }
+        }
+        val targetSkills = entry.skills.filter { it.trim().lowercase() !in importExcluded }
+        val conflicts = targetSkills.filter { it.trim().lowercase() in existing }
         if (conflicts.isNotEmpty()) {
             if (!overwrite) {
                 return@withContext SelfDevSkillInstallResult.Failure("已安装同名技能：${conflicts.joinToString("、")}")
@@ -447,7 +485,8 @@ class SelfDevSkillMarketRepository @Inject constructor(
             skillRepository.importZip(
                 input = ByteArrayInputStream(bytes),
                 fallbackName = entry.id,
-                scope = SkillScope.GLOBAL
+                scope = SkillScope.GLOBAL,
+                excludedNames = importExcluded
             )
         }.onFailure { FileLogger.w(TAG, "导入技能包失败: ${entry.id} ${it.message}") }
             .getOrNull() ?: return@withContext SelfDevSkillInstallResult.Failure("导入技能包失败")
@@ -459,7 +498,9 @@ class SelfDevSkillMarketRepository @Inject constructor(
             return@withContext SelfDevSkillInstallResult.Failure("未安装任何技能（$reason）")
         }
         skillRepository.refreshDirectoryCache()
-        val allSkills = (entry.skills + report.imported).distinct()
+        val packageSkills = report.imported.map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
         recordMutex.withLock {
             val records = readRecords().toMutableMap()
             if (onlineKey.isNotBlank()) {
@@ -470,10 +511,11 @@ class SelfDevSkillMarketRepository @Inject constructor(
                 version = entry.version,
                 sha256 = entry.sha256,
                 installedAt = System.currentTimeMillis(),
-                skills = allSkills,
+                skills = packageSkills,
                 onlineKey = onlineKey,
                 online = entry.online,
-                snapshot = entry.copy(skills = allSkills, skillCount = allSkills.size)
+                excludedSkills = excluded.sorted(),
+                snapshot = entry.copy(skills = packageSkills, skillCount = packageSkills.size)
             )
             writeRecords(records)
         }
@@ -614,6 +656,7 @@ class SelfDevSkillMarketRepository @Inject constructor(
     private fun writeRecords(records: Map<String, SelfDevSkillMarketInstallRecord>) {
         runCatching {
             recordsFile.writeText(json.encodeToString(records.values.toList()))
+            _recordsRevision.value = _recordsRevision.value + 1
         }.onFailure { FileLogger.w(TAG, "保存已安装技能包记录失败: ${it.message}") }
     }
 
@@ -693,4 +736,35 @@ class SelfDevSkillMarketRepository @Inject constructor(
         private const val MAX_ARCHIVE_BYTES = 32L * 1024 * 1024
         private const val PREVIEW_MAX_CHARS = 1600
     }
+}
+
+internal fun reconcileDeletedMarketRecords(
+    records: Map<String, SelfDevSkillMarketInstallRecord>,
+    deletedNames: Collection<String>
+): Map<String, SelfDevSkillMarketInstallRecord> {
+    val deleted = deletedNames.mapTo(HashSet()) { it.trim().lowercase() }
+        .filterTo(HashSet()) { it.isNotEmpty() }
+    if (deleted.isEmpty()) return records
+    val updated = LinkedHashMap<String, SelfDevSkillMarketInstallRecord>()
+    records.forEach { (id, record) ->
+        val removed = record.skills.filter { it.trim().lowercase() in deleted }
+        if (removed.isEmpty()) {
+            updated[id] = record
+            return@forEach
+        }
+        val kept = record.skills.filterNot { it.trim().lowercase() in deleted }
+        if (kept.isEmpty()) return@forEach
+        val excluded = (record.excludedSkills + removed)
+            .distinctBy { it.trim().lowercase() }
+        val snapshot = record.snapshot?.let { snap ->
+            val keptSnapshot = snap.skills.filterNot { it.trim().lowercase() in deleted }
+            snap.copy(skills = keptSnapshot, skillCount = keptSnapshot.size)
+        }
+        updated[id] = record.copy(
+            skills = kept,
+            excludedSkills = excluded,
+            snapshot = snapshot
+        )
+    }
+    return updated
 }
