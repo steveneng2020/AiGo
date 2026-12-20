@@ -1261,6 +1261,7 @@ private fun UnofficialPluginInstallSheet(
                         )
                         RepositoryAddressRow(
                             text = repositoryValue,
+                            modifier = Modifier,
                             textStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             textColor = MaterialTheme.colorScheme.onSurface
                         )

@@ -99,7 +99,9 @@ internal fun PluginImportHost(viewModel: PluginsViewModel) {
                 PluginPreviewSheet(
                     state = current,
                     onInstall = viewModel::confirmInstall,
-                    onDismiss = viewModel::dismissImport
+                    onDismiss = viewModel::dismissImport,
+                    onSkip = null,
+                    onStop = null
                 )
             }
         }
@@ -258,6 +260,7 @@ private fun PluginPreviewSheet(
                 )
                 RepositoryAddressRow(
                     text = expectedRepository.orEmpty(),
+                    modifier = Modifier,
                     textStyle = MaterialTheme.typography.bodySmall,
                     textColor = MaterialTheme.colorScheme.onSurface
                 )

@@ -284,8 +284,11 @@ internal fun PluginBatchProgressSheet(
 
     AdaptiveModalBottomSheet(
         onDismissRequest = { if (finished) onDismiss() },
+        modifier = Modifier,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
+        sheetGesturesEnabled = true,
+        alwaysBottom = false
     ) {
         Column(
             modifier = Modifier
