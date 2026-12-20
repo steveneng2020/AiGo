@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aicode.R
 import com.aicode.core.theme.Radius
@@ -47,6 +48,7 @@ import com.aicode.feature.settings.presentation.SkillUiEntry
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.ChevronRight
+import compose.icons.feathericons.Search
 import compose.icons.feathericons.Trash2
 
 /**
@@ -68,14 +70,24 @@ internal fun SkillsSection(
     onDelete: (SkillUiEntry) -> Unit,
     onOpenDetail: (SkillUiEntry) -> Unit,
     onBatchDelete: (List<SkillUiEntry>) -> Unit,
-    onBatchSetEnabled: (List<SkillUiEntry>, Boolean) -> Unit
+    onBatchSetEnabled: (List<SkillUiEntry>, Boolean) -> Unit,
+    contentBottomPadding: Dp = Spacing.xl
 ) {
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val normalizedQuery = searchQuery.trim()
+    val searching = normalizedQuery.isNotEmpty()
+    val filteredEntries = remember(entries, normalizedQuery) {
+        if (normalizedQuery.isEmpty()) entries else entries.filter { entry ->
+            entry.name.contains(normalizedQuery, ignoreCase = true) ||
+                entry.description.contains(normalizedQuery, ignoreCase = true)
+        }
+    }
     // 只在数据变化时分组，避免每次重组都产生新 List。
-    val (projectSkills, globalSkills, pluginSkills) = remember(entries) {
+    val (projectSkills, globalSkills, pluginSkills) = remember(filteredEntries) {
         Triple(
-            entries.filter { it.scope == SkillScope.PROJECT },
-            entries.filter { it.scope == SkillScope.GLOBAL },
-            entries.filter { it.scope == SkillScope.PLUGIN }
+            filteredEntries.filter { it.scope == SkillScope.PROJECT },
+            filteredEntries.filter { it.scope == SkillScope.GLOBAL },
+            filteredEntries.filter { it.scope == SkillScope.PLUGIN }
         )
     }
 
@@ -157,101 +169,121 @@ internal fun SkillsSection(
                 contentPadding = PaddingValues(
                     start = Spacing.lg,
                     end = Spacing.lg,
-                    bottom = if (selection.isActive) 88.dp else Spacing.xl
+                    bottom = if (selection.isActive) 88.dp else contentBottomPadding
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-            item(key = "project-header", contentType = "header") {
-                CollapsibleGroupHeader(
-                    text = if (projectName != null) {
-                        stringResource(R.string.perm_current_project, projectName)
-                    } else {
-                        stringResource(R.string.perm_current_project_none)
-                    },
-                    expanded = projectExpanded,
-                    onToggle = { projectExpanded = !projectExpanded }
+            item(key = "search", contentType = "search") {
+                ModelSearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = stringResource(R.string.skills_search_placeholder),
+                    modifier = Modifier.padding(bottom = Spacing.xs),
+                    iconKey = null,
+                    trailing = null
                 )
             }
-            if (projectExpanded) {
-                if (projectSkills.isEmpty()) {
-                    item(key = "project-empty", contentType = "empty") {
-                        SettingsGroup { SkillEmptyHint(stringResource(R.string.skills_no_project_skills)) }
+            if (searching && projectSkills.isEmpty() && globalSkills.isEmpty() && pluginSkills.isEmpty()) {
+                item(key = "search-empty", contentType = "empty") {
+                    SkillSearchEmptyState()
+                }
+            } else {
+                if (!searching || projectSkills.isNotEmpty()) {
+                    item(key = "project-header", contentType = "header") {
+                        CollapsibleGroupHeader(
+                            text = if (projectName != null) {
+                                stringResource(R.string.perm_current_project, projectName)
+                            } else {
+                                stringResource(R.string.perm_current_project_none)
+                            },
+                            expanded = projectExpanded,
+                            onToggle = { projectExpanded = !projectExpanded }
+                        )
                     }
-                } else {
-                    itemsIndexed(
-                        items = projectSkills,
-                        key = { _, entry -> "project:${entry.name}" },
-                        contentType = { _, _ -> "skill-row" }
-                    ) { _, entry ->
-                        LazyGroupItem {
-                            SkillRow(
-                                entry = entry,
-                                onDelete = { onDelete(entry) },
-                                onClick = { onOpenDetail(entry) },
-                                selectionMode = selection.isActive,
-                                selected = selection.isSelected(skillSelectionKey(entry)),
-                                onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
-                            )
+                    if (projectExpanded) {
+                        if (projectSkills.isEmpty()) {
+                            item(key = "project-empty", contentType = "empty") {
+                                SettingsGroup { SkillEmptyHint(stringResource(R.string.skills_no_project_skills)) }
+                            }
+                        } else {
+                            itemsIndexed(
+                                items = projectSkills,
+                                key = { _, entry -> "project:${entry.name}" },
+                                contentType = { _, _ -> "skill-row" }
+                            ) { _, entry ->
+                                LazyGroupItem {
+                                    SkillRow(
+                                        entry = entry,
+                                        onDelete = { onDelete(entry) },
+                                        onClick = { onOpenDetail(entry) },
+                                        selectionMode = selection.isActive,
+                                        selected = selection.isSelected(skillSelectionKey(entry)),
+                                        onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            item(key = "global-header", contentType = "header") {
-                CollapsibleGroupHeader(
-                    text = stringResource(R.string.perm_global),
-                    expanded = globalExpanded,
-                    onToggle = { globalExpanded = !globalExpanded }
-                )
-            }
-            if (globalExpanded) {
-                if (globalSkills.isEmpty()) {
-                    item(key = "global-empty", contentType = "empty") {
-                        SettingsGroup { SkillEmptyHint(stringResource(R.string.skills_no_global_skills)) }
+                if (!searching || globalSkills.isNotEmpty()) {
+                    item(key = "global-header", contentType = "header") {
+                        CollapsibleGroupHeader(
+                            text = stringResource(R.string.perm_global),
+                            expanded = globalExpanded,
+                            onToggle = { globalExpanded = !globalExpanded }
+                        )
                     }
-                } else {
-                    itemsIndexed(
-                        items = globalSkills,
-                        key = { _, entry -> "global:${entry.name}" },
-                        contentType = { _, _ -> "skill-row" }
-                    ) { _, entry ->
-                        LazyGroupItem {
-                            SkillRow(
-                                entry = entry,
-                                onDelete = { onDelete(entry) },
-                                onClick = { onOpenDetail(entry) },
-                                selectionMode = selection.isActive,
-                                selected = selection.isSelected(skillSelectionKey(entry)),
-                                onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
-                            )
+                    if (globalExpanded) {
+                        if (globalSkills.isEmpty()) {
+                            item(key = "global-empty", contentType = "empty") {
+                                SettingsGroup { SkillEmptyHint(stringResource(R.string.skills_no_global_skills)) }
+                            }
+                        } else {
+                            itemsIndexed(
+                                items = globalSkills,
+                                key = { _, entry -> "global:${entry.name}" },
+                                contentType = { _, _ -> "skill-row" }
+                            ) { _, entry ->
+                                LazyGroupItem {
+                                    SkillRow(
+                                        entry = entry,
+                                        onDelete = { onDelete(entry) },
+                                        onClick = { onOpenDetail(entry) },
+                                        selectionMode = selection.isActive,
+                                        selected = selection.isSelected(skillSelectionKey(entry)),
+                                        onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            if (pluginSkills.isNotEmpty()) {
-                item(key = "plugin-header", contentType = "header") {
-                    CollapsibleGroupHeader(
-                        text = stringResource(R.string.skills_group_plugin),
-                        expanded = pluginExpanded,
-                        onToggle = { pluginExpanded = !pluginExpanded }
-                    )
-                }
-                if (pluginExpanded) {
-                    itemsIndexed(
-                        items = pluginSkills,
-                        key = { _, entry -> "plugin:${entry.name}" },
-                        contentType = { _, _ -> "skill-row" }
-                    ) { _, entry ->
-                        LazyGroupItem {
-                            SkillRow(
-                                entry = entry,
-                                onDelete = {},
-                                onClick = { onOpenDetail(entry) },
-                                selectionMode = selection.isActive,
-                                selected = false,
-                                onToggleSelect = {}
-                            )
+                if (pluginSkills.isNotEmpty()) {
+                    item(key = "plugin-header", contentType = "header") {
+                        CollapsibleGroupHeader(
+                            text = stringResource(R.string.skills_group_plugin),
+                            expanded = pluginExpanded,
+                            onToggle = { pluginExpanded = !pluginExpanded }
+                        )
+                    }
+                    if (pluginExpanded) {
+                        itemsIndexed(
+                            items = pluginSkills,
+                            key = { _, entry -> "plugin:${entry.name}" },
+                            contentType = { _, _ -> "skill-row" }
+                        ) { _, entry ->
+                            LazyGroupItem {
+                                SkillRow(
+                                    entry = entry,
+                                    onDelete = {},
+                                    onClick = { onOpenDetail(entry) },
+                                    selectionMode = selection.isActive,
+                                    selected = false,
+                                    onToggleSelect = {}
+                                )
+                            }
                         }
                     }
                 }
@@ -302,6 +334,34 @@ internal fun SkillsSection(
             },
             onDismiss = { showBatchDeleteConfirm = false }
         )
+    }
+}
+
+/** 列表搜索无结果时的占位，与插件列表空结果样式一致。 */
+@Composable
+private fun SkillSearchEmptyState() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            Icon(
+                FeatherIcons.Search,
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            )
+            Text(
+                text = stringResource(R.string.skills_search_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

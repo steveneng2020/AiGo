@@ -199,7 +199,7 @@ internal fun SelfDevSkillMarketScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = Spacing.lg)
-            .padding(bottom = Spacing.xl)
+            .padding(bottom = 112.dp)
     ) {
         OutlinedTextField(
             value = query,

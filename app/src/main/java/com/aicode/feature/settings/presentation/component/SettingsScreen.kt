@@ -1623,7 +1623,8 @@ fun SettingsScreen(
                             },
                             onBatchSetEnabled = { targets, enabled ->
                                 viewModel.setSkillsEnabled(targets.map { it.name to it.scope }, enabled)
-                            }
+                            },
+                            contentBottomPadding = if (marketViewModel != null) 112.dp else Spacing.xl
                         )
                     }
                     if (marketViewModel != null) {
@@ -1632,6 +1633,7 @@ fun SettingsScreen(
                             onSelectTab = { skillsHubTab = it },
                             marketViewModel = marketViewModel,
                             onTrialSkill = onTrialSkillPrompt,
+                            skillsSelectionActive = selectionFor(SettingsSection.Skills).isActive,
                             skillsContent = skillsContent
                         )
                     } else {
