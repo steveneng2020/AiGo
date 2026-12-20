@@ -194,11 +194,18 @@ PORT_PREFIX_RE = re.compile(
 )
 
 
+def upstream_provenance_ref() -> str | None:
+    for ref in ("upstream/main", "upstream-provenance/main"):
+        if git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}").returncode == 0:
+            return ref
+    return None
+
+
 def validate_upstream(text: str) -> list[str]:
     problems = []
-    upstream_ref = "upstream/main"
-    if git("rev-parse", "--verify", "-q", f"{upstream_ref}^{{commit}}").returncode:
-        return ["缺少 upstream/main ref；来源无法核验，先 fetch upstream，禁止静默放行。"]
+    upstream_ref = upstream_provenance_ref()
+    if upstream_ref is None:
+        return ["缺少 upstream/main 或 upstream-provenance/main ref；来源无法核验，先 fetch upstream，禁止静默放行。"]
     # 上游条目必须像自研条目一样先标类型：读者要能一眼看出这一条是新增还是修复，
     # 不能因为是同步进来的就只给个名字。
     kind_prefix = re.compile(r"^(新增|改进|优化|修复|变更)\s*·\s+")
