@@ -689,7 +689,7 @@
     <string name="about_version">Version</string>
     <string name="about_changelog_title">What\'s new</string>
     <string name="about_changelog_more">More release notes</string>
-    <string name="about_changelog_more_with_count">More release notes (%1$d versions)</string>
+    <string name="about_changelog_more_with_count">More release notes (latest %1$d versions only)</string>
     <string name="about_changelog_collapse">Collapse</string>
     <!-- App icon switcher (tap the icon on the About page) -->
     <string name="app_icon_sheet_title">App icon</string>

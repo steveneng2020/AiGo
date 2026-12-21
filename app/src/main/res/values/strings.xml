@@ -712,7 +712,7 @@
     <string name="about_version">版本</string>
     <string name="about_changelog_title">更新内容</string>
     <string name="about_changelog_more">更多更新日记</string>
-    <string name="about_changelog_more_with_count">更多更新日记（共 %1$d 个版本）</string>
+    <string name="about_changelog_more_with_count">更多更新日记（只展示最新 %1$d 个版本）</string>
     <string name="about_changelog_collapse">收起</string>
     <!-- 应用图标切换（关于页点图标可换） -->
     <string name="app_icon_sheet_title">应用图标</string>

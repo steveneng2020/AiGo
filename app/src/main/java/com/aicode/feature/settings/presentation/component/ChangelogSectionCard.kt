@@ -104,7 +104,7 @@ private fun Modifier.dashedBorder(color: androidx.compose.ui.graphics.Color, rad
  * 数据来自 APK 内置的 `CHANGELOG.md`（构建期从仓库根复制），与 GitHub Release 页同源。
  * 最近 [ChangelogWindowPolicy.LATEST_EXPANDED_COUNT] 个版本完整展开，其余版本最多再展示
  * [ChangelogWindowPolicy.RECENT_WINDOW] - [ChangelogWindowPolicy.LATEST_EXPANDED_COUNT] 个，由底部
- * 「更多更新日记（共 N 个版本）」一次性展开——翻旧版本是低频动作，
+ * 「更多更新日记（只展示最新 N 个版本）」一次性展开——翻旧版本是低频动作，
  * 不该让它在首屏占掉大半屏。
  *
  * 每个版本一个小节标题（新增 / 优化 / 修复 / 上游同步），条目内粗体短语单独成行加粗，
