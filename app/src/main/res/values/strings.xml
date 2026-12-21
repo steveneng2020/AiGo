@@ -2204,6 +2204,14 @@
     <string name="todo_in_progress">进行中</string>
     <string name="todo_stale_badge">未更新</string>
     <string name="todo_dashboard_title">任务待办</string>
+    <string name="chat_auto_dispatch_status">派工设置：自动 · 运行中 %1$d / 上限 %2$d</string>
+    <string name="chat_auto_dispatch_rule">自动并发上限由子代理与供应商上限决定；只统计实际运行与排队的子代理任务，待办计划不直接计入并发；超限自动排队，名额释放或上限变化后自动续派。</string>
+    <string name="chat_auto_dispatch_active">运行中子代理：%1$d</string>
+    <string name="chat_auto_dispatch_pending">未完成待办：%1$d</string>
+    <string name="chat_auto_dispatch_queued">排队任务：%1$d</string>
+    <string name="chat_auto_dispatch_subagent_limit">子代理并发上限：%1$d</string>
+    <string name="chat_auto_dispatch_provider_limit">供应商并发上限：%1$d</string>
+    <string name="chat_auto_dispatch_provider_unlimited">供应商并发上限：未限制</string>
     <string name="todo_dashboard_progress">%1$d/%2$d 完成</string>
     <string name="todo_dashboard_all_done">全部完成</string>
 
@@ -2811,6 +2819,26 @@
     <string name="plugins_scope_badge">插件</string>
     <string name="plugins_item_readonly_hint">此内容由插件「%1$s」提供，如需禁用或卸载请前往插件管理。</string>
     <string name="skills_plugin_delete_hint">插件技能请在插件详情卸载插件；单个技能可进详情关闭启用</string>
+    <string name="skill_row_uninstall">卸载技能</string>
+    <string name="skills_package_badge">技能包</string>
+    <string name="skill_package_stats">子技能%1$d个 · 已安装%2$d个 · 已启用%3$d个</string>
+    <string name="skill_package_match_count">匹配 %1$d / %2$d 个子技能</string>
+    <string name="skill_package_uninstalled_count">未安装 %1$d 个</string>
+    <string name="skill_package_no_match">没有匹配的子技能</string>
+    <string name="skill_package_enable_all">全部启用</string>
+    <string name="skill_package_uninstall">卸载</string>
+    <string name="skill_package_uninstall_title">卸载技能包</string>
+    <string name="skill_package_uninstall_message">将删除技能包「%1$s」当前已安装的 %2$d 个子技能的技能目录，并移除安装记录。删除后不可恢复；未安装的子技能不受影响。确定卸载？</string>
+    <string name="skill_package_uninstall_selected_title">卸载所选子技能</string>
+    <string name="skill_package_uninstall_selected_message">将卸载所选的 %1$d 个子技能：%2$s。技能目录删除后不可恢复，后续技能包更新不会自动装回已卸载技能。确定卸载？</string>
+    <string name="skill_package_uninstall_selected_action">卸载所选（%1$d）</string>
+    <string name="skill_package_plugin_uninstall_title">插件技能包</string>
+    <string name="skill_package_plugin_hint">此技能包由插件「%1$s」提供；可在此启停单个技能，卸载插件请前往插件管理。</string>
+    <string name="skill_package_plugin_uninstall_message">「%1$s」由插件提供，技能页不能单独卸载。请前往插件管理卸载所属插件（会一并移除该插件的全部能力）；单个技能可在技能包详情关闭启用。</string>
+    <string name="skill_package_open_plugin_management">前往插件管理</string>
+    <string name="skill_package_uninstall_success">已卸载 %1$d 个子技能%2$s</string>
+    <string name="skill_package_uninstall_skipped">（%1$d 个失败/跳过）</string>
+    <string name="skill_package_uninstall_failed">卸载失败：%1$s</string>
     <string name="plugins_add_parameter">添加参数</string>
 
     <string name="plugins_current_project">当前项目</string>

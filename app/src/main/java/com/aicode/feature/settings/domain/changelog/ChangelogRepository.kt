@@ -51,14 +51,11 @@ object ChangelogRepository {
         } else {
             ChangelogParser.visibleForVersion(releases, versionName.orEmpty(), versionCode)
         }
-        val withCode = visible.map { release ->
-            val displayCode = release.publishedVersionCode ?: run {
-                if (!versionName.isNullOrBlank() && versionCode != null &&
-                    ChangelogParser.matchesInstalledVersion(release.version, versionName)
-                ) versionCode else null
-            }
-            if (displayCode != null) release.copy(versionCode = displayCode) else release
-        }
+        val withCode = ChangelogParser.withDisplayVersionCodes(
+            visible,
+            versionName.orEmpty(),
+            versionCode
+        )
         cached = withCode
         withCode
     }

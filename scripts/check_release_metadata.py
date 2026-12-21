@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parent.parent
 CHANGELOG = ROOT / "CHANGELOG.md"
+BUILD_GRADLE = ROOT / "app/build.gradle.kts"
 HEADER = re.compile(r"^## (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) — (\d{4}-\d{2}-\d{2})\s*$", re.M)
 # 与实际产物名对齐：AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>.apk
 # CI 的命名见 .github/workflows/android-release.yml:376。
@@ -57,6 +58,27 @@ def entries(text: str):
     if not out:
         raise ValueError("CHANGELOG 没有可解析的正式版本标题")
     return out
+
+
+def validate_changelog_bundle_filter(tree: str | None) -> list[str]:
+    """syncChangelog 必须保留 aigo-release-vc 锚点，否则已发版内容会被当成草稿展示。"""
+    try:
+        if tree:
+            proc = subprocess.run(["git", "show", f"{tree}:app/build.gradle.kts"],
+                                  cwd=ROOT, text=True, capture_output=True)
+            if proc.returncode:
+                return [f"{tree} 中找不到 app/build.gradle.kts"]
+            source = proc.stdout
+        else:
+            source = BUILD_GRADLE.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"读取 app/build.gradle.kts 失败：{exc}"]
+    match = re.search(r'val syncChangelog = tasks\.register<Sync>\("syncChangelog"\)\s*\{(.*?)\n\}', source, re.S)
+    if not match:
+        return ["app/build.gradle.kts 中找不到 syncChangelog 任务"]
+    if "aigo-release-vc:" not in match.group(1):
+        return ["syncChangelog 过滤会剥离 aigo-release-vc 发布锚点，导致关于页不当显示已发版章节"]
+    return []
 
 
 def validate_archive(items, archive_dir: Path, require: bool = False) -> tuple[list[str], bool]:
@@ -114,7 +136,7 @@ def main() -> int:
         print(f"[FAIL] 发布日期数据无效：{exc}")
         return 1
 
-    errors = []
+    errors = validate_changelog_bundle_filter(args.tree)
     try:
         today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
     except ZoneInfoNotFoundError:

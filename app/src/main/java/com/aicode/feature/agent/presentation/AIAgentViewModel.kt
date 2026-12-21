@@ -68,6 +68,7 @@ import com.aicode.core.watch.asDirtySignal
 import com.aicode.feature.agent.domain.subagent.SubAgentDigester
 import com.aicode.feature.agent.domain.subagent.SubAgentDigest
 import com.aicode.feature.agent.domain.subagent.SubAgentEventType
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchQueueTracker
 import com.aicode.feature.agent.domain.workflow.AgentWorkflow
 import com.aicode.feature.agent.domain.workflow.AgentWorkflowRegistry
 import com.aicode.feature.agent.domain.workflow.SessionRef
@@ -229,6 +230,7 @@ class AIAgentViewModel @Inject constructor(
     private val approvalNotificationSettings: ApprovalNotificationSettingsRepository,
     private val agentApprovalNotificationManager: AgentApprovalNotificationManager,
     private val subAgentEventBus: SubAgentEventBus,
+    private val selfDevAutoDispatchQueueTracker: SelfDevAutoDispatchQueueTracker,
     private val agentNotificationCenter: AgentNotificationCenter,
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val todoItemDao: TodoItemDao,
@@ -333,6 +335,20 @@ class AIAgentViewModel @Inject constructor(
     val completedSessions: StateFlow<Set<String>> = agentRunManager.completedSessions
 
     val subAgentCards: StateFlow<Map<String, SubAgentCardState>> = agentRunManager.subAgentCards
+
+    val currentSessionActiveSubAgentCount: StateFlow<Int> = combine(
+        _currentSessionId,
+        subAgentEventBus.activeSubSessionIds
+    ) { id, _ ->
+        if (id.isNullOrBlank()) 0 else subAgentEventBus.activeCount(id)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val currentSessionAutoDispatchQueuedCount: StateFlow<Int> = combine(
+        _currentSessionId,
+        selfDevAutoDispatchQueueTracker.queuedCounts
+    ) { id, queued ->
+        if (id.isNullOrBlank()) 0 else queued[id] ?: 0
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val agentState: StateFlow<AgentUIState> = combine(
         _currentSessionId,

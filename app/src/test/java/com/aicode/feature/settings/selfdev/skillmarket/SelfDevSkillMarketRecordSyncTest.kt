@@ -31,8 +31,8 @@ class SelfDevSkillMarketRecordSyncTest {
         val demo = updated.getValue("demo")
         assertEquals(listOf("b", "C"), demo.skills)
         assertEquals(listOf("A"), demo.excludedSkills)
-        assertEquals(listOf("b", "C"), demo.snapshot?.skills)
-        assertEquals(2, demo.snapshot?.skillCount)
+        assertEquals(listOf("A", "b", "C"), demo.snapshot?.skills)
+        assertEquals(3, demo.snapshot?.skillCount)
     }
 
     @Test
@@ -57,6 +57,7 @@ class SelfDevSkillMarketRecordSyncTest {
         val old = """[{"entryId":"demo","version":"1.0.0","sha256":"aa","installedAt":1,"skills":["a"]}]"""
         val decoded = json.decodeFromString<List<SelfDevSkillMarketInstallRecord>>(old)
         assertTrue(decoded.single().excludedSkills.isEmpty())
+        assertEquals(0, decoded.single().totalSkillCount)
         assertEquals(listOf("a"), decoded.single().skills)
     }
 }

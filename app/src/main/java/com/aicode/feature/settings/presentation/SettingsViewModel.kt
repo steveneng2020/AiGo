@@ -53,6 +53,10 @@ import com.aicode.feature.agent.domain.subagent.InjectPart
 import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
 import com.aicode.feature.agent.domain.tool.ToolRegistry
+import com.aicode.feature.settings.selfdev.SelfDevSkillListModel
+import com.aicode.feature.settings.selfdev.SelfDevSkillPackageGrouper
+import com.aicode.feature.settings.selfdev.SelfDevSkillPackageUi
+import com.aicode.feature.settings.selfdev.SelfDevSkillVersionPolicy
 import com.aicode.feature.settings.data.remote.ModelApiService
 import com.aicode.feature.settings.data.remote.ContainerImageDownloader
 import com.aicode.feature.settings.data.remote.ContainerImageVersionProbe
@@ -302,7 +306,9 @@ data class SkillUiEntry(
     val disabled: Boolean,
     val instructions: String,
     /** 手写技能里的 `required_tools`，编辑页不展示，保存时原样写回。 */
-    val requiredTools: List<String> = emptyList()
+    val requiredTools: List<String> = emptyList(),
+    /** 已安装技能所属技能包或插件的版本号；无版本来源的手动技能为 null。 */
+    val version: String? = null
 )
 
 /** 子代理列表页的 UI 状态：定义内容 + 来源作用域 + 启停状态。 */
@@ -691,6 +697,12 @@ class SettingsViewModel @Inject constructor(
 
     private val _skills = MutableStateFlow<List<SkillUiEntry>>(emptyList())
     val skills: StateFlow<List<SkillUiEntry>> = _skills.asStateFlow()
+
+    private val _skillListModel = MutableStateFlow(SelfDevSkillListModel.EMPTY)
+    val skillListModel: StateFlow<SelfDevSkillListModel> = _skillListModel.asStateFlow()
+
+    private val _skillActionMessage = MutableStateFlow<String?>(null)
+    val skillActionMessage: StateFlow<String?> = _skillActionMessage.asStateFlow()
 
     private val _skillSaveState = MutableStateFlow<SkillSaveState>(SkillSaveState.Idle)
     val skillSaveState: StateFlow<SkillSaveState> = _skillSaveState.asStateFlow()
@@ -1646,20 +1658,41 @@ class SettingsViewModel @Inject constructor(
 
     private suspend fun refreshSkillsNow() {
         val backend = executionBackendRegistry.currentBackend()
-        val refreshed = try {
+        val refreshed: Pair<List<SkillUiEntry>, SelfDevSkillListModel> = try {
             withContext(Dispatchers.IO) {
                 skillRepository.refreshDirectoryCache()
                 val disabled = skillRepository.disabledNames()
-                skillRepository.listAllSkills().map { entry ->
+                val records = runCatching { skillMarketRepository.installedRecords() }.getOrDefault(emptyMap())
+                val catalog = runCatching { skillMarketRepository.loadCachedOrBundled() }.getOrDefault(emptyList())
+                runCatching { pluginManager.ensureLoaded() }
+                val pluginVersions = pluginManager.plugins.value.associate { plugin ->
+                    plugin.id to (plugin.manifest?.version?.toString()?.takeIf { it.isNotBlank() } ?: plugin.record.version)
+                }
+                val marketVersionBySkill = LinkedHashMap<String, String>()
+                records.values.sortedByDescending { it.installedAt }.forEach { record ->
+                    record.skills.forEach { name ->
+                        val normalized = name.trim().lowercase()
+                        if (normalized.isNotEmpty()) marketVersionBySkill.putIfAbsent(normalized, record.version)
+                    }
+                }
+                val entries = skillRepository.listAllSkills().map { entry ->
+                    val rawVersion = when (entry.scope) {
+                        SkillScope.GLOBAL -> marketVersionBySkill[entry.skill.name.trim().lowercase()]
+                        SkillScope.PLUGIN -> pluginVersions[entry.skill.name.substringBefore(':', "")]
+                        else -> null
+                    }
+                    val version = SelfDevSkillVersionPolicy.display(rawVersion)
                     SkillUiEntry(
                         name = entry.skill.name,
                         description = entry.skill.description,
                         scope = entry.scope,
                         disabled = entry.skill.name.lowercase() in disabled,
                         instructions = entry.skill.instructions,
-                        requiredTools = entry.skill.requiredTools
+                        requiredTools = entry.skill.requiredTools,
+                        version = version
                     )
                 }
+                entries to SelfDevSkillPackageGrouper.build(entries, records, catalog, pluginVersions)
             }
         } catch (error: java.io.IOException) {
             if (error is java.io.InterruptedIOException) throw error
@@ -1668,13 +1701,62 @@ class SettingsViewModel @Inject constructor(
             } else {
                 FileLogger.w("Settings", "技能清单读取失败", error)
             }
-            emptyList()
+            emptyList<SkillUiEntry>() to SelfDevSkillListModel.EMPTY
         }
         if (executionBackendRegistry.currentBackend() !== backend) return
         if (backend.id == ExecutionBackendRegistry.BUILTIN_REMOTE_SSH_ID &&
             connectionState.value != ConnectionState.CONNECTED
         ) return
-        _skills.value = refreshed
+        _skills.value = refreshed.first
+        _skillListModel.value = refreshed.second
+    }
+
+    fun clearSkillActionMessage() {
+        _skillActionMessage.value = null
+    }
+
+    fun setSkillPackageEnabled(packageUi: SelfDevSkillPackageUi, enabled: Boolean) {
+        val targets = packageUi.children.map { it.name to it.scope }
+        setSkillsEnabled(targets, enabled)
+    }
+
+    fun uninstallSkillPackage(packageUi: SelfDevSkillPackageUi) {
+        if (packageUi.isPlugin) return
+        val entryId = packageUi.marketEntryId ?: return
+        uninstallSkillPackageTargets(entryId, packageUi.children.map { it.name })
+    }
+
+    fun uninstallSkillPackageSkills(packageUi: SelfDevSkillPackageUi, targets: List<SkillUiEntry>) {
+        if (packageUi.isPlugin) return
+        val entryId = packageUi.marketEntryId ?: return
+        uninstallSkillPackageTargets(entryId, targets.map { it.name })
+    }
+
+    private fun uninstallSkillPackageTargets(entryId: String, names: List<String>) {
+        val distinctNames = names.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+        if (distinctNames.isEmpty() || _skillDeleting.value.isNotEmpty()) return
+        _skillDeleting.value = distinctNames.toSet()
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    skillMarketRepository.uninstallInstalledSkills(entryId, distinctNames)
+                }
+                _skillActionMessage.value = when (result) {
+                    is com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillInstallResult.Success -> {
+                        val skipped = if (result.skipped.isEmpty()) "" else context.getString(
+                            R.string.skill_package_uninstall_skipped,
+                            result.skipped.size
+                        )
+                        context.getString(R.string.skill_package_uninstall_success, result.installed.size, skipped)
+                    }
+                    is com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillInstallResult.Failure ->
+                        context.getString(R.string.skill_package_uninstall_failed, result.reason)
+                }
+                refreshSkills()
+            } finally {
+                _skillDeleting.value = emptySet()
+            }
+        }
     }
 
     /** 切换技能的启用/禁用状态（写入对应作用域的 skills.json）。 */

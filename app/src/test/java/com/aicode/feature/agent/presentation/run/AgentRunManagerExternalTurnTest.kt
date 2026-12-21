@@ -154,6 +154,7 @@ class AgentRunManagerExternalTurnTest {
             approvalNotificationSettings = approvalNotificationSettings,
             agentApprovalNotificationManager = agentApprovalNotificationManager,
             subAgentEventBus = subAgentEventBus,
+            selfDevSubAgentFailover = mockk(relaxed = true),
             agentNotificationCenter = agentNotificationCenter,
             agentDefinitionRepository = agentDefinitionRepository,
             pluginObservations = mockk(relaxed = true),

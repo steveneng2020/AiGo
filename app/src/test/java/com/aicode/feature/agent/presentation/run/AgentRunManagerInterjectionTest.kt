@@ -196,7 +196,7 @@ class AgentRunManagerInterjectionTest {
             approvalNotificationSettings = mockk(relaxed = true), agentApprovalNotificationManager = mockk(relaxed = true),
             subAgentEventBus = mockk(relaxed = true) {
                 every { activeSubSessionIds } returns MutableStateFlow(emptySet())
-            }, agentNotificationCenter = AgentNotificationCenter(),
+            }, selfDevSubAgentFailover = mockk(relaxed = true), agentNotificationCenter = AgentNotificationCenter(),
             agentDefinitionRepository = mockk(relaxed = true), pluginObservations = mockk(relaxed = true),
             workspaceRepository = mockk {
                 coEvery { resolveLegacyRunWorkspace(workspace.path) } returns workspace

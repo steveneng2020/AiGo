@@ -764,6 +764,114 @@ class SelfDevelopedWiringTest {
     }
 
     @Test
+    fun `自动派工接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/agent/domain/prompt/SystemPromptProvider.kt",
+            "SelfDevAutoDispatchPrompt.TEXT",
+            "主代理系统提示必须注入自动派工规则"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
+            "currentSessionActiveSubAgentCount",
+            "聊天页必须订阅当前会话活跃子代理数用于动态重算"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/AIAgentViewModel.kt",
+            "currentSessionAutoDispatchQueuedCount",
+            "聊天页必须订阅自动派工排队任务数"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
+            "SelfDevAutoDispatchPolicy.state(",
+            "聊天页必须按运行中、待处理与排队任务动态计算自动并发"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
+            "autoDispatchState = autoDispatchState",
+            "聊天页必须把自动派工状态传给输入区状态条"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
+            "SelfDevAutoDispatchBar(state = autoDispatchState, modifier = Modifier)",
+            "输入区上方必须显示可展开的只读自动派工状态"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/SelfDevAutoDispatchBar.kt",
+            "SelfDevAutoDispatchPolicy.shouldShowStatus(",
+            "无运行/待处理/排队任务时派工状态条必须隐藏"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
+            "SelfDevAutoDispatchQueueTracker",
+            "TaskTool 超限任务必须进入自动排队而非直接拒绝"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
+            "SelfDevAutoDispatchPolicy.effectiveLimit(",
+            "TaskTool 必须按自动并发策略逐次准入"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
+            "selfDevSubAgentTaskLedger.register(",
+            "子代理创建必须登记任务台账以支持失败换路"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
+            "selfDevSubAgentFailover.tryScheduleRetry(",
+            "子代理失败必须先尝试自动换路重试"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
+            "selfDevSubAgentFailover.onSubAgentCompleted(",
+            "子代理完成必须回写任务台账状态"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/subagent/selfdev/SelfDevSubAgentFailoverCoordinator.kt",
+            "SelfDevSubAgentFailoverPolicy.candidates(",
+            "自动换路重试必须按失败分类与候选顺序选模型"
+        )
+    }
+
+    @Test
+    fun `技能包分组与两级卸载接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/settings/presentation/SettingsViewModel.kt",
+            "SelfDevSkillPackageGrouper.build(entries, records, catalog, pluginVersions)",
+            "技能列表刷新必须构造技能包分组"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "skillListModel = skillListModel,",
+            "技能页必须把技能包分组传给一级列表"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SkillsSection.kt",
+            "SelfDevSkillPackageRow(",
+            "一级技能包行必须渲染统计、总开关、详情与卸载入口"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SkillsSection.kt",
+            "R.string.skill_row_uninstall",
+            "所有一级技能行必须统一提供三点卸载入口"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "SelfDevSkillPackageDetailSection(",
+            "技能包详情页必须支持搜索、子技能启停与两级卸载选择"
+        )
+        assertContains(
+            "com/aicode/feature/settings/selfdev/skillmarket/SelfDevSkillMarketRepository.kt",
+            "SelfDevSkillPackageUninstallPolicy.resolveTargets(",
+            "技能包卸载必须只删除安装记录中且当前实际存在的全局技能"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/SettingsViewModel.kt",
+            "skillMarketRepository.uninstallInstalledSkills(entryId, distinctNames)",
+            "技能包卸载必须经安装记录同步排除名单与安装记录"
+        )
+    }
+
+    @Test
     fun `Git 推送预览接线必须保留`() {
         assertContains(
             "com/aicode/feature/git/presentation/GitViewModel.kt",

@@ -317,7 +317,8 @@ class SelfDevSkillMarketViewModel @Inject constructor(
                 .getOrElse { SelfDevSkillInstallResult.Failure(it.message ?: "卸载失败") }
             _installingId.value = null
             _message.value = when (result) {
-                is SelfDevSkillInstallResult.Success -> "已卸载 ${result.installed.size} 个技能：${result.installed.take(5).joinToString("、")}"
+                is SelfDevSkillInstallResult.Success -> "已卸载 ${result.installed.size} 个技能：${result.installed.take(5).joinToString("、")}" +
+                    if (result.skipped.isEmpty()) "" else "（${result.skipped.size} 个失败/跳过）"
                 is SelfDevSkillInstallResult.Failure -> "卸载失败：${result.reason}"
             }
             refreshInstalled()

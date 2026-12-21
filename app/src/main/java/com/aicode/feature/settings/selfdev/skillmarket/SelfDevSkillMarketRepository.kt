@@ -4,6 +4,7 @@ import android.content.Context
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.skill.SkillRepository
 import com.aicode.feature.agent.domain.skill.SkillScope
+import com.aicode.feature.settings.selfdev.SelfDevSkillPackageUninstallPolicy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -393,22 +394,63 @@ class SelfDevSkillMarketRepository @Inject constructor(
 
     suspend fun uninstall(entry: SelfDevSkillMarketEntry): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
         val record = recordMutex.withLock { readRecords()[entry.id] }
-        val names = (record?.skills ?: entry.skills).distinct()
-        val removed = names.filter { name ->
-            runCatching { skillRepository.deleteSkill(name, SkillScope.GLOBAL) }.getOrDefault(false)
+        if (record != null) {
+            uninstallInstalledSkills(entry.id, record.skills)
+        } else {
+            val installed = installedSkillNames()
+            val targets = SelfDevSkillPackageUninstallPolicy.resolveTargets(entry.skills, installed)
+            deleteGlobalSkills(targets, entryId = entry.id, recordSkills = targets)
         }
-        if (removed.isNotEmpty()) {
+    }
+
+    suspend fun uninstallPackage(entryId: String): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
+        val record = recordMutex.withLock { readRecords()[entryId] }
+            ?: return@withContext SelfDevSkillInstallResult.Failure("安装记录不存在")
+        uninstallInstalledSkills(entryId, record.skills)
+    }
+
+    /** 按安装记录卸载指定子技能（null 表示整包已安装子技能）；只删目录并在成功后同步记录/排除名单。 */
+    suspend fun uninstallInstalledSkills(
+        entryId: String,
+        requested: Collection<String>
+    ): SelfDevSkillInstallResult = withContext(Dispatchers.IO) {
+        val record = recordMutex.withLock { readRecords()[entryId] }
+            ?: return@withContext SelfDevSkillInstallResult.Failure("安装记录不存在")
+        val targets = SelfDevSkillPackageUninstallPolicy.resolveTargets(
+            recordSkills = record.skills,
+            installedGlobalSkills = installedSkillNames(),
+            selected = requested
+        )
+        if (targets.isEmpty()) {
+            return@withContext SelfDevSkillInstallResult.Failure("没有可卸载的同名技能")
+        }
+        deleteGlobalSkills(targets, entryId, record.skills)
+    }
+
+    private suspend fun deleteGlobalSkills(
+        targets: List<String>,
+        entryId: String,
+        recordSkills: List<String>
+    ): SelfDevSkillInstallResult {
+        val removed = mutableListOf<String>()
+        val skipped = mutableListOf<String>()
+        targets.forEach { name ->
+            if (runCatching { skillRepository.deleteSkill(name, SkillScope.GLOBAL) }.getOrDefault(false)) {
+                removed += name
+            } else {
+                skipped += name
+            }
+        }
+        if (removed.isNotEmpty() && recordSkills.isNotEmpty()) {
             recordMutex.withLock {
-                val records = readRecords().toMutableMap()
-                records.remove(entry.id)
-                writeRecords(records)
+                val updated = reconcileDeletedMarketRecords(readRecords(), removed)
+                writeRecords(updated)
             }
         }
         skillRepository.refreshDirectoryCache()
-        if (removed.isEmpty()) {
-            SelfDevSkillInstallResult.Failure("没有可卸载的同名技能")
-        } else {
-            SelfDevSkillInstallResult.Success(removed)
+        return when {
+            removed.isEmpty() -> SelfDevSkillInstallResult.Failure("卸载失败")
+            else -> SelfDevSkillInstallResult.Success(removed, skipped)
         }
     }
 
@@ -515,7 +557,8 @@ class SelfDevSkillMarketRepository @Inject constructor(
                 onlineKey = onlineKey,
                 online = entry.online,
                 excludedSkills = excluded.sorted(),
-                snapshot = entry.copy(skills = packageSkills, skillCount = packageSkills.size)
+                totalSkillCount = entry.effectiveSkillCount,
+                snapshot = entry.copy(skills = entry.skills, skillCount = entry.effectiveSkillCount)
             )
             writeRecords(records)
         }
@@ -756,14 +799,10 @@ internal fun reconcileDeletedMarketRecords(
         if (kept.isEmpty()) return@forEach
         val excluded = (record.excludedSkills + removed)
             .distinctBy { it.trim().lowercase() }
-        val snapshot = record.snapshot?.let { snap ->
-            val keptSnapshot = snap.skills.filterNot { it.trim().lowercase() in deleted }
-            snap.copy(skills = keptSnapshot, skillCount = keptSnapshot.size)
-        }
         updated[id] = record.copy(
             skills = kept,
             excludedSkills = excluded,
-            snapshot = snapshot
+            snapshot = record.snapshot
         )
     }
     return updated

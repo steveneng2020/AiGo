@@ -337,7 +337,11 @@ class SystemPromptProvider @Inject constructor(
         )
 
         // 4. 压缩空清单展开留下的多余空行；稳定基线在前、动态内容集中在末尾片段，均利于 KV Cache。
-        val withTodoReminder = listOfNotNull(staticContent, todoReminderStore.render(agentContext.sessionId))
+        val withTodoReminder = listOfNotNull(
+            staticContent,
+            SelfDevAutoDispatchPrompt.TEXT,
+            todoReminderStore.render(agentContext.sessionId)
+        )
             .joinToString("\n\n")
         return collapseBlankLines(withTodoReminder)
     }
@@ -371,7 +375,8 @@ class SystemPromptProvider @Inject constructor(
             currentDate(),
             goal = renderGoalBlock(ctx)
         )
-        return listOfNotNull(custom, todoReminderStore.render(ctx.sessionId)).joinToString("\n\n")
+        return listOfNotNull(custom, SelfDevAutoDispatchPrompt.TEXT, todoReminderStore.render(ctx.sessionId))
+            .joinToString("\n\n")
     }
 
     /**

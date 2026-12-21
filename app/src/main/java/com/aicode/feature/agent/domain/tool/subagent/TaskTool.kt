@@ -20,6 +20,9 @@ import com.aicode.feature.agent.domain.subagent.SubagentModelFallback
 import com.aicode.feature.agent.domain.subagent.SubagentModelResolver
 import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchPolicy
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchQueueTracker
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentTaskLedger
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetMonitor
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentForkPolicy
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentResultSpill
@@ -33,6 +36,7 @@ import com.aicode.feature.agent.presentation.MessageRole
 import com.aicode.feature.settings.domain.repository.AIProviderRepository
 import com.aicode.feature.settings.data.repository.GeneralSettingsRepository
 import com.aicode.feature.settings.data.repository.SubagentTierSettingsRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -76,7 +80,9 @@ class TaskTool @Inject constructor(
     private val subagentTierSettings: SubagentTierSettingsRepository,
     private val generalSettingsRepository: GeneralSettingsRepository,
     @param:ApplicationContext private val appContext: Context,
-    private val selfDevSubAgentBudgetMonitor: SelfDevSubAgentBudgetMonitor
+    private val selfDevSubAgentBudgetMonitor: SelfDevSubAgentBudgetMonitor,
+    private val selfDevAutoDispatchQueueTracker: SelfDevAutoDispatchQueueTracker,
+    private val selfDevSubAgentTaskLedger: SelfDevSubAgentTaskLedger
 ) : AbstractContextualTool() {
 
     private companion object {
@@ -84,6 +90,7 @@ class TaskTool @Inject constructor(
         const val TASK_DESCRIPTION_MAX = 30
         /** 未指定 agent 时子会话记录的类型标识。 */
         const val DEFAULT_SUBAGENT_TYPE = "subagent"
+        const val AUTO_DISPATCH_QUEUE_POLL_MS = 250L
     }
 
     override val name = "task"
@@ -98,7 +105,7 @@ class TaskTool @Inject constructor(
         }
     }
 
-    override val description = "管理子代理：创建、发消息、读取结果、停止、删除、列出、续跑。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；并发名额按派发它的会话隔离，每个会话默认最多同时运行 20 个（可在偏好设置调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理；resume 可给已结束或超时停止的子代理续时间预算并继续同一上下文。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；fork 复制父会话最近纯文本上下文；readOnly 强制 PLAN 只读沙箱；maxTokens/maxMinutes 设 token 与时间预算。"
+    override val description = "管理子代理：创建、发消息、读取结果、停止、删除、列出、续跑。子代理拥有独立上下文，按所选代理的工具集工作，不能嵌套创建子代理；自动派工：多个互不依赖的任务应使用 tasks 数组批量并发提交，系统自动按运行中/待处理任务数、子代理并发上限与供应商并发上限动态调整，不需要询问用户选择并发数；超过并发上限自动排队，等待名额释放或上限变化后自动续派；并发名额按派发它的会话隔离，每个会话默认最多同时运行 20 个（可在偏好设置调整）。任务完成后会通知主会话，无需轮询；运行中也可能主动发消息。用 send 可追加指令或继续追问已完成的子代理；resume 可给已结束或超时停止的子代理续时间预算并继续同一上下文。创建时可用 tier 按任务难度选择模型档位（light 只读探索与机械活 / standard 单文件修改与常规修复 / strong 跨模块重构与疑难排查）；fork 复制父会话最近纯文本上下文；readOnly 强制 PLAN 只读沙箱；maxTokens/maxMinutes 设 token 与时间预算。"
 
     /** tasks 数组中单个任务项的 JSON Schema */
     private val taskItemSchema: Map<String, Any> = mapOf(
@@ -356,17 +363,6 @@ class TaskTool @Inject constructor(
             definitions[spec] = def
         }
 
-        // 并发上限：检查与占位在同一锁内按父会话原子完成。同一批工具是并行执行的，
-        // 「先读计数再创建」的写法会让并行的 task(create) 双双通过检查后超额创建。
-        val maxRunning = generalSettingsRepository.subagentMaxRunning()
-        if (!eventBus.tryReserveSlots(parentSessionId, specs.size, maxRunning)) {
-            val currentRunning = eventBus.activeCount(parentSessionId)
-            return ToolResult.Error(
-                "子代理已达上限（当前会话最多同时运行 $maxRunning 个，可在偏好设置调整；当前已有 $currentRunning 个在运行），无法再同时派发 ${specs.size} 个，请先等待部分完成或用 stop 停止后再创建",
-                "MAX_SUBAGENTS_REACHED"
-            )
-        }
-
         // 批量创建共用的快照：提供商与三档配置只冷读一次，不随任务数放大
         val allProviders = runCatching { aiProviderRepository.getAllProviders().first() }.getOrDefault(emptyList())
         val enabledProviderIds = allProviders.filter { it.isEnabled }.map { it.id }.toSet()
@@ -377,11 +373,31 @@ class TaskTool @Inject constructor(
                 ?: allProviders.firstOrNull { it.name.equals(raw, ignoreCase = true) }?.id
         }
 
-        // 批量创建会话并启动
+        // 自动派工闭环：逐任务占一个名额；满载时在当前调用里自动排队，
+        // 子代理完成/失败/停止或设置、供应商上限变化后自动续派，不再因超限拒绝整批任务。
+        val queueToken = java.util.UUID.randomUUID().toString()
         val createdList = mutableListOf<CreatedSubagentInfo>()
-        var pendingReserve = specs.size
         try {
-            for (spec in specs) {
+            for ((index, spec) in specs.withIndex()) {
+                var waitAttempt = 0
+                while (true) {
+                    val providersNow = if (waitAttempt == 0) allProviders else runCatching {
+                        aiProviderRepository.getAllProviders().first()
+                    }.getOrDefault(allProviders)
+                    val limitNow = SelfDevAutoDispatchPolicy.effectiveLimit(
+                        configuredLimit = generalSettingsRepository.subagentMaxRunning(),
+                        providerLimit = providersNow.firstOrNull { it.id == parentSession.providerId }?.maxConcurrentRequests
+                    )
+                    if (eventBus.tryReserveSlots(parentSessionId, 1, limitNow)) {
+                        selfDevAutoDispatchQueueTracker.clear(parentSessionId, queueToken)
+                        break
+                    }
+                    selfDevAutoDispatchQueueTracker.setQueued(parentSessionId, queueToken, specs.size - index)
+                    waitAttempt++
+                    delay(AUTO_DISPATCH_QUEUE_POLL_MS)
+                }
+                var slotConsumed = false
+                try {
                 val definition = definitions[spec]
                 val definitionProviderId = matchProviderId(definition?.providerId)
                 val modelBinding = resolveModel(
@@ -428,7 +444,27 @@ class TaskTool @Inject constructor(
                         detail = spec.prompt
                     )
                 )
-                pendingReserve--
+                slotConsumed = true
+                selfDevSubAgentTaskLedger.register(
+                    subSessionId = subSessionId,
+                    parentSessionId = parentSessionId,
+                    prompt = spec.prompt,
+                    title = spec.description,
+                    agentName = definition?.name,
+                    requestedTier = spec.tier,
+                    // 钉死模型且未显式要求档位时能力未知，保守按强力档处理，禁止自动换路降级。
+                    capabilityFloorTier = when {
+                        !definition?.model.isNullOrBlank() && spec.tier.isNullOrBlank() ->
+                            SubagentModelTier.STRONG.apiValue
+                        else -> (modelBinding.tier ?: SubagentModelTier.fromToken(spec.tier))?.apiValue
+                    },
+                    fork = spec.fork,
+                    readOnly = spec.readOnly,
+                    maxTokens = spec.maxTokens,
+                    maxMinutes = spec.maxMinutes,
+                    providerId = modelBinding.providerId ?: parentSession.providerId,
+                    model = modelBinding.model ?: parentSession.model
+                )
                 FileLogger.i(TAG, "子代理已创建: session=$subSessionId parent=$parentSessionId agent=${definition?.name ?: "-"}")
 
                 // 与 capabilitySummary 同口径：定义钉死 mode: plan 时即便父会话是 BUILD，
@@ -465,10 +501,13 @@ class TaskTool @Inject constructor(
                         maxMinutes = spec.maxMinutes
                     )
                 )
+                } catch (failure: Throwable) {
+                    if (!slotConsumed) eventBus.releaseSlots(parentSessionId, 1)
+                    throw failure
+                }
             }
         } finally {
-            // 创建中途失败（DB 异常等）时归还没用掉的预留名额，避免名额泄漏到进程重启
-            eventBus.releaseSlots(parentSessionId, pendingReserve)
+            selfDevAutoDispatchQueueTracker.clear(parentSessionId, queueToken)
         }
 
         val first = createdList.first()

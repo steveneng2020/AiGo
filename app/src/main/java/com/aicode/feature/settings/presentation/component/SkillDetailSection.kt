@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aicode.R
 import com.aicode.core.theme.Spacing
+import com.aicode.core.theme.semanticColors
 import com.aicode.feature.agent.domain.skill.SkillScope
 import com.aicode.feature.agent.presentation.component.MarkdownContent
 import com.aicode.feature.agent.presentation.component.MarkdownRenderCache
@@ -71,6 +72,15 @@ internal fun SkillDetailSection(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
+                if (!entry.version.isNullOrBlank()) {
+                    Text(
+                        text = "v${entry.version}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText,
+                        maxLines = 1,
+                        modifier = Modifier.padding(end = Spacing.sm)
+                    )
+                }
                 AppSwitch(
                     checked = !entry.disabled,
                     onCheckedChange = onToggle

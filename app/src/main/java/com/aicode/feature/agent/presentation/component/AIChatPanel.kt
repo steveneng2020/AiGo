@@ -80,6 +80,8 @@ import com.aicode.core.ui.LocalImageViewer
 import com.aicode.core.ui.readableContentMaxWidth
 import com.aicode.core.ui.rememberImageViewerState
 import com.aicode.core.ui.rememberViewerDecodeSpec
+import com.aicode.feature.agent.domain.model.TodoStatus
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchPolicy
 import com.aicode.feature.agent.domain.tool.question.PendingUserQuestion
 import com.aicode.feature.agent.domain.tool.question.UserQuestionAnswer
 import com.aicode.feature.agent.presentation.AgentUIMessage
@@ -309,6 +311,8 @@ fun AIChatPanel(
     }
     val hasPendingUserQuestion = pendingQuestion != null || activeExternalPendingQuestion != null
     val currentTodoItems by viewModel.currentSessionTodoItems.collectAsStateWithLifecycle()
+    val activeSubAgents by viewModel.currentSessionActiveSubAgentCount.collectAsStateWithLifecycle()
+    val queuedSubAgents by viewModel.currentSessionAutoDispatchQueuedCount.collectAsStateWithLifecycle()
     val queuedRequests by viewModel.queuedRequests.collectAsStateWithLifecycle()
     val isCancelling by viewModel.isCancelling.collectAsStateWithLifecycle()
     val targetRewindMessageId by viewModel.targetRewindMessageId.collectAsStateWithLifecycle()
@@ -323,6 +327,8 @@ fun AIChatPanel(
         .find { it.id == defaultProviderId }
         ?.takeIf { it.hasUsableApiKey }
         ?.let { if (defaultModelName.isNotBlank() && defaultModelName in it.models) it.copy(selectedModel = defaultModelName) else it }
+    val subagentMaxRunning = settingsViewModel?.subagentMaxRunning?.collectAsStateWithLifecycle()?.value
+        ?: com.aicode.feature.settings.data.repository.DEFAULT_SUBAGENT_MAX_RUNNING
     val activeProvider = run {
         val (boundProviderId, boundModel) = sessionProviderModel
         if (!boundProviderId.isNullOrBlank()) {
@@ -338,6 +344,16 @@ fun AIChatPanel(
             defaultFallbackProvider
         }
     }
+    val pendingTaskCount = currentTodoItems.count {
+        it.status == TodoStatus.PENDING || it.status == TodoStatus.IN_PROGRESS
+    }
+    val autoDispatchState = SelfDevAutoDispatchPolicy.state(
+        activeSubagents = activeSubAgents,
+        pendingTasks = pendingTaskCount,
+        queuedTasks = queuedSubAgents,
+        configuredLimit = subagentMaxRunning,
+        providerLimit = activeProvider?.maxConcurrentRequests
+    )
     val currentWorkspace = workspaceViewModel?.current?.collectAsStateWithLifecycle()?.value
     val workspaceInitError = workspaceViewModel?.initError?.collectAsStateWithLifecycle()?.value
     val projectRoot = currentWorkspace?.path ?: ""
@@ -1720,6 +1736,7 @@ fun AIChatPanel(
                 },
                 dashboardState = currentDashboardState,
                 todoItems = currentTodoItems,
+                autoDispatchState = autoDispatchState,
                 sessionId = currentSessionId.orEmpty(),
                 onTodoExpandedChange = { todoExpanded = it },
                 forceCollapseDashboard = pendingPermission != null || hasPendingUserQuestion || planApproval != null || imeVisible,

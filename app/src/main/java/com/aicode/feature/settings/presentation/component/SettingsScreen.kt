@@ -98,6 +98,7 @@ import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.settings.presentation.ShizukuViewModel
 import com.aicode.feature.settings.presentation.SkillImportState
 import com.aicode.feature.settings.presentation.SkillUiEntry
+import com.aicode.feature.settings.selfdev.SelfDevSkillPackageUi
 import com.aicode.feature.agent.domain.skill.SkillImportError
 import com.aicode.feature.agent.domain.skill.SkillScope
 import com.aicode.feature.agent.domain.subagent.AgentDefinitionScope
@@ -221,6 +222,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     PromptDetail(R.string.prompts_title),
     PromptEditor(R.string.prompts_title),
     SkillDetail(R.string.settings_skills),
+    SkillPackageDetail(R.string.settings_skills),
     SkillEditor(R.string.settings_skills),
     SubAgents(R.string.settings_subagents),
     SubAgentDetail(R.string.settings_subagents),
@@ -267,6 +269,7 @@ private fun SettingsSection.depth(): Int = when (this) {
     SettingsSection.ProviderEditor,
     SettingsSection.PromptDetail,
     SettingsSection.SkillDetail,
+    SettingsSection.SkillPackageDetail,
     SettingsSection.SubAgentDetail,
     SettingsSection.SessionDetail,
     SettingsSection.PluginDetail,
@@ -320,6 +323,8 @@ fun SettingsScreen(
     val mcpStatuses by viewModel.mcpStatuses.collectAsStateWithLifecycle()
     val mcpReloading by viewModel.mcpReloading.collectAsStateWithLifecycle()
     val skills by viewModel.skills.collectAsStateWithLifecycle()
+    val skillListModel by viewModel.skillListModel.collectAsStateWithLifecycle()
+    val skillActionMessage by viewModel.skillActionMessage.collectAsStateWithLifecycle()
     val skillSaveState by viewModel.skillSaveState.collectAsStateWithLifecycle()
     val skillImportState by viewModel.skillImportState.collectAsStateWithLifecycle()
     val skillDeleting by viewModel.skillDeleting.collectAsStateWithLifecycle()
@@ -399,6 +404,12 @@ fun SettingsScreen(
     var showChatBubbleSheet by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
+    LaunchedEffect(skillActionMessage) {
+        skillActionMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            viewModel.clearSkillActionMessage()
+        }
+    }
     val currentLanguageDisplayName = if (languageTag.isNullOrBlank()) {
         stringResource(R.string.language_follow_system)
     } else {
@@ -502,6 +513,17 @@ fun SettingsScreen(
     }
     var selectedSkill by remember { mutableStateOf<SkillUiEntry?>(null) }
     var skillToDelete by remember { mutableStateOf<SkillUiEntry?>(null) }
+    var selectedSkillPackageKey by remember { mutableStateOf<String?>(null) }
+    var skillPackageQuery by remember { mutableStateOf("") }
+    var skillDetailReturn by remember { mutableStateOf(SettingsSection.Skills) }
+    var skillPackageToUninstall by remember { mutableStateOf<SelfDevSkillPackageUi?>(null) }
+    val selectedSkillPackage = skillListModel.packageByKey(selectedSkillPackageKey)
+    LaunchedEffect(skillListModel, selectedSkillPackageKey, section) {
+        if (section == SettingsSection.SkillPackageDetail && selectedSkillPackageKey != null && selectedSkillPackage == null) {
+            selectedSkillPackageKey = null
+            section = SettingsSection.Skills
+        }
+    }
 
     // 自定义提示词：编辑目标（新建/编辑/固定片段）+ 「重置」确认弹窗可见性
     var showResetPrompts by remember { mutableStateOf(false) }
@@ -683,7 +705,8 @@ fun SettingsScreen(
         SettingsSection.Menu -> null
         SettingsSection.ProviderEditor -> SettingsSection.Providers
         SettingsSection.Log -> logReturnSection.takeUnless { expanded && it == SettingsSection.Menu }
-        SettingsSection.SkillDetail -> SettingsSection.Skills
+        SettingsSection.SkillDetail -> skillDetailReturn
+        SettingsSection.SkillPackageDetail -> SettingsSection.Skills
         SettingsSection.PromptEditor -> promptEditorReturn
         SettingsSection.PromptDetail -> SettingsSection.Prompts
         SettingsSection.SkillEditor -> skillEditorReturn
@@ -990,6 +1013,7 @@ fun SettingsScreen(
             // 详情页要带上条目身份：换成另一个技能 / 子代理 / 提示词进来，不能继承上一条的滚动位置。
             val stateKey: String = when (current) {
                 SettingsSection.SkillDetail -> "SkillDetail:${selectedSkill?.name.orEmpty()}"
+                SettingsSection.SkillPackageDetail -> "SkillPackageDetail:${selectedSkillPackageKey.orEmpty()}"
                 SettingsSection.SubAgentDetail -> "SubAgentDetail:${selectedSubAgent?.name.orEmpty()}"
                 SettingsSection.PluginDetail -> "PluginDetail:${selectedPluginId.orEmpty()}"
                 SettingsSection.PluginStoreDetail ->
@@ -1021,6 +1045,8 @@ fun SettingsScreen(
                     Text(
                         text = if (current == SettingsSection.SkillDetail) {
                             selectedSkill?.name ?: stringResource(current.titleRes)
+                        } else if (current == SettingsSection.SkillPackageDetail) {
+                            selectedSkillPackage?.title ?: stringResource(current.titleRes)
                         } else if (current == SettingsSection.SubAgentDetail) {
                             selectedSubAgent?.name ?: stringResource(current.titleRes)
                         } else if (current == SettingsSection.PluginDetail) {
@@ -1610,13 +1636,30 @@ fun SettingsScreen(
                         SkillsSection(
                             projectName = currentProjectName,
                             entries = skills,
+                            skillListModel = skillListModel,
                             selection = selectionFor(SettingsSection.Skills),
                             deletingInProgress = skillDeleting.isNotEmpty(),
                             onDelete = { skillToDelete = it },
                             onOpenDetail = {
                                 selectionFor(SettingsSection.Skills).exit()
                                 selectedSkill = it
+                                skillDetailReturn = SettingsSection.Skills
                                 section = SettingsSection.SkillDetail
+                            },
+                            onOpenPackage = { packageUi, query ->
+                                selectionFor(SettingsSection.Skills).exit()
+                                selectedSkillPackageKey = packageUi.key
+                                skillPackageQuery = query
+                                section = SettingsSection.SkillPackageDetail
+                            },
+                            onSetPackageEnabled = { packageUi, enabled ->
+                                viewModel.setSkillPackageEnabled(packageUi, enabled)
+                            },
+                            onUninstallPackage = { packageUi ->
+                                skillPackageToUninstall = packageUi
+                            },
+                            onToggleSkill = { entry, enabled ->
+                                viewModel.setSkillEnabled(entry.name, enabled, entry.scope)
                             },
                             onBatchDelete = { targets ->
                                 viewModel.deleteSkills(targets.map { it.name to it.scope })
@@ -1718,6 +1761,31 @@ fun SettingsScreen(
                     }
                 }
                 SettingsSection.PromptEditor -> Unit
+                SettingsSection.SkillPackageDetail -> selectedSkillPackage?.let { packageUi ->
+                    SelfDevSkillPackageDetailSection(
+                        packageUi = packageUi,
+                        initialQuery = skillPackageQuery,
+                        deletingInProgress = skillDeleting.isNotEmpty(),
+                        onOpenSkill = { entry ->
+                            selectedSkill = entry
+                            skillDetailReturn = SettingsSection.SkillPackageDetail
+                            section = SettingsSection.SkillDetail
+                        },
+                        onToggleSkill = { entry, enabled ->
+                            viewModel.setSkillEnabled(entry.name, enabled, entry.scope)
+                        },
+                        onTogglePackage = { enabled ->
+                            viewModel.setSkillPackageEnabled(packageUi, enabled)
+                        },
+                        onUninstallSkills = { targets ->
+                            viewModel.uninstallSkillPackageSkills(packageUi, targets)
+                        },
+                        onOpenPluginManagement = {
+                            selectedSkillPackageKey = null
+                            section = SettingsSection.Plugins
+                        }
+                    )
+                }
                 SettingsSection.SkillDetail -> selectedSkill?.let { entry ->
                     SkillDetailSection(
                         entry = entry,
@@ -2326,6 +2394,65 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+
+    skillPackageToUninstall?.let { target ->
+        if (target.isPlugin) {
+            SelfDevSkillPackagePluginUninstallDialog(
+                pluginId = target.pluginId ?: target.title,
+                onDismiss = { skillPackageToUninstall = null },
+                onOpenPluginManagement = {
+                    skillPackageToUninstall = null
+                    selectedSkillPackageKey = null
+                    section = SettingsSection.Plugins
+                }
+            )
+        } else {
+            val deleting = target.children.any { it.name in skillDeleting }
+            var deleteStarted by remember(target.key) { mutableStateOf(false) }
+            LaunchedEffect(deleteStarted, deleting) {
+                if (deleteStarted && !deleting) skillPackageToUninstall = null
+            }
+            AlertDialog(
+                onDismissRequest = { if (!deleting) skillPackageToUninstall = null },
+                title = { Text(stringResource(R.string.skill_package_uninstall_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.skill_package_uninstall_message,
+                            target.title,
+                            target.installedCount
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !deleting,
+                        onClick = {
+                            deleteStarted = true
+                            viewModel.uninstallSkillPackage(target)
+                        }
+                    ) {
+                        if (deleting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.skill_package_uninstall),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(enabled = !deleting, onClick = { skillPackageToUninstall = null }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            )
+        }
     }
 
     SkillImportResultDialog(state = skillImportState, onDismiss = { viewModel.clearSkillImportState() })

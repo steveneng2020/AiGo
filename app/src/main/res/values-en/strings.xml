@@ -2182,6 +2182,14 @@
     <string name="todo_in_progress">In Progress</string>
     <string name="todo_stale_badge">Stale</string>
     <string name="todo_dashboard_title">Tasks</string>
+    <string name="chat_auto_dispatch_status">Auto dispatch: %1$d running / cap %2$d</string>
+    <string name="chat_auto_dispatch_rule">The auto concurrency cap is the lower of subagent and provider limits; only running and queued subagent tasks count, planned todos do not; overflow queues automatically and resumes when slots or limits change.</string>
+    <string name="chat_auto_dispatch_active">Active subagents: %1$d</string>
+    <string name="chat_auto_dispatch_pending">Open todos: %1$d</string>
+    <string name="chat_auto_dispatch_queued">Queued tasks: %1$d</string>
+    <string name="chat_auto_dispatch_subagent_limit">Subagent concurrency cap: %1$d</string>
+    <string name="chat_auto_dispatch_provider_limit">Provider concurrency cap: %1$d</string>
+    <string name="chat_auto_dispatch_provider_unlimited">Provider concurrency cap: unlimited</string>
     <string name="todo_dashboard_progress">%1$d/%2$d done</string>
     <string name="todo_dashboard_all_done">All done</string>
 
@@ -2789,7 +2797,27 @@
     <string name="subagents_group_plugin">From Plugins</string>
     <string name="plugins_scope_badge">Plugin</string>
     <string name="plugins_item_readonly_hint">This item is provided by plugin \"%1$s\". Manage or disable it in Plugin Settings.</string>
+    <string name="skills_package_badge">Skill pack</string>
+    <string name="skill_package_stats">%1$d skills · %2$d installed · %3$d enabled</string>
+    <string name="skill_package_match_count">%1$d / %2$d matching skills</string>
+    <string name="skill_package_uninstalled_count">%1$d not installed</string>
+    <string name="skill_package_no_match">No matching skills</string>
+    <string name="skill_package_enable_all">Enable all</string>
+    <string name="skill_package_uninstall">Uninstall</string>
+    <string name="skill_package_uninstall_title">Uninstall skill pack</string>
+    <string name="skill_package_uninstall_message">Delete the skill directories of the %2$d currently installed skills in skill pack \"%1$s\" and remove the install record? Deletion cannot be undone; skills that are not installed are not affected.</string>
+    <string name="skill_package_uninstall_selected_title">Uninstall selected skills</string>
+    <string name="skill_package_uninstall_selected_message">Uninstall the %1$d selected skills: %2$s? Deleted skill directories cannot be recovered, and uninstalled skills will not be restored automatically by later pack updates.</string>
+    <string name="skill_package_uninstall_selected_action">Uninstall selected (%1$d)</string>
+    <string name="skill_package_plugin_uninstall_title">Plugin skill pack</string>
+    <string name="skill_package_plugin_hint">This skill pack is provided by plugin \"%1$s\". You can toggle individual skills here; open plugin management to uninstall the plugin.</string>
+    <string name="skill_package_plugin_uninstall_message">\"%1$s\" is provided by a plugin and cannot be uninstalled from the Skills page. Open plugin management and uninstall the owning plugin (which also removes all of that plugin\'s capabilities); individual skills can be disabled in the skill pack details.</string>
+    <string name="skill_package_open_plugin_management">Open plugin management</string>
+    <string name="skill_package_uninstall_success">Uninstalled %1$d skills%2$s</string>
+    <string name="skill_package_uninstall_skipped"> (%1$d failed/skipped)</string>
+    <string name="skill_package_uninstall_failed">Uninstall failed: %1$s</string>
     <string name="skills_plugin_delete_hint">Plugin skills can be removed by uninstalling the plugin in its details; individual skills can be disabled in skill details</string>
+    <string name="skill_row_uninstall">Uninstall skill</string>
     <string name="plugins_add_parameter">Add Parameter</string>
 
     <string name="plugins_current_project">Current Project</string>

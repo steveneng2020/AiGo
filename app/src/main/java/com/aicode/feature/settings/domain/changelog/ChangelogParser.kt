@@ -171,10 +171,8 @@ object ChangelogParser {
     }
 
     /**
-     * 只保留不高于当前安装版本（versionName）的版本条目。
-     *
-     * 构建期 CHANGELOG.md 会带上尚未发布的下一个版本草稿（如 rc-4 包里已有 v1.0.0 汇总），
-     * 关于页不应把它当成已装版本的更新内容展示。解析不出的版本名不参与过滤。
+     * 关于页「更新内容」顶部展示未发布草稿（如 rc3），其后保留已发布版本历史供「更多更新日记」展开；
+     * 带发布锚点的版本按 versionCode 过滤，没有锚点的早期日志仍按版本名兼容过滤。
      */
     fun visibleForVersion(
         releases: List<ChangelogRelease>,
@@ -183,9 +181,16 @@ object ChangelogParser {
     ): List<ChangelogRelease> {
         val hasReleaseCodes = releases.any { it.publishedVersionCode != null }
         if (versionCode == null || !hasReleaseCodes) return legacyVisibleForVersion(releases, versionName)
-        val latestPublishedCode = releases.mapNotNull { it.publishedVersionCode }.maxOrNull()
-        val current = VersionValue.parse(versionName)
+        return visibleDraftThenHistory(releases, versionName, versionCode)
+    }
+
+    private fun visibleDraftThenHistory(
+        releases: List<ChangelogRelease>,
+        versionName: String,
+        versionCode: Long
+    ): List<ChangelogRelease> {
         val visible = mutableListOf<ChangelogRelease>()
+        val current = VersionValue.parse(versionName)
         var reachedPublished = false
         for (release in releases) {
             val published = release.publishedVersionCode
@@ -193,16 +198,42 @@ object ChangelogParser {
                 reachedPublished = true
                 if (published <= versionCode) visible += release
             } else if (!reachedPublished) {
-                // 顶部的无锚点章节是未发布草稿：只有当前构建晚于上一次已发布 vc 时才展示，
-                // 这样未发版的本地 vc 也能看到「上次发版后新增」的更新内容。
-                if (latestPublishedCode == null || versionCode > latestPublishedCode) visible += release
+                // 顶部未锚点章节是未发布草稿，优先展示，不受当前 versionCode 限制。
+                visible += release
             } else {
-                // 历史旧章节没有 vc 锚点：保留按版本名过滤的兼容逻辑。
                 val candidate = VersionValue.parse(release.version)
                 if (candidate == null || current == null || candidate.compareTo(current) <= 0) visible += release
             }
         }
         return visible
+    }
+
+    /**
+     * 给展示的条目挂上 versionCode：已发布章节优先用发布锚点；顶部的未发布草稿没有锚点，
+     * 但属于当前安装构建，挂当前安装 versionCode；其余历史无锚点条目仅在版本名匹配时挂当前值。
+     */
+    fun withDisplayVersionCodes(
+        releases: List<ChangelogRelease>,
+        installedVersionName: String,
+        installedVersionCode: Long?
+    ): List<ChangelogRelease> {
+        if (installedVersionCode == null) return releases
+        val hasAnchors = releases.any { it.publishedVersionCode != null }
+        var beforeFirstPublished = hasAnchors
+        return releases.map { release ->
+            val published = release.publishedVersionCode
+            val displayCode = when {
+                published != null -> {
+                    beforeFirstPublished = false
+                    published
+                }
+                hasAnchors && beforeFirstPublished -> installedVersionCode
+                installedVersionName.isNotBlank() && matchesInstalledVersion(release.version, installedVersionName) ->
+                    installedVersionCode
+                else -> null
+            }
+            if (displayCode != null) release.copy(versionCode = displayCode) else release
+        }
     }
 
     private fun legacyVisibleForVersion(releases: List<ChangelogRelease>, versionName: String): List<ChangelogRelease> {

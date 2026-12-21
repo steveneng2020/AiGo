@@ -47,6 +47,7 @@ import com.aicode.feature.agent.domain.subagent.SubAgentDigest
 import com.aicode.feature.agent.domain.subagent.SubAgentDigester
 import com.aicode.feature.agent.domain.subagent.SubAgentEvent
 import com.aicode.feature.agent.domain.subagent.SubAgentEventBus
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentFailoverCoordinator
 import com.aicode.feature.agent.domain.subagent.SubAgentEventType
 import com.aicode.feature.agent.domain.session.AgentChatRequest
 import com.aicode.feature.agent.domain.session.AgentChatRequestBus
@@ -200,6 +201,7 @@ class AgentRunManager @Inject constructor(
     private val approvalNotificationSettings: ApprovalNotificationSettingsRepository,
     private val agentApprovalNotificationManager: AgentApprovalNotificationManager,
     private val subAgentEventBus: SubAgentEventBus,
+    private val selfDevSubAgentFailover: SelfDevSubAgentFailoverCoordinator,
     private val agentNotificationCenter: AgentNotificationCenter,
     private val agentDefinitionRepository: AgentDefinitionRepository,
     private val pluginObservations: PluginObservationEvents,
@@ -2307,14 +2309,18 @@ class AgentRunManager @Inject constructor(
                         setAgentState(sessionId, AgentUIState.Error(describeFailure(event)))
                         if (isSub) {
                             sessionUseCase.getSessionById(sessionId)?.parentId?.let { parentId ->
-                                subAgentEventBus.emit(
-                                    SubAgentEvent(
-                                        subSessionId = sessionId,
-                                        parentSessionId = parentId,
-                                        type = SubAgentEventType.FAILED,
-                                        detail = event.error
+                                if (selfDevSubAgentFailover.tryScheduleRetry(sessionId, event.error)) {
+                                    markSubAgentFinished(sessionId, SubAgentCardStatus.FAILED)
+                                } else {
+                                    subAgentEventBus.emit(
+                                        SubAgentEvent(
+                                            subSessionId = sessionId,
+                                            parentSessionId = parentId,
+                                            type = SubAgentEventType.FAILED,
+                                            detail = event.error
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     }
@@ -2324,6 +2330,7 @@ class AgentRunManager @Inject constructor(
                         setKeySwitchState(sessionId, null)
                         setCompacting(sessionId, false)
                         if (isSub) {
+                            selfDevSubAgentFailover.onSubAgentCompleted(sessionId)
                             sessionUseCase.getSessionById(sessionId)?.parentId?.let { parentId ->
                                 subAgentEventBus.emit(
                                     SubAgentEvent(

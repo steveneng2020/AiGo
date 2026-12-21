@@ -70,7 +70,7 @@ class ChangelogParserTest {
     }
 
     @Test
-    fun `visibleForVersion binds released sections to versionCode and shows draft after last release`() {
+    fun `visibleForVersion shows leading draft then published history`() {
         val markdown = """
             ## v1.0.1-rc2 — 2026-12-20
             草稿说明。
@@ -97,7 +97,46 @@ class ChangelogParserTest {
         assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1", "v1.0.0"), devAfterRelease.map { it.version })
 
         val releasedRc1 = ChangelogParser.visibleForVersion(releases, "1.0.1-rc1", 1765L)
-        assertEquals(listOf("v1.0.1-rc1", "v1.0.0"), releasedRc1.map { it.version })
+        assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1", "v1.0.0"), releasedRc1.map { it.version })
+
+        val anchoredOnly = ChangelogParser.parse(
+            """
+                ## v1.0.1-rc1 — 2026-12-19
+                <!-- aigo-release-vc:1765 -->
+                - **已发布**：rc1。
+
+                ## v1.0.0 — 2026-12-16
+                - **旧版**：没有锚点。
+            """.trimIndent()
+        )
+        assertEquals(
+            listOf("v1.0.1-rc1", "v1.0.0"),
+            ChangelogParser.visibleForVersion(anchoredOnly, "1.0.1-rc1", 1765L).map { it.version }
+        )
+    }
+
+    @Test
+    fun `leading draft carries installed version code while history keeps release anchors`() {
+        val markdown = """
+            ## v1.0.1-rc3 — 2026-12-21
+            草稿说明。
+
+            ## v1.0.1-rc2 — 2026-12-20
+            <!-- aigo-release-vc:1783 -->
+            已发布说明。
+
+            ## v1.0.1-rc1 — 2026-12-19
+            <!-- aigo-release-vc:1765 -->
+            历史说明。
+        """.trimIndent()
+        val releases = ChangelogParser.parse(markdown)
+        val visible = ChangelogParser.visibleForVersion(releases, "1.0.1-rc2", 1783L)
+        val withCodes = ChangelogParser.withDisplayVersionCodes(visible, "1.0.1-rc2", 1783L)
+        assertEquals(listOf("v1.0.1-rc3", "v1.0.1-rc2", "v1.0.1-rc1"), withCodes.map { it.version })
+        assertEquals(1783L, withCodes[0].versionCode)
+        assertEquals(1783L, withCodes[1].versionCode)
+        assertEquals(1765L, withCodes[2].versionCode)
+        assertEquals(null, withCodes[0].publishedVersionCode)
     }
 
     @Test

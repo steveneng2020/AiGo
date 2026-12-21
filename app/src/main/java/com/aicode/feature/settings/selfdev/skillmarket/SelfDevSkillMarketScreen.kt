@@ -54,6 +54,7 @@ import com.aicode.core.theme.semanticColors
 import com.aicode.feature.settings.presentation.component.SettingsDivider
 import com.aicode.feature.settings.presentation.component.SettingsGroup
 import com.aicode.feature.settings.presentation.component.openUrl
+import com.aicode.feature.settings.selfdev.SelfDevSkillVersionPolicy
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.CheckCircle
@@ -660,8 +661,11 @@ private fun SkillEntryCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(Spacing.xs))
+                    val displayVersion = SelfDevSkillVersionPolicy.display(entry.version)
                     val status = buildString {
-                        append("${entry.author} · ★ ${entry.stars} · v${entry.version} · skill")
+                        append("${entry.author} · ★ ${entry.stars}")
+                        if (displayVersion != null) append(" · v$displayVersion")
+                        append(" · skill")
                         if (entry.updatedAt.isNotBlank()) append(" · ${entry.updatedAt}")
                         if (entry.hot) append(" · 热门")
                         if (entry.online) append(" · 在线来源")
@@ -703,8 +707,16 @@ private fun SkillEntryCard(
                 DetailLine("许可证", entry.license.ifBlank { "未知" })
                 DetailLine("来源", entry.sourceRepo)
                 if (entry.updatedAt.isNotBlank()) DetailLine("更新", entry.updatedAt)
-                if (entry.sizeBytes > 0) DetailLine("大小", "${entry.sizeBytes / 1024} KB")
+                SelfDevSkillMarketDisplay.formatSize(entry.sizeBytes)?.let { DetailLine("大小", it) }
                 DetailLine("SHA-256", "${entry.sha256.take(16)}…")
+                if (entry.online) {
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        text = "在线来源未随包发布版本号；不参与技能市场自动更新提醒，仓库有新版本时可重新搜索安装覆盖。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
                 if (entry.skills.isNotEmpty()) {
                     Spacer(Modifier.height(Spacing.xs))
                     Text(

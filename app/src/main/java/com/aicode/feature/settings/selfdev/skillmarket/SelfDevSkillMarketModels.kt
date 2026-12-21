@@ -52,7 +52,9 @@ data class SelfDevSkillMarketInstallRecord(
     val online: Boolean = false,
     /** 用户删除过的技能（小写归一化匹配），更新/重装时不再写回。 */
     val excludedSkills: List<String> = emptyList(),
-    /** 条目快照：注册表下架或在线安装后仍可展示与卸载。 */
+    /** 安装时包内声明的子技能总数；旧记录为 0 时由分组逻辑回退到目录/注册表/快照。 */
+    val totalSkillCount: Int = 0,
+    /** 条目快照：保留完整包元信息，注册表下架或在线安装后仍可展示与卸载。 */
     val snapshot: SelfDevSkillMarketEntry? = null
 )
 

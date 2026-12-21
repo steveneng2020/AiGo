@@ -101,6 +101,7 @@ import com.aicode.feature.agent.domain.model.GoalStatus
 import com.aicode.feature.agent.presentation.SessionGoalUi
 import com.aicode.feature.agent.domain.model.ReasoningEffort
 import com.aicode.feature.agent.domain.model.TodoItem
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchState
 import com.aicode.feature.agent.domain.provider.ReasoningProtocol
 import com.aicode.feature.agent.domain.provider.reasoningCapabilityOf
 import com.aicode.feature.agent.domain.provider.reasoningProtocolOf
@@ -238,6 +239,7 @@ internal fun ChatInputBar(
     onModelSheetDismiss: (() -> Unit)? = null,
     /** 主页模型弹层的连通性测试：null（无设置页 ViewModel 的宿主）时弹层不显示测试按钮。 */
     onRunModelTest: (suspend (AIProviderConfig, String) -> ModelTestResult)? = null,
+    autoDispatchState: SelfDevAutoDispatchState,
     modifier: Modifier = Modifier
 ) {
     val hasContent = value.isNotBlank() || pendingAttachments.isNotEmpty()
@@ -487,6 +489,8 @@ internal fun ChatInputBar(
                     onAddAttachment = onAddQueuedAttachment
                 )
             }
+
+            SelfDevAutoDispatchBar(state = autoDispatchState, modifier = Modifier)
 
             if (todoItems.isNotEmpty()) {
                 TodoDashboardBar(

@@ -10,13 +10,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +43,7 @@ import com.aicode.R
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
+import com.aicode.core.ui.AppSwitch
 import com.aicode.core.ui.BatchDeleteConfirmDialog
 import com.aicode.core.ui.FloatingSelectionBar
 import com.aicode.core.ui.ListSelectionState
@@ -47,9 +52,13 @@ import com.aicode.core.ui.SelectionActionIconButton
 import com.aicode.core.ui.SwipeToDeleteRow
 import com.aicode.feature.agent.domain.skill.SkillScope
 import com.aicode.feature.settings.presentation.SkillUiEntry
+import com.aicode.feature.settings.selfdev.SelfDevSkillListModel
+import com.aicode.feature.settings.selfdev.SelfDevSkillListRow
+import com.aicode.feature.settings.selfdev.SelfDevSkillPackageGrouper
+import com.aicode.feature.settings.selfdev.SelfDevSkillPackageUi
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Book
-import compose.icons.feathericons.ChevronRight
+import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.Search
 import compose.icons.feathericons.Trash2
 
@@ -67,15 +76,19 @@ import compose.icons.feathericons.Trash2
 internal fun SkillsSection(
     projectName: String?,
     entries: List<SkillUiEntry>,
+    skillListModel: SelfDevSkillListModel = SelfDevSkillListModel.EMPTY,
     selection: ListSelectionState,
     deletingInProgress: Boolean,
     onDelete: (SkillUiEntry) -> Unit,
     onOpenDetail: (SkillUiEntry) -> Unit,
+    onOpenPackage: (SelfDevSkillPackageUi, String) -> Unit = { _, _ -> },
+    onSetPackageEnabled: (SelfDevSkillPackageUi, Boolean) -> Unit = { _, _ -> },
+    onUninstallPackage: (SelfDevSkillPackageUi) -> Unit = {},
+    onToggleSkill: (SkillUiEntry, Boolean) -> Unit,
     onBatchDelete: (List<SkillUiEntry>) -> Unit,
     onBatchSetEnabled: (List<SkillUiEntry>, Boolean) -> Unit,
     contentBottomPadding: Dp = Spacing.xl
 ) {
-    val context = LocalContext.current
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val normalizedQuery = searchQuery.trim()
     val searching = normalizedQuery.isNotEmpty()
@@ -85,13 +98,26 @@ internal fun SkillsSection(
                 entry.description.contains(normalizedQuery, ignoreCase = true)
         }
     }
-    // 只在数据变化时分组，避免每次重组都产生新 List。
-    val (projectSkills, globalSkills, pluginSkills) = remember(filteredEntries) {
-        Triple(
-            filteredEntries.filter { it.scope == SkillScope.PROJECT },
-            filteredEntries.filter { it.scope == SkillScope.GLOBAL },
-            filteredEntries.filter { it.scope == SkillScope.PLUGIN }
+    // 分组模式按安装记录/插件前缀聚合；进入多选时回退为逐技能扁平列表，保留原有批量语义。
+    val groupedMode = !selection.isActive && (
+        skillListModel.project.isNotEmpty() ||
+            skillListModel.global.isNotEmpty() ||
+            skillListModel.plugin.isNotEmpty()
         )
+    val groupedModel = remember(skillListModel, normalizedQuery, groupedMode) {
+        if (groupedMode) SelfDevSkillPackageGrouper.filter(skillListModel, normalizedQuery) else SelfDevSkillListModel.EMPTY
+    }
+    val projectRows: List<SelfDevSkillListRow> = remember(groupedMode, groupedModel, filteredEntries) {
+        if (groupedMode) groupedModel.project
+        else filteredEntries.filter { it.scope == SkillScope.PROJECT }.map { SelfDevSkillListRow.Single(it) }
+    }
+    val globalRows: List<SelfDevSkillListRow> = remember(groupedMode, groupedModel, filteredEntries) {
+        if (groupedMode) groupedModel.global
+        else filteredEntries.filter { it.scope == SkillScope.GLOBAL }.map { SelfDevSkillListRow.Single(it) }
+    }
+    val pluginRows: List<SelfDevSkillListRow> = remember(groupedMode, groupedModel, filteredEntries) {
+        if (groupedMode) groupedModel.plugin
+        else filteredEntries.filter { it.scope == SkillScope.PLUGIN }.map { SelfDevSkillListRow.Single(it) }
     }
 
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
@@ -186,12 +212,12 @@ internal fun SkillsSection(
                     trailing = null
                 )
             }
-            if (searching && projectSkills.isEmpty() && globalSkills.isEmpty() && pluginSkills.isEmpty()) {
+            if (searching && projectRows.isEmpty() && globalRows.isEmpty() && pluginRows.isEmpty()) {
                 item(key = "search-empty", contentType = "empty") {
                     SkillSearchEmptyState()
                 }
             } else {
-                if (!searching || projectSkills.isNotEmpty()) {
+                if (!searching || projectRows.isNotEmpty()) {
                     item(key = "project-header", contentType = "header") {
                         CollapsibleGroupHeader(
                             text = if (projectName != null) {
@@ -204,32 +230,34 @@ internal fun SkillsSection(
                         )
                     }
                     if (projectExpanded) {
-                        if (projectSkills.isEmpty()) {
+                        if (projectRows.isEmpty()) {
                             item(key = "project-empty", contentType = "empty") {
                                 SettingsGroup { SkillEmptyHint(stringResource(R.string.skills_no_project_skills)) }
                             }
                         } else {
                             itemsIndexed(
-                                items = projectSkills,
-                                key = { _, entry -> "project:${entry.name}" },
-                                contentType = { _, _ -> "skill-row" }
-                            ) { _, entry ->
-                                LazyGroupItem {
-                                    SkillRow(
-                                        entry = entry,
-                                        onDelete = { onDelete(entry) },
-                                        onClick = { onOpenDetail(entry) },
-                                        selectionMode = selection.isActive,
-                                        selected = selection.isSelected(skillSelectionKey(entry)),
-                                        onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
-                                    )
-                                }
+                                items = projectRows,
+                                key = { _, row -> "project:${row.key}" },
+                                contentType = { _, row -> if (row is SelfDevSkillListRow.PackageRow) "skill-package-row" else "skill-row" }
+                            ) { _, row ->
+                                SkillListRowItem(
+                                    row = row,
+                                    query = normalizedQuery,
+                                    selectionMode = selection.isActive,
+                                    selected = (row as? SelfDevSkillListRow.Single)?.let { selection.isSelected(skillSelectionKey(it.entry)) } == true,
+                                    onToggleSelect = { (row as? SelfDevSkillListRow.Single)?.let { selection.toggle(skillSelectionKey(it.entry)) } },
+                                    onDelete = onDelete,
+                                    onOpenDetail = onOpenDetail,
+                                    onOpenPackage = onOpenPackage,
+                                    onSetPackageEnabled = onSetPackageEnabled,
+                                    onUninstallPackage = onUninstallPackage, onToggleSkill = onToggleSkill
+                                )
                             }
                         }
                     }
                 }
 
-                if (!searching || globalSkills.isNotEmpty()) {
+                if (!searching || globalRows.isNotEmpty()) {
                     item(key = "global-header", contentType = "header") {
                         CollapsibleGroupHeader(
                             text = stringResource(R.string.perm_global),
@@ -238,32 +266,34 @@ internal fun SkillsSection(
                         )
                     }
                     if (globalExpanded) {
-                        if (globalSkills.isEmpty()) {
+                        if (globalRows.isEmpty()) {
                             item(key = "global-empty", contentType = "empty") {
                                 SettingsGroup { SkillEmptyHint(stringResource(R.string.skills_no_global_skills)) }
                             }
                         } else {
                             itemsIndexed(
-                                items = globalSkills,
-                                key = { _, entry -> "global:${entry.name}" },
-                                contentType = { _, _ -> "skill-row" }
-                            ) { _, entry ->
-                                LazyGroupItem {
-                                    SkillRow(
-                                        entry = entry,
-                                        onDelete = { onDelete(entry) },
-                                        onClick = { onOpenDetail(entry) },
-                                        selectionMode = selection.isActive,
-                                        selected = selection.isSelected(skillSelectionKey(entry)),
-                                        onToggleSelect = { selection.toggle(skillSelectionKey(entry)) }
-                                    )
-                                }
+                                items = globalRows,
+                                key = { _, row -> "global:${row.key}" },
+                                contentType = { _, row -> if (row is SelfDevSkillListRow.PackageRow) "skill-package-row" else "skill-row" }
+                            ) { _, row ->
+                                SkillListRowItem(
+                                    row = row,
+                                    query = normalizedQuery,
+                                    selectionMode = selection.isActive,
+                                    selected = (row as? SelfDevSkillListRow.Single)?.let { selection.isSelected(skillSelectionKey(it.entry)) } == true,
+                                    onToggleSelect = { (row as? SelfDevSkillListRow.Single)?.let { selection.toggle(skillSelectionKey(it.entry)) } },
+                                    onDelete = onDelete,
+                                    onOpenDetail = onOpenDetail,
+                                    onOpenPackage = onOpenPackage,
+                                    onSetPackageEnabled = onSetPackageEnabled,
+                                    onUninstallPackage = onUninstallPackage, onToggleSkill = onToggleSkill
+                                )
                             }
                         }
                     }
                 }
 
-                if (pluginSkills.isNotEmpty()) {
+                if (pluginRows.isNotEmpty()) {
                     item(key = "plugin-header", contentType = "header") {
                         CollapsibleGroupHeader(
                             text = stringResource(R.string.skills_group_plugin),
@@ -273,26 +303,22 @@ internal fun SkillsSection(
                     }
                     if (pluginExpanded) {
                         itemsIndexed(
-                            items = pluginSkills,
-                            key = { _, entry -> "plugin:${entry.name}" },
-                            contentType = { _, _ -> "skill-row" }
-                        ) { _, entry ->
-                            LazyGroupItem {
-                                SkillRow(
-                                    entry = entry,
-                                    onDelete = {
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.skills_plugin_delete_hint),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    },
-                                    onClick = { onOpenDetail(entry) },
-                                    selectionMode = selection.isActive,
-                                    selected = false,
-                                    onToggleSelect = {}
-                                )
-                            }
+                            items = pluginRows,
+                            key = { _, row -> "plugin:${row.key}" },
+                            contentType = { _, row -> if (row is SelfDevSkillListRow.PackageRow) "skill-package-row" else "skill-row" }
+                        ) { _, row ->
+                            SkillListRowItem(
+                                row = row,
+                                query = normalizedQuery,
+                                selectionMode = selection.isActive,
+                                selected = false,
+                                onToggleSelect = {},
+                                onDelete = onDelete,
+                                onOpenDetail = onOpenDetail,
+                                onOpenPackage = onOpenPackage,
+                                onSetPackageEnabled = onSetPackageEnabled,
+                                onUninstallPackage = onUninstallPackage, onToggleSkill = onToggleSkill
+                            )
                         }
                     }
                 }
@@ -377,17 +403,71 @@ private fun SkillSearchEmptyState() {
 /** 多选 key：同名技能可能同时存在于项目层与全局层，必须带作用域前缀。 */
 private fun skillSelectionKey(entry: SkillUiEntry): String = "${entry.scope.name}:${entry.name}"
 
+@Composable
+private fun SkillListRowItem(
+    row: SelfDevSkillListRow,
+    query: String,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onToggleSelect: () -> Unit,
+    onDelete: (SkillUiEntry) -> Unit,
+    onOpenDetail: (SkillUiEntry) -> Unit,
+    onOpenPackage: (SelfDevSkillPackageUi, String) -> Unit,
+    onSetPackageEnabled: (SelfDevSkillPackageUi, Boolean) -> Unit,
+    onUninstallPackage: (SelfDevSkillPackageUi) -> Unit,
+    onToggleSkill: (SkillUiEntry, Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    LazyGroupItem {
+        when (row) {
+            is SelfDevSkillListRow.PackageRow -> {
+                SelfDevSkillPackageRow(
+                    packageUi = row.packageUi,
+                    onOpen = { onOpenPackage(row.packageUi, query) },
+                    onToggleEnabled = { enabled -> onSetPackageEnabled(row.packageUi, enabled) },
+                    onUninstall = { onUninstallPackage(row.packageUi) }
+                )
+            }
+            is SelfDevSkillListRow.Single -> {
+                val entry = row.entry
+                val isPlugin = entry.scope == SkillScope.PLUGIN
+                SkillRow(
+                    entry = entry,
+                    onDelete = {
+                        if (isPlugin) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.skills_plugin_delete_hint),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            onDelete(entry)
+                        }
+                    },
+                    onClick = { onOpenDetail(entry) },
+                    onToggleEnabled = { enabled -> onToggleSkill(entry, enabled) },
+                    selectionMode = selectionMode,
+                    selected = selected,
+                    onToggleSelect = onToggleSelect
+                )
+            }
+        }
+    }
+}
+
 /** 单个技能行：图标 + 名称/描述 + 右箭头；左滑删除，点击行进入详情。 */
 @Composable
 private fun SkillRow(
     entry: SkillUiEntry,
     onDelete: () -> Unit,
     onClick: () -> Unit,
+    onToggleEnabled: (Boolean) -> Unit,
     selectionMode: Boolean = false,
     selected: Boolean = false,
     onToggleSelect: () -> Unit = {}
 ) {
     val isPlugin = entry.scope == SkillScope.PLUGIN
+    var menuExpanded by remember { mutableStateOf(false) }
     // 行背景由 SwipeToDeleteRow 提供，这里不再重复画一层，省一次整行绘制。
     SwipeToDeleteRow(
         onDelete = onDelete,
@@ -425,8 +505,8 @@ private fun SkillRow(
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.height(36.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = entry.name,
@@ -434,38 +514,75 @@ private fun SkillRow(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f)
                     )
+                    if (!entry.version.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.width(Spacing.xs))
+                        Text(
+                            text = "v${entry.version}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.semanticColors.subtleText,
+                            maxLines = 1
+                        )
+                    }
+                    if (!selectionMode) {
+                        Spacer(modifier = Modifier.width(Spacing.sm))
+                        AppSwitch(
+                            checked = !entry.disabled,
+                            onCheckedChange = onToggleEnabled,
+                            modifier = Modifier,
+                            enabled = true
+                        )
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = FeatherIcons.MoreVertical,
+                                    contentDescription = stringResource(R.string.skill_row_uninstall),
+                                    tint = MaterialTheme.semanticColors.subtleText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.skill_row_uninstall),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDelete()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(Spacing.xs))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (isPlugin) {
                         McpPill(
                             text = stringResource(R.string.plugins_scope_badge),
                             textColor = MaterialTheme.colorScheme.primary,
-                            backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            modifier = Modifier
                         )
+                        Spacer(modifier = Modifier.width(Spacing.xs))
                     }
-                    McpPill(
-                        text = stringResource(if (entry.disabled) R.string.common_disabled else R.string.common_enabled),
-                        textColor = if (entry.disabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.tertiary,
-                        backgroundColor = (if (entry.disabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.tertiary).copy(alpha = 0.12f)
+                    Text(
+                        text = entry.description.ifBlank { stringResource(R.string.mcp_no_description) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                Text(
-                    text = entry.description.ifBlank { stringResource(R.string.mcp_no_description) },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
-
-            Spacer(modifier = Modifier.width(Spacing.sm))
-
-            Icon(
-                imageVector = FeatherIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.semanticColors.subtleText,
-                modifier = Modifier.size(18.dp)
-            )
         }
     }
 }

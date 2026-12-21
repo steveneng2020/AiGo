@@ -83,7 +83,9 @@ class AgentToolTest {
             subagentTierSettings = mockk(relaxed = true),
             generalSettingsRepository = mockk(relaxed = true),
             appContext = mockk(relaxed = true),
-            selfDevSubAgentBudgetMonitor = mockk(relaxed = true)
+            selfDevSubAgentBudgetMonitor = mockk(relaxed = true),
+            selfDevAutoDispatchQueueTracker = mockk(relaxed = true),
+            selfDevSubAgentTaskLedger = mockk(relaxed = true)
         )
 
         val tasksParam = taskTool.parameters["tasks"]
