@@ -1,9 +1,9 @@
 package com.aicode.feature.selfdev.provider
 
 import com.aicode.feature.plugin.runtime.PluginHookDispatcher
-import com.aicode.feature.settings.domain.model.AIProviderConfig
-import com.aicode.feature.settings.domain.model.ProviderType
-import com.aicode.feature.settings.domain.repository.AIProviderRepository
+import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.ProviderType
+import com.aicode.feature.agent.domain.repository.AIProviderRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

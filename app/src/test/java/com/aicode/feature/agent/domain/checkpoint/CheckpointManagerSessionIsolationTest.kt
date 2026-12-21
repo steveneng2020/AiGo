@@ -272,7 +272,7 @@ class CheckpointManagerSessionIsolationTest {
         manager.beforeFileModified("sessionA", path)
         fileAccess.writeBytes(path, modified, overwrite = true)
 
-        val snapshot = dao.getFileSnapshotsForCheckpoint(cp.id).single()
+        val snapshot = repository.getFileSnapshotsForCheckpoint(cp.id).single()
         val snapshotFile = File(File(filesDir, "checkpoints"), snapshot.snapshotRelativePath)
         assertTrue("新格式快照应有 sidecar 格式标记", File(snapshotFile.path + ".format").isFile)
         assertEquals("sidecar 应标识原始字节格式", "raw-bytes-v1", File(snapshotFile.path + ".format").readText())
@@ -293,7 +293,7 @@ class CheckpointManagerSessionIsolationTest {
         val old = File(filesDir, "checkpoints/$relative")
         old.parentFile!!.mkdirs()
         old.writeBytes(byteArrayOf(0xFF.toByte()))
-        dao.insertFileSnapshot(CheckpointFileSnapshotEntity(
+        repository.insertFileSnapshot(CheckpointFileSnapshot(
             id = "old", checkpointId = cp.id, filePath = path.path,
             snapshotRelativePath = relative, changeType = "MODIFY", fingerprint = null
         ))
@@ -308,15 +308,15 @@ class CheckpointManagerSessionIsolationTest {
         for (dir in listOf("attachments", "memory", "standards", "roles", "agents")) {
             val file = File(workspace, ".aicode/$dir/item").apply { parentFile!!.mkdirs(); writeText("keep") }
             manager.beforeFileModified("sessionA", file.path)
-            assertEquals(0, dao.countSnapshot(cp.id, file.path))
-            dao.insertFileSnapshot(CheckpointFileSnapshotEntity(
+            assertEquals(0, repository.countSnapshot(cp.id, file.path))
+            repository.insertFileSnapshot(CheckpointFileSnapshot(
                 id = dir, checkpointId = cp.id, filePath = file.path,
                 snapshotRelativePath = dir, changeType = "CREATE", fingerprint = null
             ))
         }
         val result = manager.restoreCodeToCheckpoint("sessionA", cp.id)
         assertEquals(0, result.restored)
-        for (snapshot in dao.getFileSnapshotsForCheckpoint(cp.id)) {
+        for (snapshot in repository.getFileSnapshotsForCheckpoint(cp.id)) {
             assertEquals("keep", File(snapshot.filePath).readText())
         }
     }

@@ -2,8 +2,8 @@ package com.aicode.feature.agent.domain.subagent.selfdev
 
 import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
-import com.aicode.feature.settings.domain.model.AIProviderConfig
-import com.aicode.feature.settings.domain.model.ProviderType
+import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.ProviderType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -3,7 +3,7 @@ package com.aicode.feature.agent.presentation.run
 import android.content.Context
 import android.os.PowerManager
 import com.aicode.R
-import com.aicode.feature.agent.data.local.entity.ChatSessionEntity
+import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.execution.domain.ExecutionBackend
 import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.agent.domain.model.AgentContext
@@ -14,10 +14,15 @@ import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.workflow.AgentEvent
+import com.aicode.feature.agent.domain.model.AgentMode
 import com.aicode.feature.agent.domain.workflow.AgentWorkflow
 import com.aicode.feature.agent.domain.workflow.AgentWorkflowRegistry
-import com.aicode.feature.agent.presentation.AgentAttachment
-import com.aicode.feature.agent.presentation.MessageRole
+import com.aicode.feature.agent.domain.workflow.SessionRef
+import com.aicode.feature.agent.domain.workflow.TurnPersistence
+import com.aicode.feature.agent.domain.workflow.TurnAttachment
+import com.aicode.feature.agent.domain.workflow.WorkflowTurnContext
+import com.aicode.feature.agent.domain.model.AgentAttachment
+import com.aicode.feature.agent.domain.model.MessageRole
 import com.aicode.core.workspace.model.Workspace
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -169,40 +174,101 @@ class AgentRunManagerInterjectionTest {
             every { instanceId } returns ExecutionBackendRegistry.BUILTIN_LOCAL_PROOT_ID
         }
         val workspace = Workspace("test", "/test", id = "test", backendId = backend.id, instanceId = backend.instanceId)
-        val session = ChatSessionEntity(
+        val session = ChatSession(
             id = sid, title = "测试", workspacePath = workspace.path, createdAt = 1L, updatedAt = 1L,
             providerId = "provider", model = "model"
         )
         val power = mockk<PowerManager>(relaxed = true)
         coEvery { persistence.buildHistory(sid, any()) } returns emptyList()
+        val workflowRegistry = AgentWorkflowRegistry(workflow)
+        val sessionUseCase = mockk<SessionUseCase>(relaxed = true) {
+            coEvery { getSessionById(sid) } returns session
+            coEvery { deriveTitle(any()) } returns "测试"
+        }
+        val runContext = RunContext(backend, workspace, null)
+        val runContextResolver = mockk<RunContextResolver>(relaxed = true) {
+            coEvery { resolve(sid) } returns runContext
+        }
+        val turnContextFactory = mockk<TurnContextFactory> {
+            every { roomPersistence(any()) } returns mockk(relaxed = true)
+            coEvery {
+                forRoomTurn(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } coAnswers {
+                val sessionId = arg<String>(0)
+                val runId = arg<String>(1)
+                val history = arg<List<AgentMessage>>(4)
+                val request = arg<String>(5)
+                val currentFile = arg<String?>(7)
+                val selectedCode = arg<String?>(8)
+                val workspacePath = arg<String>(9)
+                val inputImages = arg<List<AgentImage>>(11)
+                val inputAttachments = arg<List<AgentAttachment>>(12)
+                val persistencePort = arg<TurnPersistence>(13)
+                PreparedTurnContext(
+                    context = AgentContext(
+                        currentFile = currentFile,
+                        selectedCode = selectedCode,
+                        projectRoot = workspacePath,
+                        language = null,
+                        history = history,
+                        inputImages = inputImages,
+                        sessionId = sessionId,
+                        turn = WorkflowTurnContext(
+                            runId = runId,
+                            sessionRef = SessionRef.Room(sessionId),
+                            providerId = session.providerId,
+                            model = session.model,
+                            workflowState = session.workflowState,
+                            permissionMode = AgentMode.BUILD,
+                            persistence = persistencePort,
+                            backend = backend,
+                            rawUserRequest = request,
+                            attachments = inputAttachments.map {
+                                TurnAttachment(it.fileName, it.containerPath, it.localPath, it.mimeType, it.sizeBytes, it.isImage)
+                            }
+                        )
+                    ),
+                    tools = emptyList()
+                )
+            }
+        }
+        val roomTurnPreparer = RoomTurnPreparer(
+            sessionUseCase = sessionUseCase,
+            messagePersistenceUseCase = persistence,
+            checkpointManager = mockk(relaxed = true),
+            agentNotificationCenter = AgentNotificationCenter(),
+            workflowRegistry = workflowRegistry,
+            turnContextFactory = turnContextFactory
+        )
         return AgentRunManager(
-            workflowRegistry = AgentWorkflowRegistry(workflow),
-            toolRegistry = mockk { every { getAvailableTools() } returns emptyList() },
-            agentMessageDao = mockk(relaxed = true), chatSessionDao = mockk(relaxed = true),
-            todoReminderStore = mockk(relaxed = true), handoffTrigger = mockk(relaxed = true),
-            handoffSettings = mockk(relaxed = true), llmCallRecordDao = mockk(relaxed = true),
-            aiProviderRepository = mockk(relaxed = true), modelCostCalculator = mockk(relaxed = true),
+            workflowRegistry = workflowRegistry,
+            messageRepository = mockk(relaxed = true),
+            chatSessionRepository = mockk(relaxed = true),
             toolPermissionManager = mockk { every { pendingChatForSession(sid) } returns null },
-            askUserQuestionManager = mockk(relaxed = true), containerEngine = mockk(relaxed = true),
-            executionBackendRegistry = mockk(relaxed = true) { every { currentBackend() } returns backend },
-            sessionUseCase = mockk(relaxed = true) { coEvery { getSessionById(sid) } returns session },
-            messagePersistenceUseCase = persistence, checkpointManager = mockk(relaxed = true),
-            slashCommandRegistry = mockk(relaxed = true), defaultModelSettingsRepository = mockk(relaxed = true),
-            agentChatRequestBus = mockk(relaxed = true), agentRunStateStore = AgentRunStateStore(),
-            planApprovalManager = mockk(relaxed = true), terminalSessionManager = mockk(relaxed = true),
-            terminalSessionProvider = mockk(relaxed = true), agentSoundSettings = mockk(relaxed = true),
-            generalSettingsRepository = mockk(relaxed = true), keepaliveSettings = mockk(relaxed = true),
-            liveNotificationSettings = mockk(relaxed = true), agentLiveNotificationManager = mockk(relaxed = true),
-            approvalNotificationSettings = mockk(relaxed = true), agentApprovalNotificationManager = mockk(relaxed = true),
+            sessionUseCase = sessionUseCase,
+            messagePersistenceUseCase = persistence,
+            slashCommandRegistry = mockk(relaxed = true),
+            agentChatRequestBus = mockk(relaxed = true),
+            agentRunStateStore = AgentRunStateStore(),
+            terminalSessionProvider = mockk(relaxed = true),
+            generalSettingsRepository = mockk(relaxed = true),
             subAgentEventBus = mockk(relaxed = true) {
                 every { activeSubSessionIds } returns MutableStateFlow(emptySet())
-            }, selfDevSubAgentFailover = mockk(relaxed = true), agentNotificationCenter = AgentNotificationCenter(),
-            agentDefinitionRepository = mockk(relaxed = true), pluginObservations = mockk(relaxed = true),
-            workspaceRepository = mockk {
-                coEvery { resolveLegacyRunWorkspace(workspace.path) } returns workspace
-                every { bindBrowserWorkspace(any()) } returns null
             },
-            rootSettings = mockk(relaxed = true),
+            agentNotificationCenter = AgentNotificationCenter(),
+            observationEvents = mockk(relaxed = true),
+            runNotifier = mockk(relaxed = true),
+            runKeepalive = mockk(relaxed = true),
+            runContextResolver = runContextResolver,
+            turnContextFactory = turnContextFactory,
+            llmCallUsageStore = mockk(relaxed = true),
+            roomTurnPreparer = roomTurnPreparer,
+            stoppedRunPersistence = StoppedRunPersistence(persistence),
+            chatSessionDao = mockk(relaxed = true),
+            todoReminderStore = mockk(relaxed = true),
+            handoffTrigger = mockk(relaxed = true),
+            handoffSettings = mockk(relaxed = true),
+            selfDevSubAgentFailover = mockk(relaxed = true),
             selfDevQueuedRequestStore = mockk(relaxed = true),
             selfDevProviderReadiness = mockk(relaxed = true),
             context = mockk(relaxed = true) {

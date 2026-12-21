@@ -1,6 +1,6 @@
 package com.aicode.feature.agent.domain.prompt
 
-import com.aicode.feature.agent.domain.container.ContainerInstaller
+import com.aicode.feature.execution.domain.ContainerInstaller
 import com.aicode.feature.execution.domain.ExecutionBackend
 import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.agent.domain.memory.MemoryRepository
@@ -9,7 +9,7 @@ import com.aicode.feature.agent.domain.model.AgentContext
 import com.aicode.feature.agent.domain.skill.SkillRepository
 import com.aicode.feature.agent.domain.subagent.AgentDefinition
 import com.aicode.feature.agent.domain.subagent.InjectPart
-import com.aicode.feature.settings.data.repository.ExecutionModeHolder
+import com.aicode.feature.execution.domain.ExecutionModeHolder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -42,7 +42,8 @@ class SystemPromptProviderTest {
             containerInstaller = mockk<ContainerInstaller> { every { aicodeDir } returns dir },
             agentDefinitionRepository = mockk(),
             executionModeHolder = mockk<ExecutionModeHolder> { every { currentBackend() } returns backend },
-            todoReminderStore = mockk()
+            fileAccess = mockk(relaxed = true),
+            todoReminderStore = mockk(relaxed = true)
         )
         val ctx = AgentContext(null, null, workspace, null, agentDefinition = AgentDefinition(
             name = "child", description = "", prompt = definition, inject = inject

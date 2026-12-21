@@ -7,6 +7,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -23,9 +24,11 @@ import com.aicode.feature.settings.plugin.PluginDevProjectRef
 import com.aicode.feature.settings.plugin.PluginSettingsContribution
 import com.aicode.feature.settings.plugin.PluginSettingsController
 import com.aicode.feature.settings.plugin.PluginStoreItemRef
+import com.aicode.feature.settings.presentation.component.exportAndSharePlugin
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Singleton
 class PluginSettingsContributionImpl @Inject constructor() : PluginSettingsContribution {
@@ -163,6 +166,10 @@ private class PluginSettingsControllerImpl(
         val backupGrantedPluginIds by viewModel.backupGrantedPluginIds.collectAsStateWithLifecycle()
         val chatDisplayGrants by viewModel.chatDisplayGrants.collectAsStateWithLifecycle()
         val shizukuState by viewModel.shizukuState.collectAsStateWithLifecycle()
+        val blockedPluginIds by viewModel.blockedPluginIds.collectAsStateWithLifecycle()
+        val hiddenInDrawerPluginIds by viewModel.hiddenInDrawerPluginIds.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        val exportScope = rememberCoroutineScope()
         PluginDetailSection(
             plugin = plugin,
             onToggleEnabled = { viewModel.setEnabled(plugin.id, it) },
@@ -189,7 +196,18 @@ private class PluginSettingsControllerImpl(
             backupGranted = plugin.id in backupGrantedPluginIds,
             onSetBackupGranted = { viewModel.setBackupGranted(plugin, it) },
             chatDisplayGrants = chatDisplayGrants,
-            onSetChatDisplayGranted = { viewModel.setChatDisplayGranted(plugin, it) }
+            onSetChatDisplayGranted = { viewModel.setChatDisplayGranted(plugin, it) },
+            blocked = plugin.id in blockedPluginIds,
+            onSetBlocked = { viewModel.setBlocked(plugin.id, it) },
+            drawerVisible = plugin.id !in hiddenInDrawerPluginIds,
+            onSetDrawerVisible = { viewModel.setHiddenInDrawer(plugin.id, !it) },
+            onExportPlugin = {
+                exportScope.launch {
+                    exportAndSharePlugin(context) {
+                        viewModel.exportPlugin(plugin.id, plugin.record.version)
+                    }
+                }
+            }
         )
     }
 

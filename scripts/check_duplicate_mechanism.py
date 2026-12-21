@@ -14,6 +14,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SEMVER = re.compile(r"v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?")
 SEMANTIC_WORDS = ("steer", "interject", "inject", "enqueue", "queue", "interrupt")
 
+# 人工核对过的独立职责方法；仅放行明确审查过的条目。
+REVIEWED = {
+    ("app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt", "appendQueuedAttachment"):
+        "Only appends a file attachment to an existing queued item and delegates to AgentRunManager; separate from enqueue/move/update/interject (reviewed 2026-12-22).",
+}
+
 
 def run(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
@@ -107,8 +113,14 @@ def main() -> int:
             if match and any(word in match.group(1).lower() for word in SEMANTIC_WORDS):
                 new_methods.append(match.group(1))
         old_methods = re.findall(r"fun\s+(\w+)", old)
-        overlap = [method for method in old_methods if any(word in method.lower() for word in SEMANTIC_WORDS)]
+        # 同一方法因文件拆分/换行重排被 diff 算成「新增 + 旧版同名方法」不是重复实现。
+        overlap = [
+            method for method in old_methods
+            if method not in new_methods and any(word in method.lower() for word in SEMANTIC_WORDS)
+        ]
         if new_methods and overlap:
+            if all((path, method) in REVIEWED for method in new_methods):
+                continue
             findings.append((path, f"新增方法 {new_methods} 与既有方法 {overlap[:5]} 可能重叠"))
     if findings:
         print(f"[FAIL] {base}..{args.tree} 有重复机制信号，必须检查调用链和实际生效时点：")

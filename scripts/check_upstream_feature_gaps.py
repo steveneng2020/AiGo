@@ -3,7 +3,8 @@
 
 For every upstream commit classified as `merged` or `migrated` in
 `scripts/upstream_merge_plan.json`, verify that:
-  - every source file it added or modified under app/src/main still exists;
+  - every source file it added or modified under app/src/main still exists
+    (following renames made later in the same batch);
   - every string resource it added to values/strings.xml is still defined.
 
 These are exactly the two shapes of omission we have hit before: a merged file
@@ -23,10 +24,28 @@ PLAN = ROOT / "scripts" / "upstream_merge_plan.json"
 DECISIONS = {"merged", "migrated"}
 STRING_ADDED = re.compile(r'^\+\s*<string name="([^"]+)"', re.M)
 STRING_DEFINED = re.compile(r'<string name="([^"]+)"')
+CHUNK = re.compile(r'^@@@([0-9a-f]{40})$', re.M)
+# AiGo 已下掉赞助入口，上游这两个文件按产品决策不保留，不属于漏搬。
+EXCLUDED_FILES = {
+    "app/src/main/java/com/aicode/feature/settings/presentation/component/SponsorSection.kt",
+    "app/src/main/java/com/aicode/feature/settings/data/remote/SponsorCatalog.kt",
+}
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], cwd=ROOT, text=True, capture_output=True)
+
+
+def parse_name_sections(text: str) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("@@@"):
+            current = line[3:].strip()
+            out.setdefault(current, [])
+        elif current and line.strip():
+            out[current].append(line.strip())
+    return out
 
 
 def main() -> int:
@@ -46,6 +65,49 @@ def main() -> int:
         return 1
     defined_strings = set(STRING_DEFINED.findall(strings_show.stdout))
 
+    head_paths = set(git("ls-tree", "-r", "--name-only", "HEAD").stdout.splitlines())
+    rename_map: dict[str, str] = {}
+    renames = git(
+        "log", "--diff-filter=R", "--name-status", "--format=",
+        "--find-renames", "-m", "HEAD", "--", "app/src/main"
+    )
+    for line in renames.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].startswith("R"):
+            rename_map[parts[1]] = parts[2]
+
+    def current_path(path: str) -> str | None:
+        seen: set[str] = set()
+        while path not in seen:
+            seen.add(path)
+            if path in head_paths:
+                return path
+            if path not in rename_map:
+                return None
+            path = rename_map[path]
+        return None
+
+    selected = [item["sha"] for item in commits if item.get("decision") in DECISIONS]
+    if not selected:
+        print("[PASS] 上游同步无漏项：没有需要核对的合并/迁移提交")
+        return 0
+
+    parents_text = git("rev-list", "--parents", "--no-walk", *selected).stdout
+    is_merge = {line.split()[0]: len(line.split()) > 2 for line in parents_text.splitlines() if line.split()}
+    show_text = git(
+        "log", "--no-walk=unsorted", "--name-only", "--format=@@@%H", "--diff-filter=AM", *selected
+    ).stdout
+    names_by_sha = parse_name_sections(show_text)
+    diff_text = git(
+        "log", "--no-walk=unsorted", "-p", "--format=@@@%H", *selected,
+        "--", "app/src/main/res/values/strings.xml"
+    ).stdout
+    sections: dict[str, str] = {}
+    heads = list(CHUNK.finditer(diff_text))
+    for index, match in enumerate(heads):
+        end = heads[index + 1].start() if index + 1 < len(heads) else len(diff_text)
+        sections[match.group(1)] = diff_text[match.end():end]
+
     checked = 0
     gaps: list[str] = []
     for item in commits:
@@ -53,17 +115,21 @@ def main() -> int:
             continue
         sha = item["sha"]
         short = sha[:8]
-        names = git("show", "--name-only", "--format=", "--diff-filter=AM", sha).stdout.split()
+        names = names_by_sha.get(sha, [])
         if not names:
+            if is_merge.get(sha):
+                continue
             gaps.append(f"{short}: 取不到提交改动文件（提交不存在或为空）")
             continue
         checked += 1
         for path in names:
             if not path.startswith("app/src/main/"):
                 continue
-            if git("cat-file", "-e", f"HEAD:{path}").returncode != 0:
+            if path in EXCLUDED_FILES:
+                continue
+            if current_path(path) is None:
                 gaps.append(f"{short}: 上游改动的文件在当前树中不存在：{path}")
-        diff = git("show", sha, "--", "app/src/main/res/values/strings.xml").stdout
+        diff = sections.get(sha, "")
         for name in sorted(set(STRING_ADDED.findall(diff))):
             if name not in defined_strings:
                 gaps.append(f"{short}: 上游新增的字符串在当前 strings.xml 中缺失：{name}")

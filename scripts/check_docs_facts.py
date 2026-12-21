@@ -39,6 +39,8 @@ DOCS = ROOT / "docs-site" / "docs"
 CONFIG = ROOT / "docs-site" / ".vitepress" / "config.ts"
 STRINGS = ROOT / "app/src/main/res/values/strings.xml"
 SETTINGS_SCREEN = ROOT / "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsScreen.kt"
+SETTINGS_MENU = ROOT / "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt"
+SETTINGS_SECTION = ROOT / "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsSection.kt"
 SETTINGS_COMPONENT_DIR = ROOT / "app/src/main/java/com/aicode/feature/settings/presentation/component"
 OVERVIEW = DOCS / "guide" / "overview.md"
 
@@ -134,14 +136,12 @@ def find_row_title_in_component(composable: str, strings: dict[str, str], sectio
 def parse_active_settings_menu() -> dict[str, list[str]]:
     """解析 SettingsScreen.kt 里实际生效的 SettingsMenu 分组与入口标题。"""
     strings = load_zh_strings()
-    screen_text = SETTINGS_SCREEN.read_text(encoding="utf-8")
-    sections = parse_settings_sections(screen_text)
+    screen_text = SETTINGS_MENU.read_text(encoding="utf-8")
+    sections = parse_settings_sections(SETTINGS_SECTION.read_text(encoding="utf-8"))
 
-    # SettingsScreen.kt 与旧 SettingsMenu.kt 各有一个同名重载；真正被调用的是
-    # SettingsScreen.kt 里带 chatBubbleStyle 参数的那个（SettingsMenu.kt 是未调用的旧重载）。
     anchor = screen_text.find("internal fun SettingsMenu(")
     if anchor < 0:
-        raise RuntimeError("SettingsScreen.kt 中找不到 SettingsMenu，解析器需要更新")
+        raise RuntimeError("SettingsMenu.kt 中找不到 SettingsMenu，解析器需要更新")
     brace = screen_text.find("{", anchor)
     body = read_braced(screen_text, brace)
 

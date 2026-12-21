@@ -324,7 +324,7 @@ FEATURES: list[Feature] = [
         effort="小",
         verify=(
             "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatDrawer.kt",
-            "app/src/main/java/com/aicode/feature/workspace/data/repository/WorkspaceRepository.kt",
+            "app/src/main/java/com/aicode/feature/workspace/domain/repository/WorkspaceRepository.kt",
         ),
     ),
     Feature(
@@ -499,7 +499,7 @@ FEATURES: list[Feature] = [
         priority="P2",
         effort="小",
         verify=(
-            "app/src/main/java/com/aicode/feature/settings/domain/model/AIProviderConfig.kt",
+            "app/src/main/java/com/aicode/feature/agent/domain/provider/model/AIProviderConfig.kt",
             "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderKeysPage.kt",
         ),
     ),
@@ -586,7 +586,7 @@ FEATURES: list[Feature] = [
         effort="中",
         verify=(
             "app/src/main/java/com/aicode/feature/agent/data/local/entity/ChatSessionEntity.kt",
-            "app/src/main/java/com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt",
+            "app/src/main/java/com/aicode/feature/agent/data/provider/OpenAIAdapter.kt",
         ),
     ),
     Feature(

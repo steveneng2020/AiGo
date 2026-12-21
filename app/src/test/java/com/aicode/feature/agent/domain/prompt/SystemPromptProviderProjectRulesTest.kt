@@ -3,6 +3,7 @@ package com.aicode.feature.agent.domain.prompt
 import android.content.Context
 import com.aicode.core.workspace.FileAccessProvider
 import com.aicode.feature.agent.domain.memory.MemoryRepository
+import com.aicode.feature.agent.domain.memory.StandardsRepository
 import com.aicode.feature.agent.domain.model.AgentContext
 import com.aicode.feature.agent.domain.skill.SkillRepository
 import com.aicode.feature.agent.domain.subagent.AgentDefinitionRepository
@@ -65,8 +66,9 @@ class SystemPromptProviderProjectRulesTest {
         val installer = mockk<ContainerInstaller>()
         every { installer.aicodeDir } returns root
         val catalog = mockk<PromptFragmentCatalog>()
-        every { catalog.renderStatic(any()) } returns
+        every { catalog.renderStatic(any(), any()) } returns
             "G:{{AICODE_PROJECT_RULES_GLOBAL}}\nP:{{AICODE_PROJECT_RULES_PROJECT}}"
+        every { catalog.isBuiltinDisabled() } returns false
         val skillRepository = mockk<SkillRepository>()
         every { skillRepository.listSkills() } returns emptyList()
         val memoryRepository = mockk<MemoryRepository>()
@@ -82,7 +84,9 @@ class SystemPromptProviderProjectRulesTest {
             containerInstaller = installer,
             agentDefinitionRepository = agentDefinitionRepository,
             executionModeHolder = modeHolder,
-            fileAccess = fileAccess
+            fileAccess = fileAccess,
+            standardsRepository = mockk<StandardsRepository>(relaxed = true),
+            todoReminderStore = mockk(relaxed = true)
         )
     }
 

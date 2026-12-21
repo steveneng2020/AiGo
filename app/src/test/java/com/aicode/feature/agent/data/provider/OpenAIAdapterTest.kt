@@ -1,5 +1,11 @@
 package com.aicode.feature.agent.data.provider
 
+import com.aicode.feature.agent.domain.provider.reasoningProtocolOf
+
+import com.aicode.feature.agent.domain.provider.ReasoningProtocol
+
+import com.aicode.feature.agent.domain.provider.KeySwitchOutcome
+
 import com.aicode.feature.agent.data.remote.openai.ChatCompletionRequest
 import com.aicode.feature.agent.data.remote.openai.ChatCompletionResponse
 import com.aicode.feature.agent.data.remote.openai.Choice
@@ -11,8 +17,8 @@ import com.aicode.feature.agent.data.remote.openai.OpenAIImageUrl
 import com.aicode.feature.agent.data.remote.openai.OpenAIToolCall
 import com.aicode.feature.agent.data.remote.openai.PromptTokensDetails
 import com.aicode.feature.agent.data.remote.openai.Usage
-import com.aicode.feature.settings.domain.model.AIProviderConfig
-import com.aicode.feature.settings.domain.model.ProviderType
+import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.ProviderType
 import com.aicode.feature.agent.domain.model.AgentMessage
 import com.aicode.feature.agent.domain.tool.AgentTool
 import com.aicode.feature.agent.domain.tool.ToolCall
@@ -124,8 +130,9 @@ class OpenAIAdapterTest {
             useFullUrl = true
             customHeaders = mapOf("User-Agent" to "AiGo", "OpenAI-Beta" to "custom-beta")
         }
-        val method = OpenAIAdapter::class.java.getDeclaredMethod("webSocketRequest").apply { isAccessible = true }
-        val request = method.invoke(adapter) as okhttp3.Request
+        val transport = Class.forName("com.aicode.feature.agent.data.provider.ResponsesTransportKt")
+        val method = transport.getDeclaredMethod("webSocketRequest", OpenAIAdapter::class.java).apply { isAccessible = true }
+        val request = method.invoke(null, adapter) as okhttp3.Request
 
         assertEquals("https://gateway.example/custom/socket", request.url.toString())
         assertNull(request.header("originator"))
@@ -136,12 +143,13 @@ class OpenAIAdapterTest {
     @Test
     fun responsesWebSocketPayload_usesServiceTierPolicyForBothModes() {
         val adapter = adapter(api()).apply { useResponseApi = true }
-        val method = OpenAIAdapter::class.java.getDeclaredMethod(
+        val transport = Class.forName("com.aicode.feature.agent.data.provider.ResponsesTransportKt")
+        val method = transport.getDeclaredMethod(
             "prepareResponsesSocketRequest",
-            String::class.java, List::class.java, List::class.java, String::class.java, Boolean::class.javaPrimitiveType
+            OpenAIAdapter::class.java, String::class.java, List::class.java, List::class.java, String::class.java, Boolean::class.javaPrimitiveType
         ).apply { isAccessible = true }
         for (fastMode in listOf(false, true)) {
-            val state = method.invoke(adapter, "", emptyList<AgentMessage>(), emptyList<AgentTool>(), null, fastMode)
+            val state = method.invoke(null, adapter, "", emptyList<AgentMessage>(), emptyList<AgentTool>(), null, fastMode)
             val request = state.javaClass.getDeclaredField("request").apply { isAccessible = true }.get(state) as Map<*, *>
             assertEquals("response.create", request["type"])
             assertTrue(!request.containsKey("stream"))
@@ -202,7 +210,7 @@ class OpenAIAdapterTest {
             customHeaders = mapOf("X-Token" to "{{API_KEY}}")
             keySwitcher = { _, _, _ ->
                 KeySwitchOutcome(
-                    newEntry = com.aicode.feature.settings.domain.model.ProviderKey(value = "next"),
+                    newEntry = com.aicode.feature.agent.domain.provider.model.ProviderKey(value = "next"),
                     newBaseUrl = "https://second.example/v1",
                     newIndex = 2,
                     total = 2

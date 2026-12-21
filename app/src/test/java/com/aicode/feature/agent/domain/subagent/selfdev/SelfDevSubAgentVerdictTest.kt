@@ -1,6 +1,7 @@
 package com.aicode.feature.agent.domain.subagent.selfdev
 
-import com.aicode.feature.agent.data.local.entity.AgentMessageEntity
+import com.aicode.feature.agent.domain.model.AgentMessageRecord
+import com.aicode.feature.agent.domain.model.MessageRole
 import com.aicode.feature.agent.domain.subagent.SubAgentDigester
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,13 +23,13 @@ class SelfDevSubAgentVerdictTest {
     fun `digester attaches verdict from last assistant reply`() {
         val digest = SubAgentDigester.digest(
             listOf(
-                AgentMessageEntity(
-                    id = "1", sessionId = "s", role = "ASSISTANT", timestamp = 1,
+                AgentMessageRecord(
+                    id = "1", sessionId = "s", role = MessageRole.ASSISTANT, timestamp = 1,
                     content = "完成。\n```aigo-verdict\n{\"verdict\":\"success\"}\n```"
                 )
             )
         )
         assertEquals("success", digest.verdict)
-        assertNull(SubAgentDigester.digest(listOf(AgentMessageEntity(id = "2", sessionId = "s", role = "ASSISTANT", timestamp = 1, content = "ok"))).verdict)
+        assertNull(SubAgentDigester.digest(listOf(AgentMessageRecord(id = "2", sessionId = "s", role = MessageRole.ASSISTANT, timestamp = 1, content = "ok"))).verdict)
     }
 }

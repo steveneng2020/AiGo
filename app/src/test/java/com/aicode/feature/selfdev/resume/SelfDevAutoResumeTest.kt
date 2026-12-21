@@ -1,7 +1,7 @@
 package com.aicode.feature.selfdev.resume
 
 import android.content.Context
-import com.aicode.feature.agent.data.local.entity.ChatSessionEntity
+import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.presentation.run.AgentRunManager
 import io.mockk.coEvery
@@ -57,7 +57,7 @@ class SelfDevAutoResumeTest {
         val store = store()
         store.arm(checkpoint())
         every { agentRunManager.enqueueAgentRequest(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Unit
-        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSessionEntity(
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
             id = "s1", title = "会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
         )
         val resume = coordinator(store)
@@ -102,7 +102,7 @@ class SelfDevAutoResumeTest {
     fun waitsForProviderReadinessBeforeEnqueue() = runBlocking {
         val store = store()
         store.arm(checkpoint())
-        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSessionEntity(
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
             id = "s1", title = "会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace",
             providerId = "plugin:jieapi.magpie-gateway:magpie"
         )

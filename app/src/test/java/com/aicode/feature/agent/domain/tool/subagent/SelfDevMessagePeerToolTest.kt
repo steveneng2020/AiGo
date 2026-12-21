@@ -1,6 +1,7 @@
 package com.aicode.feature.agent.domain.tool.subagent
 
 import com.aicode.feature.agent.data.local.dao.ChatSessionDao
+import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.data.local.entity.ChatSessionEntity
 import com.aicode.feature.agent.domain.model.AgentContext
 import com.aicode.feature.agent.domain.session.SessionUseCase
@@ -27,7 +28,7 @@ import org.junit.Test
 class SelfDevMessagePeerToolTest {
 
     private fun session(id: String, parentId: String?, title: String = id, updatedAt: Long = 1L) =
-        ChatSessionEntity(
+        ChatSession(
             id = id, title = title, createdAt = 1L, updatedAt = updatedAt,
             parentId = parentId, subagentType = "Coder"
         )
@@ -38,7 +39,7 @@ class SelfDevMessagePeerToolTest {
     )
 
     private fun tool(
-        sessions: Map<String, ChatSessionEntity>,
+        sessions: Map<String, ChatSession>,
         siblings: List<ChatSessionEntity> = emptyList(),
         bus: SubAgentEventBus = SubAgentEventBus()
     ): SelfDevMessagePeerTool {
@@ -95,7 +96,10 @@ class SelfDevMessagePeerToolTest {
         val me = session("me", "p", "实现专家")
         val peer = session("peer", "p", "审查专家")
         bus.emit(SubAgentEvent(subSessionId = "peer", parentSessionId = "p", type = SubAgentEventType.SPAWNED))
-        val tool = tool(mapOf("me" to me, "peer" to peer), siblings = listOf(me, peer), bus = bus)
+        val tool = tool(mapOf("me" to me, "peer" to peer), siblings = listOf(
+            ChatSessionEntity(id = "me", title = "实现专家", createdAt = 1L, updatedAt = 1L, parentId = "p", subagentType = "Coder"),
+            ChatSessionEntity(id = "peer", title = "审查专家", createdAt = 1L, updatedAt = 1L, parentId = "p", subagentType = "Coder")
+        ), bus = bus)
         val result = tool.executeWithContext(
             buildJsonObject { put("action", JsonPrimitive("list")) },
             context("me")

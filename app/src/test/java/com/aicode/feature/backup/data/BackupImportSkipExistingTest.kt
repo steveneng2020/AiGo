@@ -11,7 +11,7 @@ import com.aicode.feature.backup.domain.BackupMetadata
 import com.aicode.feature.backup.domain.ChatSessionDto
 import com.aicode.feature.backup.domain.TodoItemDto
 import com.aicode.feature.plugin.runtime.PluginBackupArchiveService
-import com.aicode.feature.workspace.data.repository.WorkspaceRepository
+import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
