@@ -1,12 +1,12 @@
 package com.aicode.feature.plugin.runtime
 
-import com.aicode.feature.agent.domain.container.CommandEngine
+import com.aicode.feature.execution.domain.CommandEngine
 import com.aicode.feature.plugin.domain.PluginHostException
 import com.aicode.feature.plugin.domain.PluginHostPaths
 import com.aicode.feature.plugin.overlay.PluginOverlayException
 import com.aicode.feature.plugin.overlay.PluginOverlayManager
-import com.aicode.feature.workspace.domain.FileAccessProvider
-import com.aicode.feature.workspace.domain.PathHomeResolver
+import com.aicode.core.workspace.FileAccessProvider
+import com.aicode.feature.execution.domain.PathHomeResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -238,6 +238,7 @@ class PluginHostApiDispatcher @Inject constructor(
             "workspaces.upsert" -> processOnly(origin, name) { workspaceHostService.upsert(pluginId, params) }
             "workspaces.remove" -> processOnly(origin, name) { workspaceHostService.remove(pluginId, params) }
             "workspaces.set" -> processOnly(origin, name) { workspaceHostService.set(pluginId, params) }
+            "workspaces.setDefaultModel" -> processOnly(origin, name) { workspaceHostService.setDefaultModel(pluginId, params) }
             "sessions.upsert" -> processOnly(origin, name) { externalSessionHostService.upsert(pluginId, params) }
             "sessions.remove" -> processOnly(origin, name) {
                 externalSessionHostService.remove(pluginId, params).also {

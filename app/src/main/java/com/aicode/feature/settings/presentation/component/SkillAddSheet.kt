@@ -22,6 +22,9 @@ import compose.icons.feathericons.Archive
 import compose.icons.feathericons.Edit3
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Star
+import com.aicode.core.ui.SettingsDivider
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.SettingsRow
 
 /**
  * 「添加技能」底部弹层：顶部选作用域（全局 / 当前项目），下方三种添加方式——

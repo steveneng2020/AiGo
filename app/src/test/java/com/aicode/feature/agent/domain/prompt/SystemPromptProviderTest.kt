@@ -1,8 +1,8 @@
 package com.aicode.feature.agent.domain.prompt
 
 import com.aicode.feature.agent.domain.container.ContainerInstaller
-import com.aicode.feature.agent.domain.container.ExecutionBackend
-import com.aicode.feature.agent.domain.container.ExecutionBackendRegistry
+import com.aicode.feature.execution.domain.ExecutionBackend
+import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.agent.domain.memory.MemoryRepository
 import com.aicode.feature.agent.domain.memory.StandardsRepository
 import com.aicode.feature.agent.domain.model.AgentContext

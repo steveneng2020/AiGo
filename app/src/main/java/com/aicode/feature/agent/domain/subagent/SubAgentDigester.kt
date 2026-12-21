@@ -1,8 +1,8 @@
 package com.aicode.feature.agent.domain.subagent
 
-import com.aicode.feature.agent.data.local.entity.AgentMessageEntity
+import com.aicode.feature.agent.domain.model.AgentMessageRecord
+import com.aicode.feature.agent.domain.model.MessageRole
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentVerdictParser
-import com.aicode.feature.agent.presentation.MessageRole
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -13,10 +13,12 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * @property excerpt 最后一条有正文的助手回复（已截断），子代理未能产出正文时为 null。
  * @property changedFiles 本次执行改动过的文件容器路径（最多 [SubAgentDigester.MAX_CHANGED_FILES] 个）。
+ * @property changedFileCount 去重后的改动文件总数，changedFiles 被截断时大于其大小。
  */
 data class SubAgentDigest(
     val excerpt: String? = null,
     val changedFiles: List<String> = emptyList(),
+    val changedFileCount: Int = 0,
     /** 从最终回复 JSON 块解析出的结构化裁定（success / failed / partial / blocked），无则为 null。 */
     val verdict: String? = null
 )
@@ -36,7 +38,7 @@ object SubAgentDigester {
     /** 摘要字符上限：够说明结论与依据，又不至于让每条通知多占上千 token。 */
     const val EXCERPT_MAX_CHARS = 800
 
-    /** 改动文件列表上限：再多对父代理也无用，只会挤占上下文。 */
+    /** 随通知携带的改动文件列表上限：再多对父代理也无用，只会挤占上下文，超出部分只报总数。 */
     const val MAX_CHANGED_FILES = 8
 
     /** 会改动文件的工具：其 `path` 参数即改动目标。 */
@@ -47,30 +49,31 @@ object SubAgentDigester {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun digest(messages: List<AgentMessageEntity>): SubAgentDigest {
+    fun digest(messages: List<AgentMessageRecord>): SubAgentDigest {
         val lastAssistant = lastAssistantContent(messages)
+        val files = changedFiles(messages)
         return SubAgentDigest(
             excerpt = lastAssistant?.let(::truncate),
-            changedFiles = changedFiles(messages),
+            changedFiles = files.take(MAX_CHANGED_FILES),
+            changedFileCount = files.size,
             verdict = SelfDevSubAgentVerdictParser.parse(lastAssistant)?.verdict
         )
     }
 
-    private fun lastAssistantContent(messages: List<AgentMessageEntity>): String? =
+    private fun lastAssistantContent(messages: List<AgentMessageRecord>): String? =
         messages.lastOrNull {
             // 压缩产生的内部摘要行也是 ASSISTANT 角色，但它不是子代理的最终答复，必须排除。
-            it.role == MessageRole.ASSISTANT.name &&
+            it.role == MessageRole.ASSISTANT &&
                 it.content.isNotBlank() &&
                 !it.isContextSummary &&
                 !it.isCompactionMarker
         }?.content?.trim()?.takeIf { it.isNotEmpty() }
 
-    private fun changedFiles(messages: List<AgentMessageEntity>): List<String> =
+    private fun changedFiles(messages: List<AgentMessageRecord>): List<String> =
         messages.asSequence()
-            .filter { it.role == MessageRole.TOOL.name && it.toolName in MUTATING_TOOLS }
+            .filter { it.role == MessageRole.TOOL && it.toolName in MUTATING_TOOLS }
             .mapNotNull { pathOf(it.toolArgs) }
             .distinct()
-            .take(MAX_CHANGED_FILES)
             .toList()
 
     private fun pathOf(toolArgs: String?): String? {

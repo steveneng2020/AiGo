@@ -37,7 +37,7 @@ import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AdaptiveModalBottomSheet
 import com.aicode.feature.plugin.data.index.PluginOfficialRepositories
-import com.aicode.feature.plugin.domain.LocalizedText
+import com.aicode.core.plugin.LocalizedText
 import com.aicode.feature.plugin.domain.PluginError
 
 /** 批量导入的纯队列步骤；只在当前项收尾后才会推进到下一项。 */

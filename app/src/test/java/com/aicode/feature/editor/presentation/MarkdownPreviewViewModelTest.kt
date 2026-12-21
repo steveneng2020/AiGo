@@ -5,7 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.aicode.core.testenv.RobolectricEnvGuard
-import com.aicode.feature.workspace.domain.FileAccessProvider
+import com.aicode.core.workspace.FileAccessProvider
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals

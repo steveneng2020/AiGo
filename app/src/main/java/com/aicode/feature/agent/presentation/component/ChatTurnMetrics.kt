@@ -1,7 +1,7 @@
 package com.aicode.feature.agent.presentation.component
 
-import com.aicode.feature.agent.presentation.AgentUIMessage
-import com.aicode.feature.agent.presentation.MessageRole
+import com.aicode.feature.agent.domain.model.AgentUIMessage
+import com.aicode.feature.agent.domain.model.MessageRole
 import kotlin.math.roundToInt
 
 /** 一轮任务的划分结果：轮起点 + 轮内所有助手消息（1 轮 n 步）+ 轮末那条。 */

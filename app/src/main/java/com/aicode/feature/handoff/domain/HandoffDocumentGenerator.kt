@@ -1,9 +1,9 @@
 package com.aicode.feature.handoff.domain
 
 import com.aicode.core.util.FileLogger
-import com.aicode.feature.agent.domain.container.ContainerInstaller
-import com.aicode.feature.agent.domain.provider.ProviderInstanceFactory
-import com.aicode.feature.settings.domain.repository.AIProviderRepository
+import com.aicode.feature.execution.domain.ContainerInstaller
+import com.aicode.feature.agent.data.provider.ProviderInstanceFactory
+import com.aicode.feature.agent.domain.repository.AIProviderRepository
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date

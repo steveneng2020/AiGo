@@ -3,6 +3,8 @@ package com.aicode.feature.settings.data.remote
 import android.content.Context
 import android.os.Build
 import com.aicode.R
+import com.aicode.core.net.GitHubApi
+import com.aicode.core.net.GitHubRateLimitException
 import com.aicode.core.util.compareVersions
 import com.aicode.core.util.parseVersionTag
 import com.aicode.feature.settings.data.repository.UpdateChannel
@@ -11,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -66,7 +69,7 @@ internal fun isNewerRelease(
 }
 
 /**
- * 从 GitHub Releases 拉取版本信息并生成更新日志。
+ * 从 GitHub Releases 拉取版本信息并生成更新日志；API 请求经 [GitHubApi] 直连并附带可选 token。
  *
  * 稳定版通道过滤预发布（RC），最新版通道包含预发布；只统计严格高于当前版本（或同版本号
  * 但 versionCode 更高）的 release。匿名 GitHub API 按 IP 限流（60 次/小时），公共网络下
@@ -75,7 +78,8 @@ internal fun isNewerRelease(
  */
 @Singleton
 class UpdateCheckService @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val api: GitHubApi
 ) {
     suspend fun checkForUpdate(
         currentVersion: String,
@@ -90,12 +94,12 @@ class UpdateCheckService @Inject constructor(
         if (atomResult !is UpdateCheckResult.Error) atomResult else apiResult
     }
 
-    private fun checkViaApi(
+    private suspend fun checkViaApi(
         currentVersion: String,
         channel: UpdateChannel,
         currentVersionCode: Long?
     ): UpdateCheckResult {
-        val body = getText("$GITHUB_RELEASES_API?per_page=50")
+        val body = api.getJson("$GITHUB_RELEASES_API?per_page=50")
         val array = runCatching { JsonParser.parseString(body).asJsonArray }
             .getOrNull() ?: return UpdateCheckResult.Error(context.getString(R.string.about_parse_version_failed))
         val releases = array.mapNotNull { el ->
@@ -229,7 +233,14 @@ class UpdateCheckService @Inject constructor(
     }
 
     private fun errorResult(error: Throwable): UpdateCheckResult.Error =
-        UpdateCheckResult.Error(error.message ?: context.getString(R.string.about_network_error))
+        if (error is GitHubRateLimitException) {
+            val minutes = ceil((error.resetAtEpochSeconds * 1000 - System.currentTimeMillis()) / 60_000.0)
+                .toInt()
+                .coerceAtLeast(1)
+            UpdateCheckResult.Error(context.getString(R.string.about_github_rate_limited, minutes))
+        } else {
+            UpdateCheckResult.Error(error.message ?: context.getString(R.string.about_network_error))
+        }
 
     /** 轻量清理 markdown：去掉行首标题符与粗体标记，并删除 GitHub 自动生成的标题/链接行，保留纯文本便于直接阅读。 */
     private fun cleanMarkdown(text: String): String = text

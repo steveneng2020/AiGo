@@ -2,7 +2,7 @@ package com.aicode.feature.agent.domain.workflow
 
 import com.aicode.feature.agent.domain.model.AgentMessage
 import com.aicode.feature.agent.domain.tool.AgentTool
-import com.aicode.feature.settings.domain.model.ModelContextPolicy
+import com.aicode.feature.agent.domain.provider.model.ModelContextPolicy
 
 /** Owns byte evaluation, historical-image recovery and the two-stage retry decision. */
 internal object RequestBodyRecoveryPolicy {

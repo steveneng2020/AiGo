@@ -67,6 +67,19 @@ class SelfDevelopedWiringTest {
     private val byteEstimator =
         "com/aicode/feature/agent/domain/workflow/RequestBodySizeEstimator.kt"
     private val recoveryPolicy = "com/aicode/feature/agent/domain/workflow/RequestBodyRecoveryPolicy.kt"
+    private val chatPanelState = "com/aicode/feature/agent/presentation/component/ChatPanelState.kt"
+    private val chatFloatingLayer = "com/aicode/feature/agent/presentation/component/ChatFloatingLayer.kt"
+    private val chatInputToolbar = "com/aicode/feature/agent/presentation/component/ChatInputToolbar.kt"
+    private val chatInputStatusSection = "com/aicode/feature/agent/presentation/component/ChatInputStatusSection.kt"
+    private val chatNavGraph = "com/aicode/navigation/ChatNavGraph.kt"
+    private val settingsNavGraph = "com/aicode/navigation/SettingsNavGraph.kt"
+    private val llmRequestPipeline = "com/aicode/feature/agent/domain/workflow/LlmRequestPipeline.kt"
+    private val agentModeTransitions = "com/aicode/feature/agent/domain/workflow/AgentModeTransitions.kt"
+    private val settingsAgentsGroup = "com/aicode/feature/settings/presentation/component/SettingsAgentsGroup.kt"
+    private val settingsMenu = "com/aicode/feature/settings/presentation/component/SettingsMenu.kt"
+    private val settingsDialogs = "com/aicode/feature/settings/presentation/component/SettingsDialogs.kt"
+    private val skillsAndSubAgentsStateHolder = "com/aicode/feature/settings/presentation/section/SkillsAndSubAgentsStateHolder.kt"
+    private val backupRestoreFlow = "com/aicode/feature/backup/data/BackupRestoreFlow.kt"
 
     @Test
     fun `插件提供商同步必须由独立职责接线`() {
@@ -94,7 +107,7 @@ class SelfDevelopedWiringTest {
     fun `气泡样式必须被 provide 到 CompositionLocal`() {
         assertContains(
             chatPanel,
-            "LocalChatBubbleStyle provides bubbleStyle",
+            "LocalChatBubbleStyle provides state.bubbleStyle",
             "AIChatPanel 必须 provide LocalChatBubbleStyle，否则 8 套气泡样式全部失效"
         )
     }
@@ -102,7 +115,7 @@ class SelfDevelopedWiringTest {
     @Test
     fun `气泡样式必须从 settingsViewModel 收集`() {
         assertContains(
-            chatPanel,
+            chatPanelState,
             "settingsViewModel?.chatBubbleStyle",
             "bubbleStyle 的来源必须是设置页的那份 StateFlow，否则切换样式不生效"
         )
@@ -115,8 +128,8 @@ class SelfDevelopedWiringTest {
      */
     @Test
     fun `会话统计与上下文用量必须由独立绑定组件接线`() {
-        assertContains(chatPanel, "SessionContextUsageBinding(",
-            "AIChatPanel 必须调用独立的用量状态绑定组件")
+        assertContains(chatFloatingLayer, "SessionContextUsageBinding(",
+            "聊天浮层必须调用独立的用量状态绑定组件")
         assertContains(sessionContextUsageBinding, "viewModel.sessionStats.collectAsStateWithLifecycle()",
             "会话累计统计必须从 ViewModel 状态流收集")
         assertContains(sessionContextUsageBinding, "viewModel.contextUsages.collectAsStateWithLifecycle()",
@@ -124,7 +137,7 @@ class SelfDevelopedWiringTest {
         assertContains(sessionContextUsageBinding, "viewModel.rewindContextUsages.collectAsStateWithLifecycle()",
             "回滚上下文估算必须由绑定组件收集")
         assertCallPasses(
-            callerPath = chatPanel,
+            callerPath = chatFloatingLayer,
             calleeName = "ChatInputBar",
             requiredParams = listOf(
                 "sessionStats",
@@ -161,12 +174,16 @@ class SelfDevelopedWiringTest {
 
     @Test
     fun `上下文用量按钮与弹层必须独立且共享正确锚点`() {
-        assertContains(chatInputBar, "SelfDevContextUsageButton(",
+        assertContains(chatInputToolbar, "SelfDevContextUsageButton(",
             "输入栏必须挂载独立用量入口")
-        assertContains(chatInputBar, "onBoundsChange = { usageAnchor = it }",
+        assertContains(chatInputToolbar, "onBoundsChange = onContextUsageBounds",
             "入口必须回报锚点坐标")
-        assertContains(chatInputBar, "onSendRingClick = { showContextUsagePanel = true }",
+        assertContains(chatInputBar, "onContextUsageBounds = { usageAnchor = it }",
+            "输入栏必须把锚点回调接到工具栏")
+        assertContains(chatInputToolbar, "onSendRingClick = onOpenContextUsage",
             "发送键外圈必须共用用量弹层")
+        assertContains(chatInputBar, "onOpenContextUsage = { showContextUsagePanel = true }",
+            "发送键外圈必须打开同一个用量弹层")
         assertContains(chatInputBar, "SelfDevContextUsagePopup(",
             "输入栏必须挂载独立弹层")
         assertContains(chatInputBar, "anchor = usageAnchor",
@@ -302,10 +319,10 @@ class SelfDevelopedWiringTest {
         assertContains(chatPanel, "HandoffNoticeBannerSlot(",
             "AIChatPanel 必须挂载横幅插槽")
         assertCallPasses(
-            callerPath = appNav,
+            callerPath = chatNavGraph,
             calleeName = "AIChatPanel",
             requiredParams = listOf("onOpenFile"),
-            why = "AppNavigation 必须传 onOpenFile，避免横幅查看按钮失效"
+            why = "ChatNavGraph 必须传 onOpenFile，避免横幅查看按钮失效"
         )
         assertContains(handoffDialogs, "onOpen = { onOpenFile(visible.absolutePath) }",
             "横幅插槽必须将文件打开回调传给横幅")
@@ -357,8 +374,8 @@ class SelfDevelopedWiringTest {
      */
     @Test
     fun `两道字节预检必须都存在`() {
-        assertContains(workflow, "RequestBodyRecoveryPolicy.evaluateHistoricalImageRecovery(", "第一道：超限剥历史图片")
-        assertContains(workflow, "RequestBodyRecoveryPolicy.shouldAttemptForcedCompaction(", "第二道：单次强制压缩")
+        assertContains(llmRequestPipeline, "RequestBodyRecoveryPolicy.evaluateHistoricalImageRecovery(", "第一道：超限剥历史图片")
+        assertContains(llmRequestPipeline, "RequestBodyRecoveryPolicy.shouldAttemptForcedCompaction(", "第二道：单次强制压缩")
     }
 
     @Test
@@ -372,7 +389,7 @@ class SelfDevelopedWiringTest {
     @Test
     fun `413 判定必须被上下文超限判定调用`() {
         assertContains(
-            workflow, "isRequestTooLarge(error)",
+            llmRequestPipeline, "isRequestTooLarge(error)",
             "isContextOverflow 里必须调用 isRequestTooLarge，否则 413 不会触发压缩"
         )
     }
@@ -414,7 +431,7 @@ class SelfDevelopedWiringTest {
     @Test
     fun `长按防误触入口必须接到弹窗`() {
         assertCallPasses(
-            callerPath = appNav,
+            callerPath = chatNavGraph,
             calleeName = "AIChatPanel",
             requiredParams = listOf("onConfigureTouchLockDuration"),
             why = "必须把长按回调接给 AIChatPanel，否则长按菜单项无反应"
@@ -538,15 +555,15 @@ class SelfDevelopedWiringTest {
         assertContains(chatPanel, "onInstallPlugin: (() -> Unit)?",
             "AIChatPanel 必须有 onInstallPlugin 参数")
         assertCallPasses(
-            callerPath = appNav,
+            callerPath = chatNavGraph,
             calleeName = "AIChatPanel",
             requiredParams = listOf("onInstallPlugin"),
-            why = "AppNavigation 必须传 onInstallPlugin，否则顶栏菜单项不渲染"
+            why = "ChatNavGraph 必须传 onInstallPlugin，否则顶栏菜单项不渲染"
         )
         assertContains(appNav, "settingsAutoPickPlugin = true",
             "必须置位自动拉起插件包选择器的标志")
         assertCallPasses(
-            callerPath = appNav,
+            callerPath = settingsNavGraph,
             calleeName = "SettingsScreen",
             requiredParams = listOf("autoPickPlugin", "onAutoPickPluginConsumed"),
             why = "必须把自动选择标志传给 SettingsScreen，否则落不到导入界面"
@@ -558,7 +575,7 @@ class SelfDevelopedWiringTest {
     @Test
     fun `剪贴板图片提示条必须接线`() {
         assertCallPasses(
-            callerPath = chatPanel,
+            callerPath = chatFloatingLayer,
             calleeName = "ChatInputBar",
             requiredParams = listOf(
                 "clipboardImageAvailable",
@@ -578,7 +595,7 @@ class SelfDevelopedWiringTest {
             "定时任务工具必须注册到 ToolRegistry"
         )
         assertContains(
-            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            settingsAgentsGroup,
             "SelfDevScheduledTasksScreen(scheduleViewModel)",
             "设置页必须挂载定时任务管理页"
         )
@@ -588,7 +605,7 @@ class SelfDevelopedWiringTest {
     fun `子代理深化接线必须保留`() {
         assertContains(
             "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
-            "SelfDevSubAgentForkPolicy.buildForkMessages(parentMessages, subSessionId)",
+            "SelfDevSubAgentForkPolicy.buildForkMessages(",
             "fork 上下文必须写入子会话"
         )
         assertContains(
@@ -606,7 +623,7 @@ class SelfDevelopedWiringTest {
     @Test
     fun `技能市场页面与安装接线必须保留`() {
         assertContains(
-            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            settingsAgentsGroup,
             "SelfDevSkillsHub(",
             "技能页必须挂载技能/技能市场共用入口"
         )
@@ -616,17 +633,17 @@ class SelfDevelopedWiringTest {
             "技能市场页签必须渲染市场页面与试用回调"
         )
         assertContains(
-            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            settingsMenu,
             "ScheduledTaskSettingsRow(onOpen = { onOpen(SettingsSection.Schedules) })",
             "设置主菜单必须在提示词下方渲染定时任务入口"
         )
         assertContains(
-            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            settingsMenu,
             "title = stringResource(SettingsSection.Schedules.titleRes)",
             "设置主菜单必须渲染定时任务入口"
         )
         assertContains(
-            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            settingsDialogs,
             "skillsHubTab = \"market\"",
             "技能添加入口必须切到技能市场页签"
         )
@@ -640,12 +657,12 @@ class SelfDevelopedWiringTest {
     @Test
     fun `专家模式、写路径租约与备份预览接线必须保留`() {
         assertContains(
-            "com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
+            chatInputToolbar,
             "AgentMode.AUTO -> AgentMode.EXPERT",
             "输入区模式按钮必须能切换到 EXPERT"
         )
         assertContains(
-            "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt",
+            agentModeTransitions,
             "MODE_REMINDER_EXPERT_FILE = \"agent/expert-mode.md\"",
             "EXPERT 模式提醒必须指向 expert-mode.md"
         )
@@ -656,7 +673,7 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             "com/aicode/feature/agent/presentation/run/AgentRunManager.kt",
-            "SubAgentEventType.MESSAGE_FROM_PEER -> deliverMessageToPeer(event)",
+            "SubAgentEventType.MESSAGE_FROM_PEER -> subAgentEventCoordinator.deliverMessageToPeer(event)",
             "专家子代理互发消息必须送达目标子会话"
         )
         assertContains(
@@ -675,7 +692,7 @@ class SelfDevelopedWiringTest {
             "editFile 必须检查子代理写路径租约"
         )
         assertContains(
-            "com/aicode/feature/backup/data/BackupManagerImpl.kt",
+            backupRestoreFlow,
             "SelfDevImportPreviewScanner.scan(source.tar, json, existingSessionIds, ::checkVersion)",
             "导入预览必须由独立扫描器统计"
         )
@@ -718,7 +735,7 @@ class SelfDevelopedWiringTest {
             "应用启动时必须启动插件型本地供应商端点守护"
         )
         assertContains(
-            "com/aicode/feature/agent/domain/workflow/StatefulAgentWorkflow.kt",
+            llmRequestPipeline,
             "selfDevLocalProviderGuard.ensureReady(provider.providerId)",
             "发 LLM 请求前必须确认本地插件供应商端点就绪"
         )
@@ -781,18 +798,23 @@ class SelfDevelopedWiringTest {
             "聊天页必须订阅自动派工排队任务数"
         )
         assertContains(
-            "com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
+            chatPanelState,
             "SelfDevAutoDispatchPolicy.state(",
             "聊天页必须按运行中、待处理与排队任务动态计算自动并发"
         )
         assertContains(
-            "com/aicode/feature/agent/presentation/component/AIChatPanel.kt",
+            chatPanelState,
             "autoDispatchState = autoDispatchState",
+            "聊天状态必须产出自动派工状态"
+        )
+        assertContains(
+            chatFloatingLayer,
+            "autoDispatchState = state.autoDispatchState",
             "聊天页必须把自动派工状态传给输入区状态条"
         )
         assertContains(
-            "com/aicode/feature/agent/presentation/component/ChatInputBar.kt",
-            "SelfDevAutoDispatchBar(state = autoDispatchState, modifier = Modifier)",
+            chatInputStatusSection,
+            "SelfDevAutoDispatchBar(state = state.autoDispatchState, modifier = Modifier)",
             "输入区上方必须显示可展开的只读自动派工状态"
         )
         assertContains(
@@ -835,7 +857,7 @@ class SelfDevelopedWiringTest {
     @Test
     fun `技能包分组与两级卸载接线必须保留`() {
         assertContains(
-            "com/aicode/feature/settings/presentation/SettingsViewModel.kt",
+            skillsAndSubAgentsStateHolder,
             "SelfDevSkillPackageGrouper.build(entries, records, catalog, pluginVersions)",
             "技能列表刷新必须构造技能包分组"
         )
@@ -855,7 +877,7 @@ class SelfDevelopedWiringTest {
             "所有一级技能行必须统一提供三点卸载入口"
         )
         assertContains(
-            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            settingsAgentsGroup,
             "SelfDevSkillPackageDetailSection(",
             "技能包详情页必须支持搜索、子技能启停与两级卸载选择"
         )
@@ -865,7 +887,7 @@ class SelfDevelopedWiringTest {
             "技能包卸载必须只删除安装记录中且当前实际存在的全局技能"
         )
         assertContains(
-            "com/aicode/feature/settings/presentation/SettingsViewModel.kt",
+            skillsAndSubAgentsStateHolder,
             "skillMarketRepository.uninstallInstalledSkills(entryId, distinctNames)",
             "技能包卸载必须经安装记录同步排除名单与安装记录"
         )

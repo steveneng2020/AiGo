@@ -5,25 +5,26 @@ import android.content.Context
 import android.os.Looper
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
-import com.aicode.feature.agent.domain.container.CommandEngine
-import com.aicode.feature.agent.domain.container.CommandResult
+import com.aicode.feature.execution.domain.CommandEngine
+import com.aicode.feature.execution.domain.CommandResult
 import com.aicode.feature.agent.domain.session.AgentRunEvent
 import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.plugin.data.PluginRecord
+import com.aicode.feature.plugin.domain.HookEventSpec
 import com.aicode.feature.plugin.domain.InstalledPlugin
-import com.aicode.feature.plugin.domain.LocalizedText
+import com.aicode.core.plugin.LocalizedText
 import com.aicode.feature.plugin.domain.PluginContent
 import com.aicode.feature.plugin.domain.PluginHostException
 import com.aicode.feature.plugin.domain.PluginManager
-import com.aicode.feature.plugin.domain.PluginPage
+import com.aicode.core.plugin.PluginPage
 import com.aicode.feature.plugin.domain.PluginStatus
 import com.aicode.feature.plugin.runtime.PluginEventBus
 import com.aicode.feature.plugin.runtime.PluginModelService
 import com.aicode.feature.plugin.runtime.PluginObservationEvents
 import com.aicode.feature.plugin.runtime.PluginProviderService
-import com.aicode.feature.workspace.domain.FileAccessProvider
-import com.aicode.feature.workspace.domain.PathHomeResolver
-import com.aicode.feature.workspace.domain.model.WorkspaceRef
+import com.aicode.core.workspace.FileAccessProvider
+import com.aicode.feature.execution.domain.PathHomeResolver
+import com.aicode.core.workspace.model.WorkspaceRef
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -34,7 +35,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -76,6 +79,7 @@ class PluginWebBridgeTest {
         val hostApiDispatcher: com.aicode.feature.plugin.runtime.PluginHostApiDispatcher,
         val eventBus: PluginEventBus,
         val environment: PluginPageEnvironment,
+        val runEvents: MutableSharedFlow<AgentRunEvent>,
         val scripts: MutableList<String>
     )
 
@@ -111,7 +115,8 @@ class PluginWebBridgeTest {
         every { environment.changes } returns MutableSharedFlow()
         every { environment.workspaceRoot() } returns "/root/workspace"
         val runs = mockk<AgentRunStateStore>(relaxed = true)
-        every { runs.events } returns MutableSharedFlow<AgentRunEvent>()
+        val runEvents = MutableSharedFlow<AgentRunEvent>(extraBufferCapacity = 16)
+        every { runs.events } returns runEvents
         val modelService = mockk<PluginModelService>(relaxed = true)
         val providerService = mockk<PluginProviderService>(relaxed = true)
         val eventBus = PluginEventBus()
@@ -150,7 +155,7 @@ class PluginWebBridgeTest {
             post = { scripts += it }
         )
         bridges += bridge
-        return Env(bridge, plugins, engine, fileAccess, modelService, providerService, hostApiDispatcher, eventBus, environment, scripts)
+        return Env(bridge, plugins, engine, fileAccess, modelService, providerService, hostApiDispatcher, eventBus, environment, runEvents, scripts)
     }
 
     private suspend fun assertInactive(bridge: PluginWebBridge, method: String, params: JsonObject) {
@@ -171,7 +176,7 @@ class PluginWebBridgeTest {
                 any(),
                 com.aicode.feature.plugin.runtime.PluginHostApiOrigin.PAGE,
                 any(),
-                "page:${env.bridge.javaClass.getDeclaredField("page").let { it.isAccessible = true; (it.get(env.bridge) as com.aicode.feature.plugin.domain.PluginPage).cacheKey } }"
+                "page:${env.bridge.javaClass.getDeclaredField("page").let { it.isAccessible = true; (it.get(env.bridge) as com.aicode.core.plugin.PluginPage).cacheKey } }"
             )
         }
     }
@@ -398,7 +403,7 @@ class PluginWebBridgeTest {
         val first = WorkspaceRef("backend", "a")
         val second = WorkspaceRef("backend", "b")
         fun message(id: String, workspace: WorkspaceRef) = PluginObservationEvents.PageEvent(
-            "chat.messages.changed", buildJsonObject { put("sessionId", id) }, workspace
+            HookEventSpec.CHAT_MESSAGES_CHANGED, buildJsonObject { put("sessionId", id) }, workspace
         )
         env.bridge.setVisible(true, "shown")
         every { env.environment.workspaceRef() } returns first
@@ -417,6 +422,35 @@ class PluginWebBridgeTest {
         assertFalse(delivered.contains("before-hide"))
         assertFalse(delivered.contains("hidden-event"))
         assertTrue(delivered.contains("current-event"))
+    }
+
+    @Test
+    fun runEventsOnlyReachVisiblePagesOfTheOwningWorkspace() = runBlocking {
+        val env = env()
+        val current = WorkspaceRef("backend", "a")
+        val other = WorkspaceRef("backend", "b")
+        every { env.environment.workspaceRef() } returns current
+        env.bridge.setVisible(true, "shown")
+        withTimeout(5_000L) { env.runEvents.subscriptionCount.first { it > 0 } }
+
+        env.runEvents.tryEmit(AgentRunEvent.Started("other-workspace", 1L, other))
+        env.runEvents.tryEmit(AgentRunEvent.Started("current-workspace", 2L, current))
+        env.runEvents.tryEmit(AgentRunEvent.Started("unbound", 3L, null))
+
+        awaitScript(env) { it.contains("current-workspace") }
+        val delivered = env.scripts.joinToString()
+        assertFalse(delivered.contains("other-workspace"))
+        assertTrue(delivered.contains("current-workspace"))
+        assertTrue(delivered.contains("unbound"))
+    }
+
+    /** 运行事件在 IO 协程里收集，再经主线程 16ms 合批投递；按真实时间轮询直到出现预期脚本。 */
+    private fun awaitScript(env: Env, present: (String) -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (!present(env.scripts.joinToString()) && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+            Thread.sleep(10)
+        }
     }
 
     @Test

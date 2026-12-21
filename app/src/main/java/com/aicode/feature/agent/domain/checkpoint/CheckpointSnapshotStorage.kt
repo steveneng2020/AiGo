@@ -1,7 +1,7 @@
 package com.aicode.feature.agent.domain.checkpoint
 
-import com.aicode.feature.workspace.domain.FileAccessProvider
-import com.aicode.feature.workspace.domain.sha256Fingerprint
+import com.aicode.core.workspace.FileAccessProvider
+import com.aicode.core.workspace.sha256Fingerprint
 import java.io.File
 
 /** Checkpoint file compatibility; session ownership, conflict checks and locking stay with the manager. */

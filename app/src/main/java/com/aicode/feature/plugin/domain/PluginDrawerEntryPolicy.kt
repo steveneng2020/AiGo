@@ -1,5 +1,7 @@
 package com.aicode.feature.plugin.domain
 
+import com.aicode.core.plugin.PluginUiEntry
+
 /**
  * 侧栏入口的标题必须和「点开后的页面」一致。
  *

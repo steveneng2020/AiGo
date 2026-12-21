@@ -62,6 +62,10 @@ import compose.icons.feathericons.Plus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import compose.icons.feathericons.User
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.SettingsGroupHeader
+import com.aicode.core.ui.SettingsRow
+import com.aicode.core.ui.SettingsDivider
 
 /**
  * 角色页：选中哪个角色，对话就用哪份身份提示词。

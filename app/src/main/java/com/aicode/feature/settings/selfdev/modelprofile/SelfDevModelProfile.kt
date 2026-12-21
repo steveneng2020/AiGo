@@ -1,7 +1,7 @@
 package com.aicode.feature.settings.selfdev.modelprofile
 
-import com.aicode.feature.settings.domain.model.AIProviderConfig
-import com.aicode.feature.settings.domain.model.ProviderType
+import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.ProviderType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -90,7 +90,7 @@ internal object SelfDevModelProfileJson {
             anthropicCacheBreakpoints = normalized.anthropicCacheBreakpoints,
             openaiChatCacheKey = normalized.openaiChatCacheKey,
             proxyEnabled = normalized.proxyEnabled,
-            proxyType = runCatching { com.aicode.feature.settings.domain.model.ProxyType.valueOf(normalized.proxyType.uppercase()) }
+            proxyType = runCatching { com.aicode.core.net.ProxyType.valueOf(normalized.proxyType.uppercase()) }
                 .getOrDefault(existing.proxyType),
             proxyHost = normalized.proxyHost.trim(),
             proxyPort = normalized.proxyPort

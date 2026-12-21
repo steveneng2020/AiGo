@@ -1,7 +1,7 @@
 package com.aicode.feature.agent.domain.tool.root
 
 import com.aicode.core.util.FileLogger
-import com.aicode.feature.agent.domain.container.BoundedOutput
+import com.aicode.feature.execution.domain.BoundedOutput
 import com.aicode.feature.agent.domain.root.RootCommandRejectedException
 import com.aicode.feature.agent.domain.root.RootDisabledException
 import com.aicode.feature.agent.domain.root.RootManager

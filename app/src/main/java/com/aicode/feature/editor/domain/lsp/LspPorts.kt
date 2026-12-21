@@ -1,9 +1,9 @@
 package com.aicode.feature.editor.domain.lsp
 
 import com.aicode.core.lsp.LspServerSpec
-import com.aicode.feature.agent.domain.container.ContainerProfile
+import com.aicode.feature.execution.domain.ContainerProfile
 import com.aicode.feature.editor.data.EditorSettings
-import com.aicode.feature.workspace.domain.model.WorkspaceRef
+import com.aicode.core.workspace.model.WorkspaceRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 

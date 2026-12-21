@@ -1,5 +1,10 @@
 package com.aicode.feature.agent.domain.memory
 
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.SettingsRow
+import com.aicode.core.ui.SettingsDivider
+import com.aicode.core.ui.LazyGroupItem
+
 /**
  * 内置规范条目（默认值）。
  *

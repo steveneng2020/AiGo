@@ -1,6 +1,7 @@
 package com.aicode.feature.agent.domain.workflow
 
 import android.os.SystemClock
+import com.aicode.feature.agent.data.provider.AnthropicAdapter
 import com.aicode.feature.agent.data.remote.anthropic.AnthropicApi
 import com.aicode.feature.agent.data.remote.anthropic.AnthropicMessageRequest
 import com.aicode.feature.agent.domain.model.AgentContext
@@ -11,8 +12,8 @@ import com.aicode.feature.agent.domain.prompt.SystemPromptProvider
 import com.aicode.feature.agent.domain.provider.AIProvider
 import com.aicode.feature.agent.domain.provider.AIResponse
 import com.aicode.feature.agent.domain.provider.AIStreamChunk
-import com.aicode.feature.agent.domain.provider.AnthropicAdapter
-import com.aicode.feature.agent.domain.provider.ProviderInstanceFactory
+import com.aicode.feature.agent.domain.provider.ModelMetadataSource
+import com.aicode.feature.agent.domain.provider.ProviderFactory
 import com.aicode.feature.agent.domain.provider.RetryErrorInfo
 import com.aicode.feature.agent.domain.provider.RetryErrorKind
 import com.aicode.feature.agent.domain.provider.StreamApiException
@@ -25,13 +26,12 @@ import com.aicode.feature.agent.domain.tool.ToolResult
 import com.aicode.feature.agent.domain.tool.ToolStreamEvent
 import com.aicode.feature.agent.domain.tool.ToolCall
 import com.aicode.feature.agent.domain.tool.ToolRegistry
-import com.aicode.feature.settings.data.remote.ModelMetadataService
-import com.aicode.feature.settings.data.repository.CompactionModelSettingsRepository
-import com.aicode.feature.settings.data.repository.DefaultModelSettingsRepository
-import com.aicode.feature.settings.domain.model.AIProviderConfig
-import com.aicode.feature.settings.domain.model.ModelMetadata
-import com.aicode.feature.settings.domain.model.ProviderType
-import com.aicode.feature.settings.domain.repository.AIProviderRepository
+import com.aicode.feature.agent.data.repository.CompactionModelSettingsRepository
+import com.aicode.feature.agent.data.repository.DefaultModelSettingsRepository
+import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.ModelMetadata
+import com.aicode.feature.agent.domain.provider.model.ProviderType
+import com.aicode.feature.agent.domain.repository.AIProviderRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -55,57 +55,84 @@ import org.junit.Test
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
+import com.aicode.core.workspace.FileAccessProvider
 
 class StatefulAgentWorkflowTest {
     private val tools = mockk<ToolRegistry>()
     private val providers = mockk<AIProviderRepository>()
-    private val factory = mockk<ProviderInstanceFactory>()
+    private val factory = mockk<ProviderFactory>()
     private val prompts = mockk<SystemPromptProvider>()
     private val compactor = mockk<ContextCompactor>()
-    private val metadata = mockk<ModelMetadataService>()
+    private val metadata = mockk<ModelMetadataSource>()
     private val compactionSettings = mockk<CompactionModelSettingsRepository>()
     private val defaultSettings = mockk<DefaultModelSettingsRepository>()
+    private val titleSettings = mockk<com.aicode.feature.agent.data.repository.TitleModelSettingsRepository>(relaxed = true)
     private val provider = mockk<AIProvider>(relaxed = true)
     private val context = AgentContext(null, null, "/workspace", null)
-    private val hooks = mockk<com.aicode.feature.plugin.runtime.PluginHookDispatcher>(relaxed = true)
+    private val hooks = mockk<com.aicode.feature.agent.domain.hook.AgentHookDispatcher>(relaxed = true)
     private val checkpoints = mockk<com.aicode.feature.agent.domain.checkpoint.CheckpointManager>(relaxed = true)
     private val outputStore = mockk<com.aicode.feature.agent.domain.tool.ToolOutputStore>(relaxed = true)
     private val policy = mockk<com.aicode.feature.agent.domain.permission.ToolPermissionPolicyEngine>(relaxed = true)
+    private val permissionManager = mockk<com.aicode.feature.agent.domain.tool.ToolPermissionManager>(relaxed = true)
     private val sessions = mockk<com.aicode.feature.agent.domain.session.SessionUseCase>(relaxed = true)
+    private val persistence = mockk<com.aicode.feature.agent.domain.session.MessagePersistenceUseCase>(relaxed = true)
+    private val callRecords = mockk<com.aicode.feature.agent.domain.repository.LlmCallRecordRepository>(relaxed = true)
+    private val fileAccess = mockk<com.aicode.core.workspace.FileAccessProvider>(relaxed = true)
     private val planApprovalManager = mockk<com.aicode.feature.agent.domain.tool.mode.PlanApprovalManager>(relaxed = true)
     private val notificationCenter = mockk<com.aicode.feature.agent.domain.notification.AgentNotificationCenter>(relaxed = true)
     private val eventInjector = mockk<com.aicode.feature.agent.domain.notification.AgentEventInjector>(relaxed = true)
     private val observations = mockk<com.aicode.feature.plugin.runtime.PluginObservationEvents>(relaxed = true)
     private val toolRecords = mockk<ToolExecutionRecordDao>(relaxed = true)
     private val appContext = mockk<android.content.Context>(relaxed = true)
-    private val workflow = StatefulAgentWorkflow(
-        toolRegistry = tools,
+    private val modelResolver = WorkflowModelResolver(
         aiProviderRepository = providers,
         providerFactory = factory,
-        promptProvider = prompts,
-        permissionManager = mockk(relaxed = true),
+        sessionUseCase = sessions,
+        defaultModelSettingsRepository = defaultSettings,
+        compactionModelSettingsRepository = compactionSettings,
+        titleModelSettingsRepository = titleSettings,
+        modelMetadataService = metadata,
+        appContext = appContext
+    )
+    private val callRecorder = LlmCallRecorder(callRecords)
+    private val modeTransitions = AgentModeTransitions(promptProvider = prompts, appContext = appContext)
+    private val runCompactor = RunCompactor(compactor, modelResolver, persistence, hooks)
+    private val llmPipeline = LlmRequestPipeline(
+        runCompactor = runCompactor,
+        modelResolver = modelResolver,
+        pluginHookDispatcher = hooks,
+        messagePersistenceUseCase = persistence,
+        fileAccess = fileAccess,
+        callRecorder = callRecorder,
+        selfDevLocalProviderGuard = mockk(relaxed = true),
+        requestDiagnostics = com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics()
+    )
+    private val toolPipeline = ToolCallPipeline(
+        toolRegistry = tools,
+        permissionManager = permissionManager,
         policyEngine = policy,
-        contextCompactor = compactor,
+        pluginHookDispatcher = hooks,
         planApprovalManager = planApprovalManager,
         toolOutputStore = outputStore,
-        modelMetadataService = metadata,
-        compactionModelSettingsRepository = compactionSettings,
-        titleModelSettingsRepository = mockk(relaxed = true),
-        defaultModelSettingsRepository = defaultSettings,
-        sessionUseCase = sessions,
-        messagePersistenceUseCase = mockk(relaxed = true),
         checkpointManager = checkpoints,
-        llmCallRecordDao = mockk(relaxed = true),
         toolExecutionRecordDao = toolRecords,
+        todoSyncGate = com.aicode.feature.agent.domain.todo.SelfDevTodoSyncGate(mockk(relaxed = true)),
         agentNotificationCenter = notificationCenter,
         eventInjector = eventInjector,
-        fileAccess = mockk(relaxed = true),
+        observationEvents = observations,
+        modeTransitions = modeTransitions
+    )
+    private val workflow = StatefulAgentWorkflow(
+        promptProvider = prompts,
+        modelResolver = modelResolver,
+        runCompactor = runCompactor,
+        llmPipeline = llmPipeline,
+        toolPipeline = toolPipeline,
+        modeTransitions = modeTransitions,
+        messagePersistenceUseCase = persistence,
+        agentNotificationCenter = notificationCenter,
         pluginHookDispatcher = hooks,
-        pluginObservations = observations,
-        selfDevLocalProviderGuard = mockk(relaxed = true),
-        requestDiagnostics = com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics(),
-        todoSyncGate = com.aicode.feature.agent.domain.todo.SelfDevTodoSyncGate(mockk(relaxed = true)),
-        appContext = appContext
+        callRecorder = callRecorder
     )
 
     @Before
@@ -151,9 +178,12 @@ class StatefulAgentWorkflowTest {
         unmockkStatic(SystemClock::class)
     }
 
-    private suspend fun collectEvents(runContext: AgentContext = context): List<AgentEvent> {
+    private suspend fun collectEvents(
+        runContext: AgentContext = context,
+        availableTools: List<com.aicode.feature.agent.domain.tool.AgentTool> = emptyList()
+    ): List<AgentEvent> {
         val events = mutableListOf<AgentEvent>()
-        workflow.executeEvents("request", runContext, emptyList()).collect { event ->
+        workflow.executeEvents("request", runContext, availableTools).collect { event ->
             events.add(event)
             when (event) {
                 is AgentEvent.AssistantText -> event.persisted?.complete(Unit)
@@ -183,7 +213,7 @@ class StatefulAgentWorkflowTest {
         )
         val records = mutableListOf<ToolExecutionRecordEntity>()
         coEvery { toolRecords.insert(capture(records)) } returns Unit
-        val events = collectEvents(context.copy(sessionId = "timed"))
+        val events = collectEvents(context.copy(sessionId = "timed"), listOf(tool))
         val record = records.single()
         assertEquals("timed", record.sessionId)
         assertEquals("sample", record.toolName)
@@ -271,11 +301,11 @@ class StatefulAgentWorkflowTest {
         coEvery { sessions.getSessionById(any()) } returns null
         val finalArgs = kotlinx.serialization.json.JsonObject(mapOf("path" to kotlinx.serialization.json.JsonPrimitive("remote.txt")))
         coEvery { hooks.beforeToolCall(any(), any(), any(), any(), any(), any(), any(), any()) } answers {
-            com.aicode.feature.plugin.runtime.ToolBeforeHookResult(
+            com.aicode.feature.agent.domain.hook.ToolBeforeHookResult(
                 arguments = finalArgs,
-                delegation = com.aicode.feature.plugin.runtime.ToolDelegation(
-                    mockk(relaxed = true), "1", "remote", arg(1), arg(2), "writeFile", "execution"
-                )
+                delegation = object : com.aicode.feature.agent.domain.hook.ToolDelegation {
+                    override val pluginId = "demo.hooks"
+                }
             )
         }
         coEvery { policy.evaluate(tool, "writeFile", any(), any()) } returns
@@ -289,7 +319,7 @@ class StatefulAgentWorkflowTest {
             flowOf(AIStreamChunk.Final(AIResponse("", toolCalls = listOf(ToolCall("call", "writeFile", emptyMap()))))),
             flowOf(AIStreamChunk.Final(AIResponse("done")))
         )
-        val events = collectEvents(context.copy(sessionId = "session"))
+        val events = collectEvents(context.copy(sessionId = "session"), listOf(tool))
         assertTrue(events.filterIsInstance<AgentEvent.ToolCallFinished>().single().isError)
         io.mockk.coVerify(exactly = 1) { policy.evaluate(tool, "writeFile", finalArgs, any()) }
         io.mockk.coVerify(exactly = 1) { hooks.executeDelegatedTool(any(), any(), "call", "writeFile", finalArgs, any()) }
@@ -644,7 +674,7 @@ class StatefulAgentWorkflowTest {
         every { SystemClock.elapsedRealtime() } answers { now }
         var materializations = 0
         val events = mutableListOf<AgentEvent>()
-        val stream = StatefulAgentWorkflow.StreamAccumulator(
+        val stream = StreamAccumulator(
             callStartElapsed = now,
             responseMessageId = "response",
             materialize = { materializations++; it.toString() }
@@ -677,7 +707,7 @@ class StatefulAgentWorkflowTest {
         every { SystemClock.elapsedRealtime() } answers { now }
         var materializations = 0
         val events = mutableListOf<AgentEvent>()
-        val stream = StatefulAgentWorkflow.StreamAccumulator(
+        val stream = StreamAccumulator(
             now, "response", materialize = { materializations++; it.toString() }
         ) { events.add(it) }
         stream.onChunk(AIStreamChunk.TextDelta("a"))
@@ -702,7 +732,7 @@ class StatefulAgentWorkflowTest {
         every { SystemClock.elapsedRealtime() } answers { now }
         var materializations = 0
         val events = mutableListOf<AgentEvent>()
-        val stream = StatefulAgentWorkflow.StreamAccumulator(
+        val stream = StreamAccumulator(
             now, "response", materialize = { materializations++; it.toString() }
         ) { events.add(it) }
         stream.onChunk(AIStreamChunk.TextDelta("old"))
@@ -774,7 +804,7 @@ class StatefulAgentWorkflowTest {
         every { prompts.resolvePrompt(any()) } returns ""
         every { outputStore.process(any(), any(), any()) } answers { thirdArg() }
         coEvery { hooks.beforeToolCall(any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            com.aicode.feature.plugin.runtime.ToolBeforeHookResult()
+            com.aicode.feature.agent.domain.hook.ToolBeforeHookResult()
 
         val planTool = mockk<com.aicode.feature.agent.domain.tool.AgentTool>(relaxed = true)
         every { planTool.name } returns "planMode"
@@ -835,7 +865,7 @@ class StatefulAgentWorkflowTest {
             )
         )
 
-        val events = collectEvents(runContext)
+        val events = collectEvents(runContext, listOf(planTool, bashTool))
         val finished = events.filterIsInstance<AgentEvent.ToolCallFinished>()
         assertEquals(listOf(com.aicode.feature.agent.domain.model.AgentMode.AUTO), evaluatedModes)
         assertTrue(finished.none { it.isError })
@@ -847,7 +877,7 @@ class StatefulAgentWorkflowTest {
         every { outputStore.process(any(), any(), any()) } answers { thirdArg() }
         every { eventInjector.inject(any(), any()) } answers { firstArg() }
         coEvery { hooks.beforeToolCall(any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            com.aicode.feature.plugin.runtime.ToolBeforeHookResult()
+            com.aicode.feature.agent.domain.hook.ToolBeforeHookResult()
 
         val bashTool = mockk<com.aicode.feature.agent.domain.tool.AgentTool>(relaxed = true)
         every { bashTool.name } returns "Bash"
@@ -892,7 +922,7 @@ class StatefulAgentWorkflowTest {
             )
         )
 
-        val events = collectEvents(runContext)
+        val events = collectEvents(runContext, listOf(bashTool))
         val finished = events.filterIsInstance<AgentEvent.ToolCallFinished>().single()
         assertEquals(listOf(com.aicode.feature.agent.domain.model.AgentMode.AUTO), evaluatedModes)
         assertTrue(!finished.isError)
@@ -904,7 +934,7 @@ class StatefulAgentWorkflowTest {
         every { prompts.resolvePrompt(any()) } returns ""
         every { outputStore.process(any(), any(), any()) } answers { thirdArg() }
         coEvery { hooks.beforeToolCall(any(), any(), any(), any(), any(), any(), any(), any()) } returns
-            com.aicode.feature.plugin.runtime.ToolBeforeHookResult()
+            com.aicode.feature.agent.domain.hook.ToolBeforeHookResult()
 
         val planTool = mockk<com.aicode.feature.agent.domain.tool.AgentTool>(relaxed = true)
         every { planTool.name } returns "planMode"
@@ -974,7 +1004,7 @@ class StatefulAgentWorkflowTest {
             )
         )
 
-        val events = collectEvents(runContext)
+        val events = collectEvents(runContext, listOf(planTool, bashTool))
         val finished = events.filterIsInstance<AgentEvent.ToolCallFinished>()
         assertEquals(
             listOf(

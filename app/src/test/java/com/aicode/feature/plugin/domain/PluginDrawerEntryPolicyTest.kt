@@ -1,5 +1,9 @@
 package com.aicode.feature.plugin.domain
 
+import com.aicode.core.plugin.LocalizedText
+import com.aicode.core.plugin.PluginPage
+import com.aicode.core.plugin.PluginUiEntry
+import com.aicode.core.plugin.PluginUiSlots
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Test

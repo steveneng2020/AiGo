@@ -1,6 +1,7 @@
 package com.aicode.feature.credentials.data.repository
 
 import android.content.Context
+import com.aicode.core.security.KeystoreCipher
 import com.aicode.core.security.SecretCipher
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.credentials.domain.model.GitCredential
@@ -28,6 +29,8 @@ class FileCredentialRepository @Inject constructor(
     private val cipher: SecretCipher
 ) : CredentialRepository {
 
+    constructor(context: Context) : this(context, KeystoreCipher)
+
     private companion object {
         const val TAG = "FileCredentialRepo"
         const val AICODE_DIR = "aicode"
@@ -36,7 +39,16 @@ class FileCredentialRepository @Inject constructor(
 
     private val credentialsFile: File get() = File(File(context.filesDir, AICODE_DIR), CREDENTIALS_NAME)
     private val mutex = Mutex()
-    private val _credentials = MutableStateFlow(parse(credentialsFile))
+
+    /** 启动时整文件读不出来；此后拒绝一切写回，否则会把磁盘上的凭据覆盖成空文件。 */
+    private val readable: Boolean
+    private val _credentials = MutableStateFlow<List<GitCredential>>(emptyList())
+
+    init {
+        val parsed = parse(credentialsFile)
+        readable = parsed != null
+        _credentials.value = parsed ?: emptyList()
+    }
 
     override fun getAll(): Flow<List<GitCredential>> = _credentials
 
@@ -49,6 +61,10 @@ class FileCredentialRepository @Inject constructor(
     override suspend fun save(credential: GitCredential) = mutex.withLock {
         val host = credential.host.trim().lowercase()
         if (host.isEmpty()) return@withLock
+        if (!readable) {
+            FileLogger.w(TAG, "git-credentials 启动时无法读取，已拒绝保存以免覆盖磁盘内容")
+            return@withLock
+        }
         val updated = _credentials.value
             .filterNot { it.host == host } +
             GitCredential(id = host, host = host, username = credential.username.trim(), token = credential.token)
@@ -58,6 +74,10 @@ class FileCredentialRepository @Inject constructor(
     }
 
     override suspend fun delete(id: String) = mutex.withLock {
+        if (!readable) {
+            FileLogger.w(TAG, "git-credentials 启动时无法读取，已拒绝删除以免覆盖磁盘内容")
+            return@withLock
+        }
         val updated = _credentials.value.filterNot { it.id == id }
         writeFile(updated)
         _credentials.value = updated
@@ -65,23 +85,36 @@ class FileCredentialRepository @Inject constructor(
     }
 
     suspend fun mergeLegacy(credentials: List<GitCredential>) = mutex.withLock {
+        if (!readable) {
+            FileLogger.w(TAG, "git-credentials 启动时无法读取，已拒绝迁移以免覆盖磁盘内容")
+            return@withLock
+        }
         val updated = LegacyCredentialMigration.merge(_credentials.value, credentials)
         writeFile(updated)
         _credentials.value = updated
     }
 
-    private fun parse(file: File): List<GitCredential> {
+    /**
+     * 解析 git-credentials 文件；格式异常的行跳过，不影响其他凭据。
+     * 整文件读不出来，或非空文件一条都解不出（不是本程序的格式）时返回 null，调用方必须据此拒绝写回。
+     */
+    private fun parse(file: File): List<GitCredential>? {
         if (!file.isFile) return emptyList()
+        val raw = runCatching { file.readText() }.getOrElse {
+            FileLogger.w(TAG, "读取 git-credentials 失败: ${it.message}")
+            return null
+        }
         return runCatching {
-            val raw = file.readText()
             if (cipher.isEncryptedString(raw)) {
-                LegacyCredentialMigration.parseStore(cipher.decryptString(raw))
+                val plain = cipher.decryptString(raw)
+                if (plain.isBlank()) return@runCatching null
+                LegacyCredentialMigration.parseStore(plain).takeIf { it.isNotEmpty() }
             } else {
-                LegacyCredentialMigration.parseLegacy(raw).orEmpty()
+                LegacyCredentialMigration.parseLegacy(raw)
             }
         }.getOrElse {
-            FileLogger.w(TAG, "解析 git-credentials 失败")
-            emptyList()
+            FileLogger.w(TAG, "解析 git-credentials 失败: ${it.message}")
+            null
         }
     }
 
@@ -108,6 +141,10 @@ class FileCredentialRepository @Inject constructor(
 
     suspend fun migrateToEncrypted() = mutex.withLock {
         if (!credentialsFile.isFile) return@withLock
+        if (!readable) {
+            FileLogger.w(TAG, "git-credentials 启动时无法读取，跳过明文迁移")
+            return@withLock
+        }
         val raw = runCatching { credentialsFile.readText() }.getOrNull() ?: return@withLock
         if (cipher.isEncryptedString(raw)) return@withLock
         val parsed = LegacyCredentialMigration.parseLegacy(raw) ?: return@withLock
@@ -115,4 +152,7 @@ class FileCredentialRepository @Inject constructor(
         _credentials.value = parsed
         FileLogger.i(TAG, "已将旧版 git 凭据文件迁移为 Keystore 密文")
     }
+
+    /** 兼容上游启动迁移步骤的方法名；本地实现统一走 Keystore 密文迁移。 */
+    suspend fun migrateToEncoded() = migrateToEncrypted()
 }

@@ -49,7 +49,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.R
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
-import com.aicode.feature.plugin.domain.PluginPage
+import com.aicode.core.plugin.PluginEntryContext
+import com.aicode.core.plugin.PluginPage
+import com.aicode.feature.plugin.runtime.PluginLog
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -174,6 +176,7 @@ fun PluginWebPanelScreen(
             !PluginWebViewCache.isLoaded(page.cacheKey, pageUrl) &&
             !PluginWebViewCache.isLoading(page.cacheKey, pageUrl)
         ) {
+            PluginLog.i(page.pluginId, "loadUrl: $pageUrl")
             webView.loadUrl(pageUrl)
         }
     }

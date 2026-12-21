@@ -28,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
-import com.aicode.feature.settings.domain.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
 
 /** 供应商列表顶部的模型档案入口（自研）：预览 / 复制 / 更新 / 导出，不携带凭据。 */
 @Composable

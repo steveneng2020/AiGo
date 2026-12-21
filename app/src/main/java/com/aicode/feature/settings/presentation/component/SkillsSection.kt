@@ -47,6 +47,7 @@ import com.aicode.core.ui.AppSwitch
 import com.aicode.core.ui.BatchDeleteConfirmDialog
 import com.aicode.core.ui.FloatingSelectionBar
 import com.aicode.core.ui.ListSelectionState
+import com.aicode.core.ui.McpPill
 import com.aicode.core.ui.SelectionActionButton
 import com.aicode.core.ui.SelectionActionIconButton
 import com.aicode.core.ui.SwipeToDeleteRow
@@ -61,6 +62,10 @@ import compose.icons.feathericons.Book
 import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.Search
 import compose.icons.feathericons.Trash2
+import com.aicode.core.ui.CollapsibleGroupHeader
+import com.aicode.core.ui.LazyGroupItem
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.ModelSearchField
 
 /**
  * 技能二级页：与「工具授权」一致的折叠分组列表——「当前项目 / 全局」两组各自可折叠，

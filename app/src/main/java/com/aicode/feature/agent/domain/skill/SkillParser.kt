@@ -1,7 +1,7 @@
 package com.aicode.feature.agent.domain.skill
 
 import com.aicode.core.util.FileLogger
-import com.aicode.feature.workspace.domain.FileAccessProvider
+import com.aicode.core.workspace.FileAccessProvider
 
 object SkillParser {
     private const val TAG = "SkillParser"

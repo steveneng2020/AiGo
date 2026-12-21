@@ -54,6 +54,10 @@ import compose.icons.feathericons.Book
 import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Trash2
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.McpPill
+import com.aicode.core.ui.ModelSearchField
+import com.aicode.core.ui.LazyGroupItem
 
 /** 一级技能列表里的技能包行：包名、三组统计、包级启停开关、进入详情与卸载入口。 */
 @Composable

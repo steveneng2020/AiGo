@@ -3,6 +3,7 @@ package com.aicode.feature.plugin.runtime
 import com.aicode.feature.plugin.domain.PluginHostException
 import com.aicode.feature.plugin.domain.PluginHostPaths
 import com.aicode.feature.plugin.domain.PluginProviderDefinition
+import com.aicode.feature.agent.domain.provider.PluginProviderIds
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

@@ -75,7 +75,7 @@ internal class SelfDevInterjectionCoordinator(
         sessionId: String,
         id: String,
         image: com.aicode.feature.agent.domain.model.AgentImage?,
-        attachment: com.aicode.feature.agent.presentation.AgentAttachment
+        attachment: com.aicode.feature.agent.domain.model.AgentAttachment
     ) {
         synchronized(lock) {
             _queuedRequests.update { all ->

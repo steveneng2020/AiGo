@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aicode.feature.agent.data.local.dao.ChatSessionDao
 import com.aicode.feature.agent.domain.session.SessionUseCase
-import com.aicode.feature.workspace.data.repository.WorkspaceRepository
+import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,7 +73,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
             val sessionId = runCatching {
                 val existing = chatSessionDao.getLatestRootSessionByWorkspaceRef(ws.instanceId, ws.id)?.id
                 if (existing != null) existing else {
-                    val session = sessionUseCase.newSessionEntity(ws.ref, ws.path)
+                    val session = sessionUseCase.newSession(ws.ref, ws.path)
                     sessionUseCase.upsertSession(session)
                     session.id
                 }

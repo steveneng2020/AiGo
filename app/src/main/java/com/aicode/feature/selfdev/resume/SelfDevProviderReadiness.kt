@@ -1,7 +1,7 @@
 package com.aicode.feature.selfdev.resume
 
-import com.aicode.feature.settings.data.repository.DefaultModelSettingsRepository
-import com.aicode.feature.settings.domain.repository.AIProviderRepository
+import com.aicode.feature.agent.data.repository.DefaultModelSettingsRepository
+import com.aicode.feature.agent.domain.repository.AIProviderRepository
 import kotlinx.coroutines.delay
 import java.net.InetSocketAddress
 import java.net.Socket

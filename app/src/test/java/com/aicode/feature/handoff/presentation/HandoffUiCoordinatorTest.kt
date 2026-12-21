@@ -3,7 +3,7 @@ package com.aicode.feature.handoff.presentation
 import com.aicode.feature.agent.data.local.entity.AgentMessageEntity
 import com.aicode.feature.agent.presentation.HandoffNotice
 import com.aicode.feature.handoff.domain.HandoffDocument
-import com.aicode.feature.workspace.domain.model.WorkspaceRef
+import com.aicode.core.workspace.model.WorkspaceRef
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope

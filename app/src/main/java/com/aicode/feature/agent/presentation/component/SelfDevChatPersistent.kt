@@ -1,7 +1,7 @@
 package com.aicode.feature.agent.presentation.component
 
-import com.aicode.feature.agent.presentation.AgentUIMessage
-import com.aicode.feature.agent.presentation.MessageRole
+import com.aicode.feature.agent.domain.model.AgentUIMessage
+import com.aicode.feature.agent.domain.model.MessageRole
 
 /**
  * 该消息在整轮折叠里是否「常显」——不参与过程折叠，无论轮展开与否都显示。

@@ -76,7 +76,24 @@ export const workspaces = {
   remove: (backendId: string, workspaceIds: string[]) =>
     hostCall('host.workspaces.remove', { backendId, workspaceIds }),
   set: (backendId: string, workspaceList: WorkspaceItem[]) =>
-    hostCall('host.workspaces.set', { backendId, workspaces: workspaceList })
+    hostCall('host.workspaces.set', { backendId, workspaces: workspaceList }),
+  setDefaultModel: (backendId: string, providerId: string, model: string, workspaceId?: string) =>
+    hostCall(
+      'host.workspaces.setDefaultModel',
+      workspaceId === undefined ? { backendId, providerId, model } : { backendId, workspaceId, providerId, model }
+    )
+};
+
+/** 本插件运行时注册的供应商；`providerId` 写局部 ID 即可，宿主会补成 `plugin:<插件ID>:<局部ID>`。 */
+export const providers = {
+  register: (params: HostParamsOf<'host.providers.register'>) =>
+    hostCall('host.providers.register', params),
+  setApiKey: (params: HostParamsOf<'host.providers.setApiKey'>) =>
+    hostCall('host.providers.setApiKey', params),
+  listModels: (params: HostParamsOf<'host.providers.listModels'>) =>
+    hostCall<HostResultOf<'host.providers.listModels'>>('host.providers.listModels', params),
+  addModel: (params: HostParamsOf<'host.providers.addModel'>) =>
+    hostCall('host.providers.addModel', params)
 };
 
 export const sessions = {
@@ -361,6 +378,39 @@ export function createEventCoalescer(options?: CreateEventCoalescerOptions): Coa
 /** 写入 stderr，宿主会转入应用日志。 */
 export function log(message: string): void {
   process.stderr.write('[plugin] ' + message + '\n');
+}
+
+/** 允许套镜像的 GitHub 主机；`api.github.com` 与登录页刻意不在其中，二者永不经第三方镜像。 */
+const MIRRORED_GITHUB_HOSTS = new Set([
+  'github.com',
+  'raw.githubusercontent.com',
+  'objects.githubusercontent.com',
+  'codeload.github.com'
+]);
+
+/**
+ * 宿主偏好设置里的 GitHub 加速镜像前缀，进程启动时经环境变量下发；空串表示直连。
+ * 改了设置后要重启插件进程才会刷新。
+ */
+export function githubMirror(): string {
+  return (process.env.AICODE_GITHUB_MIRROR ?? '').trim();
+}
+
+/**
+ * 把 GitHub 文件地址套上宿主配置的镜像，规则与宿主侧一致：
+ * 未配置镜像或目标主机不在白名单时原样返回；镜像含 `{url}` 时按占位符替换，否则做前缀拼接。
+ */
+export function githubUrl(url: string): string {
+  const mirror = githubMirror();
+  if (!mirror) return url;
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return url;
+  }
+  if (!MIRRORED_GITHUB_HOSTS.has(host)) return url;
+  return mirror.includes('{url}') ? mirror.replace('{url}', url) : mirror.replace(/\/+$/, '') + '/' + url;
 }
 
 function resolveHandlerInvocation(

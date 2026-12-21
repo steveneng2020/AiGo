@@ -9,6 +9,7 @@ import com.aicode.core.theme.semanticColors
 import com.aicode.feature.settings.data.repository.ChatBubbleStyle
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.MessageSquare
+import com.aicode.core.ui.SettingsRow
 
 /** 设置首页的气泡样式入口，行尾与选择弹层使用同一份已选样式。 */
 @Composable

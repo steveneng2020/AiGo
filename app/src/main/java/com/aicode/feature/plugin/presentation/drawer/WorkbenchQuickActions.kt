@@ -15,8 +15,8 @@ import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import compose.icons.FeatherIcons
-import com.aicode.feature.settings.presentation.component.SettingsRow
-import com.aicode.feature.settings.presentation.component.SettingsDivider
+import com.aicode.core.ui.SettingsRow
+import com.aicode.core.ui.SettingsDivider
 import compose.icons.feathericons.GitBranch
 import compose.icons.feathericons.RefreshCw
 

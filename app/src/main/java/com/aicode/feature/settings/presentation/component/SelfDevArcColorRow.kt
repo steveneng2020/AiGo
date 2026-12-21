@@ -26,6 +26,7 @@ import com.aicode.core.theme.semanticColors
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.Droplet
+import com.aicode.core.ui.SettingsRow
 
 /** 用量弧颜色选择：一个设置行 + 预设色对话框。 */
 @Composable

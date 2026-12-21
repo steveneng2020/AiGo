@@ -1,5 +1,6 @@
 package com.aicode.feature.plugin.domain
 
+import com.aicode.core.plugin.LocalizedText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive

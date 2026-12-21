@@ -35,7 +35,7 @@ import com.aicode.R
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AppTextField
-import com.aicode.feature.settings.presentation.component.SettingsGroup
+import com.aicode.core.ui.SettingsGroup
 import com.aicode.feature.agent.domain.memory.Standard
 import com.aicode.feature.standards.presentation.StandardsViewModel
 import compose.icons.FeatherIcons
@@ -43,13 +43,14 @@ import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Trash2
+import com.aicode.core.ui.SettingsRow
 
 /**
  * 「AI 规范手册」设置页。
  *
  * 版式：顶部说明 → 「+ 新建手册」→ 条目列表（标题加粗 + 摘要一行）→ 点击编辑。
  *
- * 列表行不复用 [com.aicode.feature.settings.presentation.component.SettingsRow]：
+ * 列表行不复用 [com.aicode.core.ui.SettingsRow]：
  * 那个组件会带右箭头（表示「进入下一页」），但这里的行是「进弹窗编辑」，
  * 加箭头会让人以为还有一层页面。同理也不加分割线——规范条目正文可能多行，
  * 密集的分割线会让整片列表显得碎。

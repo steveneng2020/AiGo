@@ -51,6 +51,7 @@ import compose.icons.feathericons.Database
 import compose.icons.feathericons.HardDrive
 import androidx.compose.ui.platform.testTag
 import java.util.Locale
+import com.aicode.core.ui.formatTokenCount
 
 /**
  * 会话级用量明细，来自本地 `llm_call_records` 聚合。

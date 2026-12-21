@@ -7,7 +7,7 @@ import com.aicode.feature.editor.domain.lsp.ContainerSettingsPort
 import com.aicode.feature.editor.domain.lsp.EditorSettingsPort
 import com.aicode.feature.editor.domain.lsp.LspChoiceStore
 import com.aicode.feature.editor.domain.lsp.LspRuntimePort
-import com.aicode.feature.settings.data.repository.ContainerSettingsRepository
+import com.aicode.feature.execution.data.ContainerSettingsRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn

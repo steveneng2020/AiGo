@@ -3,7 +3,7 @@ package com.aicode.feature.agent.presentation.run
 import android.content.Context
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.model.AgentImage
-import com.aicode.feature.agent.presentation.AgentAttachment
+import com.aicode.feature.agent.domain.model.AgentAttachment
 import com.aicode.feature.agent.presentation.QueuedRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File

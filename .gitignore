@@ -12,6 +12,9 @@ node_modules/
 /plugins/samples/*/dist/
 /plugins/samples/*/pages/
 
+# 页面 SDK 的类型生成中间目录（aicode.d.ts 由 build:page-sdk 生成并提交）
+/plugins/page-sdk/.d.ts-tmp/
+
 # IDE
 .idea/
 *.iml

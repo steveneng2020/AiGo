@@ -7,6 +7,7 @@ import com.aicode.core.testenv.RobolectricEnvGuard
 import com.aicode.feature.agent.data.local.database.AgentDatabase
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
 import com.aicode.feature.agent.data.local.entity.AgentMessageEntity
+import com.aicode.feature.agent.data.repository.RoomMessageRepository
 import com.aicode.feature.plugin.runtime.PluginObservationEvents
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -38,7 +39,7 @@ class MessagePersistenceUseCaseHistoryCacheTest {
             AgentDatabase::class.java
         ).allowMainThreadQueries().build()
         dao = db.agentMessageDao()
-        useCase = MessagePersistenceUseCase(dao, db, PluginObservationEvents { null })
+        useCase = MessagePersistenceUseCase(RoomMessageRepository(dao, db), PluginObservationEvents { null })
     }
 
     @After

@@ -1,5 +1,7 @@
 package com.aicode.feature.agent.presentation.component
 
+import com.aicode.core.ui.formatTokenCount
+
 import compose.icons.feathericons.X
 import compose.icons.feathericons.RefreshCw
 import compose.icons.FeatherIcons

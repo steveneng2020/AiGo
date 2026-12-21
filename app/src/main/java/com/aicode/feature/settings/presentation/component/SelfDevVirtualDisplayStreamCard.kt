@@ -28,6 +28,8 @@ import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AppSwitch
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Monitor
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.SettingsRow
 
 /**
  * 虚拟屏实时画面预览与台前/交回控制。

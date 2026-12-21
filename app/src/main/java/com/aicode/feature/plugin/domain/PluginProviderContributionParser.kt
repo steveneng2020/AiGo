@@ -1,5 +1,6 @@
 package com.aicode.feature.plugin.domain
 
+import com.aicode.core.plugin.LocalizedText
 import java.net.URI
 import java.net.URISyntaxException
 import kotlinx.serialization.json.JsonArray

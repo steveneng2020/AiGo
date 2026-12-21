@@ -1,6 +1,6 @@
 package com.aicode.feature.editor.domain.lsp
 
-import com.aicode.feature.workspace.domain.model.WorkspaceRef
+import com.aicode.core.workspace.model.WorkspaceRef
 import com.aicode.core.lsp.LspServerSpec
 import kotlinx.serialization.Serializable
 

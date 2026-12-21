@@ -42,6 +42,7 @@ import com.aicode.core.ui.ExpandableChevronIcon
 import com.aicode.feature.settings.domain.changelog.ChangelogRelease
 import com.aicode.feature.settings.domain.changelog.ChangelogSection
 import com.aicode.feature.settings.domain.changelog.ChangelogWindowPolicy
+import com.aicode.core.ui.SettingsGroup
 
 
 /**

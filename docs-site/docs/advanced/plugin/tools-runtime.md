@@ -126,7 +126,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.fs.readBinary` | `{path}` | `{base64, size}`；单次最多 512 KiB |
 | `host.fs.writeBinary` | `{path, base64}` | Base64 写入；解码后最多 1 MiB |
 
-宿主文件接口的路径规则与[页面文件接口](/advanced/plugin/ui-pages#文件)相同，支持真实路径、`~` 和 `data://`。进程另有 `AICODE_DATA_DIR` 与 `AICODE_WORKSPACE` 环境变量；SSH 模式下，`host.fs.*` 操作远端路径，进程自身的文件操作仍发生在手机容器。
+宿主文件接口的路径规则与[页面文件接口](/advanced/plugin/ui-pages#文件)相同，支持真实路径、`~` 和 `data://`。进程另有 `AICODE_DATA_DIR` 与 `AICODE_WORKSPACE` 环境变量；偏好设置里配置了 GitHub 加速镜像时还会下发 `AICODE_GITHUB_MIRROR`（用法见[系统、密钥与网络](#系统、密钥与网络)）；SSH 模式下，`host.fs.*` 操作远端路径，进程自身的文件操作仍发生在手机容器。
 
 ### 命令与终端
 
@@ -184,6 +184,16 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 `host.http.request` 只接受 http/https；URL 最长 4096 字符，headers 最多 64 项且禁止 Host/Content-Length 等受控头，请求体与响应体各最多 1 MiB，超时 1–60 秒。
 
+插件要从 GitHub 下载文件（Release 资产、raw 文件）时，用 SDK 的 `githubUrl(url)` 套上宿主偏好设置里的加速镜像，不必自己维护镜像列表：
+
+```ts
+import { githubUrl } from '@jieapi/plugin-sdk';
+
+const res = await fetch(githubUrl('https://github.com/owner/repo/releases/download/v1.0.0/tool.zip'));
+```
+
+镜像前缀经环境变量 `AICODE_GITHUB_MIRROR` 在进程启动时下发，改了设置后要重启插件进程才刷新；未配置时 `githubUrl` 原样返回。它只改写 `github.com`、`raw.githubusercontent.com`、`objects.githubusercontent.com`、`codeload.github.com` 上的地址，`api.github.com` 不走镜像。
+
 ### 工具与 MCP
 
 | 方法 | 参数 | 返回 / 限制 |
@@ -224,6 +234,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 | `host.workspaces.upsert` | `{backendId, workspaces}` | 按必填的工作区 `id` 增量插入或更新工作区；单次最多 500 条 |
 | `host.workspaces.remove` | `{backendId, workspaceIds}` | 按 ID 批量移除该执行后端下的工作区 |
 | `host.workspaces.set` | `{backendId, workspaces}` | 全量替换该执行后端下的工作区列表 |
+| `host.workspaces.setDefaultModel` | `{backendId, workspaceId?, providerId, model}` | 声明该后端（或其下单个工作区）的默认模型；`providerId` 必须是本插件注册的供应商。宿主在这些工作区里新建本地会话或会话尚未绑定模型时优先用它，再回退全局「新会话默认模型」；插件停用后随执行后端一起清理 |
 | `host.sessions.upsert` | `{sourceId, sessions}` | 按 `sessionId` 增量新增或更新外部会话摘要（局部 Diff 更新） |
 | `host.sessions.remove` | `{sourceId, sessionIds}` | 按 `sessionId` 批量移除指定外部会话 |
 | `host.sessions.replaceAll` | `{sourceId, sessions}` | 全量替换该会话源的会话列表（首次拉取或重同步使用） |
@@ -249,7 +260,7 @@ TypeScript SDK 负责消息收发；使用其他语言或自行接入协议时�
 
 移除条目使用 `host.workspaces.remove({backendId: 'cloud-box', workspaceIds: ['demo']})`，参数名不是 `ids`。`host.sessions.setThinking` 的 `visible` 是必填布尔值。
 
-外部会话摘要可关联 `workflowId`、`backendId`、`workspaceId` 等元数据，供用户在聊天页继续发送消息时由宿主路由到对应工作流。`readMessages` 返回消息的时间字段为 `createdAt`，分页的 `nextCursor` 可为任意 JSON 值（对象、数组、字符串、数字、布尔或 `null`），下一页读取时由宿主原样传入 `cursor`，不要自行转为字符串：
+外部会话摘要可关联 `workflowId`、`backendId`、`workspaceId` 等元数据，供用户在聊天页继续发送消息时由宿主路由到对应工作流。`backendId` 可填局部 ID 或 `<插件ID>:<局部ID>`，宿主按当前插件补全；`backendId` 与 `workspaceId` 同时对应到一个已注册的工作区时，该会话在侧栏归入这个工作区（与本工作区的宿主会话混排，带来源图标），点开会话时宿主先切到该工作区；对应不到的会话仍按插件分组展示。执行时宿主必须能把这组 ID 解析到真实工作区，解析不到则本轮不启动。`readMessages` 返回消息的时间字段为 `createdAt`，分页的 `nextCursor` 可为任意 JSON 值（对象、数组、字符串、数字、布尔或 `null`），下一页读取时由宿主原样传入 `cursor`，不要自行转为字符串：
 
 ```json
 {
@@ -303,6 +314,24 @@ if (result.status === 'answered') {
 // 未终态时需要主动撤回：
 await sessions.cancelQuestion({ sessionId, requestId });
 ```
+
+### 新建会话
+
+声明了 `handlers.createSession` 的来源可以接管「新建会话」。用户在侧栏点插件注册的工作区旁的「＋」，或在属于该工作区的聊天页点「新建会话」时，宿主先调用该来源的 handler，而不是直接创建本地会话：
+
+```json
+{
+  "sourceId": "harness",
+  "sourceKey": "demo.remote:harness",
+  "workspaceId": "ws-1"
+}
+```
+
+`workspaceId` 是目标工作区在该执行后端下的 ID（与 `host.workspaces.set` 里的 `id` 一致）。handler 返回 `{ "session": { ...摘要 } }` 表示接管，宿主把摘要写入列表并直接打开它；返回 `{ "handled": false }`、`{ "session": null }` 或空对象表示不接管，宿主改为本地新建。handler 抛错时宿主提示失败，既不创建外部会话也不回退本地新建。
+
+- 同一插件的多个来源都声明了 `createSession` 时，已有会话落在该工作区的来源优先，其余按声明顺序依次询问，第一个接管的生效。
+- 目标后端不属于任何已激活插件，或该插件没有来源声明 `createSession`，宿主不会发起调用，直接本地新建。
+- 返回摘要里的 `backendId` / `workspaceId` 应与请求的工作区一致，否则新会话会落到侧栏的其它分组。
 
 ### 只读被动订阅
 

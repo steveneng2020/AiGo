@@ -418,7 +418,7 @@
 | `description` | 否 | 本地化说明，最多 600 字符 |
 | `handlers.readMessages` | 是 | 分页读取指定外部会话历史消息的 handler |
 | `handlers.refresh` | 否 | 宿主触发列表刷新时调用的 handler |
-| `handlers.createSession` | 否 | 新建外部会话的 handler |
+| `handlers.createSession` | 否 | 新建外部会话的 handler；用户在插件注册的工作区点「新建会话」时宿主先调用它，返回会话即接管，返回 `{handled: false}` 或空对象则宿主改为本地新建，协议见 [tools-runtime.md](./tools-runtime.md) 的「新建会话」一节 |
 | `handlers.deleteSession` | 否 | 删除外部会话的 handler |
 | `handlers.renameSession` | 否 | 重命名外部会话的 handler |
 | `handlers.pinSession` | 否 | 置顶或取消置顶外部会话的 handler |
@@ -433,6 +433,8 @@
 - `host.sessions.remove`：移除指定 `sessionIds`；
 - `host.sessions.replaceAll`：全量对齐该会话源的会话列表；
 - `host.sessions.setLoading`、`host.sessions.setError`、`host.sessions.setThinking`：控制分组加载态、错误横幅与会话等待气泡。
+
+侧栏展示规则：会话摘要的 `backendId` / `workspaceId` 对应到该插件已注册的工作区时，会话归入侧栏对应工作区组；对应不到的才按会话源的插件名分组。详见[工作区与外部会话](/advanced/plugin/tools-runtime#工作区与外部会话)。
 
 详细参数见[工作区与外部会话](/advanced/plugin/tools-runtime#工作区与外部会话)。
 

@@ -18,17 +18,21 @@ import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.isDynamicColorSupported
 import com.aicode.core.theme.semanticColors
 import com.aicode.R
-import com.aicode.feature.settings.data.repository.AppThemeMode
+import com.aicode.core.ui.McpPill
+import com.aicode.feature.settings.domain.model.AppThemeMode
 import com.aicode.feature.settings.data.repository.BackgroundSettingsRepository
-import com.aicode.feature.plugin.domain.PluginPage
-import com.aicode.feature.plugin.domain.PluginUiSlots
-import com.aicode.feature.plugin.presentation.pluginPageIcon
-import com.aicode.feature.plugin.presentation.currentLanguageTag
+import com.aicode.feature.settings.data.repository.ChatBubbleStyle
+import com.aicode.core.plugin.PluginPage
+import com.aicode.core.plugin.PluginUiSlots
+import com.aicode.core.ui.pluginPageIcon
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.Activity
+import compose.icons.feathericons.Archive
 import compose.icons.feathericons.BarChart2
 import compose.icons.feathericons.Book
 import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.Box
+import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Cloud
 import compose.icons.feathericons.Cpu
 import compose.icons.feathericons.FileText
@@ -45,14 +49,20 @@ import compose.icons.feathericons.PieChart
 import compose.icons.feathericons.RefreshCw
 import compose.icons.feathericons.Save
 import compose.icons.feathericons.Server
+import compose.icons.feathericons.Repeat
 import compose.icons.feathericons.Shield
 import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Terminal
+import compose.icons.feathericons.User
 import compose.icons.feathericons.Users
 import compose.icons.feathericons.Zap
 import com.aicode.feature.onboarding.domain.OnboardingStep
 import com.aicode.feature.onboarding.presentation.onboardingTarget
-import com.aicode.feature.terminal.data.repository.TerminalSettings
+import com.aicode.feature.terminal.domain.model.TerminalSettings
+import com.aicode.core.ui.SettingsDivider
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.SettingsGroupHeader
+import com.aicode.core.ui.SettingsRow
 
 /** 设置首页：每个分区一个可点击的二级菜单入口。 */
 @Composable
@@ -67,6 +77,8 @@ internal fun SettingsMenu(
     backgroundImagePath: String?,
     backgroundAlpha: Float,
     onOpenTerminalSettingsSheet: () -> Unit,
+    onOpenChatBubbleSheet: () -> Unit,
+    chatBubbleStyle: ChatBubbleStyle,
     onOpenBackgroundSheet: () -> Unit,
     onOpenLanguageSheet: () -> Unit,
     onOpenManual: () -> Unit,
@@ -126,6 +138,8 @@ internal fun SettingsMenu(
                     )
                 }
             )
+            SettingsDivider()
+            ChatBubbleStyleSettingsRow(selected = chatBubbleStyle, onClick = onOpenChatBubbleSheet)
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Image,
@@ -191,6 +205,20 @@ internal fun SettingsMenu(
             )
             SettingsDivider()
             SettingsRow(
+                icon = FeatherIcons.Archive,
+                iconKey = "settings.memory",
+                title = stringResource(SettingsSection.Memory.titleRes),
+                onClick = { onOpen(SettingsSection.Memory) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.User,
+                iconKey = "settings.roles",
+                title = stringResource(SettingsSection.Roles.titleRes),
+                onClick = { onOpen(SettingsSection.Roles) }
+            )
+            SettingsDivider()
+            SettingsRow(
                 icon = FeatherIcons.Users,
                 iconKey = "settings.subAgents",
                 title = stringResource(SettingsSection.SubAgents.titleRes),
@@ -216,6 +244,15 @@ internal fun SettingsMenu(
                 iconKey = "settings.prompts",
                 title = stringResource(SettingsSection.Prompts.titleRes),
                 onClick = { onOpen(SettingsSection.Prompts) }
+            )
+            SettingsDivider()
+            ScheduledTaskSettingsRow(onOpen = { onOpen(SettingsSection.Schedules) })
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.FileText,
+                iconKey = "settings.standards",
+                title = stringResource(SettingsSection.Standards.titleRes),
+                onClick = { onOpen(SettingsSection.Standards) }
             )
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_AI, pluginLanguageTag, onOpenPluginPage)
         }
@@ -264,10 +301,30 @@ internal fun SettingsMenu(
             )
             SettingsDivider()
             SettingsRow(
+                icon = FeatherIcons.Activity,
+                title = stringResource(SettingsSection.PermissionHealth.titleRes),
+                onClick = { onOpen(SettingsSection.PermissionHealth) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Terminal,
+                iconKey = "settings.rootPermission",
+                title = stringResource(SettingsSection.RootPermission.titleRes),
+                onClick = { onOpen(SettingsSection.RootPermission) }
+            )
+            SettingsDivider()
+            SettingsRow(
                 icon = FeatherIcons.RefreshCw,
                 iconKey = "settings.backgroundRun",
                 title = stringResource(SettingsSection.BackgroundRun.titleRes),
                 onClick = { onOpen(SettingsSection.BackgroundRun) }
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = FeatherIcons.Repeat,
+                iconKey = "settings.handoff",
+                title = stringResource(SettingsSection.Handoff.titleRes),
+                onClick = { onOpen(SettingsSection.Handoff) }
             )
             PluginSettingsRows(pluginPages, PluginUiSlots.SETTINGS_PERMISSIONS, pluginLanguageTag, onOpenPluginPage)
         }
@@ -339,6 +396,16 @@ internal fun SettingsMenu(
         }
     }
 
+}
+
+@Composable
+private fun ScheduledTaskSettingsRow(onOpen: () -> Unit) {
+    SettingsRow(
+        icon = FeatherIcons.Clock,
+        iconKey = "settings.schedules",
+        title = stringResource(SettingsSection.Schedules.titleRes),
+        onClick = onOpen
+    )
 }
 
 /** 插件槽位入口行：按槽位追加到对应分组末尾。 */

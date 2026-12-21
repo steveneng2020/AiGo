@@ -3,6 +3,8 @@ package com.aicode.feature.agent.domain.subagent.selfdev
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
 import com.aicode.feature.agent.domain.model.AgentMode
+import com.aicode.feature.agent.domain.model.ReasoningEffort
+import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.subagent.AgentDefinitionRepository
 import com.aicode.feature.agent.domain.subagent.SubAgentEvent
@@ -10,8 +12,8 @@ import com.aicode.feature.agent.domain.subagent.SubAgentEventBus
 import com.aicode.feature.agent.domain.subagent.SubAgentEventType
 import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.settings.data.repository.GeneralSettingsRepository
-import com.aicode.feature.settings.data.repository.SubagentTierSettingsRepository
-import com.aicode.feature.settings.domain.repository.AIProviderRepository
+import com.aicode.feature.agent.data.repository.SubagentTierSettingsRepository
+import com.aicode.feature.agent.domain.repository.AIProviderRepository
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -149,11 +151,11 @@ class SelfDevSubAgentFailoverCoordinator @Inject constructor(
 
     private suspend fun launchRetry(
         record: SelfDevSubAgentTaskRecord,
-        parent: com.aicode.feature.agent.data.local.entity.ChatSessionEntity,
+        parent: ChatSession,
         failedSubSessionId: String,
         target: SelfDevFailoverTarget,
         failure: String,
-        providers: List<com.aicode.feature.settings.domain.model.AIProviderConfig>
+        providers: List<com.aicode.feature.agent.domain.provider.model.AIProviderConfig>
     ): Boolean {
         val provider = providers.firstOrNull { it.id == target.providerId }
         val providerLimit = provider?.maxConcurrentRequests
@@ -184,14 +186,16 @@ class SelfDevSubAgentFailoverCoordinator @Inject constructor(
                     .firstOrNull { it.definition.name.equals(name, ignoreCase = true) }
                     ?.definition
             }
-            val newSession = sessionUseCase.newSubSessionEntity(
+            val newSession = sessionUseCase.newSubSession(
                 title = "重试 · ${record.title}",
                 parentId = record.parentSessionId,
                 parent = parent,
                 subagentType = record.agentName ?: DEFAULT_SUBAGENT_TYPE,
                 providerId = target.providerId,
                 model = target.model,
-                reasoningEffort = definition?.reasoningEffort,
+                reasoningEffort = definition?.reasoningEffort?.let { effort ->
+                    ReasoningEffort.entries.firstOrNull { it.apiValue == effort }
+                },
                 mode = if (record.readOnly) AgentMode.PLAN else definition?.mode
             )
             sessionUseCase.upsertSession(newSession)

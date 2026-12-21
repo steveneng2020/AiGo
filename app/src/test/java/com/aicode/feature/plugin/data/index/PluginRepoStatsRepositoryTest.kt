@@ -1,6 +1,6 @@
 package com.aicode.feature.plugin.data.index
 
-import com.aicode.feature.plugin.domain.LocalizedText
+import com.aicode.core.plugin.LocalizedText
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient

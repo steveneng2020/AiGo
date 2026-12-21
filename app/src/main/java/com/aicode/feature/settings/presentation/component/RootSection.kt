@@ -48,6 +48,10 @@ import androidx.compose.material3.TextButton
 import com.aicode.core.ui.AppTextField
 import compose.icons.feathericons.Play
 import compose.icons.feathericons.ExternalLink
+import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.SettingsGroupHeader
+import com.aicode.core.ui.SettingsRow
+import com.aicode.core.ui.SettingsDivider
 
 /** Root 探测状态，供界面展示。 */
 sealed interface RootProbeUi {

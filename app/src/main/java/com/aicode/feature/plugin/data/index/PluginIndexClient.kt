@@ -2,8 +2,11 @@ package com.aicode.feature.plugin.data.index
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import com.aicode.core.net.AppProxy
+import com.aicode.core.net.GitHubApi
+import com.aicode.core.net.GitHubMirrorLookup
+import com.aicode.core.net.applyGitHubMirror
 import com.aicode.core.util.FileLogger
-import com.aicode.feature.plugin.data.PluginStoreSettingsRepository
 import com.aicode.feature.plugin.domain.PluginApi
 import com.aicode.feature.plugin.domain.SemVer
 import com.aicode.feature.plugin.selfdev.SelfDevPluginPackageSaver
@@ -96,13 +99,15 @@ class NoMatchingReleaseException(message: String) : IOException(message)
 class PluginIndexClient @Inject constructor(
     @param:ApplicationContext private val context: Context,
     client: OkHttpClient,
-    private val storeSettings: PluginStoreSettingsRepository
+    private val mirrorLookup: GitHubMirrorLookup,
+    private val api: GitHubApi
 ) {
     private val http = client.newBuilder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .cache(null)
+        .proxyAuthenticator(AppProxy.okHttpAuthenticator)
         .build()
     private val downloadHttp = http.newBuilder()
         // 慢速镜像可能耗时超过一分钟；readTimeout 仍会中断长时间无数据的连接。
@@ -249,9 +254,9 @@ class PluginIndexClient @Inject constructor(
     ): PluginReleaseAsset = withContext(Dispatchers.IO) {
         val expectedName = plugin.version?.let { assetName(plugin.id, it) }
         val releases = if (plugin.version == null) {
-            listOf(http.apiGet<GitHubRelease>("$GITHUB_API/repos/$owner/$repo/releases/latest"))
+            listOf(apiGet<GitHubRelease>("$GITHUB_API/repos/$owner/$repo/releases/latest"))
         } else {
-            http.apiGet<List<GitHubRelease>>("$GITHUB_API/repos/$owner/$repo/releases?per_page=100")
+            apiGet<List<GitHubRelease>>("$GITHUB_API/repos/$owner/$repo/releases?per_page=100")
         }
         val candidates = releases
             .filterNot { it.draft }
@@ -283,14 +288,28 @@ class PluginIndexClient @Inject constructor(
         if (asset.size <= 0 || asset.size > MAX_ARCHIVE_BYTES) {
             throw PluginIndexException("资产大小非法: ${asset.size}")
         }
-        val bytes = getBytes(
-            accelerated(asset.url),
-            asset.size,
-            noCache = true,
-            expectedSize = asset.size,
-            onProgress = onProgress,
-            client = downloadHttp
-        )
+        val acceleratedUrl = accelerated(asset.url)
+        val bytes = try {
+            getBytes(
+                acceleratedUrl,
+                asset.size,
+                noCache = true,
+                expectedSize = asset.size,
+                onProgress = onProgress,
+                client = downloadHttp
+            )
+        } catch (e: IOException) {
+            // 镜像失败且地址确实被改写过：回退直连重试一次，仍失败就把直连的错误抛出去
+            if (acceleratedUrl == asset.url) throw e
+            getBytes(
+                asset.url,
+                asset.size,
+                noCache = true,
+                expectedSize = asset.size,
+                onProgress = onProgress,
+                client = downloadHttp
+            )
+        }
         val file = File(context.cacheDir, "plugin-${sha256(bytes).take(16)}.zip")
         file.writeBytes(bytes)
         DownloadedPluginPackage(file, asset)
@@ -311,18 +330,23 @@ class PluginIndexClient @Inject constructor(
         }
     }
 
-    /** 配置了镜像加速时给 GitHub 地址加上前缀；其他主机的索引仓库保持原地址。 */
-    private suspend fun accelerated(url: String): String {
-        val mirror = storeSettings.downloadMirror.first().trim()
-        if (mirror.isEmpty()) return url
-        val host = runCatching { URI(url).host?.lowercase() }.getOrNull() ?: return url
-        if (host !in MIRRORED_HOSTS) return url
-        return mirror.trimEnd('/') + "/" + url
-    }
+    /** 偏好设置里配置了 GitHub 加速镜像时给 GitHub 地址套上镜像；其他主机的索引仓库保持原地址。 */
+    private suspend fun accelerated(url: String): String =
+        applyGitHubMirror(url, mirrorLookup.mirror.first())
 
     private fun assetName(id: String, version: String): String = "${id}_$version.zip"
 
     private fun assetVersion(id: String, name: String): String? = PluginRepoStatsPolicy.assetVersion(id, name)
+
+    /** 经 [GitHubApi] 直连 api.github.com（可选 token、限流感知），解析失败按「没有匹配的 Release」处理。 */
+    private suspend inline fun <reified T> apiGet(url: String): T {
+        val body = api.getJson(url)
+        return try {
+            PluginIndexJson.decodeFromString<T>(body)
+        } catch (e: Exception) {
+            throw NoMatchingReleaseException("GitHub Release 响应解析失败")
+        }
+    }
 
     private suspend fun getBytes(
         url: String,
@@ -589,18 +613,13 @@ class PluginIndexClient @Inject constructor(
     }
 
     internal companion object {
-        val MIRRORED_HOSTS = setOf(
-            "raw.githubusercontent.com",
-            "github.com",
-            "objects.githubusercontent.com",
-            "codeload.github.com"
-        )
-        const val MAX_INDEX_BYTES = 2L * 1024 * 1024
-        const val TAG = "PluginIndexClient"
+        const val GITHUB_API = "https://api.github.com"
         private const val RAW_GITHUB_HOST = "raw.githubusercontent.com"
         private val GITHUB_OWNER = Regex("[A-Za-z0-9-]+")
         private val GITHUB_REPOSITORY = Regex("[A-Za-z0-9_.-]+")
         private val GITHUB_REPOSITORY_KEY = Regex("[a-z0-9_.-]+/[a-z0-9_.-]+")
+        const val TAG = "PluginIndexClient"
+        const val MAX_INDEX_BYTES = 2L * 1024 * 1024
         private const val STORE_RANKING_PATH = "data/stats.json"
         private const val STORE_RANKING_SCHEMA_VERSION = 3
         private const val STORE_RANKING_REFRESH_MS = 60L * 60 * 1000

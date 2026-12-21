@@ -2,8 +2,8 @@ package com.aicode.feature.selfdev.provider
 
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.plugin.runtime.PluginHookDispatcher
-import com.aicode.feature.plugin.runtime.PluginProviderIds
-import com.aicode.feature.settings.domain.repository.AIProviderRepository
+import com.aicode.feature.agent.domain.provider.PluginProviderIds
+import com.aicode.feature.agent.domain.repository.AIProviderRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

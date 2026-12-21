@@ -5,15 +5,15 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.widget.Toast
-import com.aicode.core.util.FileLogger
-import com.aicode.feature.agent.domain.container.CommandEngine
+import com.aicode.feature.execution.domain.CommandEngine
 import com.aicode.feature.agent.domain.session.AgentRunEvent
 import com.aicode.feature.agent.domain.session.AgentRunStateStore
-import com.aicode.feature.plugin.domain.PluginHookEvents
+import com.aicode.feature.plugin.domain.HookEventSpec
 import com.aicode.feature.plugin.domain.PluginHostException
 import com.aicode.feature.plugin.domain.PluginHostPaths
 import com.aicode.feature.plugin.domain.PluginManager
-import com.aicode.feature.plugin.domain.PluginPage
+import com.aicode.core.plugin.PluginEntryContext
+import com.aicode.core.plugin.PluginPage
 import com.aicode.feature.plugin.overlay.PluginOverlayException
 import com.aicode.feature.plugin.overlay.PluginOverlayManager
 import com.aicode.feature.plugin.runtime.PluginEventBus
@@ -22,6 +22,7 @@ import com.aicode.feature.plugin.runtime.PluginModelService
 import com.aicode.feature.plugin.runtime.PluginObservationEvents
 import com.aicode.feature.plugin.runtime.PluginHttpService
 import com.aicode.feature.plugin.runtime.PluginIntrospectionService
+import com.aicode.feature.plugin.runtime.PluginLog
 import com.aicode.feature.plugin.runtime.PluginProcessException
 import com.aicode.feature.plugin.runtime.PluginProviderService
 import com.aicode.feature.plugin.runtime.PluginRuntimeManager
@@ -34,8 +35,8 @@ import com.aicode.feature.plugin.runtime.PluginTipManager
 import com.aicode.feature.plugin.runtime.PluginTerminalException
 import com.aicode.feature.plugin.runtime.PluginTerminalRunner
 import com.aicode.feature.plugin.runtime.PluginToolService
-import com.aicode.feature.workspace.domain.FileAccessProvider
-import com.aicode.feature.workspace.domain.PathHomeResolver
+import com.aicode.core.workspace.FileAccessProvider
+import com.aicode.feature.execution.domain.PathHomeResolver
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -124,17 +125,23 @@ class PluginWebBridge(
     }
     private val runSubscription = scope.launch {
         agentRunStateStore.events.collect { event ->
+            // 与 postObservation 对齐：只推给仍可见、未跨过可见周期且属于当前工作区的页面。
+            val generation = visibilityGeneration
+            val canDeliver = {
+                visible && generation == visibilityGeneration &&
+                    (event.workspaceRef == null || event.workspaceRef == environment.workspaceRef())
+            }
             when (event) {
                 is AgentRunEvent.Started -> postEvent("chat.run.started", buildJsonObject {
                     put("sessionId", event.sessionId)
                     put("startedAt", event.startedAt)
-                })
+                }, canDeliver)
                 is AgentRunEvent.Finished -> postEvent("chat.run.finished", buildJsonObject {
                     put("sessionId", event.sessionId)
                     put("status", event.status)
                     event.error?.let { put("error", it) }
                     put("finishedAt", event.finishedAt)
-                })
+                }, canDeliver)
             }
         }
     }
@@ -172,10 +179,20 @@ class PluginWebBridge(
     fun postMessage(payload: String) {
         val requestContext = environment.contextKey()
         scope.launch {
-            val root = runCatching { Json.parseToJsonElement(payload) as? JsonObject }.getOrNull() ?: return@launch
-            val id = (root["id"] as? JsonPrimitive)?.contentOrNull ?: return@launch
-            val method = (root["method"] as? JsonPrimitive)?.contentOrNull ?: return@launch
+            val parsed = runCatching { Json.parseToJsonElement(payload) as? JsonObject }
+            val root = parsed.getOrNull()
+            if (root == null) {
+                PluginLog.w(page.pluginId, "页面桥消息已忽略: ${parsed.exceptionOrNull()?.message ?: "不是 JSON 对象"}")
+                return@launch
+            }
+            val id = (root["id"] as? JsonPrimitive)?.contentOrNull
+            val method = (root["method"] as? JsonPrimitive)?.contentOrNull
+            if (id == null || method == null) {
+                PluginLog.w(page.pluginId, "页面桥消息缺少 id 或 method，已忽略")
+                return@launch
+            }
             val params = root["params"] as? JsonObject ?: JsonObject(emptyMap())
+            val startedAt = System.nanoTime()
             val reply = try {
                 if (method.startsWith("fs.") && method != "fs.unwatch") {
                     val expected = (params["contextKey"] as? JsonPrimitive)?.contentOrNull
@@ -191,6 +208,7 @@ class PluginWebBridge(
                 ) {
                     throw PluginHostException("STALE_CONTEXT", "page context has changed")
                 }
+                PluginLog.d(page.pluginId) { "页面 $method 完成 (${PluginLog.elapsedMs(startedAt)}ms)" }
                 buildJsonObject {
                     put("ok", true)
                     put("data", data)
@@ -198,9 +216,14 @@ class PluginWebBridge(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: PluginHostException) {
+                if (e.code == "STALE_CONTEXT") {
+                    PluginLog.d(page.pluginId, "页面 $method 已跳过: 页面上下文已切换")
+                } else {
+                    PluginLog.w(page.pluginId, "页面 $method 失败: ${e.code} ${e.message}")
+                }
                 errorReply(e.code, e.message)
             } catch (e: Exception) {
-                FileLogger.w(TAG, "插件页面桥调用失败: ${page.pluginId} $method", e)
+                PluginLog.w(page.pluginId, "页面 $method 异常: ${e.message ?: e.javaClass.simpleName}", e)
                 errorReply("INTERNAL", e.message ?: e.javaClass.simpleName)
             }
             deliver(id, reply)
@@ -254,9 +277,9 @@ class PluginWebBridge(
         val generation = visibilityGeneration
         val canDeliver = {
             visible && generation == visibilityGeneration &&
-                (event.name == PluginHookEvents.APP_FOREGROUND_CHANGED || event.workspaceRef == environment.workspaceRef())
+                (event.spec == HookEventSpec.APP_FOREGROUND_CHANGED || event.workspaceRef == environment.workspaceRef())
         }
-        if (canDeliver()) postEvent(event.name, event.payload, canDeliver)
+        if (canDeliver()) postEvent(event.spec.event, event.payload, canDeliver)
     }
 
     private fun postEvent(name: String, payload: JsonObject, canDeliver: (() -> Boolean)? = null) {
@@ -520,7 +543,6 @@ class PluginWebBridge(
     }
 
     private companion object {
-        const val TAG = "PluginWebBridge"
         const val EVENT_BATCH_WINDOW_MS = 16L
         const val MAX_EVENT_BATCH_SIZE = 32
         const val MAX_EVENT_BATCH_CHARS = 64 * 1024

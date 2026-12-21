@@ -2,13 +2,13 @@ package com.aicode.feature.terminal.domain
 
 import android.content.Context
 import com.aicode.core.util.FileLogger
-import com.aicode.feature.agent.domain.container.BackendExecutionContext
-import com.aicode.feature.agent.domain.container.ContainerNotInitializedException
-import com.aicode.feature.agent.domain.container.LinuxContainerEngine
-import com.aicode.feature.terminal.presentation.component.AppTerminalSessionClient
-import com.aicode.feature.workspace.data.repository.WorkspaceRepository
-import com.aicode.feature.workspace.domain.model.Workspace
-import com.aicode.feature.workspace.domain.model.WorkspaceRef
+import com.aicode.feature.execution.domain.BackendExecutionContext
+import com.aicode.feature.execution.domain.ContainerNotInitializedException
+import com.aicode.feature.execution.domain.LinuxContainerEngine
+import com.aicode.feature.terminal.service.TerminalKeepaliveService
+import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
+import com.aicode.core.workspace.model.Workspace
+import com.aicode.core.workspace.model.WorkspaceRef
 import com.termux.terminal.TerminalSession
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +34,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.aicode.feature.execution.domain.TerminalSessionProvider
+import com.aicode.feature.execution.domain.RunState
+import com.aicode.feature.execution.domain.TAIL_LINES
+import com.aicode.feature.execution.domain.takeTailLines
+import com.aicode.feature.execution.domain.TabFinishedEvent
+import com.aicode.feature.execution.domain.TabInfo
+import com.aicode.feature.execution.domain.TerminalTabStatus
 
 /**
  * 进程内常驻的终端会话池：所有 [TerminalSession] 的唯一所有者。
@@ -74,6 +81,8 @@ class TerminalSessionManager @Inject constructor(
         const val EXIT_MARKER_PREFIX = "[command exited: "
         /** 交互标签创建后多久仍无任何输出就 dump 容器诊断（proot 没起来/卡住时的主动取证）。 */
         const val SILENT_DIAGNOSTIC_DELAY_MS = 10_000L
+        /** 后台命令标签在保活服务里的会话 key：所有标签共用一个，由「是否还有运行中的后台标签」决定登记与撤销。 */
+        const val KEEPALIVE_SESSION_KEY = "terminal"
     }
 
     private val _tabs = MutableStateFlow<List<TerminalTab>>(emptyList())
@@ -589,14 +598,12 @@ class TerminalSessionManager @Inject constructor(
     }
 
     private fun startKeepaliveService() {
-        if (TerminalKeepaliveService.startSession(appContext)) {
-            FileLogger.i(TAG, "后台保活 Service 已启动")
-        }
+        TerminalKeepaliveService.startSession(appContext, KEEPALIVE_SESSION_KEY)
     }
 
     private fun stopKeepaliveService() {
-        TerminalKeepaliveService.stopSession(appContext)
-        FileLogger.i(TAG, "后台保活 Service 已停止")
+        TerminalKeepaliveService.stopSession(appContext, KEEPALIVE_SESSION_KEY)
+        FileLogger.i(TAG, "后台命令标签的保活登记已撤销")
     }
 
     private fun maybeStopKeepalive(closingTab: TerminalTab) {

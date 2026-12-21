@@ -2,7 +2,7 @@ package com.aicode.feature.agent.domain.subagent.selfdev
 
 import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
-import com.aicode.feature.settings.domain.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
 
 /** 自动故障转移时选出的目标模型。 */
 data class SelfDevFailoverTarget(

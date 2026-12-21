@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.core.ui.FloatingTabBar
 import com.aicode.core.ui.FloatingTabItem
-import com.aicode.feature.settings.presentation.component.settingsPageBackground
+import com.aicode.core.ui.settingsPageBackground
 import com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketScreen
 import com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketViewModel
 import compose.icons.FeatherIcons

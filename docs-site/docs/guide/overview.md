@@ -58,7 +58,7 @@
 
 | 入口 | 说明 |
 | --- | --- |
-| 工具授权 | AI 调用工具的授权规则 → [文档](/guide/permissions) |
+| 工具授权 | AI 工具开关与授权规则 → [文档](/guide/permissions) |
 | 软件权限 | 安装未知应用、存储、电池优化、自启动、显示在其他应用上层、无障碍服务、Shizuku → [文档](/guide/app-permissions) |
 | 权限健康 | 一屏看完全部权限与状态（N/M 项就绪，只读体检）→ [文档](/guide/permission-health) |
 | Root 权限 | Root 探测、三道开关、受保护路径策略与虚拟屏自测 → [文档](/guide/root) |
