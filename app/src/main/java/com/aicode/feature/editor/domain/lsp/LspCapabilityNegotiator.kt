@@ -28,7 +28,7 @@ internal object LspCapabilityNegotiator {
     ): JsonObject = buildJsonObject {
         put("processId", JsonNull)
         put("clientInfo", buildJsonObject {
-            put("name", "AiCode")
+            put("name", "AiGo")
             put("version", "1")
         })
         put("rootUri", rootUri)

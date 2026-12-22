@@ -50,7 +50,91 @@ BASELINE = ROOT / 'scripts' / 'default_arg_wiring_baseline.json'
 
 # 行为关闭型默认值：漏传后功能静默降级
 NOOP = (r'(?:null|false|true|0|0f|0L|""|emptyList\(\)|emptyMap\(\)|emptySet\(\)'
-        r'|Unit|Modifier|Modifier\.\w+|\{\s*\})')
+        r'|Unit|Modifier|Modifier\.\w+|\{\s*\}'
+        r'|\{\s*(?:_|\w+)(?:\s*,\s*(?:_|\w+))*\s*->\s*(?:Unit\s*)?\})')
+
+
+def strip_comments(text: str) -> str:
+    """去掉注释但保留字符串字面量；不剥字符串里的 //（URL 常见）。"""
+    out: list[str] = []
+    i, n = 0, len(text)
+    in_line = in_block = in_str = in_raw = False
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ''
+        if in_line:
+            if c == '\n':
+                in_line = False
+                out.append('\n')
+            else:
+                out.append(' ')
+            i += 1
+            continue
+        if in_block:
+            if c == '*' and nxt == '/':
+                in_block = False
+                out.extend((' ', ' '))
+                i += 2
+            else:
+                out.append('\n' if c == '\n' else ' ')
+                i += 1
+            continue
+        if in_raw:
+            if text.startswith('"""', i):
+                out.extend('"""')
+                in_raw = False
+                i += 3
+            else:
+                out.append(c)
+                i += 1
+            continue
+        if in_str:
+            out.append(c)
+            if c == '\\' and i + 1 < n:
+                out.append(nxt)
+                i += 2
+                continue
+            if c == '"':
+                in_str = False
+            i += 1
+            continue
+        if text.startswith('"""', i):
+            in_raw = True
+            out.extend('"""')
+            i += 3
+            continue
+        if c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+            continue
+        if c == "'":
+            out.append(c)
+            i += 1
+            while i < n:
+                out.append(text[i])
+                if text[i] == '\\' and i + 1 < n:
+                    out.append(text[i + 1])
+                    i += 2
+                    continue
+                if text[i] == "'":
+                    i += 1
+                    break
+                i += 1
+            continue
+        if c == '/' and nxt == '/':
+            in_line = True
+            out.extend((' ', ' '))
+            i += 2
+            continue
+        if c == '/' and nxt == '*':
+            in_block = True
+            out.extend((' ', ' '))
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
 
 
 def split_top(s: str) -> list[str]:
@@ -95,6 +179,45 @@ def kt_files() -> list[str]:
     return sorted({f for f in r.stdout.split('\0') if f.endswith('.kt') and (ROOT / f).is_file()})
 
 
+def mask_literals(text: str) -> str:
+    """把字符串/字符字面量内容掩为空格，保留长度与换行，避免其中的括号/逗号干扰解析。"""
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text.startswith('"""', i):
+            out.extend('   ')
+            i += 3
+            while i < n and not text.startswith('"""', i):
+                out.append('\n' if text[i] == '\n' else ' ')
+                i += 1
+            if i < n:
+                out.extend('   ')
+                i += 3
+            continue
+        c = text[i]
+        if c in ('"', "'"):
+            quote = c
+            out.append(' ')
+            i += 1
+            while i < n:
+                ch = text[i]
+                if ch == '\\' and i + 1 < n:
+                    out.append(' ')
+                    out.append('\n' if text[i + 1] == '\n' else ' ')
+                    i += 2
+                    continue
+                if ch == quote:
+                    out.append(' ')
+                    i += 1
+                    break
+                out.append('\n' if ch == '\n' else ' ')
+                i += 1
+            continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
+
+
 def declarations() -> dict[str, set[str]]:
     """函数名 → 该函数所有「行为关闭型默认值」参数名。仅收唯一定义的函数。"""
     decl: dict[str, list[set[str]]] = {}
@@ -135,17 +258,18 @@ def scan(decl: dict[str, set[str]]) -> dict[str, list[str]]:
             src = (ROOT / f).read_text(encoding='utf-8')
         except Exception:
             continue
+        masked = mask_literals(strip_comments(src))
         for name, defs in decl.items():
             ordinal = -1
-            for m in re.finditer(r'(?<![\w.])' + re.escape(name) + r'\s*\(', src):
+            for m in re.finditer(r'(?<![\w.])' + re.escape(name) + r'\s*\(', masked):
                 ordinal += 1
-                ls = src.rfind('\n', 0, m.start()) + 1
+                ls = masked.rfind('\n', 0, m.start()) + 1
                 # 定义行不占序号
-                if re.search(r'fun\s+' + re.escape(name) + r'\s*\(', src[ls:m.end()]):
+                if re.search(r'fun\s+' + re.escape(name) + r'\s*\(', masked[ls:m.end()]):
                     ordinal -= 1
                     continue
-                open_idx = src.index('(', m.start())
-                args = src[open_idx + 1:close_paren(src, open_idx)]
+                open_idx = masked.index('(', m.start())
+                args = masked[open_idx + 1:close_paren(masked, open_idx)]
                 # 只取顶层命名参数
                 passed = set()
                 for seg in split_top(args):

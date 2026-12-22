@@ -28,7 +28,7 @@ class RunKeepalive @Inject constructor(
 
     private val wakeLock by lazy {
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AiCode:AgentWorkflow")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AiGo:AgentWorkflow")
             .apply { setReferenceCounted(false) }
     }
 

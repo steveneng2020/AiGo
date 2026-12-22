@@ -87,8 +87,8 @@ ANCHORS: list[tuple] = [
     ('feature/agent/data/provider/OpenAIAdapter.kt', 'if (useFullUrl) return baseUrl', '完整 URL 按用户配置使用'),
     ('feature/agent/data/provider/OpenAIAdapter.kt', 'if (useResponseApi) return completeViaResponses', '显式启用 Responses 时使用对应请求体'),
     ('feature/agent/data/provider/OpenAIAdapter.kt', 'resolveCustomHeaders(customHeaders, logSessionId, apiKey)', '使用配置的占位符请求头'),
-    ('feature/agent/data/provider/OpenAIAdapter.kt', 'stream = false,', 'Chat 非流式必须接入兼容档位，防止恢复 service_tier=fast 后被 400'),
-    ('feature/agent/data/provider/OpenAIAdapter.kt', 'stream_options = StreamOptions(include_usage = true),', 'Chat 流式必须接入同一兼容档位策略'),
+    ('feature/agent/data/provider/OpenAIAdapter.kt', 'stream = false,\n            service_tier = OpenAIRequestPolicy.serviceTier(fastMode)', 'Chat 非流式必须接入兼容档位，防止恢复 service_tier=fast 后被 400'),
+    ('feature/agent/data/provider/OpenAIAdapter.kt', 'stream_options = StreamOptions(include_usage = true),\n            service_tier = OpenAIRequestPolicy.serviceTier(fastMode)', 'Chat 流式必须接入同一兼容档位策略'),
     ('feature/agent/data/provider/ResponsesTransport.kt', 'OpenAIRequestPolicy.serviceTier(fastMode)?.let { request["service_tier"] = it }', 'Responses 共用载荷必须接入档位策略，覆盖非流式、SSE 与 WebSocket'),
     ('feature/agent/presentation/AIAgentViewModel.kt', 'if (agentRunManager.isSessionRunning(sid))', '手动压缩必须区分会话繁忙'),
     ('feature/agent/presentation/AIAgentViewModel.kt', 'const val MANUAL_COMPACTION_COMMAND = "/compress"', '手动压缩使用固定 /compress 命令'),
@@ -123,7 +123,7 @@ ANCHORS: list[tuple] = [
     ('feature/agent/domain/skill/SkillParser.kt', 'SkillFrontmatterParser.parseWithFallback(block)', '技能 YAML 容错必须从生产解析入口调用独立策略'),
     ('feature/editor/presentation/EditorLeaveGuard.kt', 'class EditorLeaveGuard', '编辑器离开确认守卫'),
     ('di/AgentModule.kt', 'register("schedule", scheduleTool)', '定时任务工具必须注册到 ToolRegistry'),
-    ('feature/agent/domain/tool/subagent/TaskTool.kt', 'SelfDevSubAgentForkPolicy.buildForkMessages(', '子代理 fork 上下文必须写入子会话'),
+    ('feature/agent/domain/tool/subagent/TaskTool.kt', 'SelfDevSubAgentForkPolicy.buildForkMessages(\n                        parentMessages.map { com.aicode.feature.agent.data.local.entity.AgentMessageEntity.fromDomain(it) },\n                        subSessionId', '子代理 fork 上下文必须写入子会话'),
     ('feature/agent/domain/tool/subagent/TaskTool.kt', 'selfDevSubAgentBudgetMonitor.register(', '子代理 token 预算必须登记到监控器'),
     ('feature/agent/domain/tool/subagent/TaskTool.kt', 'mode = if (spec.readOnly) AgentMode.PLAN else definition?.mode', '子代理 readOnly 必须强制 PLAN 只读边界'),
     ('feature/schedule/selfdev/SelfDevScheduledTaskWorker.kt', 'runner.runTask(task)', '定时任务 Worker 必须调用 Runner 执行'),
@@ -222,6 +222,11 @@ ANCHORS: list[tuple] = [
     ('feature/git/presentation/GitViewModel.kt', 'fun confirmPush()', '确认弹窗必须走 confirmPush 才真正执行 push'),
     ('feature/git/presentation/component/GitScreen.kt', 'state.pushPreview?.let { preview ->', 'Git 页必须渲染推送预览确认弹窗'),
     ('feature/git/presentation/component/SelfDevGitPushPreviewDialog.kt', 'preview.commits.take(MAX_LISTED_COMMITS)', '推送预览必须展示待推送提交列表（最多 5 条）'),
+    ('feature/plugin/presentation/PluginSettingsContributionImpl.kt', 'downloadMirror = downloadMirror,\n            plugins = plugins,\n            hiddenInDrawerIds = hiddenInDrawerPluginIds,', '插件设置弹窗必须传入下载镜像与抽屉可见性状态'),
+    ('feature/plugin/presentation/PluginSettingsContributionImpl.kt', 'onSetDownloadMirror = viewModel::setDownloadMirror,', '插件设置弹窗必须接线下载镜像保存回调'),
+    ('feature/plugin/presentation/PluginSettingsContributionImpl.kt', 'onSetDrawerVisible = { pluginId, visible ->', '插件设置弹窗必须接线抽屉可见性回调'),
+    ('feature/settings/presentation/component/SettingsProvidersGroup.kt', 'onSaveProfile = { viewModel.saveProvider(it) }', '供应商页模型档案更新回调必须接线'),
+    ('feature/settings/presentation/component/SettingsAgentsGroup.kt', 'onToggleFragment = { fragment, enabled ->\n                            promptsViewModel.setFragmentEnabled(fragment, enabled)', '提示词片段启停回调必须接线'),
 ]
 
 

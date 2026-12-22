@@ -59,6 +59,8 @@ class MessageHistoryContextStartTest {
         assertEquals(listOf("old", "call", "result", "cut", "latest"), full.map { it.id })
         assertSame(full, replay())
         coVerify(exactly = 1) { messages.getMessagesBySessionOnce("s") }
+        coVerify(exactly = 0) { messages.insert(any()) }
+        coVerify(exactly = 0) { messages.insertAll(any()) }
 
         editor.setContextStartAt("s", 3)
         assertEquals(listOf("cut", "latest"), replay().map { it.id })
@@ -67,5 +69,11 @@ class MessageHistoryContextStartTest {
         editor.setContextStartAt("s", 0)
         assertEquals(full, replay())
         assertEquals(listOf("old", "cut", "latest"), replay(marker = "result").map { it.id })
+        coVerify(exactly = 0) { messages.insert(any()) }
+        coVerify(exactly = 0) { messages.insertAll(any()) }
+        coVerify(exactly = 0) { messages.updateMessageContent(any(), any()) }
+        coVerify(exactly = 0) { messages.deleteMessageById(any()) }
+        coVerify(exactly = 0) { messages.deleteBySession(any()) }
+        coVerify(exactly = 0) { messages.rewindConversation(any(), any()) }
     }
 }

@@ -53,18 +53,6 @@ AiGo 是运行在 Android 上的通用 AI Coding Agent，把一套完整的 Linu
 
 上手无需任何准备：装上 App、在「AI 供应商」配好模型即可直接开发，不用电脑，也不用自己搭建环境。AiGo 不内置模型、不绑定供应商，支持 OpenAI / Anthropic / Gemini 三类协议与自定义供应商，模型、密钥与端点都由你自行配置。
 
-## 赞助商
-
-| 图标 | 描述 |
-|------|------|
-| <img src="https://www.rainyun.com/favicon.ico" width="24" alt="RainYun" /> | **[雨云](https://www.rainyun.com/logins_)** — 本项目服务器赞助商，国产云服务商；旗下 AI 大模型网关统一兼容 OpenAI 协议接口，零改造接入主流大模型，专业版企业级稳定与零数据保留（ZDR）保障，按实际 Token 用量计费，注册送 5 元（需实名）；另主营云服务器、游戏云（Minecraft 等一键开服）、裸金属物理机与对象存储 |
-| <img src="https://net.arsn.cn/favicon.png" width="24" alt="FlowLoss" /> | **[FlowLoss](https://net.arsn.cn/)** — 网络面板，提供流量消耗、网速测试、多地 IP 查询和实时延迟检测，帮助掌握网络连接质量与访问状态 |
-
-## 广告
-
-| 图标 | 描述 |
-|------|------|
-| <img src="https://www.qiniu.com/favicon.ico" width="24" alt="Qiniu" /> | **[七牛云 AI](https://s.qiniu.com/vUryau)** — 新用户注册赠 300 万 Token（2 年有效），支持 50+ 热门大模型 |
 
 ## 功能特性
 

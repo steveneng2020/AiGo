@@ -186,7 +186,10 @@ internal fun SettingsAgentsGroupBody(
                         onDeleteFragment = promptsViewModel::deleteFragment,
                         onReorder = promptsViewModel::reorderFragments,
                         onToggleBuiltinDisabled = promptsViewModel::setBuiltinDisabled,
-                        onBatchDeleteFragments = promptsViewModel::deleteFragments
+                        onBatchDeleteFragments = promptsViewModel::deleteFragments,
+                        onToggleFragment = { fragment, enabled ->
+                            promptsViewModel.setFragmentEnabled(fragment, enabled)
+                        }
                     )
                     if (showResetPrompts) {
                         AlertDialog(

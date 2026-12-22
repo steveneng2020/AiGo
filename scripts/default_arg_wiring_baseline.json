@@ -23,50 +23,18 @@
  "app/src/main/java/com/aicode/WorkbenchPane.kt:0|PluginPageHost": [
   "modifier"
  ],
- "app/src/main/java/com/aicode/core/ui/ImageViewer.kt:0|AppNavigation": [
-  "onEnterTouchLock",
-  "onTouchLockHoldMsChange",
-  "touchLockActive",
-  "touchLockHoldMs"
- ],
  "app/src/main/java/com/aicode/core/ui/ListSelection.kt:0|SelectionActionButton": [
   "enabled",
   "icon",
   "loading",
   "modifier"
  ],
- "app/src/main/java/com/aicode/core/ui/SettingsGroupComponents.kt:0|AppSwitch": [
-  "enabled",
-  "modifier"
- ],
  "app/src/main/java/com/aicode/core/ui/SettingsGroupComponents.kt:0|ExpandableChevronIcon": [
   "contentDescription",
   "modifier"
  ],
- "app/src/main/java/com/aicode/core/ui/SettingsGroupComponents.kt:0|SettingsRow": [
-  "enabled",
-  "icon",
-  "iconKey",
-  "modifier",
-  "subtitle",
-  "trailing"
- ],
- "app/src/main/java/com/aicode/core/ui/SettingsGroupComponents.kt:1|SettingsRow": [
-  "enabled",
-  "icon",
-  "iconKey",
-  "modifier",
-  "onClick",
-  "subtitle"
- ],
- "app/src/main/java/com/aicode/feature/agent/data/provider/ResponsesTransport.kt:0|buildResponsesInput": [
-  "includeReasoningItems"
- ],
  "app/src/main/java/com/aicode/feature/agent/domain/provider/ThinkingSignatureError.kt:0|thinkingSignatureError": [
   "cause"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/AIChatPanel.kt:0|ChatHeader": [
-  "onHandoffNow"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardFormRenderer.kt:0|AppSwitch": [
   "enabled",
@@ -296,7 +264,6 @@
   "enabled",
   "iconKey",
   "modifier",
-  "onClick",
   "subtitle",
   "trailing"
  ],
@@ -321,10 +288,6 @@
   "enabled",
   "subtitle",
   "trailing"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatFloatingLayer.kt:0|ChatInputBar": [
-  "onRunModelTest",
-  "sessionStats"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|ModelLogoIcon": [
   "modifier"
@@ -424,7 +387,6 @@
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:1|PanelSection": [
   "modifier",
-  "trailing",
   "trailingEmphasis"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:1|PanelValueRow": [
@@ -1636,12 +1598,6 @@
  ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginSettingsContributionImpl.kt:0|PluginPageHost": [
   "applySystemBarInsets"
- ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginSettingsContributionImpl.kt:0|PluginSettingsSheet": [
-  "downloadMirror",
-  "hiddenInDrawerIds",
-  "onSetDownloadMirror",
-  "plugins"
  ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginSettingsSheet.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
@@ -3454,9 +3410,6 @@
   "subtitle",
   "trailing"
  ],
- "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsProvidersGroup.kt:0|ProvidersSection": [
-  "onSaveProfile"
- ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsTopBar.kt:0|SelectionToggleAction": [
   "enabled"
  ],
@@ -3750,7 +3703,6 @@
   "modifier"
  ],
  "app/src/main/java/com/aicode/feature/standards/presentation/component/StandardsSection.kt:0|AppTextField": [
-  "enabled",
   "isError",
   "labelComposable",
   "leadingIcon",
@@ -4161,9 +4113,6 @@
   "currentFile",
   "modifier",
   "selectedCode"
- ],
- "app/src/main/java/com/aicode/navigation/ChatNavGraph.kt:0|CodeEditorScreen": [
-  "backHandlerEnabled"
  ],
  "app/src/main/java/com/aicode/navigation/ChatNavGraph.kt:0|VerticalSplitHandle": [
   "modifier"

@@ -10,9 +10,13 @@ For every upstream commit classified as `merged` or `migrated` in
 These are exactly the two shapes of omission we have hit before: a merged file
 silently dropped, or a string whose implementation was covered by a later merge.
 Fail closed: a missing plan file or an unresolvable commit is an error.
+
+Merge commits are checked against their first parent (`-m --first-parent`)
+instead of being skipped. `--tree` selects the tree snapshot to verify.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -25,10 +29,12 @@ DECISIONS = {"merged", "migrated"}
 STRING_ADDED = re.compile(r'^\+\s*<string name="([^"]+)"', re.M)
 STRING_DEFINED = re.compile(r'<string name="([^"]+)"')
 CHUNK = re.compile(r'^@@@([0-9a-f]{40})$', re.M)
-# AiGo 已下掉赞助入口，上游这两个文件按产品决策不保留，不属于漏搬。
-EXCLUDED_FILES = {
-    "app/src/main/java/com/aicode/feature/settings/presentation/component/SponsorSection.kt",
-    "app/src/main/java/com/aicode/feature/settings/data/remote/SponsorCatalog.kt",
+
+# AiGo 已下掉赞助入口，这些上游文件按产品决策不保留，不属于漏搬。
+EXCLUDED_BASENAMES = {
+    "SponsorSection.kt",
+    "SponsorCatalog.kt",
+    "SponsorViewModel.kt",
 }
 
 
@@ -49,6 +55,11 @@ def parse_name_sections(text: str) -> dict[str, list[str]]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tree", default="HEAD", help="git tree-ish，默认为 HEAD")
+    args = parser.parse_args()
+    tree = args.tree
+
     if not PLAN.is_file():
         print(f"[FAIL] 缺少 {PLAN.relative_to(ROOT)}：上游同步登记是漏项检查的唯一依据，缺失即失败")
         return 1
@@ -59,19 +70,25 @@ def main() -> int:
         print(f"[FAIL] 无法解析上游同步登记：{exc}")
         return 1
 
-    strings_show = git("show", "HEAD:app/src/main/res/values/strings.xml")
+    strings_show = git("show", f"{tree}:app/src/main/res/values/strings.xml")
     if strings_show.returncode != 0:
-        print("[FAIL] 无法读取 HEAD 的 strings.xml")
+        print(f"[FAIL] 无法读取 {tree} 的 strings.xml")
         return 1
     defined_strings = set(STRING_DEFINED.findall(strings_show.stdout))
 
-    head_paths = set(git("ls-tree", "-r", "--name-only", "HEAD").stdout.splitlines())
+    head_paths = set(git("ls-tree", "-r", "--name-only", tree).stdout.splitlines())
     rename_map: dict[str, str] = {}
     renames = git(
         "log", "--diff-filter=R", "--name-status", "--format=",
         "--find-renames", "-m", "HEAD", "--", "app/src/main"
     )
     for line in renames.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].startswith("R"):
+            rename_map[parts[1]] = parts[2]
+    # 工作树/目标快照相对 HEAD 的未提交重命名也纳入映射，保证 --tree 口径一致。
+    pending_renames = git("diff", "--name-status", "-M", "HEAD", tree, "--", "app/src/main")
+    for line in pending_renames.stdout.splitlines():
         parts = line.split("\t")
         if len(parts) >= 3 and parts[0].startswith("R"):
             rename_map[parts[1]] = parts[2]
@@ -92,15 +109,14 @@ def main() -> int:
         print("[PASS] 上游同步无漏项：没有需要核对的合并/迁移提交")
         return 0
 
-    parents_text = git("rev-list", "--parents", "--no-walk", *selected).stdout
-    is_merge = {line.split()[0]: len(line.split()) > 2 for line in parents_text.splitlines() if line.split()}
     show_text = git(
-        "log", "--no-walk=unsorted", "--name-only", "--format=@@@%H", "--diff-filter=AM", *selected
+        "log", "--no-walk=unsorted", "-m", "--first-parent", "--name-only",
+        "--format=@@@%H", "--diff-filter=AM", *selected
     ).stdout
     names_by_sha = parse_name_sections(show_text)
     diff_text = git(
-        "log", "--no-walk=unsorted", "-p", "--format=@@@%H", *selected,
-        "--", "app/src/main/res/values/strings.xml"
+        "log", "--no-walk=unsorted", "-m", "--first-parent", "-p", "--format=@@@%H",
+        *selected, "--", "app/src/main/res/values/strings.xml"
     ).stdout
     sections: dict[str, str] = {}
     heads = list(CHUNK.finditer(diff_text))
@@ -117,15 +133,13 @@ def main() -> int:
         short = sha[:8]
         names = names_by_sha.get(sha, [])
         if not names:
-            if is_merge.get(sha):
-                continue
             gaps.append(f"{short}: 取不到提交改动文件（提交不存在或为空）")
             continue
         checked += 1
         for path in names:
             if not path.startswith("app/src/main/"):
                 continue
-            if path in EXCLUDED_FILES:
+            if Path(path).name in EXCLUDED_BASENAMES:
                 continue
             if current_path(path) is None:
                 gaps.append(f"{short}: 上游改动的文件在当前树中不存在：{path}")

@@ -422,6 +422,19 @@ def check_removed_entries() -> list[str]:
             for pattern, reason in REMOVED_ENTRY_PATTERNS:
                 if pattern.search(line):
                     problems.append(f"{page.relative_to(ROOT)}:{lineno} {reason}")
+    for readme_name in ("README.md", "README.en.md"):
+        readme = ROOT / readme_name
+        if not readme.is_file():
+            continue
+        text = readme.read_text(encoding="utf-8")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if re.match(r"^#{2,6}\s*(?:赞助|广告|赞助商|sponsors?|advertis\w*)", line, re.IGNORECASE):
+                problems.append(f"{readme_name}:{lineno} README 不应重新引入赞助/广告区块（产品决策已移除）")
+            if re.search(r"rainyun\.com|FlowLoss|qiniu\.com|s\.qiniu\.com", line, re.IGNORECASE):
+                problems.append(f"{readme_name}:{lineno} README 不应包含赞助/广告链接")
+            for pattern, reason in REMOVED_ENTRY_PATTERNS:
+                if pattern.search(line):
+                    problems.append(f"{readme_name}:{lineno} {reason}")
     sponsor = DOCS / "guide" / "sponsor.md"
     if sponsor.exists():
         problems.append("docs-site/docs/guide/sponsor.md 应保持删除（赞助功能已下线）")

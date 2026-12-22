@@ -93,12 +93,22 @@ private class PluginSettingsControllerImpl(
     override fun SettingsSheet(onDismiss: () -> Unit) {
         val devMode by viewModel.devMode.collectAsStateWithLifecycle()
         val indexSourceText by viewModel.indexSourceText.collectAsStateWithLifecycle()
+        val downloadMirror by viewModel.downloadMirror.collectAsStateWithLifecycle()
+        val plugins by viewModel.plugins.collectAsStateWithLifecycle()
+        val hiddenInDrawerPluginIds by viewModel.hiddenInDrawerPluginIds.collectAsStateWithLifecycle()
         PluginSettingsSheet(
             devMode = devMode,
             devRootPath = viewModel.devRootPath,
             indexSourceText = indexSourceText,
+            downloadMirror = downloadMirror,
+            plugins = plugins,
+            hiddenInDrawerIds = hiddenInDrawerPluginIds,
             onSetIndexSourceText = viewModel::setIndexSourceText,
+            onSetDownloadMirror = viewModel::setDownloadMirror,
             onSetDevMode = viewModel::setDevMode,
+            onSetDrawerVisible = { pluginId, visible ->
+                viewModel.setHiddenInDrawer(pluginId, !visible)
+            },
             onDismiss = {
                 viewModel.savePluginSettings()
                 onDismiss()

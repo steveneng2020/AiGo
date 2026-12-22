@@ -217,10 +217,10 @@ class TerminalKeepaliveService : Service() {
             if (!wifiLockInitialized) {
                 val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
                 wifiLock = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    wm.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "AiCode:Keepalive:low-latency")
+                    wm.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "AiGo:Keepalive:low-latency")
                 } else {
                     @Suppress("DEPRECATION")
-                    wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AiCode:Keepalive")
+                    wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AiGo:Keepalive")
                 }.apply { setReferenceCounted(false) }
                 wifiLockInitialized = true
             }

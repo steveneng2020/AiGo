@@ -219,16 +219,19 @@ class SelfDevelopedWiringTest {
 
     @Test
     fun `OpenAI 请求策略必须接通两种协议与所有 fast 载荷`() {
-        val adapter = "com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt"
+        val adapter = "com/aicode/feature/agent/data/provider/OpenAIAdapter.kt"
+        val responsesTransport = "com/aicode/feature/agent/data/provider/ResponsesTransport.kt"
         assertContains(adapter, "if (useFullUrl) return baseUrl", "完整 URL 按用户配置使用")
         assertContains(adapter, "if (useResponseApi) return completeViaResponses", "显式启用 Responses 时使用对应请求体")
         assertContains(adapter, "resolveCustomHeaders(customHeaders, logSessionId, apiKey)", "使用用户配置的请求头")
         assertCount(adapter, "service_tier = OpenAIRequestPolicy.serviceTier(fastMode)", 2,
             "Chat 非流式和流式都必须发送兼容档位")
-        assertContains(adapter, "OpenAIRequestPolicy.serviceTier(fastMode)?.let { request[\"service_tier\"] = it }",
+        assertContains(responsesTransport, "OpenAIRequestPolicy.serviceTier(fastMode)?.let { request[\"service_tier\"] = it }",
             "Responses 共用载荷必须覆盖非流式、SSE 和 WebSocket")
         assertNotContains(adapter, "SERVICE_TIER_FAST",
             "fast 兼容决策必须由策略持有")
+        assertNotContains(responsesTransport, "SERVICE_TIER_FAST",
+            "Responses fast 兼容决策必须由策略持有")
     }
 
     @Test
@@ -605,7 +608,7 @@ class SelfDevelopedWiringTest {
     fun `子代理深化接线必须保留`() {
         assertContains(
             "com/aicode/feature/agent/domain/tool/subagent/TaskTool.kt",
-            "SelfDevSubAgentForkPolicy.buildForkMessages(",
+            "SelfDevSubAgentForkPolicy.buildForkMessages(\n                        parentMessages.map { com.aicode.feature.agent.data.local.entity.AgentMessageEntity.fromDomain(it) },\n                        subSessionId",
             "fork 上下文必须写入子会话"
         )
         assertContains(
@@ -909,6 +912,24 @@ class SelfDevelopedWiringTest {
             "com/aicode/feature/git/domain/GitRepository.kt",
             "suspend fun pushPreview(): GitPushPreview",
             "仓库层必须提供 pushPreview"
+        )
+    }
+
+    @Test
+    fun `拆分后的设置与插件页面必须接通生产回调`() {
+        val pluginSettings = "com/aicode/feature/plugin/presentation/PluginSettingsContributionImpl.kt"
+        assertContains(pluginSettings, "downloadMirror = downloadMirror", "插件设置弹窗必须传入下载镜像状态")
+        assertContains(pluginSettings, "onSetDownloadMirror = viewModel::setDownloadMirror", "下载镜像回调必须接线")
+        assertContains(pluginSettings, "onSetDrawerVisible = { pluginId, visible ->", "抽屉可见性回调必须接线")
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsProvidersGroup.kt",
+            "onSaveProfile = { viewModel.saveProvider(it) }",
+            "模型档案更新回调必须接线"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsAgentsGroup.kt",
+            "onToggleFragment = { fragment, enabled ->",
+            "提示词片段启停回调必须接线"
         )
     }
 }

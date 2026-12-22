@@ -41,13 +41,6 @@ ALLOWLIST = [
 # 只扫这些后缀（用户可见内容的载体）
 SUFFIXES = {".md", ".vue", ".json", ".kt", ".kts", ".yml", ".yaml", ".mjs", ".ts", ".js", ".py", ".sh"}
 
-# 上游仓库的地址特征。注意大小写变体与 aicode / AiCode 两种写法。
-UPSTREAM_RE = re.compile(
-    r"""(?:https?://)?(?:github\.com|raw\.githubusercontent\.com|qm\.qq\.com|ifdian\.net)/"""
-    r"""(?:jieapi|aicode)(?:/|\b)""",
-    re.IGNORECASE,
-)
-
 # 更精确的一批：这是「用户会被导走」的具体形式
 ACTIONABLE_PATTERNS = [
     (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode/releases", re.IGNORECASE), "下载/发布页指向上游"),
@@ -57,6 +50,8 @@ ACTIONABLE_PATTERNS = [
     (re.compile(r"qm\.qq\.com/q/ByvqODJdIs", re.IGNORECASE), "交流群指向他人"),
     (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode-?Plugins-?Store", re.IGNORECASE), "插件商店索引指向上游"),
     (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode-plugin", re.IGNORECASE), "示例插件仓库指向上游"),
+    (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode/tree/", re.IGNORECASE), "仓库树/示例链接指向上游"),
+    (re.compile(r"raw\.githubusercontent\.com/jieapi/[Aa]i[Cc]ode/", re.IGNORECASE), "raw 链接指向上游"),
 ]
 
 # 组装/构建产物目录，不扫
@@ -66,18 +61,28 @@ SKIP_DIRS = {
 }
 
 
-def tracked_files(tree: str | None) -> list[Path]:
-    """列出受版本控制的文件。tree 为空时用 git ls-files。"""
-    if tree:
-        cmd = ["git", "ls-tree", "-r", "--name-only", tree]
-    else:
-        cmd = ["git", "ls-files"]
-    out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
-    return [Path(line) for line in out.splitlines() if line]
-
-
 def is_skipped(path: Path) -> bool:
     return any(part in SKIP_DIRS for part in path.parts)
+
+
+def grep_jieapi(tree: str | None) -> tuple[dict[str, dict[int, str]], set[str]]:
+    """一次 git grep 取出含 jieapi 的行：{path: {lineno: line}} 与命中文件集。"""
+    cmd = ["git", "grep", "-n", "-I", "-e", "jieapi"]
+    if tree:
+        cmd.append(tree)
+    result = subprocess.run(cmd, capture_output=True, text=True, errors="ignore")
+    if result.returncode not in (0, 1):
+        raise RuntimeError(result.stderr.strip() or f"git grep failed: {result.returncode}")
+    hits: dict[str, dict[int, str]] = {}
+    prefix = f"{tree}:" if tree else ""
+    for raw in result.stdout.splitlines():
+        body = raw[len(prefix):] if prefix and raw.startswith(prefix) else raw
+        parts = body.split(":", 2)
+        if len(parts) != 3 or not parts[1].isdigit():
+            continue
+        path, lineno_s, line = parts
+        hits.setdefault(path, {})[int(lineno_s)] = line
+    return hits, set(hits)
 
 
 def main() -> int:
@@ -85,25 +90,21 @@ def main() -> int:
     ap.add_argument("--tree", default=None, help="git tree-ish，默认为工作区")
     args = ap.parse_args()
 
+    try:
+        hits, matched = grep_jieapi(args.tree)
+    except Exception as exc:  # noqa: BLE001 - 检查器坏了不能当通过
+        print(f"[FAIL] 无法扫描上游链接：{exc}")
+        return 1
+
     violations: list[str] = []
-    scanned = 0
+    scanned: set[str] = set()
 
-    for rel in tracked_files(args.tree):
-        if is_skipped(rel) or rel.suffix not in SUFFIXES:
+    for posix in sorted(matched):
+        rel = Path(posix)
+        if is_skipped(rel) or rel.suffix not in SUFFIXES or posix in ALLOWLIST:
             continue
-        posix = rel.as_posix()
-        if posix in ALLOWLIST:
-            continue
-        try:
-            text = rel.read_text(encoding="utf-8", errors="ignore")
-        except (OSError, FileNotFoundError):
-            continue
-        if "jieapi" not in text:
-            continue
-        scanned += 1
-
-        for lineno, line in enumerate(text.splitlines(), 1):
-            # 注释行不算用户可见（但 HTML 注释也排除，避免误报）
+        scanned.add(posix)
+        for lineno, line in sorted(hits[posix].items()):
             stripped = line.strip()
             is_comment = (
                 stripped.startswith("//")
@@ -127,7 +128,7 @@ def main() -> int:
         print("或确认属 GPL 来源声明后加入脚本的 ALLOWLIST。")
         return 1
 
-    print(f"[PASS] 未发现指向上游的用户可见链接（扫描 {scanned} 个含 jieapi 的文件）")
+    print(f"[PASS] 未发现指向上游的用户可见链接（扫描 {len(scanned)} 个含 jieapi 的文件）")
     return 0
 
 

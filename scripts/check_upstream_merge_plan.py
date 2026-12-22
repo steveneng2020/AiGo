@@ -44,8 +44,12 @@ def validate_classifications(actual: list[str], entries: Any, label: str) -> lis
             errors.append(f"{sha[:8]} has invalid decision {decision!r}")
         if not isinstance(reason, str) or len(reason.strip()) < 20:
             errors.append(f"{sha[:8]} needs a concrete decision reason")
+        elif reason.strip().startswith(("；", ";", "，", ",")):
+            errors.append(f"{sha[:8]} has an incomplete decision reason")
         if not isinstance(evidence, str) or not evidence.strip():
             errors.append(f"{sha[:8]} needs a code, document, or exclusion evidence reference")
+        elif evidence.strip().endswith((":", "：")):
+            errors.append(f"{sha[:8]} has an incomplete evidence reference")
     if len(listed) != len(set(listed)):
         errors.append(f"{label} contains duplicate commits")
     if listed != actual:

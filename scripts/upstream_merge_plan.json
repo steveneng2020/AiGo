@@ -560,8 +560,8 @@
       {
         "sha": "02ae79b4143165047c50547912905267c3f9da07",
         "decision": "merged",
-        "reason": "Merge remote-tracking branch 'origin/main' into main；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/build.gradle.kts; app/src/main/java/com/aicode/feature/agent/domain/permission/ShellCommandParser.kt; app/src/main/java/com/aicode/feature/agent/domain/permission/ToolPermissionPolicyEngine.kt"
+        "reason": "上游合并提交：Merge remote-tracking branch 'origin/main' into main；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: c5d5a35e, 2c67640f"
       },
       {
         "sha": "ad568eb3eb2a605724f04de394e79f401fc21ea2",
@@ -572,8 +572,8 @@
       {
         "sha": "23e756b021214dbdc595393fd30eeeb3409211c0",
         "decision": "merged",
-        "reason": "Merge branch 'feat/github-mirror'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/java/com/aicode/AIEditorApp.kt; app/src/main/java/com/aicode/core/net/GitHubApi.kt; app/src/main/java/com/aicode/core/net/GitHubMirror.kt"
+        "reason": "上游合并提交：Merge branch 'feat/github-mirror'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: 02ae79b4, ad568eb3"
       },
       {
         "sha": "fd875af04373172aacd686225aa9cef0f9f04206",
@@ -596,8 +596,8 @@
       {
         "sha": "8ea9d02d23b5825fedfc2e4843aca8490469d648",
         "decision": "merged",
-        "reason": "Merge branch 'feat/subagent-notice-states'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/assets/prompts/60-tools-and-paths.md; app/src/main/java/com/aicode/feature/agent/domain/notification/AgentNotificationCenter.kt; app/src/main/java/com/aicode/feature/agent/domain/notification/AgentNotificationFormatter.kt"
+        "reason": "上游合并提交：Merge branch 'feat/subagent-notice-states'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: fd875af0, b133741a"
       },
       {
         "sha": "23c5f4194394760eadc36e15c85f428b2cbc219b",
@@ -620,8 +620,8 @@
       {
         "sha": "d66f788add3b27ae28eec7b7814c76239b63c69e",
         "decision": "merged",
-        "reason": "Merge branch 'feat/default-session-mode'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/preferences/AgentRuntimeSettings.kt; app/src/main/java/com/aicode/feature/agent/domain/preferences/SessionModeMemory.kt; app/src/main/java/com/aicode/feature/agent/domain/session/SessionUseCase.kt"
+        "reason": "上游合并提交：Merge branch 'feat/default-session-mode'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: ca47b24e, 4735c1f1"
       },
       {
         "sha": "6ee120d0bb8a7edb4c41ef38befad24c29dc9dfa",
@@ -644,8 +644,8 @@
       {
         "sha": "fb51dd4a23c9c893783c288578be84157168f257",
         "decision": "merged",
-        "reason": "Merge branch 'feat/tool-toggles'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/assets/prompts/60-tools-and-paths.md; app/src/main/java/com/aicode/core/ui/SettingsGroupComponents.kt; app/src/main/java/com/aicode/feature/agent/domain/permission/PermissionModels.kt"
+        "reason": "上游合并提交：Merge branch 'feat/tool-toggles'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: b241bc97, cc73e56d"
       },
       {
         "sha": "37bc36210dea15ed463efa58b6791e411ec4758a",
@@ -668,8 +668,8 @@
       {
         "sha": "381ec6caf356d21489bb83f01fa07f02e72854b3",
         "decision": "merged",
-        "reason": "Merge branch 'feat/external-session-host-support'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/java/com/aicode/ChatDrawerBody.kt; app/src/main/java/com/aicode/WorkspaceNavigationStateHolder.kt; app/src/main/java/com/aicode/feature/agent/domain/session/external/ExternalSessionModels.kt"
+        "reason": "上游合并提交：Merge branch 'feat/external-session-host-support'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: fb51dd4a, 8769e04c"
       },
       {
         "sha": "63fbfecf87391e0de9844a6a47a1add67fb56e0d",
@@ -686,8 +686,8 @@
       {
         "sha": "b5c8f78c4d9bcc161acb21e8ea62062162956c1e",
         "decision": "merged",
-        "reason": "Merge branch 'feat/external-session-create'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/java/com/aicode/ChatDrawerBody.kt; app/src/main/java/com/aicode/feature/agent/domain/session/external/ExternalSessionPort.kt; app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt"
+        "reason": "上游合并提交：Merge branch 'feat/external-session-create'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: 63fbfecf, a41cb44f"
       },
       {
         "sha": "f17b8b2de7242142e33a307e8c2082a1fef2aa0c",
@@ -698,8 +698,8 @@
       {
         "sha": "bb4ac1c54f68f3d9ab328a521a557b2c0e04b1d3",
         "decision": "merged",
-        "reason": "Merge branch 'feat/plugin-provider-model-events'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/provider/WorkspaceModelPreferences.kt; app/src/main/java/com/aicode/feature/agent/domain/repository/ProviderModelEvents.kt; app/src/main/java/com/aicode/feature/agent/domain/session/ChatObservationEvents.kt"
+        "reason": "上游合并提交：Merge branch 'feat/plugin-provider-model-events'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: b5c8f78c, f17b8b2d"
       },
       {
         "sha": "61633e4206c65bd7f42f0584845e1de52e10d979",
@@ -716,8 +716,8 @@
       {
         "sha": "c0c2ca94121a93ad49a60032c11a96dc0890e052",
         "decision": "merged",
-        "reason": "Merge branch 'feat/plugin-log'；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "app/src/main/java/com/aicode/core/util/FileLogger.kt; app/src/main/java/com/aicode/feature/plugin/overlay/PluginOverlayBridge.kt; app/src/main/java/com/aicode/feature/plugin/overlay/PluginOverlayManager.kt"
+        "reason": "上游合并提交：Merge branch 'feat/plugin-log'；改动由同批父提交覆盖并随本轮真实 merge 入树。",
+        "evidence": "merge parents: 61633e42, 64cd1fa0"
       },
       {
         "sha": "3b2a19756c32b0fe28b3ae0236d5cb3e9374e7f1",
@@ -751,9 +751,9 @@
       },
       {
         "sha": "08748edeccaf4c6a15d09d9012efa7dc95bfbea8",
-        "decision": "merged",
-        "reason": "docs: README 更新雨云赞助商介绍为 AI 大模型网关；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "README.en.md; README.md"
+        "decision": "excluded",
+        "reason": "docs: README 更新雨云赞助商介绍；AiGo 已按产品决策移除赞助/广告区块，该改动不保留。",
+        "evidence": "README.md; README.en.md（赞助/广告区块已删除，08748ede 仅改这两行赞助介绍）"
       },
       {
         "sha": "e37899043f4595cfa0c831f67b0c6aa86dd162d7",
@@ -764,14 +764,14 @@
       {
         "sha": "baa9ace83ea0ca2c0eaf65436410c7add88a9a02",
         "decision": "merged",
-        "reason": "；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "git merge commit baa9ace8: "
+        "reason": "fix(plugin): hook 失败日志改用稳定错误码并补充插件页 WebView 诊断日志；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginWebPanelScreen.kt; app/src/main/java/com/aicode/feature/plugin/presentation/PluginWebViewFactory.kt; app/src/main/java/com/aicode/feature/plugin/runtime/HookDispatchEngine.kt"
       },
       {
         "sha": "e794e5fa36329c572a65db716cd88fa8c35287c0",
         "decision": "merged",
-        "reason": "；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
-        "evidence": "git merge commit e794e5fa: "
+        "reason": "fix(ui): 修复求 Star 弹窗在宽屏上铺满全屏，限宽 360dp 居中；本次真实 merge 合入上游内容，冲突按上游优先并保留本地自研适配。",
+        "evidence": "app/src/main/java/com/aicode/feature/starprompt/presentation/StarPromptDialog.kt"
       }
     ]
   },

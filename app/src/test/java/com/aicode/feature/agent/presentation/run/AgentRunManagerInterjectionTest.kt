@@ -191,6 +191,12 @@ class AgentRunManagerInterjectionTest {
         }
         val turnContextFactory = mockk<TurnContextFactory> {
             every { roomPersistence(any()) } returns mockk(relaxed = true)
+            every { forTitle(any(), any(), any(), any()) } returns AgentContext(
+                currentFile = null,
+                selectedCode = null,
+                projectRoot = workspace.path,
+                language = null
+            )
             coEvery {
                 forRoomTurn(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
             } coAnswers {
