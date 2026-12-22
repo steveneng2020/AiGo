@@ -52,12 +52,15 @@ class SessionUseCaseMoveTest {
         ).allowMainThreadQueries().build()
         sessions = db.chatSessionDao()
         messages = db.agentMessageDao()
+        val sessionHold = com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold().apply {
+            update(emptyList())
+        }
         useCase = SessionUseCase(
             RoomChatSessionRepository(sessions),
             RoomMessageRepository(messages, db),
             ApplicationProvider.getApplicationContext(),
             mockk<ChatObservationEvents>(relaxed = true),
-            com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold()
+            sessionHold
         )
     }
 
