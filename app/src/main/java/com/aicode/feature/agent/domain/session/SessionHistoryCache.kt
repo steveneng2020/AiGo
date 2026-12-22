@@ -29,9 +29,9 @@ internal class SessionHistoryCache {
 
     suspend fun getOrBuild(
         sessionId: String,
-        version: Long,
         pendingToolMarker: String,
         readContextStartAt: suspend () -> Long,
+        version: Long,
         build: suspend (HistoryReplayPolicy) -> List<AgentMessage>
     ): List<AgentMessage> {
         val slot = synchronized(slots) { slots.getOrPut(sessionId) { Slot() } }

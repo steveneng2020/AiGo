@@ -17,21 +17,21 @@ class SessionHistoryCacheTest {
         var start = 0L
         val release = CompletableDeferred<Unit>()
         val old = async(start = CoroutineStart.UNDISPATCHED) {
-            cache.getOrBuild("s", 0L, "pending", { start }) { policy ->
+            cache.getOrBuild("s", "pending", { start }, 0L) { policy ->
                 release.await()
                 history(policy.contextStartAt)
             }
         }
         val queued = async(start = CoroutineStart.UNDISPATCHED) {
-            cache.getOrBuild("s", 0L, "pending", { start }) { history(it.contextStartAt) }
+            cache.getOrBuild("s", "pending", { start }, 0L) { history(it.contextStartAt) }
         }
         assertFalse(queued.isCompleted)
         start = 10
-        assertEquals(history(20), cache.getOrBuild("other", 0L, "pending", { 20L }) { history(it.contextStartAt) })
+        assertEquals(history(20), cache.getOrBuild("other", "pending", { 20L }, 0L) { history(it.contextStartAt) })
         release.complete(Unit)
         assertEquals(history(0), old.await())
         assertEquals(history(10), queued.await())
-        assertSame(queued.await(), cache.getOrBuild("s", 0L, "pending", { start }) { error("cache miss") })
+        assertSame(queued.await(), cache.getOrBuild("s", "pending", { start }, 0L) { error("cache miss") })
     }
 
     @Test
@@ -41,13 +41,13 @@ class SessionHistoryCacheTest {
             cache.invalidateAll()
             val release = CompletableDeferred<Unit>()
             val old = async(start = CoroutineStart.UNDISPATCHED) {
-                cache.getOrBuild("s", 0L, "pending", { 0L }) { release.await(); history(1) }
+                cache.getOrBuild("s", "pending", { 0L }, 0L) { release.await(); history(1) }
             }
             invalidate()
-            val fresh = cache.getOrBuild("s", 0L, "pending", { 0L }) { history(2) }
+            val fresh = cache.getOrBuild("s", "pending", { 0L }, 0L) { history(2) }
             release.complete(Unit)
             assertEquals(history(1), old.await())
-            assertSame(fresh, cache.getOrBuild("s", 0L, "pending", { 0L }) { error("cache miss") })
+            assertSame(fresh, cache.getOrBuild("s", "pending", { 0L }, 0L) { error("cache miss") })
         }
     }
 

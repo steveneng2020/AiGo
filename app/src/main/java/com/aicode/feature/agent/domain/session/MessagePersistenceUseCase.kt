@@ -238,14 +238,11 @@ class MessagePersistenceUseCase @Inject constructor(
      */
     suspend fun buildHistory(sessionId: String, pendingToolMarker: String): List<AgentMessage> =
         withContext(Dispatchers.IO) {
-            historyCache.getOrBuild(
-                sessionId,
-                messageRepository.messageTableVersion,
-                pendingToolMarker,
-                readContextStartAt = {
-                    chatSessionRepository?.getById(sessionId)?.contextStartAt ?: 0L
-                }
-            ) { policy -> buildHistoryUncached(sessionId, policy) }
+            historyCache.getOrBuild(sessionId, pendingToolMarker, readContextStartAt = {
+                chatSessionRepository?.getById(sessionId)?.contextStartAt ?: 0L
+            }, version = messageRepository.messageTableVersion) { policy ->
+                buildHistoryUncached(sessionId, policy)
+            }
         }
 
     private suspend fun buildHistoryUncached(sessionId: String, policy: HistoryReplayPolicy): List<AgentMessage> {
