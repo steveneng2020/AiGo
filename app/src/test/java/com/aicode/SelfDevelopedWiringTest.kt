@@ -599,8 +599,8 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             settingsAgentsGroup,
-            "SelfDevScheduledTasksScreen(scheduleViewModel)",
-            "设置页必须挂载定时任务管理页"
+            "initialSessionId = scheduleTargetSessionId",
+            "设置页必须挂载定时任务管理页并透传待绑定会话"
         )
     }
 
@@ -771,6 +771,40 @@ class SelfDevelopedWiringTest {
             "com/aicode/feature/plugin/presentation/PluginStoreDetailSection.kt",
             "import com.aicode.core.ui.openUrl",
             "插件商店详情链接必须使用默认浏览器打开"
+        )
+    }
+
+    @Test
+    fun `会话保持、长按会话绑定与预算续跑接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/agent/domain/session/SessionUseCase.kt",
+            "sessionHold.isHeld(session.id)",
+            "自动空会话回收必须跳过 keepSessionActive 绑定的会话"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/session/SessionCoordinator.kt",
+            "sessionUseCase.isSessionHeld(it.id)",
+            "工作区自动回收/复用空会话必须跳过 held 会话"
+        )
+        assertContains(
+            "com/aicode/AppNavigation.kt",
+            "settingsInitialScheduleSessionId = sessionId",
+            "长按会话「按计划运行」必须透传会话 ID"
+        )
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduledTasksScreen.kt",
+            "sessionId = boundSessionId",
+            "长按会话进入时新建任务必须绑定选定会话"
+        )
+        assertContains(
+            "com/aicode/feature/schedule/selfdev/SelfDevScheduleTool.kt",
+            "optionalBoolean(args, \"keepSessionActive\")",
+            "schedule 工具 update 必须读取布尔进阶字段"
+        )
+        assertContains(
+            "com/aicode/feature/agent/domain/subagent/selfdev/SelfDevSubAgentBudgetMonitor.kt",
+            "startTokenWatcher(subSessionId, resolvedParent, tokenLimit)",
+            "子代理 resumeBudget 必须恢复 token watcher"
         )
     }
 

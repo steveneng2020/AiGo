@@ -31,7 +31,7 @@ class SessionUseCaseDeleteEventsTest {
         val events = mockk<ChatObservationEvents>(relaxed = true)
         coEvery { sessions.getById("root") } returns root
         coEvery { sessions.getSubSessionsByParentOnce("root") } returns listOf(child)
-        val useCase = SessionUseCase(sessions, messages, mockk<Context>(relaxed = true), events)
+        val useCase = SessionUseCase(sessions, messages, mockk<Context>(relaxed = true), events, com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold())
 
         val deleted = useCase.deleteSession("root")
 

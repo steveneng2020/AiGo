@@ -30,7 +30,9 @@ internal data class SettingsAgentsState(
     val currentProjectName: String?,
     val skillDeleting: Set<String>,
     val subAgents: List<SubAgentUiEntry>,
-    val subAgentDeleting: Set<String>
+    val subAgentDeleting: Set<String>,
+    val scheduleTargetSessionId: String? = null,
+    val onScheduleTargetSessionConsumed: () -> Unit = {}
 )
 
 @Composable
@@ -118,7 +120,11 @@ internal fun SettingsAgentsGroupBody(
                 SettingsSection.Schedules -> {
                     val scheduleViewModel: com.aicode.feature.schedule.selfdev.SelfDevScheduledTasksViewModel =
                         androidx.hilt.navigation.compose.hiltViewModel()
-                    com.aicode.feature.schedule.selfdev.SelfDevScheduledTasksScreen(scheduleViewModel)
+                    com.aicode.feature.schedule.selfdev.SelfDevScheduledTasksScreen(
+                        viewModel = scheduleViewModel,
+                        initialSessionId = scheduleTargetSessionId,
+                        onInitialSessionConsumed = onScheduleTargetSessionConsumed
+                    )
                 }
                 SettingsSection.Memory -> {
                     val memoryViewModel: com.aicode.feature.settings.presentation.MemoryViewModel =

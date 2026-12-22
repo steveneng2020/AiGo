@@ -21,7 +21,8 @@ class SessionUseCaseModeTest {
         chatSessionRepository = mockk<ChatSessionRepository>(relaxed = true),
         messageRepository = mockk<MessageRepository>(relaxed = true),
         appContext = mockk<Context>(relaxed = true),
-        observationEvents = mockk<ChatObservationEvents>(relaxed = true)
+        observationEvents = mockk<ChatObservationEvents>(relaxed = true),
+        sessionHold = com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold()
     )
 
     @Test

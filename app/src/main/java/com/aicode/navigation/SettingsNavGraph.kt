@@ -32,6 +32,8 @@ internal fun NavGraphBuilder.settingsNavGraph(
     drawerState: DrawerState,
     revealChatOnPhone: () -> Unit,
     initialSectionName: String? = null,
+    initialScheduleSessionId: String? = null,
+    onInitialScheduleSessionConsumed: () -> Unit = {},
     autoPickPlugin: Boolean = false,
     onAutoPickPluginConsumed: () -> Unit = {},
     onTrialSkillPrompt: (String) -> Unit = {}
@@ -43,6 +45,8 @@ internal fun NavGraphBuilder.settingsNavGraph(
         SettingsScreen(
             viewModel = settingsViewModel,
             initialSectionName = initialSectionName,
+            initialScheduleSessionId = initialScheduleSessionId,
+            onInitialScheduleSessionConsumed = onInitialScheduleSessionConsumed,
             autoPickPlugin = autoPickPlugin,
             onAutoPickPluginConsumed = onAutoPickPluginConsumed,
             onNavigateBack = {

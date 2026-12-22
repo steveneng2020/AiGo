@@ -97,6 +97,9 @@ fun SettingsScreen(
     onOnboardingDismissFetchDialog: (() -> Unit)? = null,
     /** 本次进入设置页时直接打开的分区名（枚举名，如 `Plugins`）。null = 首页菜单。 */
     initialSectionName: String? = null,
+    /** 从会话长按「按计划运行」进入时，预绑定到该会话的定时任务新建流程。 */
+    initialScheduleSessionId: String? = null,
+    onInitialScheduleSessionConsumed: () -> Unit = {},
     /**
      * 进入后自动弹出「选择插件包」的文件选择器。
      *
@@ -575,7 +578,9 @@ fun SettingsScreen(
             currentProjectName = currentProjectName,
             skillDeleting = skillDeleting,
             subAgents = subAgents,
-            subAgentDeleting = subAgentDeleting
+            subAgentDeleting = subAgentDeleting,
+            scheduleTargetSessionId = initialScheduleSessionId,
+            onScheduleTargetSessionConsumed = onInitialScheduleSessionConsumed
         ),
         plugins = SettingsPluginsState(
             pluginController = pluginController,

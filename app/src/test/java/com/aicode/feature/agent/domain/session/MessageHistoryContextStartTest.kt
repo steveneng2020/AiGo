@@ -53,7 +53,7 @@ class MessageHistoryContextStartTest {
         )
         val events = mockk<ChatObservationEvents>(relaxed = true)
         val persistence = MessagePersistenceUseCase(messages, events, sessions)
-        val editor = SessionUseCase(sessions, messages, mockk<Context>(relaxed = true), events)
+        val editor = SessionUseCase(sessions, messages, mockk<Context>(relaxed = true), events, com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold())
         suspend fun replay(marker: String = "[running]") = persistence.buildHistory("s", marker)
 
         val full = replay()

@@ -56,7 +56,8 @@ class SessionUseCaseMoveTest {
             RoomChatSessionRepository(sessions),
             RoomMessageRepository(messages, db),
             ApplicationProvider.getApplicationContext(),
-            mockk<ChatObservationEvents>(relaxed = true)
+            mockk<ChatObservationEvents>(relaxed = true),
+            com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold()
         )
     }
 

@@ -206,30 +206,64 @@ class SelfDevScheduleTool @Inject constructor(
 
     private suspend fun update(args: Map<String, JsonElement>, context: AgentContext): ToolResult {
         val task = findOwnedTask(args, context) ?: return TaskNotFound()
-        val prompt = (args["prompt"] as? JsonPrimitive)?.contentOrNull?.trim()
-        val schedule = (args["schedule"] as? JsonPrimitive)?.contentOrNull?.trim()
-        val title = (args["title"] as? JsonPrimitive)?.contentOrNull?.trim()
-        val notifyMode = (args["notifyMode"] as? JsonPrimitive)?.contentOrNull?.trim()
-        val newSchedule = schedule?.takeIf { it.isNotBlank() } ?: task.schedule
-        SelfDevScheduleParser.validate(newSchedule)?.let { return ToolResult.Error(it, "INVALID_SCHEDULE") }
+        val prompt = optionalString(args, "prompt")
+        val title = optionalString(args, "title")
+        val newSchedule = optionalString(args, "schedule") ?: task.schedule
+        val notifyMode = optionalString(args, "notifyMode")
+        val triggerKind = SelfDevScheduledTaskRepository.normalizeTriggerKind(
+            optionalString(args, "triggerKind") ?: task.triggerKind
+        )
+        val completionSourceTaskId = (optionalString(args, "completionSourceTaskId") ?: task.completionSourceTaskId).trim()
+        val keepSessionActive = optionalBoolean(args, "keepSessionActive") ?: task.keepSessionActive
+        val prefillToolName = optionalString(args, "prefillToolName") ?: task.prefillToolName
+        val prefillToolArgs = optionalString(args, "prefillToolArgs") ?: task.prefillToolArgs
+        val useTodoContext = optionalBoolean(args, "useTodoContext") ?: task.useTodoContext
+        val triggerHandoffCheck = optionalBoolean(args, "triggerHandoffCheck") ?: task.triggerHandoffCheck
         val now = System.currentTimeMillis()
-        val next = SelfDevScheduleParser.nextRunAt(newSchedule, now)
-            ?: return ToolResult.Error("无法计算下一次触发时间：$newSchedule", "INVALID_SCHEDULE")
+        val nextRunAt = if (triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) {
+            if (completionSourceTaskId.isBlank()) {
+                return ToolResult.Error("参数无效：triggerKind=completion 时 completionSourceTaskId 必填", "INVALID_ARGS")
+            }
+            0L
+        } else {
+            SelfDevScheduleParser.validate(newSchedule, now)?.let { return ToolResult.Error(it, "INVALID_SCHEDULE") }
+            val next = SelfDevScheduleParser.nextRunAt(newSchedule, now)
+                ?: return ToolResult.Error("无法计算下一次触发时间：$newSchedule", "INVALID_SCHEDULE")
+            if (task.enabled) next else task.nextRunAt
+        }
         val updated = task.copy(
             title = title?.takeIf { it.isNotBlank() } ?: task.title,
             prompt = prompt?.takeIf { it.isNotBlank() } ?: task.prompt,
             schedule = newSchedule,
             notifyMode = notifyMode?.let { SelfDevScheduledTaskRepository.normalizeNotifyMode(it) } ?: task.notifyMode,
-            nextRunAt = if (task.enabled) next else task.nextRunAt
+            triggerKind = triggerKind,
+            completionSourceTaskId = completionSourceTaskId,
+            keepSessionActive = keepSessionActive,
+            prefillToolName = prefillToolName,
+            prefillToolArgs = prefillToolArgs,
+            useTodoContext = useTodoContext,
+            triggerHandoffCheck = triggerHandoffCheck,
+            nextRunAt = nextRunAt
         )
         repository.save(updated)
-        if (updated.enabled) scheduler.schedule(updated)
+        if (updated.enabled && updated.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) {
+            scheduler.schedule(updated)
+        } else {
+            scheduler.cancel(updated.id)
+        }
         return ToolResult.Success(
             buildJsonObject {
                 put("id", updated.id)
                 put("title", updated.title)
                 put("schedule", updated.schedule)
                 put("notifyMode", updated.notifyMode)
+                put("triggerKind", updated.triggerKind)
+                put("completionSourceTaskId", updated.completionSourceTaskId)
+                put("keepSessionActive", updated.keepSessionActive)
+                put("prefillToolName", updated.prefillToolName)
+                put("prefillToolArgs", updated.prefillToolArgs)
+                put("useTodoContext", updated.useTodoContext)
+                put("triggerHandoffCheck", updated.triggerHandoffCheck)
                 put("nextRunAt", updated.nextRunAt)
             }
         )
@@ -330,6 +364,12 @@ class SelfDevScheduleTool @Inject constructor(
 
     private fun TaskNotFound(): ToolResult =
         ToolResult.Error("任务不存在或不属于当前会话", "TASK_NOT_FOUND")
+
+    private fun optionalString(args: Map<String, JsonElement>, key: String): String? =
+        (args[key] as? JsonPrimitive)?.contentOrNull?.trim()
+
+    private fun optionalBoolean(args: Map<String, JsonElement>, key: String): Boolean? =
+        (args[key] as? JsonPrimitive)?.booleanOrNull
 
     companion object {
         private const val TAG = "SelfDevScheduleTool"

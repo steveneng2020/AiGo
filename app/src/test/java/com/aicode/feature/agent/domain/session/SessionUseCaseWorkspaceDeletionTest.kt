@@ -41,7 +41,7 @@ class SessionUseCaseWorkspaceDeletionTest {
             session("sub", "/ws/a", parentId = "root", workspaceRef = ref)
         )
 
-        val useCase = SessionUseCase(sessionRepository, messageRepository, mockk<Context>(relaxed = true), events)
+        val useCase = SessionUseCase(sessionRepository, messageRepository, mockk<Context>(relaxed = true), events, com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold())
         val deleted = useCase.deleteSessionsByWorkspace("/ws/a")
 
         assertEquals(2, deleted)
@@ -62,7 +62,8 @@ class SessionUseCaseWorkspaceDeletionTest {
             sessionRepository,
             messageRepository,
             mockk<Context>(relaxed = true),
-            mockk<ChatObservationEvents>(relaxed = true)
+            mockk<ChatObservationEvents>(relaxed = true),
+            com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold()
         )
         val deleted = useCase.deleteSessionsByWorkspace("/ws/empty")
 

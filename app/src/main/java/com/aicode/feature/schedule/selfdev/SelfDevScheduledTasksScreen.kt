@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,12 +47,24 @@ private val NOTIFY_MODES = listOf(
 
 /** 定时任务管理页：摘要、列表、新建/编辑、开关、立即执行、历史与删除。 */
 @Composable
-internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewModel) {
+internal fun SelfDevScheduledTasksScreen(
+    viewModel: SelfDevScheduledTasksViewModel,
+    initialSessionId: String? = null,
+    onInitialSessionConsumed: () -> Unit = {}
+) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val healthReport by viewModel.healthReport.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
+    var boundSessionId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(initialSessionId) {
+        if (initialSessionId != null) {
+            boundSessionId = initialSessionId
+            showAdd = true
+            onInitialSessionConsumed()
+        }
+    }
     var editingTask by remember { mutableStateOf<SelfDevScheduledTask?>(null) }
     var pendingDelete by remember { mutableStateOf<SelfDevScheduledTask?>(null) }
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -95,7 +108,13 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
                     )
                 }
             }
-            TextButton(onClick = { showAdd = true }, enabled = !busy) { Text("新建") }
+            TextButton(
+                onClick = {
+                    boundSessionId = null
+                    showAdd = true
+                },
+                enabled = !busy
+            ) { Text("新建") }
         }
         message?.let { text ->
             Text(
@@ -134,16 +153,26 @@ internal fun SelfDevScheduledTasksScreen(viewModel: SelfDevScheduledTasksViewMod
     if (showAdd) {
         ScheduledTaskDialog(
             initial = null,
-            onDismiss = { showAdd = false },
-            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck ->
-                viewModel.create(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck)
+            boundSessionId = boundSessionId,
+            onDismiss = {
                 showAdd = false
+                boundSessionId = null
+            },
+            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck ->
+                viewModel.create(
+                    title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive,
+                    prefillName, prefillArgs, useTodo, handoffCheck,
+                    sessionId = boundSessionId
+                )
+                showAdd = false
+                boundSessionId = null
             }
         )
     }
     editingTask?.let { task ->
         ScheduledTaskDialog(
             initial = task,
+            boundSessionId = null,
             onDismiss = { editingTask = null },
             onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck ->
                 viewModel.update(task.id, title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck)
@@ -278,6 +307,7 @@ private fun ScheduledTaskCard(
 @Composable
 private fun ScheduledTaskDialog(
     initial: SelfDevScheduledTask?,
+    boundSessionId: String?,
     onDismiss: () -> Unit,
     onSave: (title: String, prompt: String, schedule: String, notifyMode: String, triggerKind: String, completionSourceTaskId: String, keepSessionActive: Boolean, prefillToolName: String, prefillToolArgs: String, useTodoContext: Boolean, triggerHandoffCheck: Boolean) -> Unit
 ) {
@@ -298,6 +328,13 @@ private fun ScheduledTaskDialog(
         title = { Text(if (initial == null) "新建定时任务" else "编辑定时任务") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (boundSessionId != null) {
+                    Text(
+                        text = "将绑定到所选的会话",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },

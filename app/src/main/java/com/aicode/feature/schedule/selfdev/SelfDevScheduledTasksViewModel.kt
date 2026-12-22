@@ -56,7 +56,8 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         prefillToolName: String = "",
         prefillToolArgs: String = "",
         useTodoContext: Boolean = false,
-        triggerHandoffCheck: Boolean = false
+        triggerHandoffCheck: Boolean = false,
+        sessionId: String? = null
     ) {
         viewModelScope.launch {
             val p = prompt.trim()
@@ -68,21 +69,28 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
             } else if (completionSourceTaskId.isBlank()) {
                 _message.value = "请指定源任务"; return@launch
             }
-            val ws = workspaceRepository.activeWorkspace()
-            if (ws == null) { _message.value = "当前没有可用工作区，无法创建定时任务"; return@launch }
-            val sessionId = runCatching {
-                val existing = chatSessionDao.getLatestRootSessionByWorkspaceRef(ws.instanceId, ws.id)?.id
-                if (existing != null) existing else {
-                    val session = sessionUseCase.newSession(ws.ref, ws.path)
-                    sessionUseCase.upsertSession(session)
-                    session.id
-                }
-            }.getOrNull()
-            if (sessionId == null) { _message.value = "无法准备绑定会话"; return@launch }
+            val targetSessionId = if (!sessionId.isNullOrBlank()) {
+                sessionUseCase.getSessionById(sessionId)?.takeIf { it.parentId == null }?.id
+            } else {
+                val ws = workspaceRepository.activeWorkspace()
+                if (ws == null) { _message.value = "当前没有可用工作区，无法创建定时任务"; return@launch }
+                runCatching {
+                    val existing = chatSessionDao.getLatestRootSessionByWorkspaceRef(ws.instanceId, ws.id)?.id
+                    if (existing != null) existing else {
+                        val session = sessionUseCase.newSession(ws.ref, ws.path)
+                        sessionUseCase.upsertSession(session)
+                        session.id
+                    }
+                }.getOrNull()
+            }
+            if (targetSessionId == null) {
+                _message.value = if (!sessionId.isNullOrBlank()) "绑定的会话不存在或已删除" else "无法准备绑定会话"
+                return@launch
+            }
             val task = repository.create(
                 title = title.trim().ifBlank { "定时任务" },
                 prompt = p,
-                sessionId = sessionId,
+                sessionId = targetSessionId,
                 schedule = s,
                 notifyMode = notifyMode,
                 triggerKind = trigger,

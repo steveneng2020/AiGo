@@ -122,6 +122,7 @@ fun AppNavigation(
     // 聊天页顶栏「安装插件」：插件导入的预览/确认界面只长在设置页里，
     // 所以先落到设置的插件列表，再由设置页自己弹文件选择器。消费后立即复位。
     var settingsInitialSection by rememberSaveable { mutableStateOf<String?>(null) }
+    var settingsInitialScheduleSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsAutoPickPlugin by rememberSaveable { mutableStateOf(false) }
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -484,7 +485,8 @@ fun AppNavigation(
             imageViewerState = drawerImageViewerState,
             drawerFilesRequest = drawerFilesRequest,
             onOpenFilesRequestHandled = { drawerFilesRequest = null },
-            onScheduleSession = { _ ->
+            onScheduleSession = { sessionId ->
+                settingsInitialScheduleSessionId = sessionId
                 settingsInitialSection = "Schedules"
                 navController.navigate("settings")
                 if (modalDrawerOpen) scope.launch { drawerState.close() }
@@ -576,6 +578,8 @@ fun AppNavigation(
                 drawerState = drawerState,
                 revealChatOnPhone = { editorSurface.revealChatOnPhone() },
                 initialSectionName = settingsInitialSection,
+                initialScheduleSessionId = settingsInitialScheduleSessionId,
+                onInitialScheduleSessionConsumed = { settingsInitialScheduleSessionId = null },
                 autoPickPlugin = settingsAutoPickPlugin,
                 onAutoPickPluginConsumed = { settingsAutoPickPlugin = false },
                 onTrialSkillPrompt = { prompt ->

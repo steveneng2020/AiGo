@@ -130,7 +130,7 @@ ANCHORS: list[tuple] = [
     ('feature/agent/domain/tool/subagent/TaskTool.kt', 'selfDevSubAgentBudgetMonitor.register(', '子代理 token 预算必须登记到监控器'),
     ('feature/agent/domain/tool/subagent/TaskTool.kt', 'mode = if (spec.readOnly) AgentMode.PLAN else definition?.mode', '子代理 readOnly 必须强制 PLAN 只读边界'),
     ('feature/schedule/selfdev/SelfDevScheduledTaskWorker.kt', 'runner.runTask(task)', '定时任务 Worker 必须调用 Runner 执行'),
-    ('feature/settings/presentation/component/SettingsAgentsGroup.kt', 'SelfDevScheduledTasksScreen(scheduleViewModel)', '设置页必须挂载定时任务安全页面'),
+    ('feature/settings/presentation/component/SettingsAgentsGroup.kt', 'initialSessionId = scheduleTargetSessionId', '设置页必须挂载定时任务安全页面并透传待绑定会话'),
     ('feature/settings/presentation/component/SettingsAgentsGroup.kt', 'SelfDevSkillsHub(', '技能页必须挂载技能/技能市场共用入口'),
     ('feature/settings/selfdev/SelfDevSkillsHub.kt', 'SelfDevSkillMarketScreen(marketViewModel, onTrialSkill = onTrialSkill)', '技能市场页签必须渲染市场页面与试用回调'),
     ('feature/settings/presentation/component/SettingsMenu.kt', 'ScheduledTaskSettingsRow(onOpen = { onOpen(SettingsSection.Schedules) })', '设置主菜单必须在提示词下方渲染定时任务入口'),
@@ -233,6 +233,15 @@ ANCHORS: list[tuple] = [
     ('feature/plugin/presentation/PluginSettingsContributionImpl.kt', 'onSetDrawerVisible = { pluginId, visible ->', '插件设置弹窗必须接线抽屉可见性回调'),
     ('feature/settings/presentation/component/SettingsProvidersGroup.kt', 'onSaveProfile = { viewModel.saveProvider(it) }', '供应商页模型档案更新回调必须接线'),
     ('feature/settings/presentation/component/SettingsAgentsGroup.kt', 'onToggleFragment = { fragment, enabled ->\n                            promptsViewModel.setFragmentEnabled(fragment, enabled)', '提示词片段启停回调必须接线'),
+    ('feature/agent/domain/session/SessionUseCase.kt', 'sessionHold.isHeld(session.id)', '自动空会话回收必须跳过 keepSessionActive 绑定的会话'),
+    ('feature/agent/presentation/session/SessionCoordinator.kt', 'sessionUseCase.isSessionHeld(it.id)', '工作区自动回收/复用空会话必须跳过 held 会话'),
+    ('AppNavigation.kt', 'settingsInitialScheduleSessionId = sessionId', '长按会话「按计划运行」必须透传会话 ID'),
+    ('feature/schedule/selfdev/SelfDevScheduledTasksViewModel.kt', 'sessionId: String? = null', '定时任务创建必须支持预绑定指定会话'),
+    ('feature/schedule/selfdev/SelfDevScheduledTasksScreen.kt', 'sessionId = boundSessionId', '长按会话进入时新建任务必须绑定选定会话'),
+    ('feature/schedule/selfdev/SelfDevScheduleTool.kt', 'optionalString(args, "triggerKind")', 'schedule 工具 update 必须读取 triggerKind 等进阶字段'),
+    ('feature/schedule/selfdev/SelfDevScheduleTool.kt', 'optionalBoolean(args, "keepSessionActive")', 'schedule 工具 update 必须读取布尔进阶字段'),
+    ('feature/agent/domain/subagent/selfdev/SelfDevSubAgentBudgetMonitor.kt', 'startTokenWatcher(subSessionId, resolvedParent, tokenLimit)', '子代理 resumeBudget 必须恢复 token watcher'),
+    ('feature/agent/domain/subagent/selfdev/SelfDevSubAgentBudgetMonitor.kt', 'val tokenLimit = existing?.tokenLimit ?: 0L', '子代理续跑必须保留原 tokenLimit，不能归零'),
 ]
 
 

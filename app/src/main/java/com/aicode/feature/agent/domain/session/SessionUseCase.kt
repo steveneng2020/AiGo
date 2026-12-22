@@ -10,6 +10,7 @@ import com.aicode.feature.agent.domain.model.ReasoningEffort
 import com.aicode.feature.agent.domain.model.MessageRole
 import com.aicode.feature.agent.domain.repository.ChatSessionRepository
 import com.aicode.feature.agent.domain.repository.MessageRepository
+import com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold
 import com.aicode.core.workspace.model.WorkspaceRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -23,8 +24,11 @@ class SessionUseCase @Inject constructor(
     private val chatSessionRepository: ChatSessionRepository,
     private val messageRepository: MessageRepository,
     @param:ApplicationContext private val appContext: Context,
-    private val observationEvents: ChatObservationEvents
+    private val observationEvents: ChatObservationEvents,
+    private val sessionHold: SelfDevScheduledSessionHold
 ) {
+    /** 启用 keepSessionActive 的定时任务绑定会话，自动空会话回收/复用时应保留。 */
+    fun isSessionHeld(sessionId: String): Boolean = sessionHold.isHeld(sessionId)
     companion object {
         private const val TAG = "SessionUseCase"
         const val TITLE_MAX = 20
@@ -107,7 +111,7 @@ class SessionUseCase @Inject constructor(
     suspend fun recycleEmptySessions(workspaceRef: WorkspaceRef, keepId: String? = null): Int {
         var count = 0
         chatSessionRepository.getRootSessionsByWorkspaceRefOnce(workspaceRef.backendInstanceId, workspaceRef.workspaceId).forEach { session ->
-            if (session.id != keepId && !messageRepository.hasMessages(session.id)) {
+            if (session.id != keepId && !sessionHold.isHeld(session.id) && !messageRepository.hasMessages(session.id)) {
                 deleteSession(session.id)
                 count++
             }
@@ -182,7 +186,7 @@ class SessionUseCase @Inject constructor(
     suspend fun recycleEmptySessions(workspacePath: String, keepId: String? = null): Int {
         var count = 0
         chatSessionRepository.getRootSessionsByWorkspaceOnce(workspacePath).forEach { session ->
-            if (session.id != keepId && !messageRepository.hasMessages(session.id)) {
+            if (session.id != keepId && !sessionHold.isHeld(session.id) && !messageRepository.hasMessages(session.id)) {
                 deleteSession(session.id)
                 count++
             }
@@ -440,7 +444,7 @@ class SessionUseCase @Inject constructor(
             workspaceRef.workspaceId,
             workspacePath
         ).forEach { session ->
-            if (session.id != keepId) {
+            if (session.id != keepId && !sessionHold.isHeld(session.id)) {
                 deleteSession(session.id)
                 count++
             }

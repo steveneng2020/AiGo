@@ -6,6 +6,7 @@ import com.aicode.feature.agent.domain.subagent.SubAgentEvent
 import com.aicode.feature.agent.domain.subagent.SubAgentEventBus
 import com.aicode.feature.agent.domain.subagent.SubAgentEventType
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +38,7 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val lock = Any()
     private val budgets = ConcurrentHashMap<String, Budget>()
     private val tokenJobs = ConcurrentHashMap<String, Job>()
     private val timeJobs = ConcurrentHashMap<String, Job>()
@@ -46,9 +48,7 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
             var previous = emptySet<String>()
             eventBus.activeSubSessionIds.collect { active ->
                 (previous - active).forEach { finishedId ->
-                    budgets.remove(finishedId)
-                    tokenJobs.remove(finishedId)?.cancel()
-                    timeJobs.remove(finishedId)?.cancel()
+                    synchronized(lock) { cancelJobs(finishedId) }
                 }
                 previous = active
             }
@@ -62,25 +62,32 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
         limitMinutes: Int = 0
     ) {
         if (limitTokens <= 0 && limitMinutes <= 0) return
-        cancelJobs(subSessionId)
-        val deadline = if (limitMinutes > 0) System.currentTimeMillis() + limitMinutes * 60_000L else 0L
-        budgets[subSessionId] = Budget(parentSessionId, limitTokens.coerceAtLeast(0L), deadline)
-        if (limitTokens > 0) startTokenWatcher(subSessionId, parentSessionId, limitTokens)
-        if (limitMinutes > 0) startTimeWatcher(subSessionId, parentSessionId, limitMinutes, deadline)
+        synchronized(lock) {
+            cancelJobs(subSessionId)
+            val deadline = if (limitMinutes > 0) System.currentTimeMillis() + limitMinutes * 60_000L else 0L
+            budgets[subSessionId] = Budget(parentSessionId, limitTokens.coerceAtLeast(0L), deadline)
+            if (limitTokens > 0) startTokenWatcher(subSessionId, parentSessionId, limitTokens)
+            if (limitMinutes > 0) startTimeWatcher(subSessionId, parentSessionId, limitMinutes, deadline)
+        }
     }
 
     /** 给已结束/超时的子代理续跑预算；只续时间，token 预算保持原值。 */
     fun resumeBudget(subSessionId: String, parentSessionId: String, minutes: Int) {
         if (minutes <= 0) return
-        val existing = budgets[subSessionId]
-        timeJobs.remove(subSessionId)?.cancel()
-        val deadline = System.currentTimeMillis() + minutes * 60_000L
-        budgets[subSessionId] = Budget(
-            parentSessionId = existing?.parentSessionId ?: parentSessionId,
-            tokenLimit = existing?.tokenLimit ?: 0L,
-            deadlineAt = deadline
-        )
-        startTimeWatcher(subSessionId, parentSessionId, minutes, deadline)
+        synchronized(lock) {
+            val existing = budgets[subSessionId]
+            val resolvedParent = existing?.parentSessionId ?: parentSessionId
+            val tokenLimit = existing?.tokenLimit ?: 0L
+            cancelJobs(subSessionId)
+            val deadline = System.currentTimeMillis() + minutes * 60_000L
+            budgets[subSessionId] = Budget(
+                parentSessionId = resolvedParent,
+                tokenLimit = tokenLimit,
+                deadlineAt = deadline
+            )
+            if (tokenLimit > 0) startTokenWatcher(subSessionId, resolvedParent, tokenLimit)
+            startTimeWatcher(subSessionId, resolvedParent, minutes, deadline)
+        }
     }
 
     private fun cancelJobs(subSessionId: String) {
@@ -89,12 +96,11 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
     }
 
     private fun startTokenWatcher(subSessionId: String, parentSessionId: String, limitTokens: Long) {
-        tokenJobs[subSessionId] = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val used = llmCallRecordDao.getSessionSummary(subSessionId)
                     .map { it.inputTokens + it.outputTokens }
                     .first { it >= limitTokens }
-                budgets.remove(subSessionId)
                 FileLogger.w(TAG, "子代理 token 预算超限: session=$subSessionId used=$used limit=$limitTokens")
                 eventBus.emit(
                     SubAgentEvent(
@@ -109,9 +115,12 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
                     FileLogger.w(TAG, "子代理预算监控失败: $subSessionId ${e.message}", e)
                 }
             } finally {
-                tokenJobs.remove(subSessionId)
+                val self = coroutineContext[Job]
+                if (self != null) tokenJobs.remove(subSessionId, self)
             }
         }
+        tokenJobs[subSessionId] = job
+        job.start()
     }
 
     private fun startTimeWatcher(
@@ -120,7 +129,7 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
         minutes: Int,
         deadlineAt: Long
     ) {
-        timeJobs[subSessionId] = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val totalMs = minutes * 60_000L
                 val warnDelay = (totalMs * 4 / 5).coerceAtLeast(1_000L)
@@ -136,7 +145,6 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
                 )
                 val remain = deadlineAt - System.currentTimeMillis()
                 if (remain > 0) delay(remain)
-                budgets.remove(subSessionId)
                 FileLogger.w(TAG, "子代理时间预算耗尽: session=$subSessionId minutes=$minutes")
                 eventBus.emit(
                     SubAgentEvent(
@@ -151,9 +159,12 @@ class SelfDevSubAgentBudgetMonitor @Inject constructor(
                     FileLogger.w(TAG, "子代理时间预算监控失败: $subSessionId ${e.message}", e)
                 }
             } finally {
-                timeJobs.remove(subSessionId)
+                val self = coroutineContext[Job]
+                if (self != null) timeJobs.remove(subSessionId, self)
             }
         }
+        timeJobs[subSessionId] = job
+        job.start()
     }
 
     internal fun hasBudget(subSessionId: String): Boolean = budgets.containsKey(subSessionId)
