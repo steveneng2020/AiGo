@@ -53,6 +53,7 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
@@ -221,6 +222,9 @@ class AIEditorApp : Application(), Configuration.Provider {
 
     @Inject
     lateinit var selfDevAutoResume: com.aicode.feature.selfdev.resume.SelfDevAutoResume
+
+    @Inject
+    lateinit var selfDevScheduledTaskRepository: com.aicode.feature.schedule.selfdev.SelfDevScheduledTaskRepository
 
     @Inject
     lateinit var selfDevLocalProviderGuard: com.aicode.feature.selfdev.provider.SelfDevLocalProviderGuard
@@ -392,6 +396,7 @@ class AIEditorApp : Application(), Configuration.Provider {
             CrashStateResetStep(appScope),
         ).forEach { it.execute(this) }
         selfDevAutoResume.start()
+        appScope.launch { selfDevScheduledTaskRepository.load() }
         selfDevLocalProviderGuard.start()
         // 语言切换由 MainActivity 的 attachBaseContext + recreate() 统一管理。
         // MainActivity 继承 ComponentActivity（非 AppCompatActivity），

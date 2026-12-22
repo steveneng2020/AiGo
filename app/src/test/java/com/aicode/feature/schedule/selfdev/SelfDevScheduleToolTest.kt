@@ -75,7 +75,7 @@ class SelfDevScheduleToolTest {
     private fun stubTask(task: SelfDevScheduledTask): CapturingSlot<SelfDevScheduledTask> {
         val saved = slot<SelfDevScheduledTask>()
         coEvery { repository.get(task.id) } returns task
-        coEvery { repository.save(capture(saved)) } returns Unit
+        coEvery { repository.save(capture(saved)) } returns true
         return saved
     }
 
@@ -196,7 +196,7 @@ class SelfDevScheduleToolTest {
     @Test
     fun `update completion without source returns invalid args`() = runBlocking {
         coEvery { repository.get("t1") } returns task(triggerKind = SelfDevScheduledTask.TRIGGER_SCHEDULE)
-        coEvery { repository.save(any()) } returns Unit
+        coEvery { repository.save(any()) } returns true
         val result = update(
             "triggerKind" to JsonPrimitive(SelfDevScheduledTask.TRIGGER_COMPLETION)
         )
@@ -258,6 +258,33 @@ class SelfDevScheduleToolTest {
         assertEquals("in 30m", saved.schedule)
         assertNotNull(saved.nextRunAt.takeIf { it > 0L })
         verify(exactly = 1) { scheduler.schedule(saved) }
+    }
+
+    @Test
+    fun `toggle completion task enables without schedule and cancels timer`() = runBlocking {
+        val stored = stubTask(
+            task(
+                triggerKind = SelfDevScheduledTask.TRIGGER_COMPLETION,
+                schedule = "at 2000-01-01 00:00",
+                enabled = false,
+                completionSourceTaskId = "source-1"
+            )
+        )
+        val result = tool.executeWithContext(
+            buildJsonObject {
+                put("action", "toggle")
+                put("id", "t1")
+                put("enabled", true)
+            },
+            context()
+        )
+
+        assertTrue(result is ToolResult.Success)
+        val saved = stored.captured
+        assertTrue(saved.enabled)
+        assertEquals(0L, saved.nextRunAt)
+        verify(exactly = 0) { scheduler.schedule(any()) }
+        verify(exactly = 1) { scheduler.cancel("t1") }
     }
 
     @Test

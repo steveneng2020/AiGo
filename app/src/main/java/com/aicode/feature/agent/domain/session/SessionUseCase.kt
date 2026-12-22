@@ -10,7 +10,6 @@ import com.aicode.feature.agent.domain.model.ReasoningEffort
 import com.aicode.feature.agent.domain.model.MessageRole
 import com.aicode.feature.agent.domain.repository.ChatSessionRepository
 import com.aicode.feature.agent.domain.repository.MessageRepository
-import com.aicode.feature.schedule.selfdev.SelfDevScheduledSessionHold
 import com.aicode.core.workspace.model.WorkspaceRef
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -25,10 +24,13 @@ class SessionUseCase @Inject constructor(
     private val messageRepository: MessageRepository,
     @param:ApplicationContext private val appContext: Context,
     private val observationEvents: ChatObservationEvents,
-    private val sessionHold: SelfDevScheduledSessionHold
+    private val sessionHold: ScheduledSessionHoldPort
 ) {
     /** 启用 keepSessionActive 的定时任务绑定会话，自动空会话回收/复用时应保留。 */
     fun isSessionHeld(sessionId: String): Boolean = sessionHold.isHeld(sessionId)
+
+    /** 清理/复用空会话前保证持有注册表已从持久化任务初始化。 */
+    suspend fun ensureSessionHoldLoaded() = sessionHold.ensureLoaded()
     companion object {
         private const val TAG = "SessionUseCase"
         const val TITLE_MAX = 20
@@ -109,6 +111,7 @@ class SessionUseCase @Inject constructor(
         chatSessionRepository.getEmptyRootSessionByWorkspaceRef(workspaceRef.backendInstanceId, workspaceRef.workspaceId)
 
     suspend fun recycleEmptySessions(workspaceRef: WorkspaceRef, keepId: String? = null): Int {
+        sessionHold.ensureLoaded()
         var count = 0
         chatSessionRepository.getRootSessionsByWorkspaceRefOnce(workspaceRef.backendInstanceId, workspaceRef.workspaceId).forEach { session ->
             if (session.id != keepId && !sessionHold.isHeld(session.id) && !messageRepository.hasMessages(session.id)) {
@@ -184,6 +187,7 @@ class SessionUseCase @Inject constructor(
 
     /** 回收工作区下多余的空会话（从未发送过消息），保留 [keepId]；保证列表最多一个空会话。 */
     suspend fun recycleEmptySessions(workspacePath: String, keepId: String? = null): Int {
+        sessionHold.ensureLoaded()
         var count = 0
         chatSessionRepository.getRootSessionsByWorkspaceOnce(workspacePath).forEach { session ->
             if (session.id != keepId && !sessionHold.isHeld(session.id) && !messageRepository.hasMessages(session.id)) {
@@ -438,6 +442,7 @@ class SessionUseCase @Inject constructor(
         workspacePath: String,
         keepId: String?
     ): Int {
+        sessionHold.ensureLoaded()
         var count = 0
         chatSessionRepository.getEmptyRootSessionsByWorkspaceRefOrLegacy(
             workspaceRef.backendInstanceId,

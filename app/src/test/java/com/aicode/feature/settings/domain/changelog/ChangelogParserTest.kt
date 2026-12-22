@@ -97,7 +97,7 @@ class ChangelogParserTest {
         assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1", "v1.0.0"), devAfterRelease.map { it.version })
 
         val releasedRc1 = ChangelogParser.visibleForVersion(releases, "1.0.1-rc1", 1765L)
-        assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1", "v1.0.0"), releasedRc1.map { it.version })
+        assertEquals(listOf("v1.0.1-rc1", "v1.0.0"), releasedRc1.map { it.version })
 
         val anchoredOnly = ChangelogParser.parse(
             """
@@ -131,12 +131,17 @@ class ChangelogParserTest {
         """.trimIndent()
         val releases = ChangelogParser.parse(markdown)
         val visible = ChangelogParser.visibleForVersion(releases, "1.0.1-rc2", 1783L)
+        assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1"), visible.map { it.version })
         val withCodes = ChangelogParser.withDisplayVersionCodes(visible, "1.0.1-rc2", 1783L)
-        assertEquals(listOf("v1.0.1-rc3", "v1.0.1-rc2", "v1.0.1-rc1"), withCodes.map { it.version })
+        assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1"), withCodes.map { it.version })
         assertEquals(1783L, withCodes[0].versionCode)
-        assertEquals(1783L, withCodes[1].versionCode)
-        assertEquals(1765L, withCodes[2].versionCode)
-        assertEquals(null, withCodes[0].publishedVersionCode)
+        assertEquals(1765L, withCodes[1].versionCode)
+
+        val devVisible = ChangelogParser.visibleForVersion(releases, "1.0.1-rc3-dev", 1800L)
+        val devCodes = ChangelogParser.withDisplayVersionCodes(devVisible, "1.0.1-rc3-dev", 1800L)
+        assertEquals(listOf("v1.0.1-rc3", "v1.0.1-rc2", "v1.0.1-rc1"), devCodes.map { it.version })
+        assertEquals(1800L, devCodes[0].versionCode)
+        assertEquals(null, devCodes[0].publishedVersionCode)
     }
 
     @Test

@@ -22,4 +22,24 @@ internal class InterjectionTurnPolicy {
 
     fun clear(sessionId: String) { priority.remove(sessionId) }
     fun clearAll() = priority.clear()
+
+    /** 当前会话的插话点击顺序快照，供落盘使用。 */
+    fun snapshot(sessionId: String): List<String> = priority[sessionId]?.toList().orEmpty()
+
+    /** 全部会话的插话优先级快照，空集合不落盘。 */
+    fun snapshotAll(): Map<String, List<String>> =
+        priority.filterValues { it.isNotEmpty() }.mapValues { it.value.toList() }
+
+    /**
+     * 进程重启恢复：只保留仍在队列中的 id，避免恢复出已消费请求的优先级残留。
+     */
+    fun restore(sessionId: String, ids: List<String>, queue: List<QueuedRequest>) {
+        val alive = queue.mapTo(HashSet()) { it.id }
+        val kept = ids.filter { it in alive }
+        if (kept.isEmpty()) {
+            priority.remove(sessionId)
+            return
+        }
+        priority[sessionId] = LinkedHashSet(kept)
+    }
 }

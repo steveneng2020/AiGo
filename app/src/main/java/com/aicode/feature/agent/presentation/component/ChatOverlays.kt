@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aicode.R
+import com.aicode.core.ui.ImageSource
+import com.aicode.core.ui.ImageViewerRequest
 import com.aicode.core.util.FileLogger
 import com.aicode.core.theme.Spacing
 import com.aicode.feature.agent.domain.model.AgentUIMessage
@@ -77,7 +79,8 @@ internal fun rememberAttachmentOpener(
     scope: CoroutineScope
 ): AttachmentOpener {
     val context = LocalContext.current
-    return remember(viewModel.fileAccess, context) {
+    val viewer = com.aicode.core.ui.LocalImageViewer.current
+    return remember(viewModel.fileAccess, context, viewer) {
         AttachmentOpener { attachment ->
             if (attachment.hasExternalSource) {
                 scope.launch {
@@ -88,6 +91,13 @@ internal fun rememberAttachmentOpener(
                             context.getString(R.string.chat_attachment_load_failed),
                             Toast.LENGTH_SHORT
                         ).show()
+                    } else if (attachment.isPreviewableImage) {
+                        viewer.show(
+                            ImageViewerRequest(
+                                sources = listOf(ImageSource.LocalFile(file.absolutePath)),
+                                title = attachment.fileName
+                            )
+                        )
                     } else {
                         openSentAttachment(
                             context,

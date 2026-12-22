@@ -86,6 +86,7 @@ class AgentToolTest {
             tierFallbackNotice = SubagentTierFallbackNotice(),
             appContext = mockk(relaxed = true),
             selfDevSubAgentBudgetMonitor = mockk(relaxed = true),
+            selfDevSubAgentResumeLifecycle = mockk(relaxed = true),
             selfDevAutoDispatchQueueTracker = mockk(relaxed = true),
             selfDevSubAgentTaskLedger = mockk(relaxed = true)
         )

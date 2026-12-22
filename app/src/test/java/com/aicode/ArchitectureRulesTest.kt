@@ -59,7 +59,6 @@ class ArchitectureRulesTest {
         "credentials" to 2,
         "handoff" to 2,
         "plugin" to 1,
-        "schedule" to 1,
         "selfdev" to 1,
         "settings" to 19,
     )

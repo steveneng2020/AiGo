@@ -22,6 +22,7 @@ import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchPolic
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchQueueTracker
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentTaskLedger
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetMonitor
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentResumeLifecycle
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentForkPolicy
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentResultSpill
 import com.aicode.feature.agent.domain.tool.AbstractContextualTool
@@ -83,6 +84,7 @@ class TaskTool @Inject constructor(
     private val tierFallbackNotice: SubagentTierFallbackNotice,
     @param:ApplicationContext private val appContext: Context,
     private val selfDevSubAgentBudgetMonitor: SelfDevSubAgentBudgetMonitor,
+    private val selfDevSubAgentResumeLifecycle: SelfDevSubAgentResumeLifecycle,
     private val selfDevAutoDispatchQueueTracker: SelfDevAutoDispatchQueueTracker,
     private val selfDevSubAgentTaskLedger: SelfDevSubAgentTaskLedger
 ) : AbstractContextualTool() {
@@ -678,19 +680,29 @@ class TaskTool @Inject constructor(
             return ToolResult.Error("只能续跑当前会话派生的子代理", "NOT_YOUR_SUBAGENT")
         }
         val minutes = ((args["minutes"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0)
-        if (minutes > 0) {
-            selfDevSubAgentBudgetMonitor.resumeBudget(subSessionId, parentSessionId, minutes)
-        }
         val message = (args["message"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }
             ?: "继续执行该任务，接着上次的进度完成。"
-        eventBus.emit(
-            SubAgentEvent(
-                subSessionId = subSessionId,
-                parentSessionId = parentSessionId,
-                type = SubAgentEventType.MESSAGE_FROM_PARENT,
-                detail = message
-            )
+        val parent = sessionUseCase.getSessionById(parentSessionId)
+            ?: return ToolResult.Error("父会话不存在：$parentSessionId", "SESSION_NOT_FOUND")
+        val providers = runCatching { aiProviderRepository.getAllProviders().first() }
+            .getOrDefault(emptyList())
+        val limit = SelfDevAutoDispatchPolicy.effectiveLimit(
+            configuredLimit = generalSettingsRepository.subagentMaxRunning(),
+            providerLimit = providers.firstOrNull { it.id == parent.providerId }?.maxConcurrentRequests
         )
+        when (selfDevSubAgentResumeLifecycle.resume(
+            parentSessionId = parentSessionId,
+            subSessionId = subSessionId,
+            detail = message,
+            minutes = minutes,
+            limit = limit
+        )) {
+            SelfDevSubAgentResumeLifecycle.Result.STARTED -> Unit
+            SelfDevSubAgentResumeLifecycle.Result.ALREADY_RUNNING ->
+                return ToolResult.Error("子代理仍在运行，无需续跑", "ALREADY_RUNNING")
+            SelfDevSubAgentResumeLifecycle.Result.NO_SLOT ->
+                return ToolResult.Error("子代理并发已满，暂时无法续跑", "CONCURRENCY_LIMIT")
+        }
         FileLogger.i(TAG, "续跑子代理: session=$subSessionId parent=$parentSessionId minutes=$minutes")
         return ToolResult.Success(
             buildJsonObject {

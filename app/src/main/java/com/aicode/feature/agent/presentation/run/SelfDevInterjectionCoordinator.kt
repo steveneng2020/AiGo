@@ -35,7 +35,12 @@ internal class SelfDevInterjectionCoordinator(
     private val interjectionSettlingSessions = mutableSetOf<String>()
 
     private fun savePendingRequests() {
-        selfDevQueuedRequestStore.save(_queuedRequests.value)
+        selfDevQueuedRequestStore.save(
+            SelfDevQueuedSnapshot(
+                queues = _queuedRequests.value,
+                interjections = interjectionTurnPolicy.snapshotAll()
+            )
+        )
     }
 
     /** 入队、落盘并立即尝试消费；会话忙时请求留在队列由宿主结束回调继续消费。 */
@@ -118,6 +123,8 @@ internal class SelfDevInterjectionCoordinator(
         val shouldStop = synchronized(lock) {
             val req = _queuedRequests.value[sessionId]?.firstOrNull { it.id == id } ?: return
             if (!interjectionTurnPolicy.promote(sessionId, req.id)) return
+            // 优先级也要立即落盘：进程在启动旧轮取消前被杀掉，重启后仍应按这次点击顺序执行。
+            savePendingRequests()
             val active = isSessionActive(sessionId)
             if (active) interjectionSettlingSessions.add(sessionId)
             active
@@ -180,10 +187,10 @@ internal class SelfDevInterjectionCoordinator(
 
     /** 进程重启后恢复排队消息：过滤已删除会话、去重、等供应商就绪后再接续。 */
     suspend fun restorePendingRequests() {
-        val stored = runCatching { selfDevQueuedRequestStore.load() }.getOrDefault(emptyMap())
+        val stored = runCatching { selfDevQueuedRequestStore.load() }.getOrDefault(SelfDevQueuedSnapshot())
         if (stored.isEmpty()) return
         val valid = LinkedHashMap<String, List<QueuedRequest>>()
-        stored.forEach { (sessionId, requests) ->
+        stored.queues.forEach { (sessionId, requests) ->
             if (requests.isEmpty()) return@forEach
             val exists = runCatching { sessionExists(sessionId) }.getOrNull() ?: false
             if (!exists) return@forEach
@@ -206,6 +213,13 @@ internal class SelfDevInterjectionCoordinator(
                         merged[sessionId] = requests + merged[sessionId].orEmpty()
                     }
                     merged
+                }
+                stored.interjections.forEach { (sessionId, ids) ->
+                    interjectionTurnPolicy.restore(
+                        sessionId = sessionId,
+                        ids = ids,
+                        queue = _queuedRequests.value[sessionId].orEmpty()
+                    )
                 }
                 savePendingRequests()
             }

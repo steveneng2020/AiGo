@@ -191,6 +191,7 @@ object ChangelogParser {
     ): List<ChangelogRelease> {
         val visible = mutableListOf<ChangelogRelease>()
         val current = VersionValue.parse(versionName)
+        val latestPublishedVc = releases.mapNotNull { it.publishedVersionCode }.maxOrNull()
         var reachedPublished = false
         for (release in releases) {
             val published = release.publishedVersionCode
@@ -198,8 +199,9 @@ object ChangelogParser {
                 reachedPublished = true
                 if (published <= versionCode) visible += release
             } else if (!reachedPublished) {
-                // 顶部未锚点章节是未发布草稿，优先展示，不受当前 versionCode 限制。
-                visible += release
+                // 顶部未锚点章节是未发布草稿：只有当前安装包晚于最新已发布锚点才展示，
+                // 否则旧版本 APK 会把未来的草稿当成自己的更新内容。
+                if (latestPublishedVc == null || versionCode > latestPublishedVc) visible += release
             } else {
                 val candidate = VersionValue.parse(release.version)
                 if (candidate == null || current == null || candidate.compareTo(current) <= 0) visible += release

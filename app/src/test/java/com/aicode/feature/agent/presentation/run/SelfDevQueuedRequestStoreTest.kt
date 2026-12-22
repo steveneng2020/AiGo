@@ -55,7 +55,32 @@ class SelfDevQueuedRequestStoreTest {
         val encoded = SelfDevQueuedRequestCodec.encode(emptyMap())
         assertTrue(SelfDevQueuedRequestCodec.decode(encoded).isEmpty())
 
-        val future = """{"version":2,"sessions":[{"sessionId":"s","requests":[]}]}"""
+        val future = """{"version":3,"sessions":[{"sessionId":"s","requests":[]}]}"""
         assertTrue(SelfDevQueuedRequestCodec.decode(future).isEmpty())
+    }
+
+    @Test
+    fun `codec round trips interjection priority order`() {
+        val first = QueuedRequest(id = "q-1", request = "第一条", currentFile = null, selectedCode = null, projectRoot = "")
+        val second = QueuedRequest(id = "q-2", request = "第二条", currentFile = null, selectedCode = null, projectRoot = "")
+        val text = SelfDevQueuedRequestCodec.encode(
+            queues = mapOf("session-a" to listOf(first, second)),
+            interjections = mapOf("session-a" to listOf("q-2", "q-1"))
+        )
+
+        val decoded = SelfDevQueuedRequestCodec.decodeSnapshot(text)
+
+        assertEquals(listOf("q-1", "q-2"), decoded.queues.getValue("session-a").map { it.id })
+        assertEquals(listOf("q-2", "q-1"), decoded.interjections.getValue("session-a"))
+    }
+
+    @Test
+    fun `codec keeps v1 file readable without interjection field`() {
+        val legacy = """{"version":1,"sessions":[{"sessionId":"session-a","requests":[{"id":"q-1","request":"旧请求"}]}]}"""
+
+        val decoded = SelfDevQueuedRequestCodec.decodeSnapshot(legacy)
+
+        assertEquals(listOf("q-1"), decoded.queues.getValue("session-a").map { it.id })
+        assertTrue(decoded.interjections.isEmpty())
     }
 }

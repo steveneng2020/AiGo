@@ -482,6 +482,7 @@ class SessionCoordinator @Inject constructor(
             val path = focus.path
             val ref = focus.ref ?: return@collectLatest
             if (path.isBlank()) return@collectLatest
+            sessionUseCase.ensureSessionHoldLoaded()
             host.resetExternalForWorkspaceSwitch()
             val roots = workspaceSessionsSnapshot(focus)
             val pending = pendingFollowSession?.takeIf {
@@ -510,7 +511,9 @@ class SessionCoordinator @Inject constructor(
                 null
             }
             val emptyRecentSessionId = recent?.id?.takeIf {
-                startupSessionMode == StartupSessionMode.NEW_SESSION && sessionUseCase.isSessionEmpty(it)
+                startupSessionMode == StartupSessionMode.NEW_SESSION &&
+                    sessionUseCase.isSessionEmpty(it) &&
+                    !sessionUseCase.isSessionHeld(it)
             }
             val targetId: String? = if (pendingNew != null) {
                 mcpManager.reconnectUnconnectedAsync()
@@ -589,12 +592,15 @@ class SessionCoordinator @Inject constructor(
         val ref = focus.ref
         val ws = focus.path
         if (ws.isBlank() || ref == null) return
+        sessionUseCase.ensureSessionHoldLoaded()
         val curId = _currentSessionId.value
         val scope = currentQueryScope()
         val currentBelongs = curId?.let { id ->
             sessionUseCase.getSessionById(id)?.let { scope?.belongsTo(it, ref, ws) == true }
         } == true
-        val reusableId = if (curId != null && currentBelongs && sessionUseCase.isSessionEmpty(curId)) {
+        val reusableId = if (curId != null && currentBelongs &&
+            sessionUseCase.isSessionEmpty(curId) && !sessionUseCase.isSessionHeld(curId)
+        ) {
             curId
         } else {
             workspaceSessionsSnapshot(focus)

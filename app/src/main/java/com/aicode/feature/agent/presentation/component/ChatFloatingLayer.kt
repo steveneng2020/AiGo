@@ -235,8 +235,9 @@ internal fun ChatFloatingLayer(
                 onEditQueued = { overlayState.queuedEditing = it },
                 onInterjectQueued = { viewModel.interjectQueuedRequest(it) },
                 onAddQueuedAttachment = { req, images ->
-                    if (images) attachments.pickQueuedImages(req.id)
-                    else attachments.pickQueuedFiles(req.id)
+                    val count = req.inputAttachments.size
+                    if (images) attachments.pickQueuedImages(req.id, count)
+                    else attachments.pickQueuedFiles(req.id, count)
                 },
                 onShowRequestDiagnostics = { showRequestDiagnostics = true },
                 dashboardState = state.provider.currentDashboardState,

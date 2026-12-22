@@ -96,7 +96,7 @@ private fun MessageAttachmentRow(
 ) {
     // 图片单独走大图块：文件名 + 44dp 缩略图那种行式布局认不出图上是什么，
     // 而聊天里的图通常是截图或照片，需要看清内容，还要能存下来/发给别人。
-    if (attachment.isPreviewableImage) {
+    if (attachment.isPreviewableImage && !attachment.hasExternalSource) {
         ImageAttachmentBlock(attachment = attachment, topPadding = topPadding)
         return
     }

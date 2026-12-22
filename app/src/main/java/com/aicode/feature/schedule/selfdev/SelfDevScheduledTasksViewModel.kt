@@ -2,7 +2,7 @@ package com.aicode.feature.schedule.selfdev
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.aicode.feature.agent.data.local.dao.ChatSessionDao
+import com.aicode.feature.agent.domain.repository.ChatSessionRepository
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,7 +22,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
     private val runner: SelfDevScheduledTaskRunner,
     private val workspaceRepository: WorkspaceRepository,
     private val sessionUseCase: SessionUseCase,
-    private val chatSessionDao: ChatSessionDao
+    private val chatSessionRepository: ChatSessionRepository
 ) : ViewModel() {
 
     val tasks: StateFlow<List<SelfDevScheduledTask>> = repository.tasks
@@ -75,7 +75,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 val ws = workspaceRepository.activeWorkspace()
                 if (ws == null) { _message.value = "当前没有可用工作区，无法创建定时任务"; return@launch }
                 runCatching {
-                    val existing = chatSessionDao.getLatestRootSessionByWorkspaceRef(ws.instanceId, ws.id)?.id
+                    val existing = chatSessionRepository.getLatestRootSessionByWorkspaceRef(ws.instanceId, ws.id)?.id
                     if (existing != null) existing else {
                         val session = sessionUseCase.newSession(ws.ref, ws.path)
                         sessionUseCase.upsertSession(session)
@@ -102,7 +102,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 triggerHandoffCheck = triggerHandoffCheck
             )
             if (task == null) {
-                _message.value = "无法计算下一次触发时间"
+                _message.value = repository.lastError ?: "无法计算下一次触发时间"
             } else {
                 if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(task)
                 _message.value = "已创建定时任务：${task.title}"
@@ -155,7 +155,10 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 triggerHandoffCheck = triggerHandoffCheck,
                 nextRunAt = if (task.enabled) next ?: 0L else task.nextRunAt
             )
-            repository.save(updated)
+            if (!repository.save(updated)) {
+                _message.value = repository.lastError ?: "保存定时任务失败"
+                return@launch
+            }
             if (updated.enabled && updated.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(updated) else scheduler.cancel(updated.id)
             _message.value = "已保存定时任务：${updated.title}"
         }
@@ -165,21 +168,32 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         viewModelScope.launch {
             val task = repository.get(id) ?: return@launch
             val now = System.currentTimeMillis()
-            val next = if (enabled) SelfDevScheduleParser.nextRunAt(task.schedule, now) else task.nextRunAt
-            if (enabled && next == null) {
-                _message.value = "计划已过期或无法解析，无法启用"
+            val updated = when (val result = SelfDevScheduledTaskTogglePolicy.apply(task, enabled, now)) {
+                is SelfDevScheduledTaskTogglePolicy.Result.Error -> {
+                    _message.value = result.message
+                    return@launch
+                }
+                is SelfDevScheduledTaskTogglePolicy.Result.Updated -> result.task
+            }
+            if (!repository.save(updated)) {
+                _message.value = repository.lastError ?: "保存定时任务失败"
                 return@launch
             }
-            val updated = task.copy(enabled = enabled, nextRunAt = next ?: 0L)
-            repository.save(updated)
-            if (enabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+            if (SelfDevScheduledTaskTogglePolicy.shouldSchedule(updated, enabled)) {
+                scheduler.schedule(updated)
+            } else {
+                scheduler.cancel(updated.id)
+            }
         }
     }
 
     fun delete(id: String) {
         viewModelScope.launch {
+            if (!repository.delete(id)) {
+                _message.value = repository.lastError ?: "删除定时任务失败"
+                return@launch
+            }
             scheduler.cancel(id)
-            repository.delete(id)
             _message.value = "已删除定时任务"
         }
     }

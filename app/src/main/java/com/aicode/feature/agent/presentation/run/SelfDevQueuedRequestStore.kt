@@ -21,10 +21,11 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * 排队请求的进程外持久化（自研）：安装/重启会结束当前进程，但用户已经排队的消息不能消失。
+ * 排队请求与强制插话优先级的进程外持久化（自研）：安装/重启会结束当前进程，
+ * 但用户已经排队的消息、以及「谁先点插话」的顺序都不能丢。
  *
- * 写入采用「最新快照 + 版本号防乱序」：连续编辑/追加附件时只让最新状态落盘；
- * 文件里保存每个会话的有序队列、图片与附件引用，恢复后仍留在队列等待执行。
+ * 写入采用「最新快照 + 版本号防乱序」：连续编辑/追加附件/连续插话时只让最新状态落盘；
+ * 文件里保存每个会话的有序队列、图片与附件引用、插话点击顺序，恢复后仍按原顺序执行。
  */
 @Singleton
 class SelfDevQueuedRequestStore @Inject constructor(
@@ -36,24 +37,25 @@ class SelfDevQueuedRequestStore @Inject constructor(
     private val writeMutex = Mutex()
     private val generation = AtomicLong(0)
     @Volatile
-    private var latest: Map<String, List<QueuedRequest>> = emptyMap()
+    private var latest: SelfDevQueuedSnapshot = SelfDevQueuedSnapshot()
 
-    suspend fun load(): Map<String, List<QueuedRequest>> = writeMutex.withLock {
-        if (!file.exists()) return@withLock emptyMap()
+    suspend fun load(): SelfDevQueuedSnapshot = writeMutex.withLock {
+        if (!file.exists()) return@withLock SelfDevQueuedSnapshot()
         runCatching {
-            SelfDevQueuedRequestCodec.decode(file.readText())
+            SelfDevQueuedRequestCodec.decodeSnapshot(file.readText())
         }.onFailure { FileLogger.w(TAG, "读取排队请求失败: ${it.message}") }
-            .getOrDefault(emptyMap())
+            .getOrDefault(SelfDevQueuedSnapshot())
     }
 
-    fun save(queues: Map<String, List<QueuedRequest>>) {
-        latest = queues
+    fun save(snapshot: SelfDevQueuedSnapshot) {
+        latest = snapshot
         val version = generation.incrementAndGet()
         writeScope.launch {
             writeMutex.withLock {
                 if (version != generation.get()) return@withLock
-                val snapshot = latest
-                val text = runCatching { SelfDevQueuedRequestCodec.encode(snapshot) }.getOrNull() ?: return@withLock
+                val current = latest
+                val text = runCatching { SelfDevQueuedRequestCodec.encodeSnapshot(current) }
+                    .getOrNull() ?: return@withLock
                 runCatching {
                     tempFile.writeText(text)
                     if (!tempFile.renameTo(file)) {
@@ -71,16 +73,31 @@ class SelfDevQueuedRequestStore @Inject constructor(
     }
 }
 
+/** 一次落盘的完整状态：队列本身 + 插话点击顺序。 */
+data class SelfDevQueuedSnapshot(
+    val queues: Map<String, List<QueuedRequest>> = emptyMap(),
+    val interjections: Map<String, List<String>> = emptyMap()
+) {
+    fun isEmpty(): Boolean = queues.isEmpty() && interjections.isEmpty()
+}
+
 @Serializable
 internal data class SelfDevQueuedRequestFile(
-    val version: Int = 1,
-    val sessions: List<SelfDevQueuedSession> = emptyList()
+    val version: Int = SelfDevQueuedRequestCodec.CURRENT_VERSION,
+    val sessions: List<SelfDevQueuedSession> = emptyList(),
+    val interjections: List<SelfDevQueuedInterjection> = emptyList()
 )
 
 @Serializable
 internal data class SelfDevQueuedSession(
     val sessionId: String,
     val requests: List<SelfDevStoredRequest>
+)
+
+@Serializable
+internal data class SelfDevQueuedInterjection(
+    val sessionId: String,
+    val requestIds: List<String>
 )
 
 @Serializable
@@ -104,31 +121,48 @@ internal data class SelfDevStoredImage(
     val path: String = ""
 )
 
-/** 纯编解码便于单测；未知字段忽略，兼容后续加队列字段。 */
+/** 纯编解码便于单测；未知字段忽略，v1 文件缺 interjections 时按空优先级恢复。 */
 internal object SelfDevQueuedRequestCodec {
+    const val CURRENT_VERSION = 2
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         isLenient = true
     }
 
-    fun encode(queues: Map<String, List<QueuedRequest>>): String {
+    fun encode(
+        queues: Map<String, List<QueuedRequest>>,
+        interjections: Map<String, List<String>> = emptyMap()
+    ): String = encodeSnapshot(SelfDevQueuedSnapshot(queues, interjections))
+
+    fun encodeSnapshot(snapshot: SelfDevQueuedSnapshot): String {
         val document = SelfDevQueuedRequestFile(
-            sessions = queues.entries
+            version = CURRENT_VERSION,
+            sessions = snapshot.queues.entries
                 .filter { it.value.isNotEmpty() }
                 .map { (sessionId, requests) ->
                     SelfDevQueuedSession(sessionId, requests.map(::toStored))
-                }
+                },
+            interjections = snapshot.interjections.entries
+                .filter { it.value.isNotEmpty() }
+                .map { (sessionId, ids) -> SelfDevQueuedInterjection(sessionId, ids) }
         )
         return json.encodeToString(document)
     }
 
-    fun decode(text: String): Map<String, List<QueuedRequest>> {
+    fun decode(text: String): Map<String, List<QueuedRequest>> = decodeSnapshot(text).queues
+
+    fun decodeSnapshot(text: String): SelfDevQueuedSnapshot {
         val document = json.decodeFromString<SelfDevQueuedRequestFile>(text)
-        if (document.version > 1) return emptyMap()
-        return document.sessions
+        if (document.version !in 1..CURRENT_VERSION) return SelfDevQueuedSnapshot()
+        val queues = document.sessions
             .filter { it.sessionId.isNotBlank() && it.requests.isNotEmpty() }
             .associate { it.sessionId to it.requests.map(::fromStored) }
+        val interjections = document.interjections
+            .filter { it.sessionId.isNotBlank() && it.requestIds.isNotEmpty() }
+            .associate { it.sessionId to it.requestIds.distinct() }
+        return SelfDevQueuedSnapshot(queues, interjections)
     }
 
     private fun toStored(request: QueuedRequest) = SelfDevStoredRequest(

@@ -28,8 +28,8 @@ internal class AttachmentUploadState(
     val pickImages: () -> Unit,
     val takePhoto: () -> Unit,
     val removePendingAttachment: (Int) -> Unit,
-    val pickQueuedFiles: (String) -> Unit = {},
-    val pickQueuedImages: (String) -> Unit = {},
+    val pickQueuedFiles: (String, Int) -> Unit = { _, _ -> },
+    val pickQueuedImages: (String, Int) -> Unit = { _, _ -> },
     val handlePickedFiles: (List<Uri>) -> Unit = {},
     val handlePickedImages: (List<Uri>) -> Unit = {}
 )
@@ -52,19 +52,27 @@ internal fun rememberAttachmentUploadState(
     var cameraPhotoUri by remember { mutableStateOf<Uri?>(null) }
     // 排队消息的附件目标：非空时本次选择结果追加到该队列项，而不是输入框草稿。
     var queuedAttachmentTargetId by remember { mutableStateOf<String?>(null) }
+    var queuedAttachmentTargetCount by remember { androidx.compose.runtime.mutableIntStateOf(0) }
 
-    fun handlePickedAttachments(uris: List<Uri>, images: Boolean, queuedTargetId: String? = null) {
+    fun handlePickedAttachments(
+        uris: List<Uri>,
+        images: Boolean,
+        queuedTargetId: String? = null,
+        queuedTargetCount: Int? = null
+    ) {
         if (uris.isEmpty()) return
         val useDraftCache = viewModel.currentSessionUsesPluginAttachmentWorkflow()
         if (projectRoot.isBlank() && !useDraftCache) {
             Toast.makeText(context, emptyWorkspaceMessage(context), Toast.LENGTH_SHORT).show()
             return
         }
-        if (queuedTargetId == null && !hasAttachmentSlots(pendingAttachments.size)) {
+        // 限额基准：排队消息用自己的附件数，输入框草稿用草稿数。
+        val baseCount = if (queuedTargetId != null) queuedTargetCount ?: 0 else pendingAttachments.size
+        if (!hasAttachmentSlots(baseCount)) {
             Toast.makeText(context, maxAttachmentMessage(context, MAX_PENDING_ATTACHMENTS), Toast.LENGTH_SHORT).show()
             return
         }
-        val selected = selectedAttachments(uris, pendingAttachments.size)
+        val selected = selectedAttachments(uris, baseCount)
         val targetSessionId = currentSessionId
         scope.launch {
             var successCount = 0
@@ -117,13 +125,17 @@ internal fun rememberAttachmentUploadState(
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val target = queuedAttachmentTargetId
+        val targetCount = queuedAttachmentTargetCount
         queuedAttachmentTargetId = null
-        handlePickedAttachments(uris, images = false, queuedTargetId = target)
+        queuedAttachmentTargetCount = 0
+        handlePickedAttachments(uris, images = false, queuedTargetId = target, queuedTargetCount = targetCount)
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         val target = queuedAttachmentTargetId
+        val targetCount = queuedAttachmentTargetCount
         queuedAttachmentTargetId = null
-        handlePickedAttachments(uris, images = true, queuedTargetId = target)
+        queuedAttachmentTargetCount = 0
+        handlePickedAttachments(uris, images = true, queuedTargetId = target, queuedTargetCount = targetCount)
     }
 
     // 拍照：输出到 cache 临时文件（FileProvider 授权 uri），拍完按图片附件处理。
@@ -160,12 +172,14 @@ internal fun rememberAttachmentUploadState(
         },
         takePhoto = ::takePhoto,
         removePendingAttachment = { index -> viewModel.removeAttachmentDraft(index) },
-        pickQueuedFiles = { id ->
+        pickQueuedFiles = { id, count ->
             queuedAttachmentTargetId = id
+            queuedAttachmentTargetCount = count
             filePicker.launch(arrayOf("*/*"))
         },
-        pickQueuedImages = { id ->
+        pickQueuedImages = { id, count ->
             queuedAttachmentTargetId = id
+            queuedAttachmentTargetCount = count
             imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         handlePickedFiles = { uris -> handlePickedAttachments(uris, images = false) },

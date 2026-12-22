@@ -1034,4 +1034,48 @@ class SelfDevelopedWiringTest {
             "提示词片段启停回调必须接线"
         )
     }
+
+    @Test
+    fun `旧功能消费者与启动接线必须保留`() {
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/SettingsScreen.kt",
+            "pluginsViewModel.importBatch(uris)",
+            "设置页多选插件 ZIP 必须交给批量导入"
+        )
+        assertContains(
+            "com/aicode/feature/plugin/presentation/PluginInstallCoordinator.kt",
+            "fun importBatch(uris: List<Uri>, scope: CoroutineScope)",
+            "插件批量导入入口必须存在"
+        )
+        assertContains(
+            "com/aicode/AppNavigation.kt",
+            "!in hiddenInDrawerPluginIds",
+            "首页抽屉必须消费插件的隐藏设置"
+        )
+        assertContains(
+            "com/aicode/di/AgentModule.kt",
+            "register(\"generateImage\", generateImageTool)",
+            "图片生成工具必须注册"
+        )
+        assertContains(
+            "com/aicode/di/AgentModule.kt",
+            "register(\"VirtualDisplay\", virtualDisplayTool)",
+            "虚拟屏工具必须注册"
+        )
+        assertContains(
+            "com/aicode/di/AgentModule.kt",
+            "register(\"schedule\", scheduleTool)",
+            "定时任务工具必须注册"
+        )
+        assertContains(
+            "com/aicode/AIEditorApp.kt",
+            "accessibilityGuard.start()",
+            "无障碍守护必须在应用启动时启动"
+        )
+        assertContains(
+            "com/aicode/init/BuiltinAssetsInitStep.kt",
+            "ContainerInstaller.extractDocs(app)",
+            "内置文档必须由启动步骤释放"
+        )
+    }
 }

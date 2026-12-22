@@ -120,6 +120,33 @@ class SelfDevAutoResumeTest {
     }
 
     @Test
+    fun prefersCheckpointSessionWhenAnotherRootIsSelected() = runBlocking {
+        val store = store()
+        store.arm(checkpoint(sessionId = "s1"))
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
+            id = "s1", title = "原会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+        )
+        coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
+            id = "s2", title = "最近选中", createdAt = 1, updatedAt = 2, workspacePath = "~/workspace"
+        )
+        coEvery { sessionSelectionStore.load() } returns ("s2" to "~/workspace")
+        val resume = coordinator(store)
+        resume.versionCodeProvider = { 100L }
+
+        assertTrue(resume.tryResume(now = 2_000L))
+        assertNull(store.peek())
+        verify(exactly = 1) {
+            agentRunManager.enqueueAgentRequest(
+                request = "继续验收新包",
+                projectRoot = "~/workspace",
+                targetSessionId = "s1",
+                isAutoTrigger = true,
+                persistUserMessage = true
+            )
+        }
+    }
+
+    @Test
     fun fallsBackToLastSelectedSessionWhenCheckpointSessionMissing() = runBlocking {
         val store = store()
         store.arm(checkpoint(sessionId = "deleted-session"))

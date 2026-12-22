@@ -183,7 +183,7 @@ class SelfDevScheduleTool @Inject constructor(
             prefillToolArgs = prefillToolArgs,
             useTodoContext = useTodoContext,
             triggerHandoffCheck = triggerHandoffCheck
-        ) ?: return ToolResult.Error("无法创建定时任务：计划无效或缺少源任务", "INVALID_SCHEDULE")
+        ) ?: return ToolResult.Error(repository.lastError ?: "无法创建定时任务", "STORE_FAILED")
         if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(task)
         return ToolResult.Success(
             buildJsonObject {
@@ -245,7 +245,9 @@ class SelfDevScheduleTool @Inject constructor(
             triggerHandoffCheck = triggerHandoffCheck,
             nextRunAt = nextRunAt
         )
-        repository.save(updated)
+        if (!repository.save(updated)) {
+            return ToolResult.Error(repository.lastError ?: "保存定时任务失败", "STORE_FAILED")
+        }
         if (updated.enabled && updated.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) {
             scheduler.schedule(updated)
         } else {
@@ -316,13 +318,19 @@ class SelfDevScheduleTool @Inject constructor(
         val enabled = (args["enabled"] as? JsonPrimitive)?.booleanOrNull
             ?: return ToolResult.Error("参数无效：enabled 必填", "INVALID_ARGS")
         val now = System.currentTimeMillis()
-        val next = if (enabled) SelfDevScheduleParser.nextRunAt(task.schedule, now) else task.nextRunAt
-        if (enabled && next == null) {
-            return ToolResult.Error("计划已过期或无法解析，无法启用：${task.schedule}", "INVALID_SCHEDULE")
+        val updated = when (val result = SelfDevScheduledTaskTogglePolicy.apply(task, enabled, now)) {
+            is SelfDevScheduledTaskTogglePolicy.Result.Error ->
+                return ToolResult.Error(result.message, "INVALID_SCHEDULE")
+            is SelfDevScheduledTaskTogglePolicy.Result.Updated -> result.task
         }
-        val updated = task.copy(enabled = enabled, nextRunAt = next ?: 0L)
-        repository.save(updated)
-        if (enabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+        if (!repository.save(updated)) {
+            return ToolResult.Error(repository.lastError ?: "保存定时任务失败", "STORE_FAILED")
+        }
+        if (SelfDevScheduledTaskTogglePolicy.shouldSchedule(updated, enabled)) {
+            scheduler.schedule(updated)
+        } else {
+            scheduler.cancel(updated.id)
+        }
         return ToolResult.Success(
             buildJsonObject {
                 put("id", updated.id)
@@ -334,8 +342,10 @@ class SelfDevScheduleTool @Inject constructor(
 
     private suspend fun delete(args: Map<String, JsonElement>, context: AgentContext): ToolResult {
         val task = findOwnedTask(args, context) ?: return TaskNotFound()
+        if (!repository.delete(task.id)) {
+            return ToolResult.Error(repository.lastError ?: "删除定时任务失败", "STORE_FAILED")
+        }
         scheduler.cancel(task.id)
-        repository.delete(task.id)
         return ToolResult.Success(
             buildJsonObject {
                 put("id", task.id)

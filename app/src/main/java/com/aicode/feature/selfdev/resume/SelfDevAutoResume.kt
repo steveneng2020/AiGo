@@ -75,12 +75,13 @@ class SelfDevAutoResume @Inject constructor(
         if (versionCode < checkpoint.expectedVersionCode) return false
         val selectedId = runCatching { sessionSelectionStore.load() }.getOrNull()?.first
         val selectedRoot = selectedId?.let { sessionUseCase.getSessionById(it) }?.takeIf { it.parentId == null }
-        val session = selectedRoot ?: sessionUseCase.getSessionById(checkpoint.sessionId) ?: return false
+        val checkpointRoot = sessionUseCase.getSessionById(checkpoint.sessionId)?.takeIf { it.parentId == null }
+        val session = checkpointRoot ?: selectedRoot ?: return false
         val targetSessionId = session.id
-        if (targetSessionId != checkpoint.sessionId) {
+        if (checkpointRoot == null) {
             FileLogger.w(
                 TAG,
-                "续跑检查点会话已失效或被切换，改用最近选中会话: checkpoint=${checkpoint.sessionId} target=$targetSessionId"
+                "续跑检查点会话不存在或不是根会话，改用最近选中会话: checkpoint=${checkpoint.sessionId} target=$targetSessionId"
             )
         }
         val providerId = providerReadiness.resolveProviderId(session.providerId)
