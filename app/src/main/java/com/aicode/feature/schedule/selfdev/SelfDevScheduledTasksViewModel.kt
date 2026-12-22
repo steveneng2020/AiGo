@@ -159,7 +159,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 _message.value = repository.lastError ?: "保存定时任务失败"
                 return@launch
             }
-            if (updated.enabled && updated.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+            scheduler.reconcile(updated.id)
             _message.value = "已保存定时任务：${updated.title}"
         }
     }
@@ -179,11 +179,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 _message.value = repository.lastError ?: "保存定时任务失败"
                 return@launch
             }
-            if (SelfDevScheduledTaskTogglePolicy.shouldSchedule(updated, enabled)) {
-                scheduler.schedule(updated)
-            } else {
-                scheduler.cancel(updated.id)
-            }
+            scheduler.reconcile(updated.id)
         }
     }
 

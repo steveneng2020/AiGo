@@ -150,10 +150,10 @@ class SelfDevScheduledTaskRunner @Inject constructor(
             if (repository.lastError != null) {
                 FileLogger.w(TAG, "保存定时任务失败，取消后续调度: ${task.id} ${repository.lastError}")
             }
-            scheduler.cancel(task.id)
+            scheduler.reconcile(task.id)
             return "failed"
         }
-        if (updated.enabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+        scheduler.reconcile(updated.id)
         if (shouldNotify) notifier.notifyResult(updated, status, result)
         if (status == "success") triggerCompletionDependents(updated, result, depth)
         return status

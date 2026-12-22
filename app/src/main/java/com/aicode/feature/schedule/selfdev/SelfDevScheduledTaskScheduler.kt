@@ -23,11 +23,22 @@ class SelfDevScheduledTaskScheduler @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: SelfDevScheduledTaskRepository
 ) {
-    fun schedule(task: SelfDevScheduledTask) {
-        if (!task.enabled || task.nextRunAt <= 0L) {
-            cancel(task.id)
-            return
+    private val dispatchLock = Any()
+
+    fun schedule(task: SelfDevScheduledTask) = reconcile(task.id)
+
+    fun reconcile(taskId: String) = synchronized(dispatchLock) {
+        val current = repository.tasks.value.firstOrNull { it.id == taskId }
+        if (current == null || !current.enabled || current.nextRunAt <= 0L ||
+            current.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION
+        ) {
+            cancelLocked(taskId)
+        } else {
+            scheduleLocked(current)
         }
+    }
+
+    private fun scheduleLocked(task: SelfDevScheduledTask) {
         val delay = (task.nextRunAt - System.currentTimeMillis()).coerceAtLeast(0L)
         val request = OneTimeWorkRequestBuilder<SelfDevScheduledTaskWorker>()
             .setInputData(workDataOf(SelfDevScheduledTaskWorker.KEY_TASK_ID to task.id))
@@ -57,7 +68,11 @@ class SelfDevScheduledTaskScheduler @Inject constructor(
         }
     }
 
-    fun cancel(taskId: String) {
+    fun cancel(taskId: String) = synchronized(dispatchLock) {
+        cancelLocked(taskId)
+    }
+
+    private fun cancelLocked(taskId: String) {
         WorkManager.getInstance(context).cancelUniqueWork(uniqueName(taskId))
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
         val pendingIntent = PendingIntent.getBroadcast(
@@ -77,9 +92,7 @@ class SelfDevScheduledTaskScheduler @Inject constructor(
         }
 
     suspend fun rescheduleAll() {
-        repository.load().forEach { task ->
-            if (task.enabled && task.nextRunAt > 0L) schedule(task) else cancel(task.id)
-        }
+        repository.load().forEach { task -> reconcile(task.id) }
     }
 
     companion object {

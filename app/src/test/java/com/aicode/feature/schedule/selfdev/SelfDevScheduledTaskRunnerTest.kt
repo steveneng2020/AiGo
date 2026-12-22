@@ -75,6 +75,6 @@ class SelfDevScheduledTaskRunnerTest {
 
         assertEquals("failed", runner.runTask(task))
         assertEquals(emptyList<SelfDevScheduledTask>(), repository.load())
-        verify(exactly = 1) { scheduler.cancel(task.id) }
+        verify(exactly = 1) { scheduler.reconcile(task.id) }
     }
 }

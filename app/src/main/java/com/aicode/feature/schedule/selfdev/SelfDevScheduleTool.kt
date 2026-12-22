@@ -248,11 +248,7 @@ class SelfDevScheduleTool @Inject constructor(
         if (!repository.save(updated)) {
             return ToolResult.Error(repository.lastError ?: "保存定时任务失败", "STORE_FAILED")
         }
-        if (updated.enabled && updated.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) {
-            scheduler.schedule(updated)
-        } else {
-            scheduler.cancel(updated.id)
-        }
+        scheduler.reconcile(updated.id)
         return ToolResult.Success(
             buildJsonObject {
                 put("id", updated.id)
@@ -326,11 +322,7 @@ class SelfDevScheduleTool @Inject constructor(
         if (!repository.save(updated)) {
             return ToolResult.Error(repository.lastError ?: "保存定时任务失败", "STORE_FAILED")
         }
-        if (SelfDevScheduledTaskTogglePolicy.shouldSchedule(updated, enabled)) {
-            scheduler.schedule(updated)
-        } else {
-            scheduler.cancel(updated.id)
-        }
+        scheduler.reconcile(updated.id)
         return ToolResult.Success(
             buildJsonObject {
                 put("id", updated.id)

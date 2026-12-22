@@ -9,6 +9,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -42,7 +43,7 @@ class SelfDevInterjectionRestoreTest {
         coEvery { readiness.resolveProviderId("provider-a") } returns "provider-a"
         coEvery { readiness.awaitReady("provider-a", any()) } returns true
         val started = mutableListOf<StartedRequest>()
-        val coordinator = coordinator(restartedStore, readiness, started, sessionId, this)
+        val coordinator = coordinator(restartedStore, readiness, started, sessionId, backgroundScope)
 
         coordinator.restorePendingRequests()
         coordinator.restorePendingRequests()
@@ -81,7 +82,7 @@ class SelfDevInterjectionRestoreTest {
         coEvery { readiness.resolveProviderId("provider-a") } returns "provider-a"
         coEvery { readiness.awaitReady("provider-a", any()) } returns false
         val started = mutableListOf<StartedRequest>()
-        val coordinator = coordinator(restartedStore, readiness, started, sessionId, this)
+        val coordinator = coordinator(restartedStore, readiness, started, sessionId, backgroundScope)
 
         coordinator.restorePendingRequests()
         runCurrent()
@@ -106,12 +107,47 @@ class SelfDevInterjectionRestoreTest {
         return SelfDevQueuedRequestStore(context)
     }
 
+    @Test
+    fun `未绑定供应商使用默认供应商并在等待超时后重试恢复`() = runTest {
+        val sessionId = "session-a"
+        val pending = listOf(request("normal-1", "普通第一条"), request("interjection", "强制插话"))
+        val restartedStore = storeAfterRestart(
+            SelfDevQueuedSnapshot(
+                queues = mapOf(sessionId to pending),
+                interjections = mapOf(sessionId to listOf("interjection"))
+            )
+        )
+        val readiness = mockk<SelfDevProviderReadiness>()
+        coEvery { readiness.resolveProviderId(null) } returns "default-provider"
+        coEvery { readiness.awaitReady("default-provider", any()) } returnsMany listOf(false, true)
+        val started = mutableListOf<StartedRequest>()
+        val coordinator = coordinator(
+            store = restartedStore,
+            readiness = readiness,
+            started = started,
+            validSessionId = sessionId,
+            scope = backgroundScope,
+            providerId = null
+        )
+
+        coordinator.restorePendingRequests()
+        runCurrent()
+        assertEquals(emptyList<StartedRequest>(), started)
+
+        advanceTimeBy(15_000L)
+        runCurrent()
+
+        assertEquals("interjection", started.single().requestId)
+        assertEquals(true, started.single().isInterjection)
+    }
+
     private fun coordinator(
         store: SelfDevQueuedRequestStore,
         readiness: SelfDevProviderReadiness,
         started: MutableList<StartedRequest>,
         validSessionId: String,
-        scope: CoroutineScope
+        scope: CoroutineScope,
+        providerId: String? = "provider-a"
     ) = SelfDevInterjectionCoordinator(
         lock = Any(),
         selfDevQueuedRequestStore = store,
@@ -120,7 +156,7 @@ class SelfDevInterjectionRestoreTest {
         isSessionBusy = { false },
         isSessionActive = { false },
         sessionExists = { it == validSessionId },
-        sessionProviderId = { "provider-a" },
+        sessionProviderId = { providerId },
         startRequest = { sessionId, request, isInterjection ->
             started += StartedRequest(sessionId, request.id, request.request, isInterjection)
             Job()

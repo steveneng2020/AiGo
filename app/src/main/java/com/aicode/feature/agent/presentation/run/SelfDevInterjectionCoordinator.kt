@@ -3,8 +3,10 @@ package com.aicode.feature.agent.presentation.run
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.presentation.QueuedRequest
 import com.aicode.feature.selfdev.resume.SelfDevProviderReadiness
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,7 @@ internal class SelfDevInterjectionCoordinator(
 
     private val interjectionTurnPolicy = InterjectionTurnPolicy()
     private val interjectionSettlingSessions = mutableSetOf<String>()
+    private val restoreRetryJobs = mutableMapOf<String, Job>()
 
     private fun savePendingRequests() {
         selfDevQueuedRequestStore.save(
@@ -145,6 +148,7 @@ internal class SelfDevInterjectionCoordinator(
         val prioritized = interjectionTurnPolicy.next(sessionId, queue)
         val next = prioritized ?: queue.firstOrNull() ?: return@synchronized
         startRequest(sessionId, next, prioritized != null) ?: return@synchronized
+        restoreRetryJobs.remove(sessionId)?.cancel()
         interjectionTurnPolicy.remove(sessionId, next.id)
         _queuedRequests.update { all ->
             val queue = all[sessionId] ?: return@update all
@@ -170,6 +174,7 @@ internal class SelfDevInterjectionCoordinator(
     fun dropSession(sessionId: String) {
         synchronized(lock) {
             _queuedRequests.update { it - sessionId }
+            restoreRetryJobs.remove(sessionId)?.cancel()
             interjectionTurnPolicy.clear(sessionId)
             interjectionSettlingSessions.remove(sessionId)
             savePendingRequests()
@@ -179,6 +184,8 @@ internal class SelfDevInterjectionCoordinator(
     fun clearAll() {
         synchronized(lock) {
             _queuedRequests.value = emptyMap()
+            restoreRetryJobs.values.forEach { it.cancel() }
+            restoreRetryJobs.clear()
             interjectionTurnPolicy.clearAll()
             interjectionSettlingSessions.clear()
             savePendingRequests()
@@ -235,15 +242,52 @@ internal class SelfDevInterjectionCoordinator(
 
     private suspend fun resumeRestoredRequests(sessionId: String) {
         if (_queuedRequests.value[sessionId].isNullOrEmpty() || isSessionBusy(sessionId)) return
-        val rawProviderId = runCatching { sessionProviderId(sessionId) }.getOrNull() ?: return
-        val providerId = selfDevProviderReadiness.resolveProviderId(rawProviderId)
-        if (!selfDevProviderReadiness.awaitReady(providerId, QUEUE_RESTORE_PROVIDER_WAIT_MS)) {
-            FileLogger.w(TAG, "恢复排队请求等待供应商超时，保留队列: session=$sessionId")
+        val rawProviderId = try {
+            sessionProviderId(sessionId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            FileLogger.w(TAG, "恢复排队请求读取供应商失败，稍后重试: session=$sessionId ${error.message}")
+            scheduleRestoreRetry(sessionId)
+            return
+        }
+        val providerId = try {
+            selfDevProviderReadiness.resolveProviderId(rawProviderId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            FileLogger.w(TAG, "恢复排队请求解析供应商失败，稍后重试: session=$sessionId ${error.message}")
+            scheduleRestoreRetry(sessionId)
+            return
+        }
+        val ready = try {
+            selfDevProviderReadiness.awaitReady(providerId, QUEUE_RESTORE_PROVIDER_WAIT_MS)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            FileLogger.w(TAG, "恢复排队请求检查供应商失败，稍后重试: session=$sessionId ${error.message}")
+            false
+        }
+        if (!ready) {
+            FileLogger.w(TAG, "恢复排队请求等待供应商未就绪，保留队列并稍后重试: session=$sessionId")
+            scheduleRestoreRetry(sessionId)
             return
         }
         if (_queuedRequests.value[sessionId].isNullOrEmpty() || isSessionBusy(sessionId)) return
         FileLogger.i(TAG, "恢复排队请求并继续执行: session=$sessionId")
         processNextInQueue(sessionId)
+    }
+
+    private fun scheduleRestoreRetry(sessionId: String) {
+        synchronized(lock) {
+            if (_queuedRequests.value[sessionId].isNullOrEmpty()) return
+            if (restoreRetryJobs[sessionId]?.isActive == true) return
+            restoreRetryJobs[sessionId] = scope.launch {
+                delay(QUEUE_RESTORE_RETRY_DELAY_MS)
+                synchronized(lock) { restoreRetryJobs.remove(sessionId) }
+                resumeRestoredRequests(sessionId)
+            }
+        }
     }
 
     private fun syncQueuedModelRequest(req: QueuedRequest, newText: String): String {
@@ -259,5 +303,6 @@ internal class SelfDevInterjectionCoordinator(
     private companion object {
         const val TAG = "SelfDevInterjectionCoordinator"
         const val QUEUE_RESTORE_PROVIDER_WAIT_MS = 90_000L
+        const val QUEUE_RESTORE_RETRY_DELAY_MS = 15_000L
     }
 }
