@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aicode.core.datastore.preferencesCorruptionHandler
-import com.aicode.feature.editor.domain.lsp.ContainerSettingsPort
 import com.aicode.feature.execution.domain.ContainerProfile
 import com.aicode.feature.execution.domain.ContainerSettings
 import com.aicode.feature.execution.domain.DownloadedImageRecord
@@ -37,7 +36,7 @@ private val Context.containerDataStore by preferencesDataStore(
 @Singleton
 class ContainerSettingsRepository @Inject constructor(
     @param:ApplicationContext private val context: Context
-) : ContainerSettings, ContainerSettingsPort {
+) : ContainerSettings {
     private companion object {
         val ACTIVE_PROFILE_ID_KEY = stringPreferencesKey("active_profile_id")
         val CUSTOM_PROFILES_KEY = stringPreferencesKey("custom_profiles_json")

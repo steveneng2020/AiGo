@@ -4,6 +4,7 @@ import com.aicode.core.lsp.LspServerSpec
 import com.aicode.feature.execution.domain.BackendCapabilities
 import com.aicode.feature.execution.domain.BackendExecutionBinding
 import com.aicode.feature.execution.domain.ContainerProfile
+import com.aicode.feature.execution.domain.ContainerSettings
 import com.aicode.feature.execution.domain.ExecutionBackend
 import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.execution.domain.CommandEngine
@@ -176,7 +177,7 @@ class LspDocumentSessionTest {
         val editorSettings = mockk<EditorSettingsPort>(relaxed = true)
         every { editorSettings.settingsFlow } returns flowOf(EditorSettings(lspEnabled = true, loaded = true))
 
-        val containerSettings = mockk<ContainerSettingsPort>(relaxed = true)
+        val containerSettings = mockk<ContainerSettings>(relaxed = true)
         every { containerSettings.activeProfileFlow } returns flowOf(ContainerProfile.BUILTIN_ALPINE)
 
         val foregroundMonitor = mockk<AppForegroundMonitor>(relaxed = true)
@@ -656,7 +657,7 @@ class LspDocumentSessionTest {
         val choices = mockk<LspChoiceStore>(relaxed = true)
         val editorSettings = mockk<EditorSettingsPort>(relaxed = true)
         every { editorSettings.settingsFlow } returns flowOf(EditorSettings(lspEnabled = true, loaded = true))
-        val containerSettings = mockk<ContainerSettingsPort>(relaxed = true)
+        val containerSettings = mockk<ContainerSettings>(relaxed = true)
         every { containerSettings.activeProfileFlow } returns flowOf(ContainerProfile.BUILTIN_ALPINE)
         val foregroundMonitor = mockk<AppForegroundMonitor>(relaxed = true)
         every { foregroundMonitor.isForeground } returns MutableStateFlow(true)

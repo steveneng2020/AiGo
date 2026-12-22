@@ -24,7 +24,7 @@ internal class LspSessionContext(
     val plugins: LspPluginRegistry,
     val choices: LspChoiceStore,
     val editorSettings: EditorSettingsPort,
-    val containerSettings: ContainerSettingsPort,
+    val containerSettings: ContainerSettings,
     val foreground: AppForegroundMonitor,
     val processHost: LspProcessHost,
     val startClient: suspend (LspServerSpec, ContainerProfile, String) -> LspClient,

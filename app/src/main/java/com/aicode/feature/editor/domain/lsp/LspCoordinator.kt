@@ -4,6 +4,7 @@ import com.aicode.core.lifecycle.AppForegroundMonitor
 import com.aicode.core.lsp.LspServerSpec
 import com.aicode.feature.execution.domain.BackendExecutionBinding
 import com.aicode.feature.execution.domain.ContainerProfile
+import com.aicode.feature.execution.domain.ContainerSettings
 import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.plugin.domain.LspPluginRegistry
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
@@ -34,7 +35,7 @@ class LspCoordinator @Inject constructor(
     private val pluginRegistry: LspPluginRegistry,
     private val choices: LspChoiceStore,
     private val editorSettings: EditorSettingsPort,
-    private val containerSettings: ContainerSettingsPort,
+    private val containerSettings: ContainerSettings,
     private val foreground: AppForegroundMonitor
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

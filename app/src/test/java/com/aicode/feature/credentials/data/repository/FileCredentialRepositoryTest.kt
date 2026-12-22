@@ -2,13 +2,17 @@ package com.aicode.feature.credentials.data.repository
 
 import android.app.Application
 import android.content.Context
+import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
+import com.aicode.core.security.SecretCipher
+import com.aicode.core.testenv.RobolectricEnvGuard
 import com.aicode.feature.credentials.domain.model.GitCredential
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,7 +46,7 @@ class FileCredentialRepositoryTest {
             https://carol:tok@other.example.com
             """.trimIndent()
         )
-        val repo = FileCredentialRepository(context)
+        val repo = FileCredentialRepository(context, TestCipher)
 
         val loaded = repo.getAll().first()
         assertEquals(listOf("good.example.com", "other.example.com"), loaded.map { it.host })
@@ -50,7 +54,7 @@ class FileCredentialRepositoryTest {
 
         repo.save(GitCredential("new.example.com", "new.example.com", "dave", "pw"))
 
-        val reloaded = FileCredentialRepository(context).getAll().first()
+        val reloaded = FileCredentialRepository(context, TestCipher).getAll().first()
         assertEquals(setOf("good.example.com", "other.example.com", "new.example.com"), reloaded.map { it.host }.toSet())
         assertEquals("carol", reloaded.first { it.host == "other.example.com" }.username)
     }
@@ -59,7 +63,7 @@ class FileCredentialRepositoryTest {
     fun `非空却解不出任何凭据的文件拒绝被覆盖`() = runTest {
         val garbage = "definitely not a credential store"
         writePlain(garbage)
-        val repo = FileCredentialRepository(context)
+        val repo = FileCredentialRepository(context, TestCipher)
 
         assertTrue(repo.getAll().first().isEmpty())
 
@@ -72,12 +76,33 @@ class FileCredentialRepositoryTest {
 
     @Test
     fun `编码格式往返一致，新实例读到全部凭据`() = runTest {
-        val repo = FileCredentialRepository(context)
+        val repo = FileCredentialRepository(context, TestCipher)
         repo.save(GitCredential("a.example.com", "a.example.com", "alice", "pw:a@b"))
         repo.save(GitCredential("b.example.com", "b.example.com", "bob", "tok"))
 
-        val reloaded = FileCredentialRepository(context).getAll().first()
+        val reloaded = FileCredentialRepository(context, TestCipher).getAll().first()
         assertEquals(listOf("a.example.com", "b.example.com"), reloaded.map { it.host })
         assertEquals("pw:a@b", reloaded.first { it.host == "a.example.com" }.token)
     }
+
+    private companion object {
+        @JvmStatic
+        @BeforeClass
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+    }
+}
+
+private object TestCipher : SecretCipher {
+    private const val PREFIX = "AICODEENC1:"
+
+    override fun isEncryptedString(value: String?): Boolean =
+        value != null && value.startsWith(PREFIX)
+
+    override fun encryptString(plain: String): String =
+        if (plain.isEmpty()) plain
+        else PREFIX + Base64.encodeToString(plain.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+
+    override fun decryptString(value: String): String =
+        if (!isEncryptedString(value)) value
+        else String(Base64.decode(value.removePrefix(PREFIX), Base64.DEFAULT), Charsets.UTF_8)
 }

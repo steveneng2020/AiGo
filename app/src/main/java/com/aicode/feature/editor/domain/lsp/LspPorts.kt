@@ -67,13 +67,3 @@ interface LspChoiceStore {
 interface EditorSettingsPort {
     val settingsFlow: Flow<EditorSettings>
 }
-
-/**
- * LSP 会话对「容器配置」的读取需求。
- *
- * 实现是 `feature/settings/data/ContainerSettingsRepository`——跨 feature 依赖，
- * 但只依赖一个 Flow，影响面已收敛到最小。
- */
-interface ContainerSettingsPort {
-    val activeProfileFlow: Flow<ContainerProfile>
-}
