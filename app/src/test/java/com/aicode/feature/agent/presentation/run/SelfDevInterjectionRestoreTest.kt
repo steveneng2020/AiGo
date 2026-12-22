@@ -46,12 +46,16 @@ class SelfDevInterjectionRestoreTest {
         val coordinator = coordinator(restartedStore, readiness, started, sessionId, backgroundScope)
 
         coordinator.restorePendingRequests()
-        coordinator.restorePendingRequests()
+        runCurrent()
+
         assertEquals(
-            listOf("normal-1", "interjection", "normal-2"),
+            listOf(StartedRequest(sessionId, "interjection", "强制插话", true)),
+            started
+        )
+        assertEquals(
+            listOf("normal-1", "normal-2"),
             coordinator.queuedRequests.value.getValue(sessionId).map { it.id }
         )
-        runCurrent()
 
         coordinator.processNextInQueue(sessionId)
         coordinator.processNextInQueue(sessionId)

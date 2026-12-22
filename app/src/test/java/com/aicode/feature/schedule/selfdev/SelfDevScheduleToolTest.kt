@@ -126,7 +126,7 @@ class SelfDevScheduleToolTest {
         assertEquals(SelfDevScheduledTask.NOTIFY_SILENT, saved.notifyMode)
         assertTrue(saved.nextRunAt > 0L)
 
-        verify(exactly = 1) { scheduler.schedule(saved) }
+        verify(exactly = 1) { scheduler.reconcile("t1") }
         verify(exactly = 0) { scheduler.cancel(any()) }
 
         val data = (result as ToolResult.Success).data.jsonObject
@@ -168,7 +168,7 @@ class SelfDevScheduleToolTest {
         assertTrue(saved.useTodoContext)
         assertTrue(saved.triggerHandoffCheck)
         assertTrue(saved.nextRunAt > 0L)
-        verify(exactly = 1) { scheduler.schedule(saved) }
+        verify(exactly = 1) { scheduler.reconcile("t1") }
     }
 
     @Test
@@ -185,7 +185,7 @@ class SelfDevScheduleToolTest {
         assertEquals("source-task", saved.completionSourceTaskId)
         assertEquals(0L, saved.nextRunAt)
         verify(exactly = 0) { scheduler.schedule(any()) }
-        verify(exactly = 1) { scheduler.cancel("t1") }
+        verify(exactly = 1) { scheduler.reconcile("t1") }
 
         val data = (result as ToolResult.Success).data.jsonObject
         assertEquals("completion", data["triggerKind"]!!.jsonPrimitive.content)
@@ -227,7 +227,7 @@ class SelfDevScheduleToolTest {
         assertTrue(saved.keepSessionActive)
         assertEquals(0L, saved.nextRunAt)
         verify(exactly = 0) { scheduler.schedule(any()) }
-        verify(exactly = 1) { scheduler.cancel("t1") }
+        verify(exactly = 1) { scheduler.reconcile("t1") }
     }
 
     @Test
@@ -257,7 +257,7 @@ class SelfDevScheduleToolTest {
         assertEquals(SelfDevScheduledTask.TRIGGER_SCHEDULE, saved.triggerKind)
         assertEquals("in 30m", saved.schedule)
         assertNotNull(saved.nextRunAt.takeIf { it > 0L })
-        verify(exactly = 1) { scheduler.schedule(saved) }
+        verify(exactly = 1) { scheduler.reconcile("t1") }
     }
 
     @Test
@@ -284,7 +284,7 @@ class SelfDevScheduleToolTest {
         assertTrue(saved.enabled)
         assertEquals(0L, saved.nextRunAt)
         verify(exactly = 0) { scheduler.schedule(any()) }
-        verify(exactly = 1) { scheduler.cancel("t1") }
+        verify(exactly = 1) { scheduler.reconcile("t1") }
     }
 
     @Test
@@ -296,6 +296,6 @@ class SelfDevScheduleToolTest {
         val saved = stored.captured
         assertFalse(saved.enabled)
         verify(exactly = 0) { scheduler.schedule(any()) }
-        verify(exactly = 1) { scheduler.cancel("t1") }
+        verify(exactly = 1) { scheduler.reconcile("t1") }
     }
 }

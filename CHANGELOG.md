@@ -65,7 +65,7 @@
 
 - **定时任务绑定会话保护**：启用 keepSessionActive 的任务数据读取损坏时，暂停自动回收和空会话复用，避免误删绑定会话。 <!-- ensureSessionHoldLoaded -->
 - **运行中的定时任务按最新状态收尾**：任务运行期间被删除后，旧运行结果不会将它重新写回；仍存在的任务按最新设置计算后续执行。 <!-- updateExisting -->
-- **强制插话优先级重启后保持**：应用重启恢复排队消息时保留强制插话顺序；供应商暂不可用时队列会稍后重试恢复。 <!-- SelfDevQueuedRequestStore,SelfDevInterjectionCoordinator -->
+- **强制插话优先级重启后保持**：应用重启恢复排队消息时保留强制插话顺序；供应商暂不可用时队列会稍后重试恢复。 <!-- restoreRetryJobs -->
 
 ---
 
