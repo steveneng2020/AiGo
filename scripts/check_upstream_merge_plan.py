@@ -50,6 +50,18 @@ def validate_classifications(actual: list[str], entries: Any, label: str) -> lis
             errors.append(f"{sha[:8]} needs a code, document, or exclusion evidence reference")
         elif evidence.strip().endswith((":", "：")):
             errors.append(f"{sha[:8]} has an incomplete evidence reference")
+        elif evidence.strip().startswith("merge parents:"):
+            listed_parents = [p.strip() for p in evidence.split(":", 1)[1].split(",") if p.strip()]
+            actual_line = git("rev-list", "--parents", "-n", "1", sha).stdout.split()
+            actual_parents = actual_line[1:]
+            if (
+                not actual_parents
+                or len(listed_parents) != len(actual_parents)
+                or any(not actual.startswith(listed) for actual, listed in zip(actual_parents, listed_parents))
+            ):
+                errors.append(f"{sha[:8]} merge parents evidence does not match actual parents")
+        elif not any(token in evidence for token in ("/", ".", "git ", "PR #")):
+            errors.append(f"{sha[:8]} evidence must reference a path, commit, or merge parent")
     if len(listed) != len(set(listed)):
         errors.append(f"{label} contains duplicate commits")
     if listed != actual:

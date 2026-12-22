@@ -31,10 +31,10 @@ STRING_DEFINED = re.compile(r'<string name="([^"]+)"')
 CHUNK = re.compile(r'^@@@([0-9a-f]{40})$', re.M)
 
 # AiGo 已下掉赞助入口，这些上游文件按产品决策不保留，不属于漏搬。
-EXCLUDED_BASENAMES = {
-    "SponsorSection.kt",
-    "SponsorCatalog.kt",
-    "SponsorViewModel.kt",
+EXCLUDED_PATHS = {
+    "app/src/main/java/com/aicode/feature/settings/presentation/component/SponsorSection.kt",
+    "app/src/main/java/com/aicode/feature/settings/data/remote/SponsorCatalog.kt",
+    "app/src/main/java/com/aicode/feature/settings/presentation/SponsorViewModel.kt",
 }
 
 
@@ -80,14 +80,14 @@ def main() -> int:
     rename_map: dict[str, str] = {}
     renames = git(
         "log", "--diff-filter=R", "--name-status", "--format=",
-        "--find-renames", "-m", "HEAD", "--", "app/src/main"
+        "--find-renames", "-m", "HEAD"
     )
     for line in renames.stdout.splitlines():
         parts = line.split("\t")
         if len(parts) >= 3 and parts[0].startswith("R"):
             rename_map[parts[1]] = parts[2]
     # 工作树/目标快照相对 HEAD 的未提交重命名也纳入映射，保证 --tree 口径一致。
-    pending_renames = git("diff", "--name-status", "-M", "HEAD", tree, "--", "app/src/main")
+    pending_renames = git("diff", "--name-status", "-M", "HEAD", tree)
     for line in pending_renames.stdout.splitlines():
         parts = line.split("\t")
         if len(parts) >= 3 and parts[0].startswith("R"):
@@ -137,9 +137,7 @@ def main() -> int:
             continue
         checked += 1
         for path in names:
-            if not path.startswith("app/src/main/"):
-                continue
-            if Path(path).name in EXCLUDED_BASENAMES:
+            if path in EXCLUDED_PATHS:
                 continue
             if current_path(path) is None:
                 gaps.append(f"{short}: 上游改动的文件在当前树中不存在：{path}")

@@ -428,8 +428,10 @@ def check_removed_entries() -> list[str]:
             continue
         text = readme.read_text(encoding="utf-8")
         for lineno, line in enumerate(text.splitlines(), 1):
-            if re.match(r"^#{2,6}\s*(?:赞助|广告|赞助商|sponsors?|advertis\w*)", line, re.IGNORECASE):
+            if re.match(r"^#{2,6}\s*(?:赞助|广告|赞助商|sponsor\w*|advertis\w*|advert\b)", line, re.IGNORECASE):
                 problems.append(f"{readme_name}:{lineno} README 不应重新引入赞助/广告区块（产品决策已移除）")
+            if re.search(r"\b(?:sponsor\w*|advertis\w*)\b", line, re.IGNORECASE):
+                problems.append(f"{readme_name}:{lineno} README 不应包含赞助/广告文案")
             if re.search(r"rainyun\.com|FlowLoss|qiniu\.com|s\.qiniu\.com", line, re.IGNORECASE):
                 problems.append(f"{readme_name}:{lineno} README 不应包含赞助/广告链接")
             for pattern, reason in REMOVED_ENTRY_PATTERNS:

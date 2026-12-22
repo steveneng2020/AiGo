@@ -188,7 +188,7 @@ object TextMateSetup {
         ).joinToString(",")
         return """
             {
-              "name": "AiCode Editor",
+              "name": "AiGo Editor",
               "type": "${if (dark) "dark" else "light"}",
               "colors": {
                 "editor.background": "${palette.background}",

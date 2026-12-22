@@ -51,14 +51,15 @@ BASELINE = ROOT / 'scripts' / 'default_arg_wiring_baseline.json'
 # 行为关闭型默认值：漏传后功能静默降级
 NOOP = (r'(?:null|false|true|0|0f|0L|""|emptyList\(\)|emptyMap\(\)|emptySet\(\)'
         r'|Unit|Modifier|Modifier\.\w+|\{\s*\}'
-        r'|\{\s*(?:_|\w+)(?:\s*,\s*(?:_|\w+))*\s*->\s*(?:Unit\s*)?\})')
+        r'|\{\s*(?:_|\w+(?:\s*:\s*[\w.<>?\[\]]+)?)(?:\s*,\s*(?:_|\w+(?:\s*:\s*[\w.<>?\[\]]+)?))*\s*->\s*(?:Unit\s*)?\})')
 
 
 def strip_comments(text: str) -> str:
     """去掉注释但保留字符串字面量；不剥字符串里的 //（URL 常见）。"""
     out: list[str] = []
     i, n = 0, len(text)
-    in_line = in_block = in_str = in_raw = False
+    in_line = in_str = in_raw = False
+    block_depth = 0
     while i < n:
         c = text[i]
         nxt = text[i + 1] if i + 1 < n else ''
@@ -70,9 +71,13 @@ def strip_comments(text: str) -> str:
                 out.append(' ')
             i += 1
             continue
-        if in_block:
-            if c == '*' and nxt == '/':
-                in_block = False
+        if block_depth:
+            if c == '/' and nxt == '*':
+                block_depth += 1
+                out.extend((' ', ' '))
+                i += 2
+            elif c == '*' and nxt == '/':
+                block_depth -= 1
                 out.extend((' ', ' '))
                 i += 2
             else:
@@ -128,7 +133,7 @@ def strip_comments(text: str) -> str:
             i += 2
             continue
         if c == '/' and nxt == '*':
-            in_block = True
+            block_depth = 1
             out.extend((' ', ' '))
             i += 2
             continue
@@ -138,7 +143,7 @@ def strip_comments(text: str) -> str:
 
 
 def split_top(s: str) -> list[str]:
-    """按顶层逗号切分。特殊处理 `->`：它不是泛型闭括号。"""
+    """按顶层逗号切分；不把 `<`/`>` 当括号，避免比较表达式 `a < b` 破坏顶层切分。"""
     parts, d, cur, k = [], 0, '', 0
     while k < len(s):
         if s.startswith('->', k):
@@ -146,9 +151,9 @@ def split_top(s: str) -> list[str]:
             k += 2
             continue
         ch = s[k]
-        if ch in '([{<':
+        if ch in '([{':
             d += 1
-        elif ch in ')]}>':
+        elif ch in ')]}':
             d -= 1
         if ch == ',' and d == 0:
             parts.append(cur)

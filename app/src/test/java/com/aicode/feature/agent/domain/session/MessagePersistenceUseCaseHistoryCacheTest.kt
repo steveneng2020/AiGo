@@ -7,7 +7,10 @@ import com.aicode.core.testenv.RobolectricEnvGuard
 import com.aicode.feature.agent.data.local.database.AgentDatabase
 import com.aicode.feature.agent.data.local.dao.AgentMessageDao
 import com.aicode.feature.agent.data.local.entity.AgentMessageEntity
+import com.aicode.feature.agent.data.repository.RoomChatSessionRepository
 import com.aicode.feature.agent.data.repository.RoomMessageRepository
+import com.aicode.feature.agent.domain.model.ChatSession
+import com.aicode.feature.agent.domain.model.id
 import com.aicode.feature.plugin.runtime.PluginObservationEvents
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -72,6 +75,24 @@ class MessagePersistenceUseCaseHistoryCacheTest {
 
         val latest = useCase.buildHistory("s5", "pending")
         assertSame("最近使用的会话仍在缓存中", latest, useCase.buildHistory("s5", "pending"))
+    }
+
+    @Test
+    fun buildHistory_appliesPersistedContextStartWithoutMessageWrites() = runTest {
+        val sessions = RoomChatSessionRepository(db.chatSessionDao())
+        val messages = RoomMessageRepository(dao, db)
+        val historyUseCase = MessagePersistenceUseCase(messages, PluginObservationEvents { null }, sessions)
+        val session = ChatSession(id = "ctx", title = "ctx", workspacePath = "~/workspace", createdAt = 1, updatedAt = 1)
+        sessions.upsert(session)
+        listOf("m1" to 1L, "m2" to 2L, "m3" to 3L).forEach { (id, ts) ->
+            dao.insert(AgentMessageEntity(id = id, sessionId = "ctx", role = "USER", content = id, timestamp = ts))
+        }
+        db.invalidationTracker.refreshVersionsSync()
+
+        assertEquals(listOf("m1", "m2", "m3"), historyUseCase.buildHistory("ctx", "pending").map { it.id })
+        sessions.upsert(session.copy(contextStartAt = 2))
+        assertEquals(listOf("m2", "m3"), historyUseCase.buildHistory("ctx", "pending").map { it.id })
+        assertEquals(3, dao.getMessagesBySessionOnce("ctx").size)
     }
 
     private companion object {

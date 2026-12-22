@@ -414,8 +414,7 @@
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:6|PanelValueRow": [
   "emphasize",
-  "note",
-  "suffix"
+  "note"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ContextUsagePanel.kt:7|PanelValueRow": [
   "emphasize"
@@ -1986,7 +1985,6 @@
   "enabled",
   "iconKey",
   "modifier",
-  "onClick",
   "trailing"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/BackgroundImageSheet.kt:0|AdaptiveModalBottomSheet": [

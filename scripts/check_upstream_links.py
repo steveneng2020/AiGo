@@ -50,6 +50,7 @@ ACTIONABLE_PATTERNS = [
     (re.compile(r"qm\.qq\.com/q/ByvqODJdIs", re.IGNORECASE), "交流群指向他人"),
     (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode-?Plugins-?Store", re.IGNORECASE), "插件商店索引指向上游"),
     (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode-plugin", re.IGNORECASE), "示例插件仓库指向上游"),
+    (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode/wiki", re.IGNORECASE), "Wiki 链接指向上游"),
     (re.compile(r"github\.com/jieapi/[Aa]i[Cc]ode/tree/", re.IGNORECASE), "仓库树/示例链接指向上游"),
     (re.compile(r"raw\.githubusercontent\.com/jieapi/[Aa]i[Cc]ode/", re.IGNORECASE), "raw 链接指向上游"),
 ]
@@ -66,8 +67,11 @@ def is_skipped(path: Path) -> bool:
 
 
 def grep_jieapi(tree: str | None) -> tuple[dict[str, dict[int, str]], set[str]]:
-    """一次 git grep 取出含 jieapi 的行：{path: {lineno: line}} 与命中文件集。"""
-    cmd = ["git", "grep", "-n", "-I", "-e", "jieapi"]
+    """一次 git grep 取出上游特征行（大小写不敏感，含 QQ/爱发电等不含 jieapi 的规则）。"""
+    cmd = [
+        "git", "grep", "-n", "-I", "-i",
+        "-e", "jieapi", "-e", "ifdian", "-e", "qm.qq.com/q/",
+    ]
     if tree:
         cmd.append(tree)
     result = subprocess.run(cmd, capture_output=True, text=True, errors="ignore")
@@ -128,7 +132,7 @@ def main() -> int:
         print("或确认属 GPL 来源声明后加入脚本的 ALLOWLIST。")
         return 1
 
-    print(f"[PASS] 未发现指向上游的用户可见链接（扫描 {len(scanned)} 个含 jieapi 的文件）")
+    print(f"[PASS] 未发现指向上游的用户可见链接（扫描 {len(scanned)} 个含上游特征的文件）")
     return 0
 
 

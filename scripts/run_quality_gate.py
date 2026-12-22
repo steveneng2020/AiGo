@@ -68,6 +68,7 @@ REQUIRED = [
     "scripts/check_upstream_ancestry.py",
     "scripts/check_upstream_merge_plan.py",
     "scripts/test_check_upstream_merge_plan.py",
+    "scripts/test_check_default_arg_wiring.py",
     "scripts/check_upstream_reuse.py",
     "scripts/check_upstream_feature_gaps.py",
     "scripts/check_long_task_supervision.py",
@@ -135,11 +136,28 @@ def main() -> int:
             print(out)
             return 1
         tree = out.splitlines()[-1].strip()
+    else:
+        ok, out = _run([sys.executable, "scripts/snapshot_tree.py"])
+        if not ok:
+            print("[FAIL] 无法对工作区做快照：")
+            print(out)
+            return 1
+        snapshot = out.splitlines()[-1].strip()
+        normalized = subprocess.run(
+            ["git", "rev-parse", f"{tree}^{{tree}}"], cwd=ROOT, text=True, capture_output=True
+        )
+        resolved = normalized.stdout.strip() if normalized.returncode == 0 else tree
+        if resolved != snapshot:
+            print("[FAIL] --tree 指定的快照与当前工作树不一致；部分检查只读工作树/HEAD，拒绝假通过。")
+            print(f"  指定 tree: {resolved}")
+            print(f"  工作树快照: {snapshot}")
+            return 1
+        tree = snapshot
 
     checks: list[tuple[str, list[str]]] = [
         ("tracked secret scan", [sys.executable, "scripts/check_secrets.py", "--tree", tree]),
         ("release dates", [sys.executable, "scripts/check_changelog_date.py", "--tree", tree]),
-        ("changelog format", [sys.executable, "scripts/check_changelog_ready.py"]),
+        ("changelog format", [sys.executable, "scripts/check_changelog_ready.py", "--tree", tree]),
         ("changelog claims and provenance", [sys.executable, "scripts/check_changelog_claims.py", "--tree", tree]),
         # 传入归档目录，让 validate_archive 分支真正执行（2026-12-08 审计 D 的 P1-4）。
         # 不传时脚本会自己打印「未校验归档目录」，那一条永远 PASS，等于没查。
@@ -170,6 +188,7 @@ def main() -> int:
         ("doc apk references", [sys.executable, "scripts/check_doc_apk_refs.py", "--quiet"]),
         ("self-developed wiring", [sys.executable, "scripts/check_self_developed_wiring.py", "--quiet"]),
         ("default-arg wiring contract", [sys.executable, "scripts/check_default_arg_wiring.py", "--quiet"]),
+        ("default-arg wiring parser tests", [sys.executable, "scripts/test_check_default_arg_wiring.py"]),
         # 字符串还在、引用没了 = 功能被回退（2026-12-12 插话三层排布被合并覆盖就是这样丢的）。
         ("lost string references", [sys.executable, "scripts/check_lost_string_refs.py"]),
         ("skills market registry", [sys.executable, "scripts/check_skills_registry.py"]),
