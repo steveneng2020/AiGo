@@ -728,6 +728,74 @@ class SelfDevelopedWiringTest {
             "providerReadiness.awaitReady(providerId, providerWaitMs)",
             "自动续跑前必须等待 AI 供应商本地端点就绪"
         )
+        assertContains(
+            "com/aicode/feature/selfdev/resume/SelfDevAutoResume.kt",
+            "CHECKPOINT_WAIT_MS",
+            "覆盖安装时应用可能先于守护脚本启动，必须短暂等待检查点落盘"
+        )
+        assertContains(
+            "com/aicode/feature/selfdev/resume/SelfDevAutoResume.kt",
+            "sessionSelectionStore.load()",
+            "检查点原会话已删除时必须回退最近选中会话"
+        )
+    }
+
+    @Test
+    fun `外部链接默认浏览器接线必须保留`() {
+        assertContains(
+            "com/aicode/core/ui/OpenUrl.kt",
+            "resolveDefaultBrowserPackage(context)",
+            "外部链接必须优先使用默认浏览器打开"
+        )
+        assertContains(
+            "com/aicode/feature/settings/presentation/component/UpdateCheckDialog.kt",
+            "com.aicode.core.ui.openUrl(context, url)",
+            "设置页 openUrl 必须委托统一默认浏览器实现"
+        )
+        assertContains(
+            "com/aicode/UpdateCheckDialogHost.kt",
+            "import com.aicode.core.ui.openUrl",
+            "更新弹窗必须使用默认浏览器打开链接"
+        )
+        assertContains(
+            "com/aicode/StarPromptDialogHost.kt",
+            "import com.aicode.core.ui.openUrl",
+            "求 Star 弹窗必须使用默认浏览器打开链接"
+        )
+        assertContains(
+            "com/aicode/feature/plugin/presentation/PluginDetailSection.kt",
+            "import com.aicode.core.ui.openUrl",
+            "插件详情仓库链接必须使用默认浏览器打开"
+        )
+        assertContains(
+            "com/aicode/feature/plugin/presentation/PluginStoreDetailSection.kt",
+            "import com.aicode.core.ui.openUrl",
+            "插件商店详情链接必须使用默认浏览器打开"
+        )
+    }
+
+    @Test
+    fun `附件图片插入与点击预览接线必须保留`() {
+        assertContains(
+            chatFloatingLayer,
+            "attachments.handlePickedImages(listOf(uri))",
+            "剪贴板/系统截图插入必须走图片上传路径，禁止按普通文件处理"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/AttachmentPickers.kt",
+            "handlePickedImages = { uris -> handlePickedAttachments(uris, images = true) }",
+            "图片上传路径必须生成 includeImageData 的缩略图与预览数据"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/MessageAttachmentComponents.kt",
+            "attachment.isPreviewableImage",
+            "已发送附件必须按图片类型渲染缩略图并可点击预览"
+        )
+        assertContains(
+            "com/aicode/feature/agent/presentation/component/ChatInputAttachments.kt",
+            "attachment.isPreviewableImage",
+            "待发送图片附件必须展示缩略图并可点击预览"
+        )
     }
 
     @Test

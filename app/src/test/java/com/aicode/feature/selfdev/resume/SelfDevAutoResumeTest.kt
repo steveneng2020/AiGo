@@ -2,6 +2,7 @@ package com.aicode.feature.selfdev.resume
 
 import android.content.Context
 import com.aicode.feature.agent.domain.model.ChatSession
+import com.aicode.feature.agent.domain.session.SessionSelectionStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.presentation.run.AgentRunManager
 import io.mockk.coEvery
@@ -24,6 +25,7 @@ class SelfDevAutoResumeTest {
 
     private val context = mockk<Context>()
     private val sessionUseCase = mockk<SessionUseCase>()
+    private val sessionSelectionStore = mockk<SessionSelectionStore>()
     private val agentRunManager = mockk<AgentRunManager>(relaxed = true)
     private val providerReadiness = mockk<SelfDevProviderReadiness>()
 
@@ -35,7 +37,8 @@ class SelfDevAutoResumeTest {
     private fun coordinator(store: SelfDevResumeStore): SelfDevAutoResume {
         coEvery { providerReadiness.resolveProviderId(any()) } returns null
         coEvery { providerReadiness.awaitReady(any(), any()) } returns true
-        return SelfDevAutoResume(context, store, sessionUseCase, agentRunManager, providerReadiness)
+        coEvery { sessionSelectionStore.load() } returns (null to null)
+        return SelfDevAutoResume(context, store, sessionUseCase, sessionSelectionStore, agentRunManager, providerReadiness)
     }
 
     private fun checkpoint(
@@ -114,6 +117,31 @@ class SelfDevAutoResumeTest {
         assertFalse(resume.tryResume(now = 2_000L, providerWaitMs = 0L))
         assertEquals(100L, store.peek()?.expectedVersionCode)
         verify(exactly = 0) { agentRunManager.enqueueAgentRequest(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun fallsBackToLastSelectedSessionWhenCheckpointSessionMissing() = runBlocking {
+        val store = store()
+        store.arm(checkpoint(sessionId = "deleted-session"))
+        coEvery { sessionUseCase.getSessionById("deleted-session") } returns null
+        coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
+            id = "s2", title = "当前会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+        )
+        val resume = coordinator(store)
+        coEvery { sessionSelectionStore.load() } returns ("s2" to "~/workspace")
+        resume.versionCodeProvider = { 100L }
+
+        assertTrue(resume.tryResume(now = 2_000L))
+        assertNull(store.peek())
+        verify(exactly = 1) {
+            agentRunManager.enqueueAgentRequest(
+                request = "继续验收新包",
+                projectRoot = "~/workspace",
+                targetSessionId = "s2",
+                isAutoTrigger = true,
+                persistUserMessage = true
+            )
+        }
     }
 
     @Test

@@ -214,7 +214,7 @@ internal fun ChatFloatingLayer(
                     val uri = clipboardImageHint.imageUri ?: clipboardImageUri(context)
                     // 先收起提示再开始上传：同一张图之后不会再弹。
                     clipboardImageHint.dismiss()
-                    if (uri != null) attachments.handlePickedFiles(listOf(uri))
+                    if (uri != null) attachments.handlePickedImages(listOf(uri))
                 },
                 onDismissClipboardImage = clipboardImageHint.dismiss,
                 canUploadFiles = state.provider.canUploadFiles,

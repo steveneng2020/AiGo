@@ -33,7 +33,7 @@ private const val MAX_QUEUED_THUMBNAILS = 5
 /** 排队消息尚未落库，在队列项下展示本机可预览的图片。 */
 @Composable
 internal fun QueuedImageThumbnails(attachments: List<AgentAttachment>) {
-    val queuedImages = attachments.filter { it.isImage && it.localPath.isNotBlank() }
+    val queuedImages = attachments.filter { it.isPreviewableImage && it.localPath.isNotBlank() }
     if (queuedImages.isEmpty()) return
 
     Row(

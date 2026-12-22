@@ -83,7 +83,7 @@ internal fun MessageAttachmentList(
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         attachments.forEach { attachment ->
-            MessageAttachmentRow(attachment = attachment, topPadding = topPadding)
+            MessageAttachmentRow(attachment = attachment, onClick = onClick, topPadding = topPadding)
         }
     }
 }
@@ -96,7 +96,7 @@ private fun MessageAttachmentRow(
 ) {
     // 图片单独走大图块：文件名 + 44dp 缩略图那种行式布局认不出图上是什么，
     // 而聊天里的图通常是截图或照片，需要看清内容，还要能存下来/发给别人。
-    if (attachment.isImage) {
+    if (attachment.isPreviewableImage) {
         ImageAttachmentBlock(attachment = attachment, topPadding = topPadding)
         return
     }
@@ -105,7 +105,7 @@ private fun MessageAttachmentRow(
     val externalOpener = LocalAttachmentOpener.current
     val handler: (() -> Unit)? = if (attachment.hasExternalSource) {
         { externalOpener.open(attachment) }
-    } else if (attachment.isImage) {
+    } else if (attachment.isPreviewableImage) {
         { viewer.show(attachment.toViewerRequest()) }
     } else if (onClick != null) {
         { onClick(attachment) }
@@ -115,7 +115,7 @@ private fun MessageAttachmentRow(
     val fallbackName = stringResource(R.string.common_file)
     val name = attachment.fileName.ifBlank { fallbackName }
     // 读屏与长按提示用：图片是「预览」，其它是「打开」，两者落到的地方不一样。
-    val actionLabel = if (attachment.isImage) {
+    val actionLabel = if (attachment.isPreviewableImage) {
         stringResource(R.string.chat_attachment_preview, name)
     } else {
         stringResource(R.string.chat_attachment_open, name)
@@ -186,7 +186,7 @@ private fun AttachmentThumb(attachment: AgentAttachment) {
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.size(AttachmentThumbSize)
     ) {
-        if (attachment.isImage) {
+        if (attachment.isPreviewableImage) {
             AttachmentImageThumb(attachment = attachment)
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

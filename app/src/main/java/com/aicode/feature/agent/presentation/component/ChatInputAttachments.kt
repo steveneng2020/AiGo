@@ -350,7 +350,7 @@ private fun PendingAttachmentPreviewItem(
         modifier = Modifier.size(76.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (attachment.image != null) {
+            if (attachment.isPreviewableImage) {
                 val viewer = LocalImageViewer.current
                 val previewLabel = stringResource(R.string.common_image_preview)
                 ImageThumbnail(
@@ -394,14 +394,19 @@ private fun ImageThumbnail(
     modifier: Modifier = Modifier.size(44.dp)
 ) {
     val base64Data = attachment.image?.base64Data.orEmpty()
+    val localPath = attachment.localPath
     // Base64 解码 + 位图解码都放到 IO 线程：写在 remember 里的话，选图后的首帧会在主线程
     // 组合阶段同步解码，大图直接掉帧。采样与 OOM 兜底统一走 decodeSampledBitmap。
-    val bitmap by produceState<ImageBitmap?>(null, base64Data) {
-        if (base64Data.isEmpty()) return@produceState
+    val bitmap by produceState<ImageBitmap?>(null, base64Data, localPath) {
+        if (base64Data.isEmpty() && localPath.isBlank()) return@produceState
         value = withContext(Dispatchers.IO) {
             // Base64 解码本身会对非法输入抛异常，位图解码那一层已自带兜底
             runCatching {
-                decodeSampledBitmap(Base64.getDecoder().decode(base64Data), THUMBNAIL_MAX_EDGE)
+                if (base64Data.isNotEmpty()) {
+                    decodeSampledBitmap(Base64.getDecoder().decode(base64Data), THUMBNAIL_MAX_EDGE)
+                } else {
+                    decodeSampledBitmap(localPath, THUMBNAIL_MAX_EDGE)
+                }
             }.getOrNull()
         }
     }

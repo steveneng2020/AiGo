@@ -30,7 +30,8 @@ internal class AttachmentUploadState(
     val removePendingAttachment: (Int) -> Unit,
     val pickQueuedFiles: (String) -> Unit = {},
     val pickQueuedImages: (String) -> Unit = {},
-    val handlePickedFiles: (List<Uri>) -> Unit = {}
+    val handlePickedFiles: (List<Uri>) -> Unit = {},
+    val handlePickedImages: (List<Uri>) -> Unit = {}
 )
 
 /**
@@ -167,6 +168,7 @@ internal fun rememberAttachmentUploadState(
             queuedAttachmentTargetId = id
             imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
-        handlePickedFiles = { uris -> handlePickedAttachments(uris, images = false) }
+        handlePickedFiles = { uris -> handlePickedAttachments(uris, images = false) },
+        handlePickedImages = { uris -> handlePickedAttachments(uris, images = true) }
     )
 }

@@ -3,6 +3,7 @@ package com.aicode.feature.selfdev.resume
 import android.content.Context
 import android.os.Build
 import com.aicode.core.util.FileLogger
+import com.aicode.feature.agent.domain.session.SessionSelectionStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.presentation.run.AgentRunManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,6 +28,7 @@ class SelfDevAutoResume @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val store: SelfDevResumeStore,
     private val sessionUseCase: SessionUseCase,
+    private val sessionSelectionStore: SessionSelectionStore,
     private val agentRunManager: AgentRunManager,
     private val providerReadiness: SelfDevProviderReadiness
 ) {
@@ -34,10 +36,16 @@ class SelfDevAutoResume @Inject constructor(
 
     fun start() {
         scope.launch {
-            val deadline = nowMillis() + MAX_WAIT_MS
+            val startedAt = nowMillis()
+            val deadline = startedAt + MAX_WAIT_MS
+            val checkpointDeadline = startedAt + CHECKPOINT_WAIT_MS
             while (nowMillis() < deadline) {
                 delay(POLL_INTERVAL_MS)
-                if (store.peek() == null) return@launch
+                if (store.peek() == null) {
+                    // 覆盖安装后系统可能先于守护脚本拉起应用，检查点会晚几秒才落到私有目录。
+                    if (nowMillis() >= checkpointDeadline) return@launch
+                    continue
+                }
                 val done = runCatching { tryResume(now = nowMillis(), providerWaitMs = PROVIDER_WAIT_MS) }
                     .onFailure { FileLogger.w(TAG, "自动续跑检查失败: ${it.message}", it) }
                     .getOrDefault(false)
@@ -65,10 +73,19 @@ class SelfDevAutoResume @Inject constructor(
         }
         val versionCode = versionCodeProvider()
         if (versionCode < checkpoint.expectedVersionCode) return false
-        val session = sessionUseCase.getSessionById(checkpoint.sessionId) ?: return false
+        val selectedId = runCatching { sessionSelectionStore.load() }.getOrNull()?.first
+        val selectedRoot = selectedId?.let { sessionUseCase.getSessionById(it) }?.takeIf { it.parentId == null }
+        val session = selectedRoot ?: sessionUseCase.getSessionById(checkpoint.sessionId) ?: return false
+        val targetSessionId = session.id
+        if (targetSessionId != checkpoint.sessionId) {
+            FileLogger.w(
+                TAG,
+                "续跑检查点会话已失效或被切换，改用最近选中会话: checkpoint=${checkpoint.sessionId} target=$targetSessionId"
+            )
+        }
         val providerId = providerReadiness.resolveProviderId(session.providerId)
         if (!providerReadiness.awaitReady(providerId, providerWaitMs)) {
-            FileLogger.i(TAG, "AI 供应商链路未就绪，稍后重试续跑: session=${checkpoint.sessionId} provider=${providerId ?: "-"}")
+            FileLogger.i(TAG, "AI 供应商链路未就绪，稍后重试续跑: session=$targetSessionId provider=${providerId ?: "-"}")
             return false
         }
         val consumed = store.consume() ?: return false
@@ -76,18 +93,18 @@ class SelfDevAutoResume @Inject constructor(
             agentRunManager.enqueueAgentRequest(
                 request = consumed.prompt,
                 projectRoot = session.workspacePath,
-                targetSessionId = consumed.sessionId,
+                targetSessionId = targetSessionId,
                 isAutoTrigger = true,
                 persistUserMessage = true
             )
             FileLogger.i(
                 TAG,
-                "自动续跑已投递: session=${consumed.sessionId} vc=$versionCode expected=${consumed.expectedVersionCode} " +
+                "自动续跑已投递: session=$targetSessionId vc=$versionCode expected=${consumed.expectedVersionCode} " +
                     "attempts=${consumed.attempts} provider=${providerId ?: "-"}"
             )
             true
         }.onFailure { e ->
-            FileLogger.w(TAG, "自动续跑投递失败: session=${consumed.sessionId} ${e.message}", e)
+            FileLogger.w(TAG, "自动续跑投递失败: session=$targetSessionId ${e.message}", e)
             if (consumed.attempts < MAX_ATTEMPTS) {
                 store.arm(consumed.copy(attempts = consumed.attempts + 1))
             }
@@ -107,6 +124,8 @@ class SelfDevAutoResume @Inject constructor(
     private companion object {
         const val TAG = "SelfDevAutoResume"
         const val POLL_INTERVAL_MS = 2_000L
+        /** 启动后短暂等待检查点落盘；覆盖安装时系统可能先于守护脚本拉起应用进程。 */
+        const val CHECKPOINT_WAIT_MS = 30_000L
         /** 启动后等待续跑检查点与供应商就绪的总时长上限。 */
         const val MAX_WAIT_MS = 3 * 60_000L
         /** 单次投递前等待本地 AI 供应商端口就绪的上限。 */

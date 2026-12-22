@@ -35,6 +35,18 @@ internal data class PendingUploadAttachment(
 internal val PendingUploadAttachment.isImage: Boolean
     get() = image != null
 
+private val IMAGE_FILE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
+
+internal val AgentAttachment.isPreviewableImage: Boolean
+    get() = isImage || (!hasExternalSource && (
+        mimeType.startsWith("image/", ignoreCase = true) ||
+            fileName.substringAfterLast('.', "").lowercase() in IMAGE_FILE_EXTENSIONS
+        ))
+
+internal val PendingUploadAttachment.isPreviewableImage: Boolean
+    get() = isImage || mimeType.startsWith("image/", ignoreCase = true) ||
+        fileName.substringAfterLast('.', "").lowercase() in IMAGE_FILE_EXTENSIONS
+
 private fun List<PendingUploadAttachment>.toAttachmentText(context: Context): String {
     if (isEmpty()) return ""
     return buildString {
@@ -71,7 +83,7 @@ internal fun UploadedWorkspaceFile.toPendingAttachment(): PendingUploadAttachmen
     )
 
 internal fun AgentAttachment.toPendingAttachment(): PendingUploadAttachment {
-    val image = if (isImage && localPath.isNotBlank()) {
+    val image = if (isPreviewableImage && localPath.isNotBlank()) {
         val file = File(localPath)
         if (file.exists() && file.isFile && file.length() > 0) {
             try {
