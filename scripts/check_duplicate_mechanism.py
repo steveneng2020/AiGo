@@ -5,9 +5,11 @@ A match is not automatically a bug, but it is a mandatory review stop, never a g
 """
 from __future__ import annotations
 import argparse
+import io
 import re
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,6 +20,8 @@ SEMANTIC_WORDS = ("steer", "interject", "inject", "enqueue", "queue", "interrupt
 REVIEWED = {
     ("app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt", "appendQueuedAttachment"):
         "Only appends a file attachment to an existing queued item and delegates to AgentRunManager; separate from enqueue/move/update/interject (reviewed 2026-12-22).",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "processNextInQueue"):
+        "Thin delegation to InterjectionCoordinator.processNextInQueue; upstream refactor moved queue consumption into the coordinator, not a second queue mechanism (reviewed 2026-12-22).",
 }
 
 
@@ -56,6 +60,21 @@ def prior_release(target):
     return max(candidates)[1] if candidates else None
 
 
+def base_tree_files(ref):
+    out = subprocess.run(["git", "archive", "--format=tar", ref, "app/src"], cwd=ROOT, capture_output=True)
+    if out.returncode:
+        raise RuntimeError(out.stderr.decode("utf-8", "replace").strip())
+    files = {}
+    with tarfile.open(fileobj=io.BytesIO(out.stdout)) as archive:
+        for member in archive.getmembers():
+            if not member.isfile():
+                continue
+            stream = archive.extractfile(member)
+            if stream is not None:
+                files[member.name] = stream.read().decode("utf-8", "replace")
+    return files
+
+
 def added_lines(base, tree):
     out = run("diff", "-U0", base, tree, "--", "app/src")
     if out.returncode:
@@ -85,6 +104,7 @@ def main() -> int:
         return 0
     try:
         files = added_lines(base, args.tree)
+        base_files = base_tree_files(base)
     except RuntimeError as exc:
         print(f"[FAIL] 无法读取 {base}..{args.tree}：{exc}")
         return 1
@@ -97,8 +117,7 @@ def main() -> int:
         # 只看实现文件，避免每次新增测试都被误判。
         if "/src/test/" in path or "/src/androidTest/" in path:
             continue
-        previous = run("show", f"{base}:{path}")
-        old = previous.stdout if previous.returncode == 0 else ""
+        old = base_files.get(path, "")
         new_containers = []
         for line in lines:
             match = re.search(r"(?:private\s+)?val\s+(\w+)\s*[=:]\s*.*(ArrayDeque|Deque|mutableMapOf<String, ArrayDeque)", line)
