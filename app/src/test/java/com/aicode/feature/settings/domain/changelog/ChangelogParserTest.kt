@@ -145,6 +145,25 @@ class ChangelogParserTest {
     }
 
     @Test
+    fun `published release anchors keep rc history version codes distinct`() {
+        val markdown = """
+            ## v1.0.1-rc4 — 2026-12-23
+            草稿说明。
+
+            ## v1.0.1-rc3 — 2026-12-22
+            <!-- aigo-release-vc:1922 -->
+            已发布说明。
+        """.trimIndent()
+        val releases = ChangelogParser.parse(markdown)
+        val visible = ChangelogParser.visibleForVersion(releases, "1.0.1-rc4", 1930L)
+        val withCodes = ChangelogParser.withDisplayVersionCodes(visible, "1.0.1-rc4", 1930L)
+
+        assertEquals(listOf("v1.0.1-rc4", "v1.0.1-rc3"), withCodes.map { it.version })
+        assertEquals(1930L, withCodes[0].versionCode)
+        assertEquals(1922L, withCodes[1].versionCode)
+    }
+
+    @Test
     fun `matchesInstalledVersion strips dev suffix and build metadata`() {
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5"))
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5-dev.3+g1234"))
