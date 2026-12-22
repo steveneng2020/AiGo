@@ -31,7 +31,7 @@ class SelfDevScheduledTaskRepository @Inject constructor(
     val tasks: StateFlow<List<SelfDevScheduledTask>> = _tasks.asStateFlow()
 
     init {
-        sessionHold.bindLoader { load() }
+        sessionHold.bindLoader { ensureSessionHoldLoaded() }
     }
 
     /** 最近一次读取/写入失败的说明；成功后清空，供 UI/工具提示真实原因。 */
@@ -45,6 +45,10 @@ class SelfDevScheduledTaskRepository @Inject constructor(
     suspend fun load(): List<SelfDevScheduledTask> = mutex.withLock {
         loadLocked()
         _tasks.value
+    }
+
+    suspend fun ensureSessionHoldLoaded(): Boolean = mutex.withLock {
+        loadLocked()
     }
 
     suspend fun get(id: String): SelfDevScheduledTask? = mutex.withLock {
@@ -132,6 +136,25 @@ class SelfDevScheduledTaskRepository @Inject constructor(
         true
     }
 
+    // 运行结果与用户编辑共用锁，避免检查存在后又用旧快照覆盖配置或复活已删除任务。
+    internal suspend fun updateExisting(
+        id: String,
+        update: (SelfDevScheduledTask) -> SelfDevScheduledTask
+    ): SelfDevScheduledTask? = mutex.withLock {
+        if (!loadLocked()) return@withLock null
+        val current = _tasks.value.firstOrNull { it.id == id } ?: run {
+            lastError = null
+            return@withLock null
+        }
+        val task = update(current)
+        val updated = _tasks.value.map { if (it.id == id) task else it }
+        if (!persistLocked(updated)) return@withLock null
+        _tasks.value = updated
+        sessionHold.update(updated)
+        lastError = null
+        task
+    }
+
     /** @return 是否成功落盘；失败时内存列表与 sessionHold 均保持原状。 */
     suspend fun delete(id: String): Boolean = mutex.withLock {
         if (!loadLocked()) return@withLock false
@@ -165,6 +188,7 @@ class SelfDevScheduledTaskRepository @Inject constructor(
                 _tasks.value = list
                 sessionHold.update(list)
                 loaded = true
+                lastError = null
                 true
             },
             onFailure = { error ->

@@ -60,7 +60,11 @@ import kotlinx.coroutines.withContext
  * 图片反而显得更小。
  */
 @Composable
-internal fun ImageAttachmentBlock(attachment: AgentAttachment, topPadding: Dp) {
+internal fun ImageAttachmentBlock(
+    attachment: AgentAttachment,
+    topPadding: Dp,
+    canUseFile: () -> Boolean
+) {
     val context = LocalContext.current
     val viewer = LocalImageViewer.current
     val scope = rememberCoroutineScope()
@@ -98,7 +102,9 @@ internal fun ImageAttachmentBlock(attachment: AgentAttachment, topPadding: Dp) {
                 .clip(RoundedCornerShape(Radius.md))
                 .clickable(
                     onClickLabel = stringResource(R.string.chat_attachment_preview, attachment.fileName)
-                ) { viewer.show(attachment.toViewerRequest()) }
+                ) {
+                    if (canUseFile()) viewer.show(attachment.toViewerRequest())
+                }
         ) {
             Box(
                 modifier = Modifier
@@ -137,13 +143,19 @@ internal fun ImageAttachmentBlock(attachment: AgentAttachment, topPadding: Dp) {
                 label = stringResource(R.string.chat_attachment_save),
                 onClick = {
                     val src = file
-                    if (src == null || !src.exists()) {
+                    if (!canUseFile()) {
+                        Toast.makeText(
+                            context, context.getString(R.string.chat_attachment_load_failed),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else if (src == null || !src.exists()) {
                         Toast.makeText(
                             context, context.getString(R.string.chat_attachment_missing),
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
                         scope.launch {
+                            if (!canUseFile()) return@launch
                             val ok = ImageAttachmentActions.saveToGallery(
                                 context = context,
                                 source = src,
@@ -167,7 +179,12 @@ internal fun ImageAttachmentBlock(attachment: AgentAttachment, topPadding: Dp) {
                 label = stringResource(R.string.chat_attachment_share),
                 onClick = {
                     val src = file
-                    if (src == null || !src.exists()) {
+                    if (!canUseFile()) {
+                        Toast.makeText(
+                            context, context.getString(R.string.chat_attachment_load_failed),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else if (src == null || !src.exists()) {
                         Toast.makeText(
                             context, context.getString(R.string.chat_attachment_missing),
                             Toast.LENGTH_SHORT

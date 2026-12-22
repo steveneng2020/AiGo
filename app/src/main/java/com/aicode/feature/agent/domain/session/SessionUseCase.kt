@@ -30,7 +30,7 @@ class SessionUseCase @Inject constructor(
     fun isSessionHeld(sessionId: String): Boolean = sessionHold.isHeld(sessionId)
 
     /** 清理/复用空会话前保证持有注册表已从持久化任务初始化。 */
-    suspend fun ensureSessionHoldLoaded() = sessionHold.ensureLoaded()
+    suspend fun ensureSessionHoldLoaded(): Boolean = sessionHold.ensureLoaded()
     companion object {
         private const val TAG = "SessionUseCase"
         const val TITLE_MAX = 20
@@ -111,7 +111,7 @@ class SessionUseCase @Inject constructor(
         chatSessionRepository.getEmptyRootSessionByWorkspaceRef(workspaceRef.backendInstanceId, workspaceRef.workspaceId)
 
     suspend fun recycleEmptySessions(workspaceRef: WorkspaceRef, keepId: String? = null): Int {
-        sessionHold.ensureLoaded()
+        if (!sessionHold.ensureLoaded()) return 0
         var count = 0
         chatSessionRepository.getRootSessionsByWorkspaceRefOnce(workspaceRef.backendInstanceId, workspaceRef.workspaceId).forEach { session ->
             if (session.id != keepId && !sessionHold.isHeld(session.id) && !messageRepository.hasMessages(session.id)) {
@@ -187,7 +187,7 @@ class SessionUseCase @Inject constructor(
 
     /** 回收工作区下多余的空会话（从未发送过消息），保留 [keepId]；保证列表最多一个空会话。 */
     suspend fun recycleEmptySessions(workspacePath: String, keepId: String? = null): Int {
-        sessionHold.ensureLoaded()
+        if (!sessionHold.ensureLoaded()) return 0
         var count = 0
         chatSessionRepository.getRootSessionsByWorkspaceOnce(workspacePath).forEach { session ->
             if (session.id != keepId && !sessionHold.isHeld(session.id) && !messageRepository.hasMessages(session.id)) {
@@ -442,7 +442,7 @@ class SessionUseCase @Inject constructor(
         workspacePath: String,
         keepId: String?
     ): Int {
-        sessionHold.ensureLoaded()
+        if (!sessionHold.ensureLoaded()) return 0
         var count = 0
         chatSessionRepository.getEmptyRootSessionsByWorkspaceRefOrLegacy(
             workspaceRef.backendInstanceId,

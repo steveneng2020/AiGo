@@ -8,5 +8,5 @@ package com.aicode.feature.agent.domain.session
  */
 interface ScheduledSessionHoldPort {
     fun isHeld(sessionId: String): Boolean
-    suspend fun ensureLoaded()
+    suspend fun ensureLoaded(): Boolean
 }

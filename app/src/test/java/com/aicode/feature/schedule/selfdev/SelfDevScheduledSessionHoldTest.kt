@@ -2,6 +2,7 @@ package com.aicode.feature.schedule.selfdev
 
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,6 +25,7 @@ class SelfDevScheduledSessionHoldTest {
         hold.bindLoader {
             loads++
             hold.update(listOf(task("s1")))
+            true
         }
 
         hold.ensureLoaded()
@@ -36,7 +38,8 @@ class SelfDevScheduledSessionHoldTest {
     @Test
     fun ensureLoadedWithoutLoaderDoesNotBlockQueries() = runTest {
         val hold = SelfDevScheduledSessionHold()
-        hold.ensureLoaded()
+        hold.bindLoader { false }
+        assertFalse(hold.ensureLoaded())
         assertEquals(false, hold.isHeld("s1"))
     }
 }

@@ -482,7 +482,7 @@ class SessionCoordinator @Inject constructor(
             val path = focus.path
             val ref = focus.ref ?: return@collectLatest
             if (path.isBlank()) return@collectLatest
-            sessionUseCase.ensureSessionHoldLoaded()
+            val sessionHoldLoaded = sessionUseCase.ensureSessionHoldLoaded()
             host.resetExternalForWorkspaceSwitch()
             val roots = workspaceSessionsSnapshot(focus)
             val pending = pendingFollowSession?.takeIf {
@@ -496,7 +496,8 @@ class SessionCoordinator @Inject constructor(
             // Activity 被回收重建时，若原会话仍在运行，优先回到它，而不是跳去新会话。
             val saved = sessionSelectionStore.load()
             val savedId = saved.first?.takeIf { saved.second == path }?.takeIf { id ->
-                sessionInWorkspace(focus, id) != null
+                val session = sessionInWorkspace(focus, id) ?: return@takeIf false
+                sessionHoldLoaded || !sessionUseCase.isSessionEmpty(session.id)
             }
             val pendingSessionId = pendingSession?.id
             val restoreSavedSession = restoreSavedSessionOnInitialWorkspace
@@ -510,8 +511,10 @@ class SessionCoordinator @Inject constructor(
             } else {
                 null
             }
+            val safeRecentId = recent?.id?.takeIf { sessionHoldLoaded || !sessionUseCase.isSessionEmpty(it) }
             val emptyRecentSessionId = recent?.id?.takeIf {
-                startupSessionMode == StartupSessionMode.NEW_SESSION &&
+                sessionHoldLoaded &&
+                    startupSessionMode == StartupSessionMode.NEW_SESSION &&
                     sessionUseCase.isSessionEmpty(it) &&
                     !sessionUseCase.isSessionHeld(it)
             }
@@ -526,7 +529,7 @@ class SessionCoordinator @Inject constructor(
                     savedSessionId = savedId,
                     restoreSavedSession = restoreSavedSession,
                     savedSessionRunning = savedSessionRunning,
-                    recentSessionId = recent?.id,
+                    recentSessionId = safeRecentId,
                     emptyRecentSessionId = emptyRecentSessionId,
                     startupSessionMode = startupSessionMode
                 ) ?: createSessionForWorkspace(ref, path, host)
@@ -548,7 +551,7 @@ class SessionCoordinator @Inject constructor(
             }
 
             // 空会话回收每个工作区首次进入时执行一次；删除前重查 busy 家族与消息，避免刮掉刚开始执行的会话。
-            val staleEmptyIds = if (recycledWorkspaceKeys.add(ref.stableKey)) {
+            val staleEmptyIds = if (sessionHoldLoaded && recycledWorkspaceKeys.add(ref.stableKey)) {
                 roots.filter {
                     it.id != targetId &&
                         !sessionUseCase.isSessionHeld(it.id) &&
@@ -592,20 +595,22 @@ class SessionCoordinator @Inject constructor(
         val ref = focus.ref
         val ws = focus.path
         if (ws.isBlank() || ref == null) return
-        sessionUseCase.ensureSessionHoldLoaded()
+        val sessionHoldLoaded = sessionUseCase.ensureSessionHoldLoaded()
         val curId = _currentSessionId.value
         val scope = currentQueryScope()
         val currentBelongs = curId?.let { id ->
             sessionUseCase.getSessionById(id)?.let { scope?.belongsTo(it, ref, ws) == true }
         } == true
-        val reusableId = if (curId != null && currentBelongs &&
+        val reusableId: String? = if (sessionHoldLoaded && curId != null && currentBelongs &&
             sessionUseCase.isSessionEmpty(curId) && !sessionUseCase.isSessionHeld(curId)
         ) {
             curId
-        } else {
+        } else if (sessionHoldLoaded) {
             workspaceSessionsSnapshot(focus)
                 .filter { !sessionUseCase.isSessionHeld(it.id) && !messageRepository.hasMessages(it.id) }
                 .maxByOrNull { it.updatedAt }?.id
+        } else {
+            null
         }
         if (reusableId != null) {
             select(reusableId)

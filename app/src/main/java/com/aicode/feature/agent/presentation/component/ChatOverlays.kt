@@ -1,6 +1,5 @@
 package com.aicode.feature.agent.presentation.component
 
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -42,8 +41,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aicode.R
-import com.aicode.core.ui.ImageSource
-import com.aicode.core.ui.ImageViewerRequest
 import com.aicode.core.util.FileLogger
 import com.aicode.core.theme.Spacing
 import com.aicode.feature.agent.domain.model.AgentUIMessage
@@ -80,36 +77,13 @@ internal fun rememberAttachmentOpener(
 ): AttachmentOpener {
     val context = LocalContext.current
     val viewer = com.aicode.core.ui.LocalImageViewer.current
-    return remember(viewModel.fileAccess, context, viewer) {
-        AttachmentOpener { attachment ->
-            if (attachment.hasExternalSource) {
-                scope.launch {
-                    val file = viewModel.loadExternalAttachment(attachment)
-                    if (file == null || !viewModel.isExternalAttachmentCurrent(attachment)) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.chat_attachment_load_failed),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else if (attachment.isPreviewableImage) {
-                        viewer.show(
-                            ImageViewerRequest(
-                                sources = listOf(ImageSource.LocalFile(file.absolutePath)),
-                                title = attachment.fileName
-                            )
-                        )
-                    } else {
-                        openSentAttachment(
-                            context,
-                            attachment.copy(localPath = file.absolutePath, containerPath = ""),
-                            viewModel.fileAccess
-                        )
-                    }
-                }
-            } else {
-                scope.launch { openSentAttachment(context, attachment, viewModel.fileAccess) }
-            }
-        }
+    return remember(viewModel, context, viewer, scope) {
+        createSelfDevAttachmentOpener(
+            context = context,
+            viewer = viewer,
+            viewModel = viewModel,
+            scope = scope
+        )
     }
 }
 

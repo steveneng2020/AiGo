@@ -68,6 +68,37 @@ class SelfDevScheduledTaskRepositoryTest {
     }
 
     @Test
+    fun `更新任务期间任务被删除时不会重新创建`() = runTest {
+        val repository = repository()
+        val existing = task()
+        assertTrue(repository.save(existing))
+        assertTrue(repository.delete(existing.id))
+
+        assertEquals(null, repository.updateExisting(existing.id) { it.copy(prompt = "旧 worker 结果") })
+        assertTrue(repository.load().isEmpty())
+        assertFalse(hold.isHeld(existing.sessionId))
+    }
+
+    @Test
+    fun `更新运行结果以锁内最新用户编辑为基准`() = runTest {
+        val repository = repository()
+        val original = task()
+        assertTrue(repository.save(original))
+        val edited = original.copy(prompt = "用户编辑", enabled = false, schedule = "0 9 * * *")
+        assertTrue(repository.save(edited))
+
+        val updated = repository.updateExisting(original.id) { current ->
+            current.copy(lastStatus = "success", lastResult = "done")
+        }
+
+        assertEquals("用户编辑", updated?.prompt)
+        assertEquals("0 9 * * *", updated?.schedule)
+        assertFalse(updated?.enabled ?: true)
+        assertEquals("success", updated?.lastStatus)
+        assertEquals("done", updated?.lastResult)
+    }
+
+    @Test
     fun `写入成功后同步内存与持有集合`() = runTest {
         val repository = repository()
 

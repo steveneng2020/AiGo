@@ -428,7 +428,7 @@ await sessions.cancelQuestion({ sessionId, requestId });
 }
 ```
 
-handler 返回 `{ data, offset, size, eof, mimeType? }`，规则与 `host.workflows.readAttachment` 相同：`data` 为 Base64、单块最多 256 KiB、`offset` 必须回传请求值、总大小不能超过 32 MiB，最后一块必须带 `eof: true` 且长度与 `size` 对齐。宿主只按已加载消息里的 `messageId + attachmentId` 调用，不接受 `path` / `url`；未声明 handler 或附件块缺少 `id` 时，旧插件继续显示 `[附件：名称]` 文本，读取失败只提示使用者，不会写进历史。
+handler 返回 `{ data, offset, size, eof, mimeType? }`，规则与 `host.workflows.readAttachment` 相同：`data` 为 Base64、单块最多 256 KiB、`offset` 必须回传请求值、总大小不能超过 32 MiB，最后一块必须带 `eof: true` 且长度与 `size` 对齐。宿主只按已加载消息里的 `messageId + attachmentId` 调用，不接受 `path` / `url`；未声明 handler 或附件块缺少 `id` 时，旧插件继续显示 `[附件：名称]` 文本，读取失败只提示使用者，不会写进历史。历史图片按用户点击后读取；读取成功后可预览、保存到相册或分享。
 
 ### 执行后端 handler 参数
 

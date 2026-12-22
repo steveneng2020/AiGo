@@ -24,15 +24,15 @@ class SelfDevScheduledSessionHold @Inject constructor() : ScheduledSessionHoldPo
     private var initialized = false
 
     @Volatile
-    private var loader: (suspend () -> Unit)? = null
+    private var loader: (suspend () -> Boolean)? = null
 
-    fun bindLoader(loader: suspend () -> Unit) {
+    fun bindLoader(loader: suspend () -> Boolean) {
         this.loader = loader
     }
 
-    override suspend fun ensureLoaded() {
-        if (initialized) return
-        loader?.invoke()
+    override suspend fun ensureLoaded(): Boolean {
+        if (initialized) return true
+        return loader?.invoke() ?: false
     }
 
     fun update(tasks: List<SelfDevScheduledTask>) {

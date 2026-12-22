@@ -123,37 +123,37 @@ class SelfDevScheduledTaskRunner @Inject constructor(
 
     private suspend fun finish(task: SelfDevScheduledTask, status: String, result: String, depth: Int = 0): String {
         val now = System.currentTimeMillis()
-        // 执行期间用户可能改过 prompt / schedule / enabled；以磁盘上的最新版本为基准，
-        // 只覆盖本次运行产生的字段，否则一次长任务跑完就把用户的编辑整条抹掉。
-        val latest = repository.get(task.id) ?: task
-        val isCompletion = latest.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION
-        val oneShot = isCompletion || SelfDevScheduleParser.isOneShot(latest.schedule)
-        val next = if (oneShot) null else SelfDevScheduleParser.nextRunAt(latest.schedule, now)
-        val keepEnabled = latest.enabled && !oneShot && next != null
-        val failed = status != "success"
-        val changed = result.trim() != latest.lastResult.trim()
-        val shouldNotify = when (latest.notifyMode) {
-            SelfDevScheduledTask.NOTIFY_SILENT -> false
-            SelfDevScheduledTask.NOTIFY_ON_CHANGE -> changed || failed
-            else -> true
-        }
-        val history = (latest.history + SelfDevScheduledRun(now, status, result.take(300))).takeLast(MAX_HISTORY)
-        val updated = latest.copy(
-            lastRunAt = now,
-            lastStatus = status,
-            lastResult = result.take(600),
-            nextRunAt = next ?: 0L,
-            enabled = keepEnabled,
-            failureCount = latest.failureCount + if (failed) 1 else 0,
-            consecutiveFailures = if (failed) latest.consecutiveFailures + 1 else 0,
-            history = history
-        )
-        if (!repository.save(updated)) {
-            FileLogger.w(TAG, "保存定时任务失败，取消后续调度: ${task.id} ${repository.lastError}")
-            scheduler.cancel(updated.id)
+        var shouldNotify = false
+        val updated = repository.updateExisting(task.id) { latest ->
+            val isCompletion = latest.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION
+            val oneShot = isCompletion || SelfDevScheduleParser.isOneShot(latest.schedule)
+            val next = if (oneShot) null else SelfDevScheduleParser.nextRunAt(latest.schedule, now)
+            val failed = status != "success"
+            val changed = result.trim() != latest.lastResult.trim()
+            shouldNotify = when (latest.notifyMode) {
+                SelfDevScheduledTask.NOTIFY_SILENT -> false
+                SelfDevScheduledTask.NOTIFY_ON_CHANGE -> changed || failed
+                else -> true
+            }
+            val history = (latest.history + SelfDevScheduledRun(now, status, result.take(300))).takeLast(MAX_HISTORY)
+            latest.copy(
+                lastRunAt = now,
+                lastStatus = status,
+                lastResult = result.take(600),
+                nextRunAt = next ?: 0L,
+                enabled = latest.enabled && !oneShot && next != null,
+                failureCount = latest.failureCount + if (failed) 1 else 0,
+                consecutiveFailures = if (failed) latest.consecutiveFailures + 1 else 0,
+                history = history
+            )
+        } ?: run {
+            if (repository.lastError != null) {
+                FileLogger.w(TAG, "保存定时任务失败，取消后续调度: ${task.id} ${repository.lastError}")
+            }
+            scheduler.cancel(task.id)
             return "failed"
         }
-        if (keepEnabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
+        if (updated.enabled) scheduler.schedule(updated) else scheduler.cancel(updated.id)
         if (shouldNotify) notifier.notifyResult(updated, status, result)
         if (status == "success") triggerCompletionDependents(updated, result, depth)
         return status
