@@ -9,10 +9,7 @@ import com.aicode.feature.agent.domain.repository.MessageRepository
 import com.aicode.feature.agent.domain.tool.ToolCall
 import com.aicode.feature.agent.domain.model.AgentAttachment
 import com.aicode.feature.agent.domain.model.MessageRole
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -29,14 +26,6 @@ class MessagePersistenceUseCase @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
 
     private val historyCache = SessionHistoryCache()
-
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-
-    init {
-        scope.launch {
-            messageRepository.messageTableInvalidations.collect { historyCache.invalidateAll() }
-        }
-    }
 
     /** 内嵌图片 base64 的 LRU 缓存：key = path:size:lastModified，避免工具循环中
      *  每轮 LLM 调用都重读文件 + base64 编码。带条目与总字节双重上限。 */
@@ -249,9 +238,14 @@ class MessagePersistenceUseCase @Inject constructor(
      */
     suspend fun buildHistory(sessionId: String, pendingToolMarker: String): List<AgentMessage> =
         withContext(Dispatchers.IO) {
-            historyCache.getOrBuild(sessionId, pendingToolMarker, readContextStartAt = {
-                chatSessionRepository?.getById(sessionId)?.contextStartAt ?: 0L
-            }) { policy -> buildHistoryUncached(sessionId, policy) }
+            historyCache.getOrBuild(
+                sessionId,
+                messageRepository.messageTableVersion,
+                pendingToolMarker,
+                readContextStartAt = {
+                    chatSessionRepository?.getById(sessionId)?.contextStartAt ?: 0L
+                }
+            ) { policy -> buildHistoryUncached(sessionId, policy) }
         }
 
     private suspend fun buildHistoryUncached(sessionId: String, policy: HistoryReplayPolicy): List<AgentMessage> {

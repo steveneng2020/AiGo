@@ -17,6 +17,9 @@ interface MessageRepository {
     /** agent_messages 表的变更通知（含 rewind 删除、压缩标记、冷启动清理），供上下文历史缓存失效。 */
     val messageTableInvalidations: Flow<Unit>
 
+    /** agent_messages 表的单调变更版本；缓存据此失效，避免异步通知竞态。 */
+    val messageTableVersion: Long
+
     suspend fun insert(record: AgentMessageRecord)
 
     suspend fun insertAll(records: List<AgentMessageRecord>)

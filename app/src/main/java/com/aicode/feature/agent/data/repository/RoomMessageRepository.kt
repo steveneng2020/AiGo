@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.callbackFlow
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,6 +26,20 @@ class RoomMessageRepository @Inject constructor(
     private val dao: AgentMessageDao,
     private val database: AgentDatabase
 ) : MessageRepository {
+
+    private val messageTableVersionCounter = AtomicLong(0)
+
+    init {
+        database.invalidationTracker.addObserver(
+            object : InvalidationTracker.Observer(arrayOf("agent_messages")) {
+                override fun onInvalidated(tables: Set<String>) {
+                    messageTableVersionCounter.incrementAndGet()
+                }
+            }
+        )
+    }
+
+    override val messageTableVersion: Long get() = messageTableVersionCounter.get()
 
     override val messageTableInvalidations: Flow<Unit> = callbackFlow {
         val observer = object : InvalidationTracker.Observer(arrayOf("agent_messages")) {

@@ -29,18 +29,20 @@ internal object LegacyCredentialMigration {
     }
 
     fun parseStore(content: String): List<GitCredential> = content.lineSequence().mapNotNull { line ->
-        val trimmed = line.trim()
-        if (trimmed.isEmpty()) return@mapNotNull null
-        val at = trimmed.lastIndexOf('@')
-        if (at < 0) return@mapNotNull null
-        val host = trimmed.substring(at + 1).trim().lowercase()
-        val rest = trimmed.substring(0, at).substringAfter("://", "")
-        val sep = rest.indexOf(':')
-        if (sep < 0) return@mapNotNull null
-        val username = URLDecoder.decode(rest.substring(0, sep), "UTF-8")
-        val token = URLDecoder.decode(rest.substring(sep + 1), "UTF-8")
-        if (host.isEmpty() || username.isEmpty()) null
-        else GitCredential(id = host, host = host, username = username, token = token)
+        runCatching {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) return@runCatching null
+            val at = trimmed.lastIndexOf('@')
+            if (at < 0) return@runCatching null
+            val host = trimmed.substring(at + 1).trim().lowercase()
+            val rest = trimmed.substring(0, at).substringAfter("://", "")
+            val sep = rest.indexOf(':')
+            if (sep < 0) return@runCatching null
+            val username = URLDecoder.decode(rest.substring(0, sep), "UTF-8")
+            val token = URLDecoder.decode(rest.substring(sep + 1), "UTF-8")
+            if (host.isEmpty() || username.isEmpty()) null
+            else GitCredential(id = host, host = host, username = username, token = token)
+        }.getOrNull()
     }.toList()
 
     private fun decodeLegacy(text: String): String? = runCatching {

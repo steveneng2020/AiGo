@@ -23,6 +23,7 @@ class MessageHistoryContextStartTest {
         val messages = mockk<MessageRepository>()
         val sessions = mockk<ChatSessionRepository>()
         every { messages.messageTableInvalidations } returns MutableSharedFlow()
+        every { messages.messageTableVersion } returns 0L
         var session = ChatSession(id = "s", title = "s", createdAt = 1, updatedAt = 1)
         coEvery { sessions.getById("s") } answers { session }
         coEvery { sessions.upsert(any()) } answers { session = firstArg() }
