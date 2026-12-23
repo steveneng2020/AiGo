@@ -69,7 +69,8 @@ internal fun DevPluginsPage(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onOpenDetail: (PluginDevProject) -> Unit,
-    onSetEnabled: (PluginDevProject, Boolean) -> Unit
+    onSetEnabled: (PluginDevProject, Boolean) -> Unit,
+    pendingToggles: Map<String, Boolean>
 ) {
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -104,6 +105,7 @@ internal fun DevPluginsPage(
                         DevPluginRow(
                             project = project,
                             installed = installed,
+                            pendingToggle = pendingToggles[project.pluginId],
                             onClick = { onOpenDetail(project) },
                             onSetEnabled = { onSetEnabled(project, it) }
                         )
@@ -118,6 +120,7 @@ internal fun DevPluginsPage(
 private fun DevPluginRow(
     project: PluginDevProject,
     installed: InstalledPlugin?,
+    pendingToggle: Boolean? = null,
     onClick: () -> Unit,
     onSetEnabled: (Boolean) -> Unit
 ) {
@@ -199,10 +202,12 @@ private fun DevPluginRow(
 
         Spacer(modifier = Modifier.width(Spacing.sm))
 
+        val switchEnabled = project.error == null && (installed == null || installed.status == PluginStatus.OK)
+        val pending = pendingToggle != null
         AppSwitch(
-            checked = installed?.record?.enabled == true,
+            checked = (pendingToggle ?: (installed?.record?.enabled == true)) && switchEnabled,
             onCheckedChange = onSetEnabled,
-            enabled = project.error == null && (installed == null || installed.status == PluginStatus.OK)
+            enabled = switchEnabled && !pending
         )
 
         Spacer(modifier = Modifier.width(Spacing.xs))

@@ -90,6 +90,7 @@ import compose.icons.feathericons.User
 internal fun PluginDetailSection(
     plugin: InstalledPlugin,
     onToggleEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null,
     bridgeFactory: ((page: PluginPage, post: (String) -> Unit, onClosePage: () -> Unit) -> PluginWebBridge)? = null,
     onClosePage: () -> Unit = {},
     dependencyState: PluginDependencyUiState? = null,
@@ -137,6 +138,7 @@ internal fun PluginDetailSection(
                 plugin = plugin,
                 languageTag = languageTag,
                 onToggleEnabled = onToggleEnabled,
+                pendingToggle = pendingToggle,
                 dependencyState = dependencyState,
                 onPrepareDependencies = onPrepareDependencies,
                 languageServerInstallStates = languageServerInstallStates,
@@ -177,6 +179,7 @@ private fun PluginNativeConfigContent(
     plugin: InstalledPlugin,
     languageTag: String,
     onToggleEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null,
     dependencyState: PluginDependencyUiState? = null,
     onPrepareDependencies: () -> Unit = {},
     languageServerInstallStates: Map<String, LanguageServerInstallState> = emptyMap(),
@@ -227,7 +230,8 @@ private fun PluginNativeConfigContent(
         PluginHeaderCard(
             plugin = plugin,
             languageTag = languageTag,
-            onToggleEnabled = onToggleEnabled
+            onToggleEnabled = onToggleEnabled,
+            pendingToggle = pendingToggle
         )
 
         SelfDevPluginExtraSettings(
@@ -559,7 +563,8 @@ private fun PluginNativeConfigContent(
 private fun PluginHeaderCard(
     plugin: InstalledPlugin,
     languageTag: String,
-    onToggleEnabled: (Boolean) -> Unit
+    onToggleEnabled: (Boolean) -> Unit,
+    pendingToggle: Boolean? = null
 ) {
     val manifest = plugin.manifest
     val groups = pluginCapabilityGroups(plugin.content, languageTag)
@@ -703,9 +708,9 @@ private fun PluginHeaderCard(
                     )
                 }
                 AppSwitch(
-                    checked = plugin.record.enabled && plugin.status == PluginStatus.OK,
+                    checked = (pendingToggle ?: plugin.record.enabled) && plugin.status == PluginStatus.OK,
                     onCheckedChange = onToggleEnabled,
-                    enabled = plugin.status == PluginStatus.OK
+                    enabled = plugin.status == PluginStatus.OK && pendingToggle == null
                 )
             }
         }

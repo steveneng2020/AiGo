@@ -23,6 +23,7 @@ import com.aicode.feature.plugin.selfdev.SelfDevPluginProviderSync
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -71,6 +72,23 @@ class PluginInstallCoordinator @Inject constructor(
     private val batchPluginNames = mutableMapOf<Int, LocalizedText>()
 
     private enum class PluginBatchDecision { CONFIRM, SKIP, STOP }
+
+    private val pendingEnabled = ConcurrentHashMap<String, Boolean>()
+    private val _pendingToggles = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /** 正在切换启停的插件及其目标状态；同一插件切换完成前再次点击会被忽略。 */
+    val pendingToggles: StateFlow<Map<String, Boolean>> = _pendingToggles.asStateFlow()
+
+    private fun beginToggle(id: String, enabled: Boolean): Boolean {
+        if (pendingEnabled.putIfAbsent(id, enabled) != null) return false
+        _pendingToggles.value = pendingEnabled.toMap()
+        return true
+    }
+
+    private fun endToggle(id: String) {
+        pendingEnabled.remove(id)
+        _pendingToggles.value = pendingEnabled.toMap()
+    }
 
     fun import(uri: Uri, scope: CoroutineScope) {
         importBatch(listOf(uri), scope)
@@ -502,44 +520,59 @@ class PluginInstallCoordinator @Inject constructor(
             _importState.value = PluginImportState.Failed(listOf(PluginError(project.error)))
             return
         }
+        val id = project.pluginId
+        if (!beginToggle(id, true)) return
         _importState.value = PluginImportState.Reading
         scope.launch(Dispatchers.IO) {
-            val zip = File(context.cacheDir, "plugin-dev-${project.dirName}.zip")
-            val result = try {
-                PluginDevPackageBuilder.zip(File(manager.devDir, project.dirName), zip)
-                zip.inputStream().use { manager.preview(it, development = true) }
-            } catch (e: Exception) {
-                FileLogger.w(TAG, "打包开发插件失败: ${project.dirName}", e)
-                PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+            try {
+                val zip = File(context.cacheDir, "plugin-dev-${project.dirName}.zip")
+                val result = try {
+                    PluginDevPackageBuilder.zip(File(manager.devDir, project.dirName), zip)
+                    zip.inputStream().use { manager.preview(it, development = true) }
+                } catch (e: Exception) {
+                    FileLogger.w(TAG, "打包开发插件失败: ${project.dirName}", e)
+                    PluginPreviewResult.Failed(listOf(PluginError(PluginErrorCode.ARCHIVE_UNREADABLE)))
+                } finally {
+                    zip.delete()
+                }
+                _importState.value = when (result) {
+                    is PluginPreviewResult.Ready -> PluginImportState.Preview(
+                        preview = result.preview,
+                        sourceDirName = project.dirName
+                    )
+                    is PluginPreviewResult.Failed -> PluginImportState.Failed(result.errors)
+                }
             } finally {
-                zip.delete()
-            }
-            _importState.value = when (result) {
-                is PluginPreviewResult.Ready -> PluginImportState.Preview(
-                    preview = result.preview,
-                    sourceDirName = project.dirName
-                )
-                is PluginPreviewResult.Failed -> PluginImportState.Failed(result.errors)
+                endToggle(id)
             }
         }
     }
 
     fun setEnabled(id: String, enabled: Boolean, scope: CoroutineScope) {
+        if (!beginToggle(id, enabled)) return
         scope.launch(Dispatchers.IO) {
-            if (!enabled) pluginHookDispatcher.dispatchPluginDisabled(id)
-            if (manager.setEnabled(id, enabled)) {
-                if (enabled) {
-                    syncProviders(id)
-                    pluginHookDispatcher.dispatchPluginEnabled(id)
-                } else {
-                    removeProviders(id)
-                }
+            try {
+                applyEnabled(id, enabled)
+            } finally {
+                endToggle(id)
             }
-            if (!enabled) {
-                pluginTerminalRunner.closePlugin(id)
-                tipManager.dismissPlugin(id)
-                overlayManager.closePlugin(id)
+        }
+    }
+
+    private suspend fun applyEnabled(id: String, enabled: Boolean) {
+        if (!enabled) pluginHookDispatcher.dispatchPluginDisabled(id)
+        if (manager.setEnabled(id, enabled)) {
+            if (enabled) {
+                syncProviders(id)
+                pluginHookDispatcher.dispatchPluginEnabled(id)
+            } else {
+                removeProviders(id)
             }
+        }
+        if (!enabled) {
+            pluginTerminalRunner.closePlugin(id)
+            tipManager.dismissPlugin(id)
+            overlayManager.closePlugin(id)
         }
     }
 
