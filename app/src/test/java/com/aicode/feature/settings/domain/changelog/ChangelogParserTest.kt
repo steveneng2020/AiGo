@@ -82,7 +82,8 @@ class ChangelogParserTest {
             - **已发布**：rc1。
 
             ## v1.0.0 — 2026-12-16
-            - **旧版**：没有锚点。
+            <!-- aigo-release-vc:1715 -->
+            - **旧版**：有发布锚点。
         """.trimIndent()
         val releases = ChangelogParser.parse(markdown)
 
@@ -91,7 +92,7 @@ class ChangelogParserTest {
         assertEquals(listOf("草稿说明。"), releases[0].summary)
         assertEquals(1765L, releases[1].publishedVersionCode)
         assertEquals(listOf("已发布说明。"), releases[1].summary)
-        assertEquals(null, releases[2].publishedVersionCode)
+        assertEquals(1715L, releases[2].publishedVersionCode)
 
         val devAfterRelease = ChangelogParser.visibleForVersion(releases, "1.0.1-rc1", 1771L)
         assertEquals(listOf("v1.0.1-rc2", "v1.0.1-rc1", "v1.0.0"), devAfterRelease.map { it.version })
@@ -106,7 +107,8 @@ class ChangelogParserTest {
                 - **已发布**：rc1。
 
                 ## v1.0.0 — 2026-12-16
-                - **旧版**：没有锚点。
+                <!-- aigo-release-vc:1715 -->
+                - **旧版**：有发布锚点。
             """.trimIndent()
         )
         assertEquals(
@@ -160,6 +162,28 @@ class ChangelogParserTest {
 
         assertEquals(listOf("v1.0.1-rc4", "v1.0.1-rc3"), withCodes.map { it.version })
         assertEquals(1930L, withCodes[0].versionCode)
+        assertEquals(1922L, withCodes[1].versionCode)
+    }
+
+    @Test
+    fun `missing historical anchor cannot inherit current version code`() {
+        val markdown = """
+            ## v1.0.1-rc5 — 2026-12-23
+            草稿说明。
+
+            ## v1.0.1-rc4 — 2026-12-23
+            - **旧章节**：缺少锚点。
+
+            ## v1.0.1-rc3 — 2026-12-22
+            <!-- aigo-release-vc:1922 -->
+            - **已发布**：rc3。
+        """.trimIndent()
+        val releases = ChangelogParser.parse(markdown)
+        val visible = ChangelogParser.visibleForVersion(releases, "1.0.1-rc5", 1933L)
+        val withCodes = ChangelogParser.withDisplayVersionCodes(visible, "1.0.1-rc5", 1933L)
+
+        assertEquals(listOf("v1.0.1-rc5", "v1.0.1-rc3"), withCodes.map { it.version })
+        assertEquals(1933L, withCodes[0].versionCode)
         assertEquals(1922L, withCodes[1].versionCode)
     }
 

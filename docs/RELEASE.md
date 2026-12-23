@@ -43,7 +43,8 @@ Release 标题  AiGo v1.0.0-rc1 — 2026-12-04
 
 - **已发布章节冻结**：每个版本只写「上一已发布版本之后新增」的用户可见改动；发版后不再往该版本章节追加后续提交，新改动写在 `CHANGELOG.md` 顶部的下一版本草稿章节（无锚点）。
 - **版本码锚点**：已发布版本标题下一行写 `<!-- aigo-release-vc:N -->`（N 为该 release tag 提交的 versionCode）；未发布草稿不写。注释被 `parse-changelog.py` 剔除，不影响 Release 正文。
-- **按 vc 显示**：关于页「更新内容」顶部优先展示未发布草稿章节（如 rc3），其后保留按 versionCode 过滤的已发布历史章节（rc2、rc1 等，供「更多更新日记」展开）；已发版 rc2 不再被当成顶部草稿，完全无锚点的旧日志仍按版本名兼容过滤。
+- **按 vc 显示**：关于页「更新内容」顶部优先展示未发布草稿章节（如 rc3），其后保留按 versionCode 过滤的已发布历史章节（rc2、rc1 等，供「更多更新日记」展开）；已发版 rc2 不再被当成顶部草稿，历史章节缺锚点时不会继承当前 APK 的 versionCode。
+- **发布 vc 防重门禁**：`scripts/release_version_codes.json` 保存已发布 Release 资产核实过的 versionCode 基线；`scripts/check_changelog_release_vcs.py` 强制检查所有已发布章节存在唯一锚点、锚点值与基线一致、所有锚点不重复，且顶部候选章节的锚点等于当前 `git rev-list --count HEAD`。新增版本必须先计算最终提交数、写入锚点，再提交；不能先用旧 vc 出包后补锚点。
 - **打包过滤**：`syncChangelog` 只剥离条目行尾的普通证据注释，必须保留 `aigo-release-vc` 锚点（否则内置资产丢失发布状态，已发版章节会被当草稿展示）；`check_release_metadata.py` 已加静态校验。
 - **删旧重新发新**：同一版本名重发时更新该章节正文与 `aigo-release-vc` 为新 vc；旧安装包的更新日记是构建时内嵌快照，不受影响；新包内嵌新内容。更新检查同时比较 release 正文的 `<!-- aigo-versionCode:N -->`（Atom 兜底比较资产名 `-vcN-`），同版本号但更高 vc 仍会提示更新。
 

@@ -193,26 +193,23 @@ object ChangelogParser {
         val current = VersionValue.parse(versionName)
         val latestPublishedVc = releases.mapNotNull { it.publishedVersionCode }.maxOrNull()
         var reachedPublished = false
-        for (release in releases) {
+        for ((index, release) in releases.withIndex()) {
             val published = release.publishedVersionCode
             if (published != null) {
                 reachedPublished = true
                 if (published <= versionCode) visible += release
-            } else if (!reachedPublished) {
-                // 顶部未锚点章节是未发布草稿：只有当前安装包晚于最新已发布锚点才展示，
-                // 否则旧版本 APK 会把未来的草稿当成自己的更新内容。
+            } else if (!reachedPublished && index == 0) {
+                // 只有最顶部、未锚定的章节可以是当前草稿。历史章节缺锚点时必须隐藏，
+                // 否则它会被误当成草稿并继承当前 APK 的 versionCode。
                 if (latestPublishedVc == null || versionCode > latestPublishedVc) visible += release
-            } else {
-                val candidate = VersionValue.parse(release.version)
-                if (candidate == null || current == null || candidate.compareTo(current) <= 0) visible += release
             }
         }
         return visible
     }
 
     /**
-     * 给展示的条目挂上 versionCode：已发布章节优先用发布锚点；顶部的未发布草稿没有锚点，
-     * 但属于当前安装构建，挂当前安装 versionCode；其余历史无锚点条目仅在版本名匹配时挂当前值。
+     * 给展示的条目挂上 versionCode：已发布章节优先用发布锚点；只有顶部的未发布草稿
+     * 属于当前安装构建，才挂当前安装 versionCode。历史章节缺锚点时不继承当前 vc。
      */
     fun withDisplayVersionCodes(
         releases: List<ChangelogRelease>,
@@ -222,16 +219,14 @@ object ChangelogParser {
         if (installedVersionCode == null) return releases
         val hasAnchors = releases.any { it.publishedVersionCode != null }
         var beforeFirstPublished = hasAnchors
-        return releases.map { release ->
+        return releases.mapIndexed { index, release ->
             val published = release.publishedVersionCode
             val displayCode = when {
                 published != null -> {
                     beforeFirstPublished = false
                     published
                 }
-                hasAnchors && beforeFirstPublished -> installedVersionCode
-                installedVersionName.isNotBlank() && matchesInstalledVersion(release.version, installedVersionName) ->
-                    installedVersionCode
+                hasAnchors && beforeFirstPublished && index == 0 -> installedVersionCode
                 else -> null
             }
             if (displayCode != null) release.copy(versionCode = displayCode) else release
