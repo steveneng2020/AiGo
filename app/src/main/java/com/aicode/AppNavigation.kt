@@ -70,6 +70,7 @@ import com.aicode.core.plugin.PluginUiActionResult
 import com.aicode.core.plugin.PluginUiEntry
 import com.aicode.core.plugin.PluginUiEntryKind
 import com.aicode.core.plugin.PluginUiSlots
+import com.aicode.core.plugin.toFormValuesJson
 import com.aicode.feature.plugin.presentation.PluginPageHost
 import com.aicode.feature.plugin.presentation.PluginsViewModel
 import com.aicode.feature.plugin.presentation.currentLanguageTag
@@ -88,6 +89,8 @@ import com.aicode.navigation.settingsNavGraph
 import com.aicode.navigation.toolsNavGraph
 import com.aicode.R
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * 根导航容器。
@@ -172,6 +175,9 @@ fun AppNavigation(
     }
     val headerPluginEntries = remember(pluginSlotEntries) {
         pluginSlotEntries.filter { it.slot == PluginUiSlots.CHAT_HEADER_MENU }
+    }
+    val toolbarPluginEntries = remember(pluginSlotEntries) {
+        pluginSlotEntries.filter { it.slot == PluginUiSlots.CHAT_INPUT_TOOLBAR }
     }
     val welcomePluginEntries = remember(pluginSlotEntries) {
         pluginSlotEntries.filter { it.slot == PluginUiSlots.CHAT_WELCOME }
@@ -288,6 +294,7 @@ fun AppNavigation(
     var activeSlotContext by remember { mutableStateOf(PluginEntryContext()) }
     // 需要确认的动作入口：确认后再交给插件 runtime。
     var pendingPluginAction by remember { mutableStateOf<Pair<PluginUiEntry, PluginEntryContext>?>(null) }
+    var actionCard by remember { mutableStateOf<PluginActionCardState?>(null) }
 
     LaunchedEffect(editorTabs.isEmpty()) {
         if (editorTabs.isEmpty()) editorSurface.closeEditorSurface()
@@ -407,7 +414,8 @@ fun AppNavigation(
             }
         }
     }
-    val showPluginActionResult: (PluginEntryContext, PluginUiActionResult) -> Unit = { entryContext, result ->
+    val showPluginActionResult: (PluginUiEntry, PluginEntryContext, PluginUiActionResult) -> Unit = { entry, entryContext, result ->
+        result.card?.let { actionCard = PluginActionCardState(entry, entryContext, it) }
         if (!result.message.isNullOrBlank()) {
             Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
         }
@@ -425,7 +433,7 @@ fun AppNavigation(
     }
     val runPluginAction: (PluginUiEntry, PluginEntryContext) -> Unit = { entry, entryContext ->
         pluginsViewModel.runUiAction(entry, entryContext) { result ->
-            showPluginActionResult(entryContext, result)
+            showPluginActionResult(entry, entryContext, result)
         }
     }
     // 文件树/编辑器给的是当前执行环境的真实路径，插件直接交给 fs.* 即可。
@@ -541,6 +549,7 @@ fun AppNavigation(
                     onEnterTouchLock = onEnterTouchLock,
                     pluginLanguageTag = pluginLanguageTag,
                     headerPluginEntries = headerPluginEntries,
+                    toolbarPluginEntries = toolbarPluginEntries,
                     welcomePluginEntries = welcomePluginEntries,
                     editorPluginEntries = editorPluginEntries,
                     panePluginPage = panePluginPage,
@@ -791,6 +800,28 @@ fun AppNavigation(
             onDismiss = { showTouchLockDurationDialog = false }
         )
     }
+
+    PluginActionCardSheetHost(
+        state = actionCard,
+        languageTag = pluginLanguageTag,
+        onDismiss = { actionCard = null },
+        onSubmit = { actionId, formValues ->
+            val current = actionCard ?: return@PluginActionCardSheetHost
+            actionCard = current.copy(busy = true)
+            pluginsViewModel.runUiAction(
+                entry = current.entry,
+                entryContext = current.entryContext,
+                extraArgs = buildJsonObject {
+                    put("kind", "action")
+                    put("action", buildJsonObject { put("id", actionId) })
+                    put("formValues", formValues.toFormValuesJson())
+                }
+            ) { result ->
+                showPluginActionResult(current.entry, current.entryContext, result)
+                actionCard = actionCard?.copy(busy = false)
+            }
+        }
+    )
 
     // 检查更新弹窗（全局宿主：自动检测与关于页手动检查共用，覆盖所有页面）
     val updateCheckState by settingsViewModel.updateCheckState.collectAsStateWithLifecycle()

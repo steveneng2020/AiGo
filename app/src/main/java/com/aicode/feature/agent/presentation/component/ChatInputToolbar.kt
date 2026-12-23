@@ -51,7 +51,7 @@ import compose.icons.feathericons.ArrowUp
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Square
 
-/** 模型与模式工具条：左侧模式胶囊 / 模型选择 / 思考强度，右侧「+」附件与发送/停止按钮。 */
+/** 模型与模式工具条：左侧模式胶囊 / 模型选择 / 思考强度，右侧插件入口、「+」附件与发送/停止按钮。 */
 @Composable
 internal fun ChatInputToolbar(
     state: ChatInputState,
@@ -61,7 +61,8 @@ internal fun ChatInputToolbar(
     compactionThresholdPercent: Int = 85,
     onContextUsageBounds: (IntRect) -> Unit = {},
     onOpenContextUsage: () -> Unit = {},
-    arcColorOverride: Color? = null
+    arcColorOverride: Color? = null,
+    extras: @Composable () -> Unit = {}
 ) {
     val hasContent = state.value.isNotBlank() || state.pendingAttachments.isNotEmpty()
     val canSend = hasContent
@@ -156,6 +157,7 @@ internal fun ChatInputToolbar(
                 onBoundsChange = onContextUsageBounds
             )
         }
+        extras()
         UploadIconButton(
             enabled = SelfDevAttachmentPolicy.allowWhileRunning,
             icon = FeatherIcons.Plus,

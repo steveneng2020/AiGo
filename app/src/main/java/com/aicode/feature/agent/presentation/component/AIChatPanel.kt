@@ -67,6 +67,7 @@ fun AIChatPanel(
     pluginLanguageTag: String = "zh-CN",
     onPluginEntry: (PluginUiEntry) -> Unit = {},
     welcomePluginEntries: List<PluginUiEntry> = emptyList(),
+    toolbarPluginEntries: List<PluginUiEntry> = emptyList(),
     pluginTipBanner: @Composable (Modifier) -> Unit = { _ -> },
     settingsViewModel: SettingsViewModel? = null,
     workspaceViewModel: WorkspaceViewModel? = null,
@@ -414,6 +415,9 @@ fun AIChatPanel(
                         onTodoExpandedChange = { todoExpanded = it },
                         pluginTipBanner = pluginTipBanner,
                         onboardingStep = onboardingStep,
+                        pluginToolbarEntries = toolbarPluginEntries,
+                        pluginLanguageTag = pluginLanguageTag,
+                        onPluginEntry = onPluginEntry,
                         onSelectModelInOnboarding = onSelectModelInOnboarding,
                         onDismissModelSheetInOnboarding = onDismissModelSheetInOnboarding,
                         modifier = Modifier.align(Alignment.BottomCenter)
