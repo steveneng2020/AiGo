@@ -775,5 +775,96 @@
       }
     ]
   },
-  "pending_batch": []
+  "pending_batch": [
+    {
+      "sha": "97018e27316a9e415787d54dc8bc9557b94bbe24",
+      "decision": "merged",
+      "reason": "feat(plugin): 插件可注册自定义面板与输入框工具栏入口，卡片支持回调交互；已合入上游功能并保留 AiGo 本地触控、上下文用量、自动派工与 providers 计数。",
+      "evidence": "app/src/main/java/com/aicode/feature/plugin/domain/PluginDashboard.kt; app/src/main/java/com/aicode/feature/agent/presentation/dashboard/ChatPluginDashboardsViewModel.kt; app/src/main/java/com/aicode/feature/plugin/domain/PluginManifest.kt"
+    },
+    {
+      "sha": "effefe17ad91090815a9a1f262d758993322220c",
+      "decision": "merged",
+      "reason": "feat(plugin): 卡片渲染增强通用排版、面板与弹层自定义并跟随刷新；已合入上游渲染与 RefreshBus。",
+      "evidence": "app/src/main/java/com/aicode/core/ui/FeatherIcons.kt; app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt; plugins/sdk/src/card.ts"
+    },
+    {
+      "sha": "e40ff6e1ffc2b7ff3d3fa7b1cffc19d4b876393d",
+      "decision": "merged",
+      "reason": "feat(plugin): 面板按需显示、待办示例对齐内置样式、卡片补删除线与徽章边框；已合入上游插件面板样式。",
+      "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/dashboard/ChatPluginDashboardsViewModel.kt; app/src/main/java/com/aicode/feature/plugin/runtime/PluginDashboardSource.kt; plugins/samples/dashboard-demo/src/index.ts"
+    },
+    {
+      "sha": "ad08915a76ba96d3ac0e56ce38091981036a4b7f",
+      "decision": "merged",
+      "reason": "fix(plugin): 面板刷新时保留已展开内容并持久化示例到插件数据目录；已合入上游刷新保持状态。",
+      "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/component/ProviderDashboardBar.kt; plugins/samples/dashboard-demo/src/index.ts"
+    },
+    {
+      "sha": "a7c6c8f3158b0dfb6f076fd37ceb0341f0cd801b",
+      "decision": "excluded",
+      "reason": "feat(plugin): 开发模式改为独立环境、自动构建与页面热更新；属于开发脚手架与环境链路，本次按计划暂缓，不迁移以免影响 AiGo 当前开发项目预览流。",
+      "evidence": "app/src/main/assets/plugin-dev/page-dev-server.mjs; app/src/main/java/com/aicode/feature/plugin/data/PluginDevPackageBuilder.kt"
+    },
+    {
+      "sha": "e649a5019e88e59e87562b4ebf70648150dd3b9e",
+      "decision": "excluded",
+      "reason": "docs(readme): 上游 README 结构重排、下载安装说明与常见问题；属于上游品牌和仓库文档，不覆盖 AiGo 的发布说明与链接。",
+      "evidence": "README.md; README.en.md"
+    },
+    {
+      "sha": "4f5b70b47bf71d614c83eccff22aba5a64412688",
+      "decision": "excluded",
+      "reason": "fix(plugin): 开发模式重载按项目并行、依赖由开发者自行安装；依赖前述开发模式环境改造，本次不引入。",
+      "evidence": "app/src/main/java/com/aicode/feature/plugin/domain/PluginDevSourceFiles.kt; app/src/main/java/com/aicode/feature/plugin/domain/PluginManager.kt"
+    },
+    {
+      "sha": "4847b41d06d58ac538fc51c9b6b39a488f443224",
+      "decision": "excluded",
+      "reason": "feat(plugin): 新增 create-aicode-plugin 脚手架并迁入插件模板；属于上游插件开发脚手架，本次不迁移并保留现有模板和构建约束。",
+      "evidence": "plugins/create-aicode-plugin/index.mjs; plugins/create-aicode-plugin/template/plugin.json"
+    },
+    {
+      "sha": "84099e155d8409d89aeaafd2f0b20b1cdf70f50d",
+      "decision": "excluded",
+      "reason": "feat(plugin): 组件库以 @jieapi/plugin-sdk/ui 发布；涉及 SDK 打包结构与页面组件大改，按计划暂缓到下批。",
+      "evidence": "plugins/page-sdk/build.mjs; plugins/sdk/package.json; app/src/main/assets/plugin-ui/aicode-ui-vue.js"
+    },
+    {
+      "sha": "7b308af7aec3a84627c1dbda9c5318f85b9d99f1",
+      "decision": "excluded",
+      "reason": "feat(plugin): 模板改为单入口路由页面并丰富组件示例；依赖 create-aicode-plugin 脚手架，本次不迁移模板。",
+      "evidence": "plugins/create-aicode-plugin/index.mjs; docs-site/docs/advanced/plugin/quick-start.md"
+    },
+    {
+      "sha": "00b4826d9e508a758927d1170374fc4e5d94012c",
+      "decision": "excluded",
+      "reason": "fix(plugin): 页面开发服务器兼容打包 Vue 的页面；属于暂缓的开发服务器链路，本次不迁移。",
+      "evidence": "app/src/main/assets/plugin-dev/page-dev-server.mjs; docs-site/docs/advanced/plugin/ui-pages.md"
+    },
+    {
+      "sha": "882b261d8511d4ca87b5709b0ce82f54543b8b4b",
+      "decision": "migrated",
+      "reason": "fix(plugin): 插件启停开关增加进行中状态；已移植 pendingToggles，并适配 AiGo 本地开发项目预览、批量安装与 Provider 同步，不引入上游独立开发环境。",
+      "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginInstallCoordinator.kt; app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevSection.kt; app/src/main/java/com/aicode/feature/plugin/presentation/PluginRow.kt"
+    },
+    {
+      "sha": "d5355855ad1c70c9c7e3138e207f70587ef90db4",
+      "decision": "excluded",
+      "reason": "fix(plugin): 页面开发服务器脚本移出 plugins 目录；属于暂缓的开发服务器改造，本次不迁移。",
+      "evidence": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginDevPageServer.kt"
+    },
+    {
+      "sha": "16a92e956e3ff43ed72523e22b62623149d887c3",
+      "decision": "excluded",
+      "reason": "fix(plugin): 开发插件构建产物缺失时自动重建；依赖上游开发模式自动构建链路，本次暂缓。",
+      "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevProjectsCoordinator.kt"
+    },
+    {
+      "sha": "d35f2f07998974b33cb37805fa51a6b64934cee2",
+      "decision": "migrated",
+      "reason": "feat(plugin): 热榜改为名次编号并补充推荐位兜底；已移植 rank 编号、版本变化提示和 periodIndexAtOrFallback，保留 AiGo 已安装标记与文档措辞。",
+      "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreCards.kt; app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreViewModel.kt; app/src/main/java/com/aicode/feature/plugin/data/index/PluginStoreRotation.kt"
+    }
+  ]
 }
