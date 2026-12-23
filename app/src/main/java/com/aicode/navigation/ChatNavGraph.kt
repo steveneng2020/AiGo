@@ -121,7 +121,7 @@ internal fun NavGraphBuilder.chatNavGraph(state: ChatNavGraphState) {
                     onOpenFile = state.onOpenFile,
                     pluginEntries = state.headerPluginEntries,
                     pluginLanguageTag = state.pluginLanguageTag,
-                    onPluginEntry = { entry -> state.runPluginEntry(entry, PluginEntryContext()) },
+                    onPluginEntry = { entry, entryContext -> state.runPluginEntry(entry, entryContext) },
                     toolbarPluginEntries = state.toolbarPluginEntries,
                     welcomePluginEntries = state.welcomePluginEntries,
                     pluginTipBanner = { modifier -> PluginTipBanner(modifier = modifier) },
