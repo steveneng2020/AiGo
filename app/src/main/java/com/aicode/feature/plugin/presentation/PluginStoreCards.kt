@@ -367,14 +367,16 @@ internal fun PluginReleaseCard(release: PluginReleaseNote) {
                 McpPill(
                     text = release.tag.ifBlank { "—" },
                     textColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    backgroundColor = MaterialTheme.colorScheme.secondaryContainer
+                    backgroundColor = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
                 )
                 if (release.prerelease) {
                     Spacer(modifier = Modifier.width(6.dp))
                     McpPill(
                         text = stringResource(R.string.plugins_store_changelog_prerelease),
                         textColor = MaterialTheme.semanticColors.onWarningContainer,
-                        backgroundColor = MaterialTheme.semanticColors.warningContainer
+                        backgroundColor = MaterialTheme.semanticColors.warningContainer,
+                        modifier = Modifier
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))

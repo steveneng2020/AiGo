@@ -250,7 +250,7 @@ internal fun RenderRow(
                 child.horizontalAlignment?.trim()?.lowercase() in ALIGNED_TEXT
             // 未声明 weight 的子元素按内容宽度：容器与长文本若撑满会把同行的弹性子元素挤成 0 宽。
             if (child is TextBlockElement && weight == null && !alignedText) {
-                RenderTextBlock(child, isCompact, Modifier, fillWidth = false)
+                RenderTextBlock(child, isCompact, modifier = Modifier, fillWidth = false)
                 return@forEachIndexed
             }
             val childModifier = when {

@@ -30,6 +30,7 @@ internal fun PluginDashboardBars(
                 onSubmit = { actionId, formValues -> viewModel.submit(item.definition.key, actionId, formValues) },
                 maxExpandedBodyHeight = maxExpandedBodyHeight,
                 forceCollapse = forceCollapse,
+                onExpandedChange = {},
                 modifier = modifier
             )
         }

@@ -146,7 +146,7 @@ internal fun RenderElement(
             }
         }
         is ActionButtonElement -> RenderActionButton(element, onAction, onRefresh, modifier)
-        is TextBlockElement -> RenderTextBlock(element, isCompact, modifier)
+        is TextBlockElement -> RenderTextBlock(element, isCompact, modifier = modifier, fillWidth = true)
         is ProgressBarElement -> RenderProgressBar(element, isCompact, modifier)
         is MetricElement -> RenderMetric(element, isCompact, modifier)
         is BadgeElement -> RenderBadge(element, modifier)

@@ -25,7 +25,7 @@ class RoomLlmCallRecordRepository @Inject constructor(
     override fun getSummary(start: Long, providerId: String?, model: String?): Flow<CallSummary> =
         dao.getSummary(start, providerId, model)
 
-    override fun getSessionSummary(sessionId: String): Flow<CallSummary> = dao.getSessionSummary(sessionId)
+    override fun getSessionSummary(sessionId: String): Flow<CallSummary> = dao.getSessionCallSummary(sessionId)
 
     override fun getModelProviderCostStats(
         start: Long,

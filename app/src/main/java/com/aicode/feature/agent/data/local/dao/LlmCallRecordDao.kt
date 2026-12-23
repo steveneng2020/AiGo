@@ -204,7 +204,7 @@ interface LlmCallRecordDao : SessionCallStatsQueries {
         WHERE sessionId = :sessionId
         """
     )
-    fun getSessionSummary(sessionId: String): Flow<CallSummary>
+    fun getSessionCallSummary(sessionId: String): Flow<CallSummary>
 
     /** 当前周期调用总数，供分页显示总页数。 */
     @Query(

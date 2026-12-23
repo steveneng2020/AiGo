@@ -74,13 +74,16 @@ internal fun ChatInputStatusSection(
             onRefreshByButton = actions.onRefreshDashboardByButton,
             onExpandedChange = actions.onDashboardExpandedChange,
             maxExpandedBodyHeight = dashboardBodyMaxHeight,
-            forceCollapse = state.forceCollapseDashboard
+            forceCollapse = state.forceCollapseDashboard,
+            busy = false,
+            onSubmit = null
         )
     }
 
     PluginDashboardBars(
         maxExpandedBodyHeight = dashboardBodyMaxHeight,
-        forceCollapse = state.forceCollapseDashboard
+        forceCollapse = state.forceCollapseDashboard,
+        modifier = Modifier
     )
 
     state.currentGoal?.let { goal ->

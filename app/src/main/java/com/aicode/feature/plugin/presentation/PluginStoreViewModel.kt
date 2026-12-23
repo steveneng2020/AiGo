@@ -118,7 +118,7 @@ internal fun computeTrendingEntries(
         scores[id] = ranking.scores.getValue(id)
         if (period >= 0) priorities[id] = ranking.recommendationPriorities.getValue(id)[period]
     }
-    return rankPluginStore(scores, priorities, recommendations).mapIndexed { index, entry ->
+    return rankPluginStore(scores, priorities, recommendations = recommendations).mapIndexed { index, entry ->
         PluginStoreTrendingEntry(itemKeys.getValue(entry.pluginId), index + 1, entry.slot)
     }
 }

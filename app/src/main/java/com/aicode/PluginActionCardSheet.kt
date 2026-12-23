@@ -54,7 +54,9 @@ internal fun PluginActionCardSheetHost(
 
     AdaptiveModalBottomSheet(
         onDismissRequest = { if (!state.busy) onDismiss() },
-        sheetGesturesEnabled = !state.busy
+        modifier = Modifier,
+        sheetGesturesEnabled = !state.busy,
+        alwaysBottom = false
     ) {
         Box(
             modifier = Modifier
@@ -75,6 +77,7 @@ internal fun PluginActionCardSheetHost(
                     }
                 },
                 onSubmit = { actionId, _, values -> if (!state.busy) onSubmit(actionId, values) },
+                onRefresh = {},
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 480.dp)
