@@ -64,6 +64,7 @@ def validate(
     baseline: dict[str, int],
     current_vc: int,
     tag_commits: dict[str, str | None] | None = None,
+    tag_commit_counts: dict[str, int] | None = None,
 ) -> list[str]:
     errors: list[str] = []
     parsed = sections(markdown)
@@ -119,11 +120,20 @@ def validate(
     else:
         top_version, top_body = parsed[0]
         top_values = [int(value) for value in ANCHOR.findall(top_body)]
-        if top_values and top_values != [current_vc]:
-            errors.append(
-                f"顶部版本 {top_version} 的候选 vc={top_values}，"
-                f"必须等于当前 HEAD 提交数 {current_vc}"
-            )
+        if top_values:
+            top_sha = tag_commits.get(top_version) if tag_commits else None
+            top_count = tag_commit_counts.get(top_version) if tag_commit_counts else None
+            if top_sha is not None and top_count is not None:
+                if top_values != [top_count]:
+                    errors.append(
+                        f"顶部已发布版本 {top_version} 的锚点 vc={top_values}，"
+                        f"必须等于该 tag 的提交数 {top_count}"
+                    )
+            elif top_values != [current_vc]:
+                errors.append(
+                    f"顶部版本 {top_version} 的候选 vc={top_values}，"
+                    f"必须等于当前 HEAD 提交数 {current_vc}"
+                )
 
     return errors
 
@@ -159,7 +169,12 @@ def main() -> int:
 
     parsed = sections(markdown)
     tag_commits = resolve_tag_commits([version for version, _ in parsed])
-    errors = validate(markdown, baseline, current_vc, tag_commits)
+    tag_commit_counts = {
+        version: commit_count(sha)
+        for version, sha in tag_commits.items()
+        if sha is not None
+    }
+    errors = validate(markdown, baseline, current_vc, tag_commits, tag_commit_counts)
     if errors:
         print("[FAIL] CHANGELOG 发布 versionCode 锚点校验：")
         for error in errors:
@@ -168,7 +183,7 @@ def main() -> int:
 
     print(
         f"[PASS] CHANGELOG 发布 vc 锚点有效：{len(sections(markdown))} 个版本，"
-        f"历史章节锚点完整，顶部候选 vc={current_vc} 与 HEAD 提交数一致"
+        f"历史章节锚点完整，顶部锚点校验通过（当前 HEAD 提交数 {current_vc}）"
     )
     return 0
 

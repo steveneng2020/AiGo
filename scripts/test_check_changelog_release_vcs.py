@@ -9,6 +9,9 @@ from check_changelog_release_vcs import validate
 
 
 BASELINE = {
+    "v1.0.1-rc4": 1931,
+}
+BASELINE_WITH_RC5 = {
     "v1.0.1-rc5": 1933,
     "v1.0.1-rc4": 1931,
 }
@@ -28,7 +31,7 @@ class ChangelogReleaseVersionCodeTest(unittest.TestCase):
             <!-- aigo-release-vc:1931 -->
             已发布 rc4。
         """).strip()
-        self.assertEqual([], validate(markdown, BASELINE, 1934, {
+        self.assertEqual([], validate(markdown, BASELINE_WITH_RC5, 1934, {
             "v1.0.1-rc5": "commit-1933",
             "v1.0.1-rc4": "commit-1931",
         }))
@@ -46,8 +49,9 @@ class ChangelogReleaseVersionCodeTest(unittest.TestCase):
             <!-- aigo-release-vc:1931 -->
             已发布 rc4。
         """).strip()
-        errors = validate(markdown, BASELINE, 1934, {
+        errors = validate(markdown, BASELINE_WITH_RC5, 1934, {
             "v1.0.1-rc6": None,
+            "v1.0.1-rc5": "commit-1933",
             "v1.0.1-rc4": "commit-1931",
         })
         self.assertTrue(any("v1.0.1-rc5" in error and "MISSING" in error for error in errors))
@@ -93,6 +97,26 @@ class ChangelogReleaseVersionCodeTest(unittest.TestCase):
             "v1.0.1-rc5": "commit-rc",
         })
         self.assertTrue(any("重复使用" in error for error in errors))
+
+    def test_published_top_anchor_must_match_tag_commit_count(self) -> None:
+        markdown = dedent("""
+            ## v1.0.1-rc5 — 2026-12-23
+            <!-- aigo-release-vc:1934 -->
+            已发布 rc5。
+
+            ## v1.0.1-rc4 — 2026-12-23
+            <!-- aigo-release-vc:1931 -->
+            历史。
+        """).strip()
+        self.assertEqual([], validate(markdown, BASELINE, 2200,
+            {"v1.0.1-rc5": "tag-1934", "v1.0.1-rc4": "tag-1931"},
+            {"v1.0.1-rc5": 1934, "v1.0.1-rc4": 1931},
+        ))
+        errors = validate(markdown, BASELINE, 2200,
+            {"v1.0.1-rc5": "tag-1935", "v1.0.1-rc4": "tag-1931"},
+            {"v1.0.1-rc5": 1935, "v1.0.1-rc4": 1931},
+        )
+        self.assertTrue(any("该 tag 的提交数" in error for error in errors))
 
     def test_top_anchor_must_match_head(self) -> None:
         markdown = dedent("""
