@@ -54,7 +54,7 @@
 ---
 
 ## v1.0.1-rc5 — 2026-12-23
-<!-- aigo-release-vc:1933 -->
+<!-- aigo-release-vc:1934 -->
 
 本轮更新：增强 Responses WebSocket 长链恢复，并明确插件、内置资源与用户个人运行状态的交付边界。
 

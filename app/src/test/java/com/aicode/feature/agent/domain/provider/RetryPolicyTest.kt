@@ -177,39 +177,42 @@ class RetryPolicyTest {
      * 本测试会以 IllegalStateException（透明性违规）失败。
      */
     @Test
-    fun firstContent_timeout_during_suspended_send_retries_cleanly() = runTest {
+    fun content_timeout_during_suspended_send_does_not_retry() = runTest {
         val events = mutableListOf<String>()
-        var attempt = 0
+        var requests = 0
+        var timedOut = false
         val chunks = channelFlow {
             streamWithStaircaseRetry(
                 maxRetries = 1,
                 attemptOnce = { onContent ->
-                    withFirstContentTimeout(100) { guard ->
+                    requests++
+                    withFirstContentTimeout(100) {
+                        send("content-1")
                         onContent()
-                        if (attempt++ == 0) {
-                            send("content-1")
-                            // 会合点挂起（消费端 delay 中），超时取消信号落点
-                            send("content-2")
-                            org.junit.Assert.fail("首次尝试应在挂起的 send 上被首字节超时打断")
-                        } else {
-                            guard.receivedContent()
-                            send("recovered")
-                        }
+                        // 已经把内容交给调用方，后续阻塞不能触发第二次请求。
+                        send("content-2")
+                        org.junit.Assert.fail("已发送内容后应在挂起的 send 上终止本次请求")
                     }
                 },
                 onRetry = { a, _, _ -> send("retry-$a") }
             )
         }.buffer(0)
 
-        chunks.collect {
-            delay(1_000)
-            events.add(it)
+        try {
+            chunks.collect {
+                events.add(it)
+                delay(1_000)
+            }
+        } catch (_: SocketTimeoutException) {
+            timedOut = true
         }
-        assertEquals(listOf("content-1", "retry-1", "recovered"), events)
+        assertEquals(true, timedOut)
+        assertEquals(1, requests)
+        assertEquals(listOf("content-1"), events)
     }
 
     @Test
-    fun partialContentDisconnects_respectRetryLimit() = runTest {
+    fun partialContentDisconnects_are_not_retried() = runTest {
         var requests = 0
         val retries = mutableListOf<Int>()
         try {
@@ -218,15 +221,14 @@ class RetryPolicyTest {
                 attemptOnce = { onContent ->
                     requests++
                     onContent()
-                    if (requests > 3) org.junit.Assert.fail("Retry limit exceeded")
                     throw IOException("Connection reset")
                 },
                 onRetry = { attempt, _, _ -> retries.add(attempt) }
             )
             org.junit.Assert.fail("Expected IOException")
         } catch (_: IOException) {
-            assertEquals(3, requests)
-            assertEquals(listOf(1, 2), retries)
+            assertEquals(1, requests)
+            assertEquals(emptyList<Int>(), retries)
         }
     }
 

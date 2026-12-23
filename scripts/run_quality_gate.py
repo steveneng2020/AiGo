@@ -70,6 +70,7 @@ REQUIRED = [
     "scripts/check_upstream_merge_plan.py",
     "scripts/test_check_upstream_merge_plan.py",
     "scripts/test_check_default_arg_wiring.py",
+    "scripts/test_check_changelog_release_vcs.py",
     "scripts/check_upstream_reuse.py",
     "scripts/check_upstream_feature_gaps.py",
     "scripts/check_long_task_supervision.py",
@@ -191,6 +192,7 @@ def main() -> int:
         ("self-developed wiring", [sys.executable, "scripts/check_self_developed_wiring.py", "--quiet"]),
         ("default-arg wiring contract", [sys.executable, "scripts/check_default_arg_wiring.py", "--quiet"]),
         ("default-arg wiring parser tests", [sys.executable, "scripts/test_check_default_arg_wiring.py"]),
+        ("changelog release version-code tests", [sys.executable, "scripts/test_check_changelog_release_vcs.py"]),
         # 字符串还在、引用没了 = 功能被回退（2026-12-12 插话三层排布被合并覆盖就是这样丢的）。
         ("lost string references", [sys.executable, "scripts/check_lost_string_refs.py"]),
         ("skills market registry", [sys.executable, "scripts/check_skills_registry.py"]),

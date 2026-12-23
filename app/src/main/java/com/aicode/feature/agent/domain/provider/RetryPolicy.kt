@@ -520,13 +520,19 @@ suspend fun streamWithStaircaseRetry(
             throw e
         } catch (e: Throwable) {
             coroutineContext.ensureActive()
+            if (receivedContent) {
+                // 流已经把正文、思考内容或工具名交给调用方；重发会造成重复文本或重复工具执行。
+                // 允许非重试错误通知 Key 轮换，但本次请求无论如何不能再次提交。
+                if (!isRetriableNetworkError(e)) onKeyFailure?.invoke(e, false)
+                throw e
+            }
             if (!isRetriableNetworkError(e)) {
-                if (onKeyFailure?.invoke(e, !receivedContent) == true) {
+                if (onKeyFailure?.invoke(e, true) == true) {
                     attempt = 0
                     continue
                 }
-                // 限流且尚未吐字、又无 Key 可切（单 Key）→ 退避重试；已吐字不重发，保持原行为
-                if (!(isRateLimitError(e) && !receivedContent)) throw e
+                // 限流且尚未吐字、又无 Key 可切（单 Key）→ 退避重试。
+                if (!isRateLimitError(e)) throw e
             }
             if (attempt >= maxRetries) throw e
             val wait = retryDelayMillis(attempt, e, backoff)
