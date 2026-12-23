@@ -15,6 +15,11 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import java.io.IOException
 
+private fun websocketFailureDetail(error: Throwable): String =
+    error.message?.takeIf { it.isNotBlank() }
+        ?.let { ": ${error.javaClass.simpleName}: $it" }
+        ?: ": ${error.javaClass.simpleName}"
+
 internal class ResponsesWebSocketConnection(
     client: OkHttpClient,
     request: Request,
@@ -63,7 +68,7 @@ internal class ResponsesWebSocketConnection(
             val error = if (response != null) {
                 WebSocketHandshakeException(response.code, response.message, t)
             } else {
-                IOException(t.message ?: "Responses WebSocket failed", t)
+                IOException("Responses WebSocket failed${websocketFailureDetail(t)}", t)
             }
             if (!opened.isCompleted) opened.completeExceptionally(error)
             offer(Incoming.Failure(error))

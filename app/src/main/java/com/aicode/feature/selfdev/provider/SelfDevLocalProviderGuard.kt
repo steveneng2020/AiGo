@@ -106,6 +106,27 @@ class SelfDevLocalProviderGuard @Inject constructor(
         }
     }
 
+    /**
+     * 仅在一次请求已经失败后恢复本地插件端点。端口仍可连时返回 false，调用方不得重放请求，
+     * 以免把普通上游断流误判成网关重启并重复提交同一轮。
+     */
+    suspend fun recoverAfterFailure(providerId: String?, timeoutMs: Long = READY_WAIT_MS): Boolean {
+        if (providerId.isNullOrBlank() || !PluginProviderIds.isPluginId(providerId)) return false
+        return withContext(Dispatchers.IO) {
+            val config = runCatching { aiProviderRepository.getProviderById(providerId) }.getOrNull() ?: return@withContext false
+            val endpoint = localEndpoint(config.baseUrl) ?: return@withContext false
+            if (probe(endpoint.first, endpoint.second)) return@withContext false
+            if (!reviveIfDue(providerId, endpoint)) return@withContext false
+            val deadline = nowMillis() + timeoutMs.coerceAtLeast(0L)
+            var ready = false
+            while (!ready && nowMillis() < deadline) {
+                delay(POLL_INTERVAL_MS)
+                ready = probe(endpoint.first, endpoint.second)
+            }
+            ready
+        }
+    }
+
     private suspend fun reviveIfDue(providerId: String, endpoint: Pair<String, Int>): Boolean {
         val pluginId = PluginProviderIds.pluginIdOf(providerId) ?: return false
         return reviveMutex.withLock {

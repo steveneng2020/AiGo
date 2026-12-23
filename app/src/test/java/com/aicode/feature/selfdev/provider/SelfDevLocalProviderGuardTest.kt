@@ -49,6 +49,30 @@ class SelfDevLocalProviderGuardTest {
     }
 
     @Test
+    fun recoverAfterFailure_doesNotReplayWhenPortIsStillOpen() = runBlocking {
+        val id = "plugin:jieapi.magpie-gateway:magpie"
+        coEvery { repository.getProviderById(id) } returns provider()
+        guard.probe = { _, _ -> true }
+
+        assertFalse(guard.recoverAfterFailure(id))
+        coVerify(exactly = 0) { dispatcher.dispatchAppStartedTo(any(), any()) }
+    }
+
+    @Test
+    fun recoverAfterFailure_restartsOnlyWhenPortIsDown() = runBlocking {
+        val id = "plugin:jieapi.magpie-gateway:magpie"
+        coEvery { repository.getProviderById(id) } returns provider()
+        coEvery { dispatcher.dispatchAppStartedTo("jieapi.magpie-gateway", any()) } returns true
+        var probes = 0
+        guard.probe = { _, _ -> ++probes >= 2 }
+        guard.nowMillis = { 0L }
+
+        assertTrue(guard.recoverAfterFailure(id, timeoutMs = 1_000L))
+        coVerify(exactly = 1) { dispatcher.dispatchAppStartedTo("jieapi.magpie-gateway", any()) }
+        assertEquals(2, probes)
+    }
+
+    @Test
     fun ensureReady_dispatchesPluginBootAndWaitsUntilOpen() = runBlocking {
         val id = "plugin:jieapi.magpie-gateway:magpie"
         coEvery { repository.getProviderById(id) } returns provider()

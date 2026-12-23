@@ -12,6 +12,7 @@ import com.aicode.feature.agent.domain.model.AgentMessage
 import com.aicode.feature.agent.domain.model.id
 import com.aicode.feature.agent.domain.provider.AIProvider
 import com.aicode.feature.agent.domain.provider.EnrichedHttpException
+import com.aicode.feature.agent.domain.provider.PluginProviderIds
 import com.aicode.feature.agent.domain.provider.AIResponse
 import com.aicode.feature.agent.domain.provider.AgentHttpRequestContext
 import com.aicode.feature.agent.domain.provider.StreamApiException
@@ -80,6 +81,7 @@ class LlmRequestPipeline @Inject constructor(
         var currentBaselineUsage = baselineUsage
         var didCompactionAttemptFail = compactionAttemptFailed
         var didAttemptOverflowRecovery = overflowRecoveryAttempted
+        var didAttemptLocalProviderRecovery = false
         var compactedMessages = currentState.messages
 
         if (!didCompactionAttemptFail) {
@@ -356,6 +358,21 @@ class LlmRequestPipeline @Inject constructor(
             throw error
         } catch (error: Exception) {
             callDurationMillis = (SystemClock.elapsedRealtime() - callStartElapsed).toInt()
+            val isLocalPluginProvider = PluginProviderIds.isPluginId(provider.providerId) &&
+                selfDevLocalProviderGuard.localEndpoint(provider.baseUrl) != null
+            if (
+                nextAction == null &&
+                !didAttemptLocalProviderRecovery &&
+                isLocalPluginProvider &&
+                stream.ttfbElapsed == null &&
+                error.message.orEmpty().contains("responses websocket", ignoreCase = true)
+            ) {
+                didAttemptLocalProviderRecovery = true
+                if (selfDevLocalProviderGuard.recoverAfterFailure(provider.providerId)) {
+                    callError = error.message
+                    nextAction = AgentAction.InitRequest(compactedMessages)
+                }
+            }
             // 签名校验失败：按官方恢复步骤清掉报错位置及其后的 thinking 快照、落库，再重发一次。
             if (error is ThinkingSignatureInvalidException && stream.text.isEmpty() && stream.reasoning.isEmpty()) {
                 val (stripped, changedIds) = stripThinkingSnapshots(currentState.messages, error.fromMessageId)

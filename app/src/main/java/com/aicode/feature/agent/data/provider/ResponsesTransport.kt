@@ -384,6 +384,128 @@ private suspend fun ProducerScope<AIStreamChunk>.openResponsesSocket(
     }
 }
 
+private suspend fun ProducerScope<AIStreamChunk>.streamResponsesWebSocketAttempt(
+    adapter: OpenAIAdapter,
+    systemPrompt: String,
+    messages: List<AgentMessage>,
+    tools: List<AgentTool>,
+    reasoningEffort: String?,
+    fastMode: Boolean,
+    triedKeys: MutableSet<String>,
+    watchdogTouch: () -> Unit,
+    onContent: () -> Unit
+): AIResponse = with(adapter) {
+    var contentReceived = false
+    var socket = responsesSocket?.takeIf { it.isOpen }
+        ?: openResponsesSocket(adapter, triedKeys).also { responsesSocket = it }
+    var state = prepareResponsesSocketRequest(systemPrompt, messages, tools, reasoningEffort, fastMode)
+    socket.send(state.request)
+    var accumulator = ResponsesStreamAccumulator()
+    var requestStartedAt = System.nanoTime()
+    watchdogTouch()
+    while (!accumulator.terminated) {
+        coroutineContext.ensureActive()
+        val event = if (!contentReceived && firstByteTimeoutMs > 0) {
+            val elapsed = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestStartedAt)
+            val remaining = firstByteTimeoutMs - elapsed
+            if (remaining <= 0) throw java.net.SocketTimeoutException("Responses WebSocket first-content timeout")
+            socket.nextEvent(remaining)
+        } else {
+            socket.nextEvent(0L)
+        }
+        watchdogTouch()
+        val delta = try {
+            accumulator.accept(event)
+        } catch (e: StreamApiException) {
+            if (e.code == "websocket_connection_limit_reached" && !contentReceived) {
+                responsesSocket?.close()
+                val replacement = openResponsesSocket(adapter, triedKeys).also { responsesSocket = it }
+                previousResponseId = null
+                submittedMessages = emptyList()
+                state = state.copy(
+                    request = state.request.toMutableMap().apply {
+                        remove("previous_response_id")
+                        remove("instructions")
+                        put("input", buildResponsesInput(
+                            systemPrompt = systemPrompt,
+                            systemRole = systemRoleForModel(),
+                            messages = messages,
+                            includeReasoningItems = model.contains("deepseek", ignoreCase = true)
+                        ))
+                    },
+                    previousResponseId = null
+                )
+                accumulator = ResponsesStreamAccumulator()
+                requestStartedAt = System.nanoTime()
+                replacement.send(state.request)
+                socket = replacement
+                continue
+            }
+            val switched = if (!contentReceived) switchKeyOnFailure(e, triedKeys) else null
+            if (switched != null) {
+                send(AIStreamChunk.KeySwitched(switched.newIndex, switched.total))
+                responsesSocket?.close()
+                val replacement = openResponsesSocket(adapter, triedKeys).also { responsesSocket = it }
+                previousResponseId = null
+                submittedMessages = emptyList()
+                state = state.copy(
+                    request = state.request.toMutableMap().apply {
+                        remove("previous_response_id")
+                        remove("instructions")
+                        put("input", state.fullInput)
+                    },
+                    previousResponseId = null
+                )
+                accumulator = ResponsesStreamAccumulator()
+                requestStartedAt = System.nanoTime()
+                replacement.send(state.request)
+                socket = replacement
+                continue
+            }
+            if (e.code == "previous_response_not_found" && state.previousResponseId != null && !contentReceived) {
+                previousResponseId = null
+                submittedMessages = emptyList()
+                val fullRequest = state.request.toMutableMap().apply {
+                    remove("previous_response_id")
+                    remove("instructions")
+                    put("input", state.fullInput)
+                }
+                state = state.copy(
+                    fullInput = buildResponsesInput(
+                        systemPrompt = systemPrompt,
+                        systemRole = systemRoleForModel(),
+                        messages = messages,
+                        includeReasoningItems = model.contains("deepseek", ignoreCase = true)
+                    ),
+                    request = fullRequest,
+                    previousResponseId = null
+                )
+                fullRequest["input"] = state.fullInput
+                accumulator = ResponsesStreamAccumulator()
+                requestStartedAt = System.nanoTime()
+                socket.send(fullRequest)
+                continue
+            }
+            throw e
+        }
+        if (accumulator.receivedContent && !contentReceived) {
+            contentReceived = true
+            onContent()
+        }
+        when (delta) {
+            is ResponsesDelta.Text -> send(AIStreamChunk.TextDelta(delta.text))
+            is ResponsesDelta.Reasoning -> send(AIStreamChunk.ReasoningDelta(delta.text))
+            is ResponsesDelta.ToolCallDeclared -> send(AIStreamChunk.ToolCallDeclared(delta.name))
+            null -> Unit
+        }
+    }
+    val response = accumulator.toResponse()
+    previousResponseId = response.responseId
+    submittedMessages = state.sentMessages
+    send(AIStreamChunk.Final(response))
+    response
+}
+
 internal suspend fun ProducerScope<AIStreamChunk>.streamViaResponsesWebSocket(
     adapter: OpenAIAdapter,
     systemPrompt: String,
@@ -394,114 +516,41 @@ internal suspend fun ProducerScope<AIStreamChunk>.streamViaResponsesWebSocket(
 ) = with(adapter) {
     val seq = AILogger.logRequest(logSessionId, "OpenAI", model, "WS", responsesWebSocketUrl(), messages)
     val triedKeys = mutableSetOf(currentKeyId())
-    var contentReceived = false
+    var finalResponse: AIResponse? = null
     val watchdog = launchStreamIdleWatchdog(streamIdleTimeoutMs) { responsesSocket?.cancel() }
     try {
-        var socket = responsesSocket?.takeIf { it.isOpen }
-            ?: openResponsesSocket(adapter, triedKeys).also { responsesSocket = it }
-        var state = prepareResponsesSocketRequest(systemPrompt, messages, tools, reasoningEffort, fastMode)
-        socket.send(state.request)
-        var accumulator = ResponsesStreamAccumulator()
-        var requestStartedAt = System.nanoTime()
-        watchdog.touch()
-        while (!accumulator.terminated) {
-            coroutineContext.ensureActive()
-            val event = if (!contentReceived && firstByteTimeoutMs > 0) {
-                val elapsed = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestStartedAt)
-                val remaining = firstByteTimeoutMs - elapsed
-                if (remaining <= 0) throw java.net.SocketTimeoutException("Responses WebSocket first-content timeout")
-                socket.nextEvent(remaining)
-            } else {
-                socket.nextEvent(0L)
-            }
-            watchdog.touch()
-            val delta = try {
-                accumulator.accept(event)
-            } catch (e: StreamApiException) {
-                if (e.code == "websocket_connection_limit_reached" && !contentReceived) {
-                    responsesSocket?.close()
-                    val replacement = openResponsesSocket(adapter, triedKeys).also { responsesSocket = it }
-                    previousResponseId = null
-                    submittedMessages = emptyList()
-                    state = state.copy(
-                        request = state.request.toMutableMap().apply {
-                            remove("previous_response_id")
-                            remove("instructions")
-                            put("input", buildResponsesInput(
-                                systemPrompt = systemPrompt,
-                                systemRole = systemRoleForModel(),
-                                messages = messages,
-                                includeReasoningItems = model.contains("deepseek", ignoreCase = true)
-                            ))
-                        },
-                        previousResponseId = null
-                    )
-                    accumulator = ResponsesStreamAccumulator()
-                    requestStartedAt = System.nanoTime()
-                    replacement.send(state.request)
-                    socket = replacement
-                    continue
-                }
-                val switched = if (!contentReceived) switchKeyOnFailure(e, triedKeys) else null
-                if (switched != null) {
+        streamWithStaircaseRetry(
+            maxRetries = maxNetworkRetries,
+            backoff = retryBackoff,
+            onKeyFailure = { e, canRetry ->
+                val switched = switchKeyOnFailure(e, triedKeys)
+                if (switched != null && canRetry) {
                     send(AIStreamChunk.KeySwitched(switched.newIndex, switched.total))
-                    responsesSocket?.close()
-                    val replacement = openResponsesSocket(adapter, triedKeys).also { responsesSocket = it }
-                    previousResponseId = null
-                    submittedMessages = emptyList()
-                    state = state.copy(
-                        request = state.request.toMutableMap().apply {
-                            remove("previous_response_id")
-                            remove("instructions")
-                            put("input", state.fullInput)
-                        },
-                        previousResponseId = null
-                    )
-                    accumulator = ResponsesStreamAccumulator()
-                    requestStartedAt = System.nanoTime()
-                    replacement.send(state.request)
-                    socket = replacement
-                    continue
+                    true
+                } else {
+                    false
                 }
-                if (e.code == "previous_response_not_found" && state.previousResponseId != null && !contentReceived) {
-                    previousResponseId = null
-                    submittedMessages = emptyList()
-                    val fullRequest = state.request.toMutableMap().apply {
-                        remove("previous_response_id")
-                        remove("instructions")
-                        put("input", state.fullInput)
-                    }
-                    state = state.copy(
-                        fullInput = buildResponsesInput(
-                            systemPrompt = systemPrompt,
-                            systemRole = systemRoleForModel(),
-                            messages = messages,
-                            includeReasoningItems = model.contains("deepseek", ignoreCase = true)
-                        ),
-                        request = fullRequest,
-                        previousResponseId = null
-                    )
-                    fullRequest["input"] = state.fullInput
-                    accumulator = ResponsesStreamAccumulator()
-                    requestStartedAt = System.nanoTime()
-                    socket.send(fullRequest)
-                    continue
-                }
-                throw e
+            },
+            attemptOnce = { onContent ->
+                finalResponse = streamResponsesWebSocketAttempt(
+                    adapter = adapter,
+                    systemPrompt = systemPrompt,
+                    messages = messages,
+                    tools = tools,
+                    reasoningEffort = reasoningEffort,
+                    fastMode = fastMode,
+                    triedKeys = triedKeys,
+                    watchdogTouch = watchdog::touch,
+                    onContent = onContent
+                )
+            },
+            onRetry = { attempt, max, error ->
+                responsesSocket?.cancel()
+                responsesSocket = null
+                send(AIStreamChunk.Retrying(attempt, max, error))
             }
-            if (accumulator.receivedContent && !contentReceived) contentReceived = true
-            when (delta) {
-                is ResponsesDelta.Text -> send(AIStreamChunk.TextDelta(delta.text))
-                is ResponsesDelta.Reasoning -> send(AIStreamChunk.ReasoningDelta(delta.text))
-                is ResponsesDelta.ToolCallDeclared -> send(AIStreamChunk.ToolCallDeclared(delta.name))
-                null -> Unit
-            }
-        }
-        val response = accumulator.toResponse()
-        previousResponseId = response.responseId
-        submittedMessages = state.sentMessages
-        AILogger.logResponse(logSessionId, "OpenAI WebSocket", response, seq)
-        send(AIStreamChunk.Final(response))
+        )
+        finalResponse?.let { AILogger.logResponse(logSessionId, "OpenAI WebSocket", it, seq) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
