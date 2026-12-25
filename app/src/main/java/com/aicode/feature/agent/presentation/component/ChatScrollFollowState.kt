@@ -33,6 +33,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /** 内容底部驱动校准的容差（px）：最后内容底部超出安全区超过该值才向下校准，避免亚像素抖动。 */
 private const val AUTO_SCROLL_TOLERANCE_PX = 2
@@ -336,7 +337,7 @@ internal fun ChatScrollFollowEffect(
     }
 
     // 历史窗口冻结 / 解除：翻历史时钉住上界，回到底部逐帧贴到真正的最新底部。
-    LaunchedEffect(currentSessionId, messagesReady, state.followBottom, latestIsAtBottom.value) {
+    LaunchedEffect(currentSessionId, messagesReady, state.followBottom, state.isAtBottom.value) {
         if (!messagesReady) return@LaunchedEffect
         val sid = currentSessionId ?: return@LaunchedEffect
         if (state.followBottom) {
@@ -346,7 +347,7 @@ internal fun ChatScrollFollowEffect(
             } else {
                 viewModel.setHistoryWindowAnchor(sid, null)
             }
-        } else if (!latestIsAtBottom.value) {
+        } else if (!state.isAtBottom.value) {
             val newest = messagesState.messages.lastOrNull()?.timestamp ?: return@LaunchedEffect
             state.historyWindowAnchored = true
             viewModel.setHistoryWindowAnchor(sid, newest)
