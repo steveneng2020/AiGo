@@ -61,13 +61,13 @@
 ### 新增
 
 - **插件自定义面板**：插件可在输入框上方注册常驻面板，按会话/回复/结束等时机自动刷新，面板内表单与按钮可把值回传给插件处理。 <!-- DashboardsManifestParser,PluginDashboardSource -->
-- **输入框工具栏插件入口**：插件可注册工具栏图标按钮，点击后以底部弹层展示插件返回的卡片，弹层内提交同样回调插件。 <!-- PluginToolbarButtons,PluginActionCardSheet -->
+- **输入框工具栏插件入口**：插件可注册工具栏图标按钮，点击后以底部弹层展示插件返回的卡片，弹层内提交同样回调插件。 <!-- PluginToolbarButtons,PluginActionCardSheetHost -->
 
 ### 优化
 
-- **面板刷新保留展开状态**：刷新或收到新卡片时不再强制收起已展开的面板，阅读中不被打断。 <!-- ProviderDashboardBar -->
-- **插件启停进行中状态**：开关在操作期间显示进行中并禁止重复点击，避免连点导致状态错乱。 <!-- PluginInstallCoordinator -->
-- **热榜名次编号**：商店热榜按名次显示 #1、#2… 编号，推荐位跨期数据缺失时自动兜底，不再出现空榜。 <!-- PluginStoreViewModel,PluginStoreRotation -->
+- **面板刷新保留展开状态**：刷新或收到新卡片时不再强制收起已展开的面板，阅读中不被打断。 <!-- isExpanded -->
+- **插件启停进行中状态**：开关在操作期间显示进行中并禁止重复点击，避免连点导致状态错乱。 <!-- pendingToggles,beginToggle -->
+- **热榜名次编号**：商店热榜按名次显示 #1、#2… 编号，推荐位跨期数据缺失时自动兜底，不再出现空榜。 <!-- TrendRankMedal,periodIndexAtOrFallback -->
 
 ### 上游同步
 
