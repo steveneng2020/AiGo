@@ -16,12 +16,14 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import com.aicode.core.testenv.RobolectricEnvGuard
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.BeforeClass
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -36,6 +38,12 @@ import org.robolectric.annotation.LooperMode
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class StreamingRecompositionScopeTest {
+    companion object {
+        @BeforeClass
+        @JvmStatic
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+    }
+
     @Test
     fun typewriter_progress_recomposes_only_the_reader_leaf() = runTest {
         val fixture = TypewriterComposition(this)
