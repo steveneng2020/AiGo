@@ -306,6 +306,7 @@ private fun InstalledPluginsPage(
                     icon = FeatherIcons.Package,
                     title = stringResource(R.string.plugins_empty_title),
                     hint = stringResource(R.string.plugins_empty_hint),
+                    actions = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = Spacing.xl)
@@ -393,6 +394,8 @@ internal fun PluginSearchEmptyState() {
     SettingsEmptyState(
         icon = FeatherIcons.Search,
         title = stringResource(R.string.plugins_search_empty),
+        hint = null,
+        actions = null,
         modifier = Modifier.fillMaxWidth()
     )
 }

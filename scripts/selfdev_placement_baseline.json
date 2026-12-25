@@ -247,6 +247,13 @@
       "local_changed_lines": 118,
       "plan": "文档站差异",
       "classification": "reasonable_wiring"
+    },
+    {
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+      "upstream_commits_90d": 12,
+      "local_changed_lines": 187,
+      "plan": "插话三层气泡与轮次用量展示暂留 MessageBubbles；下一轮迁出到独立 SelfDev 气泡组件文件（参照 HandoffDialogs.kt），迁出后移除本豁免",
+      "classification": "needs_split"
     }
   ],
   "audit_only": [
@@ -264,11 +271,6 @@
       "path": "app/src/main/java/com/aicode/feature/agent/domain/provider/OpenAIAdapter.kt",
       "classification": "reasonable_wiring",
       "plan": "OpenAIRequestPolicy 承接 Fast 模式的 service tier 映射。Adapter 按配置选择协议、解析 URL 并执行请求。"
-    },
-    {
-      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
-      "classification": "reasonable_wiring",
-      "plan": "消息气泡渲染的当前改动与消息展示状态耦合；新功能优先独立组件。"
     },
     {
       "path": "app/src/main/java/com/aicode/feature/plugin/domain/PluginManifestParser.kt",

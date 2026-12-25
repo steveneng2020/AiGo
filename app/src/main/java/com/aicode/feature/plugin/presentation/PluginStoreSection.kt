@@ -238,6 +238,7 @@ internal fun PluginStoreSection(
                         icon = FeatherIcons.CloudOff,
                         title = storeErrorTitle(error),
                         hint = storeErrorHint(error),
+                        actions = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = Spacing.xl)
@@ -249,6 +250,7 @@ internal fun PluginStoreSection(
                     icon = FeatherIcons.ShoppingBag,
                     title = stringResource(R.string.plugins_store_empty_title),
                     hint = stringResource(R.string.plugins_store_empty_hint),
+                    actions = null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = Spacing.xl)
@@ -262,6 +264,7 @@ internal fun PluginStoreSection(
                         icon = FeatherIcons.ShoppingBag,
                         title = stringResource(R.string.plugins_store_trending_empty_title),
                         hint = stringResource(R.string.plugins_store_trending_empty_hint),
+                        actions = null,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = Spacing.xl)
