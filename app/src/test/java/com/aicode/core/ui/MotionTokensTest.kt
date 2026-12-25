@@ -18,6 +18,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import com.aicode.core.theme.Motion
+import com.aicode.core.testenv.RobolectricEnvGuard
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -28,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,6 +41,12 @@ import org.robolectric.annotation.LooperMode
 @Config(sdk = [28], manifest = Config.NONE, application = Application::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 class MotionTokensTest {
+    companion object {
+        @BeforeClass
+        @JvmStatic
+        fun guardEnvironment() = RobolectricEnvGuard.skipOnAndroidContainer()
+    }
+
     private lateinit var resolver: ContentResolver
 
     @Before
