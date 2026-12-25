@@ -25,6 +25,7 @@ import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.provider.model.ModelContextPolicy
 import com.aicode.feature.agent.presentation.AIAgentViewModel
 import com.aicode.feature.agent.presentation.EnqueueAgentRequestResult
+import com.aicode.core.theme.Motion
 import com.aicode.feature.agent.presentation.run.RewindContextUsage
 import com.aicode.feature.onboarding.domain.OnboardingStep
 import com.aicode.feature.onboarding.presentation.onboardingTarget
@@ -64,7 +65,7 @@ internal fun ChatFloatingLayer(
 ) {
     val floatingPanelAlpha by animateFloatAsState(
         targetValue = if (listState.isScrollInProgress) 0.4f else 1f,
-        animationSpec = tween(200),
+        animationSpec = tween(Motion.DURATION_MEDIUM_MS),
         label = "floating-panel-alpha"
     )
     val clipboardImageHint = rememberClipboardImageHintState()
