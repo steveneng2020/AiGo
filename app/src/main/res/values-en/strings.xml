@@ -707,6 +707,7 @@
     <string name="agent_stop_refusal">The model declined to answer under its content safety policy.</string>
     <string name="agent_stop_context_exceeded">This request exceeds the model\'s context window. Compact the context or start a new session.</string>    <string name="agent_context_no_compaction">No compaction needed (too few messages)</string>
     <string name="agent_compaction_busy">A task is still running in this session; compaction is available once it finishes</string>
+    <string name="agent_interject_busy">Interjection queued; it will be sent once the current task finishes</string>
     <string name="agent_compaction_failed">Compaction failed: %1$s</string>
     <string name="agent_model_not_selected">Not selected</string>
     <!-- About -->
@@ -3068,7 +3069,7 @@
     <string name="settings_root_vd_capture">Capture test</string>
     <string name="settings_root_vd_capture_summary">Grabs the current virtual screen to confirm the chain works</string>
     <string name="settings_root_warning_title">Risk notice</string>
-    <string name="settings_root_warning_body">With all switches on, the AI can modify system files without confirmation. PLAN mode and catastrophic-command protection always apply and cannot be bypassed by these switches.</string>
+    <string name="settings_root_warning_body">With all switches on, the AI can modify system files without confirmation. PLAN mode, EXPERT mode and catastrophic-command protection always apply and cannot be bypassed by these switches.</string>
     <string name="accessibility_service_label">AiGo accessibility</string>
     <string name="accessibility_service_description">Lets the AI read the screen and perform taps and text input. When off, the AI cannot operate other apps.</string>
     <string name="settings_accessibility">Accessibility service</string>

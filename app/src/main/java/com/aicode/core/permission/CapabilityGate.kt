@@ -8,7 +8,6 @@ import android.content.Context
  */
 enum class Capability(val key: String, val label: String, val description: String) {
     GUI_CONTROL("cap.gui", "GUI 控制", "无障碍点击/滑动/输入"),
-    ROOT("cap.root", "Root 系统操作", "su 执行系统级命令"),
     VIRTUAL_DISPLAY("cap.virtual_display", "后台虚拟屏", "后台受信任虚拟屏静默执行"),
     PERSONAL_DATA("cap.personal", "个人数据检索", "通知/短信/通话/剪贴板等")
 }

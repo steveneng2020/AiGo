@@ -175,7 +175,16 @@ class AgentRunManager @Inject constructor(
                     userMessageIsInterjection = prioritized
                 )
             },
-            stopActiveSession = { id -> stopAgentSession(id) }
+            stopActiveSession = { id -> stopAgentSession(id) },
+            onInterjectBusy = {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.agent_interject_busy),
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         )
     }
 

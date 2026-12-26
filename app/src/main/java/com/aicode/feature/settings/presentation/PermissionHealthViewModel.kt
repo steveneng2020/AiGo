@@ -113,6 +113,8 @@ class PermissionHealthViewModel @Inject constructor(
                 PermissionHealthProbe.Action.ACCESSIBILITY ->
                     Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 
+                // 厂商页由 OemAutoStartGuide 内部逐个尝试并兜底应用详情页，失败在其内部
+                // 记 FileLogger.w；返回 null 表示不走下方通用 startActivity。
                 PermissionHealthProbe.Action.AUTOSTART -> {
                     com.aicode.feature.settings.presentation.component.OemAutoStartGuide
                         .openAutoStartSettings(context)

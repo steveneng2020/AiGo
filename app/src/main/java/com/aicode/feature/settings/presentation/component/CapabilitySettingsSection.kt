@@ -71,7 +71,6 @@ internal fun CapabilitySettingsSection() {
 
 private fun Capability.icon() = when (this) {
     Capability.GUI_CONTROL -> FeatherIcons.Smartphone
-    Capability.ROOT -> FeatherIcons.Terminal
     Capability.VIRTUAL_DISPLAY -> FeatherIcons.Monitor
     Capability.PERSONAL_DATA -> FeatherIcons.Database
 }

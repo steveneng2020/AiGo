@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.aicode.core.util.FileLogger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,6 +86,8 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
         )
     }
     var retryJob by remember { mutableStateOf<Job?>(null) }
+    // 诊断：记录上一次「未显示提示」的原因，原因变化才记日志，避免重试/媒体库回调刷屏。
+    var lastNoHintReason by remember { mutableStateOf<String?>(null) }
     val retryScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -150,10 +153,17 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
         activeSignature = signature
         activeShownAt = shownAt
         available = true
+        lastNoHintReason = null
     }
 
     /** 剪贴板有未处理的新图优先提示，否则检查是否出现了新的系统截图。 */
     fun refreshImageHint() {
+        fun logNoHintOnce(reason: String) {
+            if (lastNoHintReason != reason) {
+                lastNoHintReason = reason
+                FileLogger.d("ClipboardImageHint", "提示条未显示：$reason")
+            }
+        }
         val clipboardSignature = if (clipboardHasImage(context)) clipboardImageSignature(context) else null
         if (clipboardSignature != null && clipboardSignature != handledSignature) {
             presentHint(
@@ -166,9 +176,11 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
         }
         val baseline = screenshotBaselineId
         if (baseline == null) {
-            if (ScreenshotImageReader.canRead(context)) {
+            val canReadMedia = ScreenshotImageReader.canRead(context)
+            if (canReadMedia) {
                 setScreenshotBaseline(ScreenshotImageReader.latest(context)?.id ?: 0L)
             }
+            logNoHintOnce("首次建立截图基线；媒体权限=$canReadMedia")
             available = false
             activeSignature = null
             return
@@ -183,6 +195,12 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
             )
             return
         }
+        val clipboardReason = when {
+            clipboardSignature == null -> "剪贴板无图"
+            clipboardSignature == handledSignature -> "剪贴板图已处理(去重)"
+            else -> "剪贴板图提示已超时"
+        }
+        logNoHintOnce("$clipboardReason；媒体权限=${ScreenshotImageReader.canRead(context)}；无新截图(baseline=$baseline)")
         available = false
         activeSignature = null
     }

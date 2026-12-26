@@ -58,9 +58,9 @@ class CapabilityGateTest {
     @Test
     fun enablingOneDoesNotAffectOthers() {
         val context = contextWithStore()
-        CapabilityGate.setEnabled(context, Capability.ROOT, true)
-        assertTrue(CapabilityGate.isEnabled(context, Capability.ROOT))
-        CapabilityGate.all().filter { it != Capability.ROOT }.forEach { cap ->
+        CapabilityGate.setEnabled(context, Capability.GUI_CONTROL, true)
+        assertTrue(CapabilityGate.isEnabled(context, Capability.GUI_CONTROL))
+        CapabilityGate.all().filter { it != Capability.GUI_CONTROL }.forEach { cap ->
             assertFalse("${cap.key} 不应被连带开启", CapabilityGate.isEnabled(context, cap))
         }
     }

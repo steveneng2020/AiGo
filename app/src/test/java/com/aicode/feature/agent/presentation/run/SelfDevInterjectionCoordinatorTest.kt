@@ -9,6 +9,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -148,5 +150,68 @@ class SelfDevInterjectionCoordinatorTest {
         assertEquals(emptyList<AgentImage>(), item.inputImages)
         assertEquals(emptyList<AgentAttachment>(), item.inputAttachments)
         assertEquals(null, coordinator.queuedRequests.value["other-session"])
+    }
+
+    /**
+     * 回归（vc2011 真机）：进程重启恢复的排队项已带插话优先级，再点⚡时 promote 返回 false，
+     * 旧逻辑静默 return 导致按钮永久失效。修复后必须重试并消费，而非静默丢弃。
+     */
+    @Test
+    fun `已提升未消费的排队项再次点击插话必须重试而非静默丢弃`() = runTest {
+        val store = store()
+        var busy = true
+        val started = mutableListOf<String>()
+        val coordinator = SelfDevInterjectionCoordinator(
+            lock = Any(),
+            selfDevQueuedRequestStore = store,
+            selfDevProviderReadiness = mockk<SelfDevProviderReadiness>(relaxed = true),
+            scope = backgroundScope,
+            isSessionBusy = { busy },
+            isSessionActive = { false },
+            sessionExists = { true },
+            sessionProviderId = { "provider-a" },
+            startRequest = { _, req, _ ->
+                if (busy) null else {
+                    started.add(req.id)
+                    Job().apply { complete() }
+                }
+            },
+            stopActiveSession = {}
+        )
+        coordinator.enqueueRequest("s", request("q-1", "插话"))
+        // 占用期间点击：提升优先级但无法消费（模拟重启前已点过⚡、优先级被落盘恢复）。
+        coordinator.interjectQueuedRequest("s", "q-1")
+        runCurrent()
+        assertTrue(coordinator.queuedRequests.value.getValue("s").any { it.id == "q-1" })
+        assertTrue(started.isEmpty())
+        // 占用结束后再次点击：必须重试并消费，而非 promote=false 静默 return。
+        busy = false
+        coordinator.interjectQueuedRequest("s", "q-1")
+        runCurrent()
+        assertEquals(listOf("q-1"), started)
+        assertTrue(coordinator.queuedRequests.value["s"].orEmpty().none { it.id == "q-1" })
+    }
+
+    /** 会话被 slash 命令/回滚占用（sessionJobs 空但 busy）时点⚡，必须回传可见提示而非静默。 */
+    @Test
+    fun `会话被命令占用时点击插话必须回传可见提示`() = runTest {
+        val store = store()
+        var busyFeedback = 0
+        val coordinator = SelfDevInterjectionCoordinator(
+            lock = Any(),
+            selfDevQueuedRequestStore = store,
+            selfDevProviderReadiness = mockk<SelfDevProviderReadiness>(relaxed = true),
+            scope = backgroundScope,
+            isSessionBusy = { true },
+            isSessionActive = { false },
+            sessionExists = { true },
+            sessionProviderId = { "provider-a" },
+            startRequest = { _, _, _ -> null },
+            stopActiveSession = {},
+            onInterjectBusy = { busyFeedback++ }
+        )
+        coordinator.enqueueRequest("s", request("q-1", "插话"))
+        coordinator.interjectQueuedRequest("s", "q-1")
+        assertEquals(1, busyFeedback)
     }
 }

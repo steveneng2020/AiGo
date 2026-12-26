@@ -208,8 +208,12 @@ class RootTool @Inject constructor(
 
         return try {
             val timeoutMs = resolveTimeoutMs(args)
-            CapabilityGate.require(context, Capability.ROOT)?.let { reason ->
-                return ToolResult.Error(reason, code = "ROOT_CAPABILITY_DENIED")
+            // Root 同意复用既有「启用 Root 权限」总开关，不再另设 cap.root 重复开关。
+            if (!settings.isEnabled()) {
+                return ToolResult.Error(
+                    "Root 权限未启用。请前往「设置 → 权限与后台 → 权限与能力 → 基础」开启「启用 Root 权限」后重试。",
+                    code = "ROOT_DISABLED"
+                )
             }
             val confirm = args["confirm"]?.jsonPrimitive?.longOrNull == 1L
             when (val decision = RootSafetyGuard.guard(

@@ -28,7 +28,8 @@ internal class SelfDevInterjectionCoordinator(
     private val sessionExists: suspend (String) -> Boolean,
     private val sessionProviderId: suspend (String) -> String?,
     private val startRequest: (String, QueuedRequest, Boolean) -> Job?,
-    private val stopActiveSession: (String) -> Unit
+    private val stopActiveSession: (String) -> Unit,
+    private val onInterjectBusy: (String) -> Unit = {}
 ) {
     private val _queuedRequests = MutableStateFlow<Map<String, List<QueuedRequest>>>(emptyMap())
     val queuedRequests: StateFlow<Map<String, List<QueuedRequest>>> = _queuedRequests.asStateFlow()
@@ -125,11 +126,28 @@ internal class SelfDevInterjectionCoordinator(
     fun interjectQueuedRequest(sessionId: String, id: String) {
         val shouldStop = synchronized(lock) {
             val req = _queuedRequests.value[sessionId]?.firstOrNull { it.id == id } ?: return
-            if (!interjectionTurnPolicy.promote(sessionId, req.id)) return
+            val newlyPromoted = interjectionTurnPolicy.promote(sessionId, req.id)
+            // 已提升过优先级：结算进行中说明插话正在处理，忽略重复点击；否则是上次提升后
+            // 未被消费（进程重启恢复、会话随即变忙等），必须重试而非静默 return——残留 priority
+            // 会让之后每次点击都 promote=false 直接返回，⚡ 按钮永久失效。
+            if (!newlyPromoted) {
+                if (sessionId in interjectionSettlingSessions) {
+                    FileLogger.i(TAG, "interject: 结算进行中，忽略重复点击 sid=$sessionId id=$id")
+                    return
+                }
+                FileLogger.i(TAG, "interject: 重试已提升未消费的排队项 sid=$sessionId id=$id")
+            }
             // 优先级也要立即落盘：进程在启动旧轮取消前被杀掉，重启后仍应按这次点击顺序执行。
             savePendingRequests()
             val active = isSessionActive(sessionId)
-            if (active) interjectionSettlingSessions.add(sessionId)
+            if (active) {
+                interjectionSettlingSessions.add(sessionId)
+            } else if (isSessionBusy(sessionId)) {
+                // 会话被 slash 命令/回滚占用（sessionJobs 空但 busy）：插话只能排队等占用结束，
+                // 回传可见提示，避免用户以为点击无效。
+                FileLogger.i(TAG, "interject: 会话被命令/回滚占用，排队等待 sid=$sessionId id=$id")
+                onInterjectBusy(sessionId)
+            }
             active
         }
         scope.launch {
@@ -137,6 +155,7 @@ internal class SelfDevInterjectionCoordinator(
                 FileLogger.i(TAG, "interject: 强制插话，中断当前轮 sid=$sessionId")
                 stopActiveSession(sessionId)
             } else if (synchronized(lock) { sessionId !in interjectionSettlingSessions }) {
+                FileLogger.i(TAG, "interject: 无活跃轮，直接消费队首 sid=$sessionId")
                 processNextInQueue(sessionId)
             }
         }

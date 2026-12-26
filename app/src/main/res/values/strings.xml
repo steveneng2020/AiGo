@@ -731,6 +731,7 @@
     <string name="agent_stop_refusal">模型基于内容安全策略拒绝了本次回答。</string>
     <string name="agent_stop_context_exceeded">本次输入超出模型上下文窗口，请先压缩上下文或新建会话。</string>    <string name="agent_context_no_compaction">当前上下文无需压缩（消息过少）</string>
     <string name="agent_compaction_busy">当前会话有任务正在执行，结束后才能压缩上下文</string>
+    <string name="agent_interject_busy">插话已排队，将在当前任务结束后发送</string>
     <string name="agent_compaction_failed">压缩失败：%1$s</string>
     <string name="agent_model_not_selected">未选择</string>
     <!-- About -->
@@ -3090,7 +3091,7 @@
     <string name="settings_root_vd_capture">截图自测</string>
     <string name="settings_root_vd_capture_summary">截取当前虚拟屏画面，确认链路是否通</string>
     <string name="settings_root_warning_title">风险提示</string>
-    <string name="settings_root_warning_body">开启全部开关后，AI 可以在无人确认的情况下修改系统文件。PLAN 模式与灾难性命令防护始终生效，无法被这些开关绕过。</string>
+    <string name="settings_root_warning_body">开启全部开关后，AI 可以在无人确认的情况下修改系统文件。PLAN 模式、专家模式与灾难性命令防护始终生效，无法被这些开关绕过。</string>
     <string name="accessibility_service_label">AiGo 无障碍服务</string>
     <string name="accessibility_service_description">让 AI 能读取界面并执行点击与输入。关闭后，AI 无法操作其他应用。</string>
     <string name="settings_accessibility">无障碍服务</string>

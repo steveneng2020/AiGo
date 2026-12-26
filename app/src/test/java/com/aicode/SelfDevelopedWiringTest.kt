@@ -591,6 +591,34 @@ class SelfDevelopedWiringTest {
     }
 
     @Test
+    fun `插话按钮点击链路与提示条透传必须接线`() {
+        val chatInputAttachments =
+            "com/aicode/feature/agent/presentation/component/ChatInputAttachments.kt"
+        val chatInputTextField =
+            "com/aicode/feature/agent/presentation/component/ChatInputTextField.kt"
+        // ⚡ 按钮 onClick → 状态区 → 输入栏 actions → 悬浮层 → ViewModel → 运行器，任一环断掉插话都失效。
+        assertContains(chatInputAttachments, "onClick = { onInterjectQueued(req.id) }",
+            "排队面板⚡按钮必须把点击接到 onInterjectQueued，否则插话入口失效")
+        assertContains(chatInputStatusSection, "onInterjectQueued = actions.onInterjectQueued",
+            "状态区必须把插话回调透传给排队面板")
+        assertContains(chatInputBar, "onInterjectQueued = onInterjectQueued",
+            "输入栏必须把插话回调收进 actions")
+        assertContains(chatFloatingLayer, "onInterjectQueued = { viewModel.interjectQueuedRequest(it) }",
+            "悬浮层必须把插话回调接到 ViewModel")
+        assertContains(agentViewModel, "agentRunManager.interjectQueuedRequest(it, id)",
+            "ViewModel 必须把插话委托给运行器")
+        // 剪贴板提示条：悬浮层→输入栏→输入区的透传与可见条件，断一环提示条就不渲染。
+        assertContains(chatInputBar, "clipboardImageAvailable = clipboardImageAvailable",
+            "输入栏必须把剪贴板可用状态透传给输入区，否则提示条不渲染")
+        assertContains(chatInputTextField, "visible = clipboardImageAvailable",
+            "输入区提示条必须以 clipboardImageAvailable 为可见条件")
+        assertContains(chatInputTextField, "onClick = onPasteClipboardImage",
+            "提示条点击必须接到插入回调")
+        assertContains(chatInputTextField, "onDismiss = onDismissClipboardImage",
+            "提示条关闭必须接到 dismiss 回调")
+    }
+
+    @Test
     fun `定时任务工具与设置入口必须接线`() {
         assertContains(
             "com/aicode/di/AgentModule.kt",

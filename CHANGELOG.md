@@ -58,10 +58,21 @@
 
 本轮更新：同步上游插件自定义面板、输入框工具栏、热榜名次编号、全局动效、插件商店加载体验与流式重组优化，并发布插件组件库 npm 入口；修复剪贴板提示与排队插话附件两处自研交互缺陷。
 
+### 新增
+
+- **能力级授权总线**：GUI 控制 / 后台虚拟屏 / 个人数据检索三类高危能力默认全关，需在 设置→权限与后台→权限与能力 逐类开启后 AI 才能使用；Root 同意复用既有「启用 Root 权限」总开关，不另设重复开关。 <!-- CapabilityGate -->
+- **GUI 闭环执行与操作可视化**：无障碍点击/滑动/输入改为 PICK→ACT→VERIFY→RETRY 闭环，执行后校验屏幕是否真变化、失败自动换锚点重试并回传证据；执行前在屏幕画出即将操作的点位（非触摸覆盖层）。 <!-- SelfDevGuiExecutor,SelfDevGuiOverlay -->
+- **Root 删除回收站与关键进程保护**：rm 不再真删，移入隔离区并记录批次，可用 undo 恢复；init/zygote/system_server 等关键进程拒绝 kill/stop；rm/setprop/pm uninstall 默认 dry-run 预览，需 confirm=1 才执行。 <!-- RootSafetyGuard -->
+- **模型测试按模态选端点**：测试模型时按 chat/image/video/audio 模态选择对应端点（优先模型声明的 supported_endpoint_types），结果标明所用端点与模态。 <!-- modalityOf,endpointFor -->
+- **权限入口整合**：新增「权限与能力」页集中能力授权与 Root 范围确认；「权限健康」扩至 9 项（补自启动/Shizuku）且每项可点击跳对应设置页；菜单权限类入口 6→5。 <!-- SelfDevPermissionsHubSection,PermissionHealthProbe -->
+
 ### 修复
 
 - **插入图片后剪贴板提示不收起**：经 + /拍照等路径插入图片附件后，「剪贴板有图片」提示条与 ❌ 现在会自动收起；3 分钟自动取消逻辑保持不变。 <!-- hasImageAttachment -->
 - **新截图误落输入草稿**：已有排队插话且带附件时，插入新截图/选图现在追加到队首排队插话的附件中，而不是当前输入草稿；队列空时仍进草稿。 <!-- defaultQueued -->
+- **⚡插话残留优先级静默失效**：已提升但未消费（含重装恢复）的排队项再点⚡不再静默无反应，改为重试消费；会话被 slash/回滚占用时回传可见提示。 <!-- SelfDevInterjectionCoordinator -->
+- **权限健康自启动点击无反应**：应用上下文 startActivity 缺 NEW_TASK 致厂商页与兜底全部抛异常被吞；补 MIUI/HyperOS intent 链 + resolveActivity 判定 + 应用详情兜底。 <!-- OemAutoStartGuide -->
+- **GUI 闭环点击因截图能力缺失整次失败**：无障碍配置补 canTakeScreenshot 声明，截图不可用时降级为仅节点树校验，不再整次点击失败。 <!-- a11yScreenshot -->
 
 ### 上游同步
 
