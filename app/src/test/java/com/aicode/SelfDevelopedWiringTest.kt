@@ -1204,5 +1204,25 @@ class SelfDevelopedWiringTest {
             "com/aicode/feature/agent/presentation/sessionmgmt/SessionManagementViewModel.kt"
         assertContains(mgmtVm, "archivedAt == 0L",
             "管理页主列表必须隐藏归档会话")
+        val actionSheet =
+            "com/aicode/feature/agent/presentation/component/SessionActionSheet.kt"
+        assertContains(actionSheet, "onMoveFolder",
+            "抽屉会话长按菜单必须有移到文件夹")
+        assertContains(actionSheet, "onArchive",
+            "抽屉会话长按菜单必须有归档")
+        assertContains(actionSheet, "onShare",
+            "抽屉会话长按菜单必须有分享")
+        assertContains(drawer, "onMoveFolder = {",
+            "ChatDrawer 必须接单会话移到文件夹回调")
+        assertContains(drawer, "onArchive = {",
+            "ChatDrawer 必须接单会话归档回调")
+        assertContains(drawer, "onShare = {",
+            "ChatDrawer 必须接单会话分享回调")
+        val listTab =
+            "com/aicode/feature/agent/presentation/component/SessionListTab.kt"
+        assertContains(listTab, "SelfDevFolderActionSheet(",
+            "文件夹头长按必须有重命名/删除菜单")
+        assertContains(listTab, "folderOrganizeViewModel.deleteFolder(folder.id)",
+            "删除文件夹必须走组织单例（先 detach 再删，不删会话）")
     }
 }

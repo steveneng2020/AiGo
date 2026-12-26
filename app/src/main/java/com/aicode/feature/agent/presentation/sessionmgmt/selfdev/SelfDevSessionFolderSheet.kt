@@ -265,12 +265,14 @@ private fun FolderPickerRow(
 @Composable
 fun SelfDevNewFolderDialog(
     onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialName: String = "",
+    titleRes: Int = R.string.session_folder_new
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by remember(initialName) { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.session_folder_new)) },
+        title = { Text(stringResource(titleRes)) },
         text = {
             AppTextField(
                 value = name,

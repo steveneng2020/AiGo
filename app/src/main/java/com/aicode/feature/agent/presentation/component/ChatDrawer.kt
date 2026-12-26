@@ -77,6 +77,7 @@ import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevArchiveC
 import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevBatchOrganizeBar
 import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionFolderSheet
 import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionOrganizeViewModel
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.shareSession
 import com.aicode.core.plugin.PluginUiEntry
 import com.aicode.core.ui.pluginPageIcon
 import com.aicode.core.workspace.model.WorkspaceRef
@@ -202,6 +203,8 @@ fun ChatDrawerContent(
     val selection = rememberSaveableListSelectionState()
     // 目录组织（自研）：文件夹/排序/多选信号经自研 VM 取 Organizer 单例，不改 AIAgentViewModel。
     val organizeViewModel: SelfDevSessionOrganizeViewModel = hiltViewModel()
+    val organizeContext = androidx.compose.ui.platform.LocalContext.current
+    val organizeScope = androidx.compose.runtime.rememberCoroutineScope()
     val sessionSortMode by organizeViewModel.sortMode.collectAsStateWithLifecycle()
     val enterSelectionRequest by organizeViewModel.enterSelectionRequests.collectAsStateWithLifecycle()
     val workspacePaths = remember(workspaceGroups) { workspaceGroups.map { it.path }.distinct() }
@@ -420,7 +423,8 @@ fun ChatDrawerContent(
                 text = stringResource(R.string.settings_plugins),
                 count = pluginEntries.size,
                 expanded = pluginsExpanded,
-                onClick = { pluginsExpanded = !pluginsExpanded }
+                onClick = { pluginsExpanded = !pluginsExpanded },
+                onLongClick = null
             )
             if (pluginsExpanded) {
                 SettingsGroup {
@@ -531,6 +535,18 @@ fun ChatDrawerContent(
             onBatchSelect = {
                 menuSession = null
                 selection.enterWith(session.id)
+            },
+            onMoveFolder = {
+                menuSession = null
+                batchMoveIds = setOf(session.id)
+            },
+            onArchive = {
+                menuSession = null
+                batchArchiveIds = setOf(session.id)
+            },
+            onShare = {
+                menuSession = null
+                organizeScope.launch { shareSession(organizeContext, session.id, session.title) }
             },
             onDelete = {
                 menuSession = null

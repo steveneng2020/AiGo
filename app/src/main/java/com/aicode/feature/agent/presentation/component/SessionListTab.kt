@@ -25,8 +25,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +61,9 @@ import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.presentation.ExternalSessionUiMapper
 import com.aicode.feature.agent.presentation.AgentUIState
 import com.aicode.feature.agent.domain.session.external.ExternalSessionGroup
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevFolderActionSheet
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevNewFolderDialog
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionOrganizeViewModel
 import com.aicode.feature.agent.domain.session.external.ExternalSessionSummary
 import com.aicode.feature.agent.presentation.ChatSearchHit
 import com.aicode.feature.agent.presentation.ChatSearchState
@@ -162,6 +168,11 @@ private fun SessionListContent(state: SessionListTabState) {
             restore = { it.toSet() }
         )
     ) { mutableStateOf(emptySet<String>()) }
+    // 文件夹头长按操作（自研）：重命名/删除直接经组织单例，不改上游状态类。
+    val folderOrganizeViewModel: SelfDevSessionOrganizeViewModel = hiltViewModel()
+    var folderActionFolder by remember { mutableStateOf<SessionFolder?>(null) }
+    var folderRenameTarget by remember { mutableStateOf<SessionFolder?>(null) }
+    var folderDeleteTarget by remember { mutableStateOf<SessionFolder?>(null) }
     val groupsByRef = remember(state.workspaceGroups) { state.workspaceGroups.associateBy { it.ref } }
     val rowsByRef = remember(state.workspaceGroups, state.foldersByWorkspace, state.sessionSortMode, expandedFolderIds) {
         state.workspaceGroups.associate { group ->
@@ -354,7 +365,8 @@ private fun SessionListContent(state: SessionListTabState) {
                                         } else {
                                             expandedFolderIds + row.folder.id
                                         }
-                                    }
+                                    },
+                                    onLongClick = { folderActionFolder = row.folder }
                                 )
                             }
                             is WorkspaceSessionRow.Local -> {
@@ -473,6 +485,42 @@ private fun SessionListContent(state: SessionListTabState) {
                 }
             }
         }
+    }
+
+    folderActionFolder?.let { folder ->
+        SelfDevFolderActionSheet(
+            folder = folder,
+            onRename = { folderRenameTarget = folder },
+            onDelete = { folderDeleteTarget = folder },
+            onDismiss = { folderActionFolder = null }
+        )
+    }
+    folderRenameTarget?.let { folder ->
+        SelfDevNewFolderDialog(
+            onConfirm = { name ->
+                folderOrganizeViewModel.renameFolder(folder.id, name)
+                folderRenameTarget = null
+            },
+            onDismiss = { folderRenameTarget = null },
+            initialName = folder.name,
+            titleRes = R.string.session_folder_rename
+        )
+    }
+    folderDeleteTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderDeleteTarget = null },
+            title = { Text(stringResource(R.string.session_folder_delete)) },
+            text = { Text(stringResource(R.string.session_folder_delete_hint)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    folderOrganizeViewModel.deleteFolder(folder.id)
+                    folderDeleteTarget = null
+                }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderDeleteTarget = null }) { Text(stringResource(R.string.common_cancel)) }
+            }
+        )
     }
 }
 

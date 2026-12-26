@@ -1,6 +1,8 @@
 package com.aicode.feature.agent.presentation.component
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -174,18 +176,20 @@ internal fun ExternalSessionGroupHeader(
 }
 
 /** 可点击折叠的分组头：标题 + 数量/加载转圈 + 展开箭头。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CollapsibleSessionGroupHeader(
     text: String,
     count: Int,
     expanded: Boolean,
     onClick: () -> Unit,
-    loading: Boolean = false
+    loading: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = Spacing.md, end = Spacing.lg, top = Spacing.lg, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {

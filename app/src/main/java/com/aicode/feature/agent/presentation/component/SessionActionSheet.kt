@@ -32,6 +32,9 @@ import compose.icons.feathericons.CheckSquare
 import compose.icons.feathericons.Clock
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.Edit2
+import compose.icons.feathericons.Archive
+import compose.icons.feathericons.Folder
+import compose.icons.feathericons.Share2
 import compose.icons.feathericons.Trash2
 import androidx.compose.ui.res.stringResource
 import com.aicode.R
@@ -48,6 +51,9 @@ internal fun SessionActionSheet(
     onExport: () -> Unit,
     onScheduleSession: () -> Unit = {},
     onBatchSelect: () -> Unit,
+    onMoveFolder: () -> Unit = {},
+    onArchive: () -> Unit = {},
+    onShare: () -> Unit = {},
     onDelete: () -> Unit,
     pluginEntries: List<PluginUiEntry>,
     pluginLanguageTag: String,
@@ -95,6 +101,33 @@ internal fun SessionActionSheet(
                 }
             )
             if (!isExternal) {
+                SheetActionRow(
+                    icon = FeatherIcons.Folder,
+                    label = stringResource(R.string.session_folder_move_to),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        onDismiss()
+                        onMoveFolder()
+                    }
+                )
+                SheetActionRow(
+                    icon = FeatherIcons.Archive,
+                    label = stringResource(R.string.session_archive),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        onDismiss()
+                        onArchive()
+                    }
+                )
+                SheetActionRow(
+                    icon = FeatherIcons.Share2,
+                    label = stringResource(R.string.session_share),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        onDismiss()
+                        onShare()
+                    }
+                )
                 SheetActionRow(
                     icon = FeatherIcons.Download,
                     label = stringResource(R.string.chat_export_session),

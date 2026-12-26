@@ -383,7 +383,9 @@ fun AppNavigation(
                 sessionOrganizeViewModel.createFolder(path, name)
                 newFolderWorkspacePath = null
             },
-            onDismiss = { newFolderWorkspacePath = null }
+            onDismiss = { newFolderWorkspacePath = null },
+            initialName = "",
+            titleRes = R.string.session_folder_new
         )
     }
 
