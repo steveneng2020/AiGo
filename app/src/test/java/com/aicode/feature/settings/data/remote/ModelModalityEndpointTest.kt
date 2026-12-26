@@ -3,6 +3,7 @@ package com.aicode.feature.settings.data.remote
 import android.content.Context
 import com.aicode.core.net.GitHubMirrorLookup
 import com.aicode.feature.settings.data.local.CustomModelMetadataStore
+import com.aicode.feature.agent.domain.provider.Modality
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals

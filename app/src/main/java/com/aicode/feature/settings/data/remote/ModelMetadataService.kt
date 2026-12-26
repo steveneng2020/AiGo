@@ -6,6 +6,7 @@ import com.aicode.core.net.RepoDataFetcher
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.settings.data.local.CustomModelMetadataStore
 import com.aicode.feature.agent.domain.provider.ModelMetadataSource
+import com.aicode.feature.agent.domain.provider.Modality
 import com.aicode.feature.agent.domain.provider.model.ModelMetadata
 import com.aicode.feature.agent.domain.provider.model.ProviderType
 import com.aicode.feature.agent.domain.provider.model.mergeModelMetadata
@@ -95,7 +96,7 @@ class ModelMetadataService @Inject constructor(
     }
 
     /** 模型主模态：声明的端点类型优先，缺失时按模型 id 推断。 */
-    fun modalityOf(model: String): Modality = resolveModality(model, declaredEndpoints[normalizeModelId(model)])
+    override fun modalityOf(model: String): Modality = resolveModality(model, declaredEndpoints[normalizeModelId(model)])
 
     /** 模型测试端点：声明中与模态匹配的首个优先，缺失时按模态回退默认端点。 */
     fun endpointFor(model: String, modality: Modality): EndpointType =
@@ -415,9 +416,6 @@ class ModelMetadataService @Inject constructor(
         )
     }
 }
-
-/** 模型主模态：决定连通性测试打哪类端点。 */
-enum class Modality { CHAT, IMAGE, VIDEO, AUDIO }
 
 /** 测试端点类型；[path] 为 OpenAI 兼容 v1 下的相对路径。 */
 enum class EndpointType(val path: String, val modality: Modality) {

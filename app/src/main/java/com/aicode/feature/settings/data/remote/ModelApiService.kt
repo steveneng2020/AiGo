@@ -4,6 +4,7 @@ import android.content.Context
 import com.aicode.R
 import com.aicode.core.util.toUserMessage
 import com.aicode.feature.agent.domain.provider.joinUrl
+import com.aicode.feature.agent.domain.provider.Modality
 import com.aicode.feature.agent.domain.provider.model.ModelTestResult
 import com.aicode.feature.agent.domain.provider.model.ProviderType
 import dagger.hilt.android.qualifiers.ApplicationContext
