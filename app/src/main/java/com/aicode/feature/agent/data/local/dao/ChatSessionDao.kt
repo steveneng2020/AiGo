@@ -5,7 +5,9 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.aicode.feature.agent.data.local.entity.ChatSessionEntity
+import com.aicode.feature.agent.data.local.entity.SessionFolderEntity
 import com.aicode.feature.agent.domain.model.AgentMode
 import com.aicode.feature.agent.domain.model.DETACHED_FILE_SNAPSHOT
 import kotlinx.coroutines.flow.Flow
@@ -355,4 +357,35 @@ interface ChatSessionDao {
 
     @Query("UPDATE chat_sessions SET workflowState = :workflowState WHERE id = :id")
     suspend fun updateWorkflowState(id: String, workflowState: String?)
+
+    // ── 会话目录组织（自研追加）：文件夹 / 归档 / 批量 ──
+
+    @Query("SELECT * FROM session_folders WHERE workspacePath = :workspacePath ORDER BY sortOrder, createdAt")
+    fun foldersByWorkspace(workspacePath: String): Flow<List<SessionFolderEntity>>
+
+    @Upsert
+    suspend fun upsertFolder(folder: SessionFolderEntity)
+
+    @Query("DELETE FROM session_folders WHERE id = :id")
+    suspend fun deleteFolder(id: String)
+
+    @Query("UPDATE session_folders SET name = :name WHERE id = :id")
+    suspend fun renameFolder(id: String, name: String)
+
+    /** 删文件夹只把会话退回未分组，不删会话。 */
+    @Query("UPDATE chat_sessions SET folderId = NULL WHERE folderId = :folderId")
+    suspend fun detachSessionsFromFolder(folderId: String)
+
+    /** 主列表根会话（排除归档）；旧 getAllSessionsByWorkspace 语义不变。 */
+    @Query("SELECT * FROM chat_sessions WHERE workspacePath = :workspacePath AND backendInstanceId IS NULL AND workspaceId IS NULL AND parentId IS NULL AND archivedAt = 0 ORDER BY isPinned DESC, updatedAt DESC")
+    fun activeRootSessionsByWorkspace(workspacePath: String): Flow<List<ChatSessionEntity>>
+
+    @Query("SELECT * FROM chat_sessions WHERE workspacePath = :workspacePath AND archivedAt > 0 ORDER BY archivedAt DESC")
+    fun archivedSessionsByWorkspace(workspacePath: String): Flow<List<ChatSessionEntity>>
+
+    @Query("UPDATE chat_sessions SET folderId = :folderId WHERE id IN (:ids)")
+    suspend fun batchSetFolder(ids: List<String>, folderId: String?)
+
+    @Query("UPDATE chat_sessions SET archivedAt = :archivedAt WHERE id IN (:ids)")
+    suspend fun batchSetArchived(ids: List<String>, archivedAt: Long)
 }

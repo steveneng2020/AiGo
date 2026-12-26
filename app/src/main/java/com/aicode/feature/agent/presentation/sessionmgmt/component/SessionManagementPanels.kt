@@ -41,6 +41,7 @@ import com.aicode.core.workspace.model.Workspace
 import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.presentation.sessionmgmt.WorkspaceBucket
 import com.aicode.feature.agent.presentation.sessionmgmt.WorkspaceBucketSource
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionOrganizeRows
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowRight
 import compose.icons.feathericons.Check
@@ -120,7 +121,10 @@ internal fun ManagedSessionActionSheet(
     onExport: () -> Unit,
     onBatchSelect: () -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onMoveFolder: () -> Unit = {},
+    onArchive: () -> Unit = {},
+    onShare: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState()
     AdaptiveModalBottomSheet(
@@ -193,6 +197,7 @@ internal fun ManagedSessionActionSheet(
                 tint = MaterialTheme.colorScheme.onSurface,
                 onClick = onExport
             )
+            SelfDevSessionOrganizeRows(onMoveFolder = onMoveFolder, onArchive = onArchive, onShare = onShare)
             ManagedSheetActionRow(
                 icon = FeatherIcons.ArrowRight,
                 label = stringResource(R.string.chat_batch_select),

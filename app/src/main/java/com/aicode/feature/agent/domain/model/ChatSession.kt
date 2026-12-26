@@ -84,5 +84,9 @@ data class ChatSession(
     val workflowId: String? = null,
     /** 会话绑定的工作流持久化状态；null 表示无状态。 */
     val workflowState: String? = null,
-    val workspaceRef: WorkspaceRef? = null
+    val workspaceRef: WorkspaceRef? = null,
+    /** 会话文件夹 id；null 表示未分组。 */
+    val folderId: String? = null,
+    /** 归档时间戳；0 表示未归档。 */
+    val archivedAt: Long = 0L
 )

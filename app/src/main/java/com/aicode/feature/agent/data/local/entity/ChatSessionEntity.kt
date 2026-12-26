@@ -54,7 +54,12 @@ data class ChatSessionEntity(
     /** 会话绑定的工作流持久化状态；null 表示无状态。 */
     val workflowState: String? = null,
     val backendInstanceId: String? = null,
-    val workspaceId: String? = null
+    val workspaceId: String? = null,
+    /** 会话文件夹 id；null 表示未分组。 */
+    val folderId: String? = null,
+    /** 归档时间戳；0 表示未归档。归档≠删除，可恢复。 */
+    @ColumnInfo(defaultValue = "0")
+    val archivedAt: Long = 0L
 ) {
     @get:Ignore
     val workspaceRef: WorkspaceRef?
@@ -87,7 +92,9 @@ data class ChatSessionEntity(
         parentId = parentId,
         subagentType = subagentType,
         workflowId = workflowId,
-        workflowState = workflowState
+        workflowState = workflowState,
+        folderId = folderId,
+        archivedAt = archivedAt
     )
 
     companion object {
@@ -119,7 +126,9 @@ data class ChatSessionEntity(
             parentId = session.parentId,
             subagentType = session.subagentType,
             workflowId = session.workflowId,
-            workflowState = session.workflowState
+            workflowState = session.workflowState,
+            folderId = session.folderId,
+            archivedAt = session.archivedAt
         )
     }
 }

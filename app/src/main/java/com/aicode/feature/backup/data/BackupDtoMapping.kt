@@ -104,7 +104,8 @@ internal fun ChatSessionEntity.toDto() = ChatSessionDto(
     mode = mode, modeBeforePlan = modeBeforePlan, reasoningEffort = reasoningEffort, fastMode = fastMode, providerId = providerId,
     model = model, isPinned = isPinned, parentId = parentId, subagentType = subagentType,
     workflowId = workflowId, workflowState = workflowState,
-    backendInstanceId = backendInstanceId, workspaceId = workspaceId
+    backendInstanceId = backendInstanceId, workspaceId = workspaceId,
+    folderId = folderId, archivedAt = archivedAt
 )
 
 internal fun ChatSessionDto.toEntity() = ChatSessionEntity(
@@ -112,7 +113,8 @@ internal fun ChatSessionDto.toEntity() = ChatSessionEntity(
     mode = mode, modeBeforePlan = modeBeforePlan, reasoningEffort = reasoningEffort, fastMode = fastMode, providerId = providerId,
     model = model, isPinned = isPinned, parentId = parentId, subagentType = subagentType,
     workflowId = workflowId, workflowState = workflowState,
-    backendInstanceId = backendInstanceId, workspaceId = workspaceId
+    backendInstanceId = backendInstanceId, workspaceId = workspaceId,
+    folderId = folderId, archivedAt = archivedAt
 )
 
 internal fun AgentMessageEntity.toDto() = AgentMessageDto(

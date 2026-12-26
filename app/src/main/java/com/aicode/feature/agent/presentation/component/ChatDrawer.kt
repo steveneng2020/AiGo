@@ -48,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
 import com.aicode.core.ui.FloatingSelectionBar
@@ -60,6 +62,7 @@ import com.aicode.core.ui.SettingsGroup
 import com.aicode.core.ui.SettingsRow
 import com.aicode.core.ui.settingsPageBackground
 import com.aicode.feature.agent.domain.model.ChatSession
+import com.aicode.feature.agent.domain.model.SessionFolder
 import com.aicode.feature.agent.presentation.ExternalSessionUiMapper
 import com.aicode.feature.agent.presentation.AgentUIState
 import com.aicode.feature.agent.domain.session.external.ExternalSessionGroup
@@ -70,6 +73,10 @@ import com.aicode.feature.agent.presentation.BrowseClipboard
 import com.aicode.feature.agent.presentation.FileBrowseState
 import com.aicode.feature.agent.presentation.FileTreeNode
 import com.aicode.feature.agent.presentation.WorkspaceSessionGroup
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevArchiveConfirmDialog
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevBatchOrganizeBar
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionFolderSheet
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionOrganizeViewModel
 import com.aicode.core.plugin.PluginUiEntry
 import com.aicode.core.ui.pluginPageIcon
 import com.aicode.core.workspace.model.WorkspaceRef
@@ -88,6 +95,8 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 internal fun DrawerProgressIndicator(
@@ -136,6 +145,7 @@ fun ChatDrawerContent(
     onWorkspaceOrderChange: (List<WorkspaceRef>) -> Unit,
     onDelete: (ChatSession) -> Unit,
     onDeleteSessions: ((Set<String>) -> Unit)? = null,
+    onShareSessions: (Set<String>) -> Unit = {},
     onRename: (ChatSession, String) -> Unit,
     onTogglePin: (ChatSession) -> Unit,
     onExport: (ChatSession) -> Unit,
@@ -190,6 +200,25 @@ fun ChatDrawerContent(
     // SaveableStateProvider），用 remember 存会让每次回到聊天页都重置回「会话」页。
     var selectedTab by rememberSaveable { mutableStateOf(0) }
     val selection = rememberSaveableListSelectionState()
+    // 目录组织（自研）：文件夹/排序/多选信号经自研 VM 取 Organizer 单例，不改 AIAgentViewModel。
+    val organizeViewModel: SelfDevSessionOrganizeViewModel = hiltViewModel()
+    val sessionSortMode by organizeViewModel.sortMode.collectAsStateWithLifecycle()
+    val enterSelectionRequest by organizeViewModel.enterSelectionRequests.collectAsStateWithLifecycle()
+    val workspacePaths = remember(workspaceGroups) { workspaceGroups.map { it.path }.distinct() }
+    val foldersByPath by remember(workspacePaths) {
+        if (workspacePaths.isEmpty()) {
+            flowOf(emptyMap<String, List<SessionFolder>>())
+        } else {
+            combine(workspacePaths.map { path -> organizeViewModel.foldersFlow(path) }) { lists ->
+                workspacePaths.zip(lists.toList()).toMap()
+            }
+        }
+    }.collectAsStateWithLifecycle(initialValue = emptyMap<String, List<SessionFolder>>())
+    LaunchedEffect(enterSelectionRequest) {
+        if (enterSelectionRequest > 0) selection.enter()
+    }
+    var batchArchiveIds by remember { mutableStateOf<Set<String>?>(null) }
+    var batchMoveIds by remember { mutableStateOf<Set<String>?>(null) }
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ChatSession?>(null) }
     var pendingRename by remember { mutableStateOf<ChatSession?>(null) }
@@ -306,7 +335,9 @@ fun ChatDrawerContent(
                         onWorkspacesCollapsedChange = onWorkspacesCollapsedChange,
                         onWorkspaceOrderChange = onWorkspaceOrderChange,
                         onLongClick = { menuSession = it },
-                        onOpenSearchHit = onOpenSearchHit
+                        onOpenSearchHit = onOpenSearchHit,
+                        foldersByWorkspace = foldersByPath,
+                        sessionSortMode = sessionSortMode
                     )
                 )
                 1 -> FileTreeTab(
@@ -358,6 +389,24 @@ fun ChatDrawerContent(
                 outerPadding = PaddingValues(bottom = Spacing.xs),
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
+                SelfDevBatchOrganizeBar(
+                    enabled = selection.selectedCount > 0,
+                    onBatchArchive = {
+                        val ids = selection.selectedKeys.toSet()
+                        if (ids.any { it in organizeViewModel.busySessionIds() }) {
+                            batchArchiveIds = ids
+                        } else {
+                            selection.exit()
+                            organizeViewModel.archiveSessions(ids)
+                        }
+                    },
+                    onBatchMoveFolder = { batchMoveIds = selection.selectedKeys.toSet() },
+                    onBatchShare = {
+                        val ids = selection.selectedKeys.toSet()
+                        selection.exit()
+                        onShareSessions(ids)
+                    }
+                )
                 SelectionActionDangerButton(
                     text = stringResource(R.string.common_batch_delete),
                     enabled = selection.selectedCount > 0,
@@ -628,6 +677,40 @@ fun ChatDrawerContent(
             dismissButton = {
                 TextButton(onClick = { pendingRename = null }) { Text(stringResource(R.string.common_cancel)) }
             }
+        )
+    }
+
+    batchMoveIds?.let { ids ->
+        val moveGroup = workspaceGroups.firstOrNull { it.ref == currentWorkspaceRef }
+            ?: workspaceGroups.firstOrNull { group -> group.sessions.any { it.id in ids } }
+            ?: workspaceGroups.firstOrNull()
+        val movePath = moveGroup?.path.orEmpty()
+        // 文件夹归属工作区、跨工作区不混：只移动目标工作区内的选中会话。
+        val movableIds = ids.intersect(moveGroup?.sessions?.map { it.id }?.toSet().orEmpty())
+        val folders by organizeViewModel.foldersFlow(movePath).collectAsStateWithLifecycle(initialValue = emptyList())
+        SelfDevSessionFolderSheet(
+            folders = folders,
+            currentFolderId = null,
+            onSelectFolder = { folderId ->
+                batchMoveIds = null
+                selection.exit()
+                if (movableIds.isNotEmpty()) organizeViewModel.moveToFolder(movableIds, folderId)
+            },
+            onCreateFolder = { name -> organizeViewModel.createFolder(movePath, name) },
+            onRenameFolder = { id, name -> organizeViewModel.renameFolder(id, name) },
+            onDeleteFolder = { id -> organizeViewModel.deleteFolder(id) },
+            onDismiss = { batchMoveIds = null }
+        )
+    }
+
+    batchArchiveIds?.let { ids ->
+        SelfDevArchiveConfirmDialog(
+            onConfirm = {
+                batchArchiveIds = null
+                selection.exit()
+                organizeViewModel.archiveSessions(ids)
+            },
+            onDismiss = { batchArchiveIds = null }
         )
     }
 }

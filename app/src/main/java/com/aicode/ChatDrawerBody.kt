@@ -65,6 +65,7 @@ internal fun ChatDrawerBody(
     drawerFilesRequest: Int?,
     onOpenFilesRequestHandled: () -> Unit,
     onScheduleSession: (String) -> Unit = {},
+    onShareSessions: (Set<String>) -> Unit = {},
     onPluginEntryLongPress: (PluginUiEntry) -> Unit = {},
     drawerPluginEntries: List<PluginUiEntry>,
     sessionPluginEntries: List<PluginUiEntry>,
@@ -149,6 +150,7 @@ internal fun ChatDrawerBody(
     CompositionLocalProvider(LocalChatAnimationsEnabled provides animationsEnabled) {
         ChatDrawerContent(
             workspaceGroups = workspaceGroups,
+            onShareSessions = onShareSessions,
             sidebarPreferences = sidebarPreferences,
             currentWorkspaceRef = currentWorkspace?.ref,
             sessionsLoading = isInitializingWorkspace || isLoadingSessions ||

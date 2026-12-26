@@ -53,6 +53,7 @@ import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.SessionListSkeleton
 import com.aicode.core.ui.SettingsDivider
+import com.aicode.feature.agent.domain.model.SessionFolder
 import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.presentation.ExternalSessionUiMapper
 import com.aicode.feature.agent.presentation.AgentUIState
@@ -61,6 +62,7 @@ import com.aicode.feature.agent.domain.session.external.ExternalSessionSummary
 import com.aicode.feature.agent.presentation.ChatSearchHit
 import com.aicode.feature.agent.presentation.ChatSearchState
 import com.aicode.feature.agent.presentation.WorkspaceSessionGroup
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SessionSortMode
 import com.aicode.core.workspace.model.WorkspaceRef
 import com.aicode.feature.workspace.domain.model.WorkspaceSidebarPreferences
 import com.aicode.feature.workspace.presentation.component.WorkspaceSidebarDialog
@@ -102,6 +104,8 @@ internal class SessionListTabState(
     val onWorkspaceOrderChange: (List<WorkspaceRef>) -> Unit,
     val onLongClick: (ChatSession) -> Unit,
     val onOpenSearchHit: (ChatSearchHit) -> Unit,
+    val foldersByWorkspace: Map<String, List<SessionFolder>> = emptyMap(),
+    val sessionSortMode: SessionSortMode = SessionSortMode.RECENT_ACTIVITY,
 )
 
 /**
@@ -152,9 +156,22 @@ private fun SessionListContent(state: SessionListTabState) {
             restore = { it.toSet() }
         )
     ) { mutableStateOf(emptySet<String>()) }
+    var expandedFolderIds by rememberSaveable(
+        stateSaver = listSaver<Set<String>, String>(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) { mutableStateOf(emptySet<String>()) }
     val groupsByRef = remember(state.workspaceGroups) { state.workspaceGroups.associateBy { it.ref } }
-    val rowsByRef = remember(state.workspaceGroups) {
-        state.workspaceGroups.associate { group -> group.ref to mergedSessionRows(group) }
+    val rowsByRef = remember(state.workspaceGroups, state.foldersByWorkspace, state.sessionSortMode, expandedFolderIds) {
+        state.workspaceGroups.associate { group ->
+            group.ref to mergedSessionRows(
+                group = group,
+                folders = state.foldersByWorkspace[group.path].orEmpty(),
+                sortMode = state.sessionSortMode,
+                expandedFolderIds = expandedFolderIds
+            )
+        }
     }
     val refs = remember(groupsByRef) { groupsByRef.keys.toList() }
     val headerRefs = remember(refs) { refs.associateBy(::workspaceHeaderKey) }
@@ -323,8 +340,23 @@ private fun SessionListContent(state: SessionListTabState) {
                     contentType = { _, _ -> "session" }
                 ) { index, row ->
                     Column(modifier = Modifier.padding(start = Spacing.md)) {
-                        if (index > 0) SettingsDivider()
+                        if (index > 0 && row !is WorkspaceSessionRow.FolderHeader && rows[index - 1] !is WorkspaceSessionRow.FolderHeader) SettingsDivider()
                         when (row) {
+                            is WorkspaceSessionRow.FolderHeader -> {
+                                val folderExpanded = row.folder.id in expandedFolderIds
+                                CollapsibleSessionGroupHeader(
+                                    text = row.folder.name,
+                                    count = row.count,
+                                    expanded = folderExpanded,
+                                    onClick = {
+                                        expandedFolderIds = if (folderExpanded) {
+                                            expandedFolderIds - row.folder.id
+                                        } else {
+                                            expandedFolderIds + row.folder.id
+                                        }
+                                    }
+                                )
+                            }
                             is WorkspaceSessionRow.Local -> {
                                 val session = row.session
                                 val sessionState = state.agentStates[session.id]
@@ -452,6 +484,12 @@ private sealed interface WorkspaceSessionRow {
     val updatedAt: Long
     val listKey: String
 
+    data class FolderHeader(val folder: SessionFolder, val count: Int) : WorkspaceSessionRow {
+        override val pinned get() = false
+        override val updatedAt get() = 0L
+        override val listKey get() = "folder-${folder.id}"
+    }
+
     data class Local(val session: ChatSession) : WorkspaceSessionRow {
         override val pinned get() = session.isPinned
         override val updatedAt get() = session.updatedAt
@@ -465,14 +503,37 @@ private sealed interface WorkspaceSessionRow {
     }
 }
 
-/** 工作区组内的行序：两类会话按置顶、更新时间混排，与它们各自既有的排序规则一致。 */
-private fun mergedSessionRows(group: WorkspaceSessionGroup): List<WorkspaceSessionRow> =
-    (
-        group.sessions.map<ChatSession, WorkspaceSessionRow> { WorkspaceSessionRow.Local(it) } +
-            group.externalSessions.map<ExternalSessionSummary, WorkspaceSessionRow> { WorkspaceSessionRow.External(it) }
-        ).sortedWith(
-            compareByDescending<WorkspaceSessionRow> { it.pinned }.thenByDescending { it.updatedAt }
-        )
+/**
+ * 工作区组内的行序：本地会话按文件夹分组（文件夹头可折叠、默认收起，未分组恒展开），
+ * 组内按置顶 + 排序模式排；外部会话无文件夹概念，按更新时间附在未分组之后。
+ */
+private fun mergedSessionRows(
+    group: WorkspaceSessionGroup,
+    folders: List<SessionFolder>,
+    sortMode: SessionSortMode,
+    expandedFolderIds: Set<String>
+): List<WorkspaceSessionRow> {
+    val localOrder = when (sortMode) {
+        SessionSortMode.RECENT_ACTIVITY -> compareByDescending<ChatSession> { it.isPinned }.thenByDescending { it.updatedAt }
+        SessionSortMode.CREATED_AT -> compareByDescending<ChatSession> { it.isPinned }.thenByDescending { it.createdAt }
+    }
+    val locals = group.sessions.sortedWith(localOrder)
+    val byFolder = locals.groupBy { it.folderId }
+    val rows = mutableListOf<WorkspaceSessionRow>()
+    folders.forEach { folder ->
+        val members = byFolder[folder.id].orEmpty()
+        rows += WorkspaceSessionRow.FolderHeader(folder, members.size)
+        if (folder.id in expandedFolderIds) {
+            rows += members.map { WorkspaceSessionRow.Local(it) }
+        }
+    }
+    // folderId 指向已不存在文件夹的会话（如备份恢复残留）按未分组处理，避免行消失。
+    val knownFolderIds = folders.map { it.id }.toSet()
+    val unfiled = locals.filter { it.folderId == null || it.folderId !in knownFolderIds }
+    rows += unfiled.map { WorkspaceSessionRow.Local(it) }
+    rows += group.externalSessions.sortedByDescending { it.updatedAt }.map { WorkspaceSessionRow.External(it) }
+    return rows
+}
 
 internal fun LazyListLayoutInfo.hasCollapsedWorkspaceLayout(headerKey: String, collapsedItemCount: Int): Boolean =
     totalItemsCount == collapsedItemCount && visibleItemsInfo.any { it.key == headerKey }

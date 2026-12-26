@@ -2,6 +2,8 @@ package com.aicode.feature.agent.data.repository
 
 import com.aicode.feature.agent.data.local.dao.ChatSessionDao
 import com.aicode.feature.agent.data.local.entity.ChatSessionEntity
+import com.aicode.feature.agent.data.local.entity.SessionFolderEntity
+import com.aicode.feature.agent.domain.model.SessionFolder
 import com.aicode.feature.agent.data.local.entity.toEntity
 import com.aicode.feature.agent.domain.model.AgentMode
 import com.aicode.feature.agent.domain.model.ChatSession
@@ -180,6 +182,54 @@ class RoomChatSessionRepository @Inject constructor(
 
     override suspend fun updateWorkflowState(id: String, workflowState: String?) =
         dao.updateWorkflowState(id, workflowState)
+
+    // ── 会话目录组织（文件夹 / 归档）实现 ──
+
+    override fun foldersFlow(workspacePath: String): Flow<List<SessionFolder>> =
+        dao.foldersByWorkspace(workspacePath).map { list ->
+            list.map { SessionFolder(it.id, it.name, it.workspacePath, it.createdAt, it.sortOrder) }
+        }
+
+    override suspend fun createFolder(workspacePath: String, name: String): String? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || workspacePath.isEmpty()) return null
+        val id = java.util.UUID.randomUUID().toString()
+        dao.upsertFolder(
+            SessionFolderEntity(
+                id = id,
+                name = trimmed,
+                workspacePath = workspacePath,
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        return id
+    }
+
+    override suspend fun renameFolder(folderId: String, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isNotEmpty()) dao.renameFolder(folderId, trimmed)
+    }
+
+    override suspend fun deleteFolder(folderId: String) {
+        dao.detachSessionsFromFolder(folderId)
+        dao.deleteFolder(folderId)
+    }
+
+    override suspend fun moveSessionsToFolder(sessionIds: Collection<String>, folderId: String?) {
+        val ids = sessionIds.distinct()
+        if (ids.isNotEmpty()) dao.batchSetFolder(ids, folderId)
+    }
+
+    override suspend fun setSessionsArchived(sessionIds: Collection<String>, archivedAt: Long) {
+        val ids = sessionIds.distinct()
+        if (ids.isNotEmpty()) dao.batchSetArchived(ids, archivedAt)
+    }
+
+    override fun archivedSessionsFlow(workspacePath: String): Flow<List<ChatSession>> =
+        dao.archivedSessionsByWorkspace(workspacePath).toDomainFlow()
+
+    override fun activeRootSessionsFlow(workspacePath: String): Flow<List<ChatSession>> =
+        dao.activeRootSessionsByWorkspace(workspacePath).toDomainFlow()
 
     private fun Flow<List<ChatSessionEntity>>.toDomainFlow(): Flow<List<ChatSession>> =
         map { sessions -> sessions.toDomainList() }

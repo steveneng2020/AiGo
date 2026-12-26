@@ -162,7 +162,8 @@ fun WorkspaceSidebarDialogHost(
     isWorkspaceBusy: (Workspace) -> Boolean,
     onWorkspaceAdded: (Workspace) -> Unit,
     onDialogChange: (WorkspaceSidebarDialog) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    organizeMenu: (@Composable (WorkspaceRef) -> Unit)? = null
 ) {
     val workspaces by viewModel.workspaces.collectAsStateWithLifecycle()
     val isLocalMode by viewModel.isLocalMode.collectAsStateWithLifecycle()
@@ -210,12 +211,14 @@ fun WorkspaceSidebarDialogHost(
         is WorkspaceSidebarDialog.More -> {
             val workspace = workspaces.firstOrNull { it.ref == currentDialog.ref }
             if (workspace != null) {
+                val menuContent: (@Composable () -> Unit)? = organizeMenu?.let { slot -> { slot(currentDialog.ref) } }
                 WorkspaceMoreSheet(
                     displayName = displayName(workspace),
                     canDelete = workspace.canDelete && workspaces.size > 1,
                     onRename = { onDialogChange(WorkspaceSidebarDialog.Rename(workspace.ref)) },
                     onDelete = { onDialogChange(WorkspaceSidebarDialog.Delete(workspace.ref)) },
-                    onDismiss = onDismiss
+                    onDismiss = onDismiss,
+                    organizeMenu = menuContent
                 )
             } else {
                 LaunchedEffect(currentDialog.ref) { onDismiss() }

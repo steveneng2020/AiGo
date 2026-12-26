@@ -48,7 +48,8 @@ internal fun WorkspaceMoreSheet(
     canDelete: Boolean,
     onRename: () -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    organizeMenu: (@Composable () -> Unit)? = null
 ) {
     AdaptiveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -71,6 +72,7 @@ internal fun WorkspaceMoreSheet(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(bottom = Spacing.sm)
             )
+            organizeMenu?.invoke()
             WorkspaceAddActionRow(
                 icon = FeatherIcons.Edit2,
                 label = stringResource(R.string.workspace_rename),

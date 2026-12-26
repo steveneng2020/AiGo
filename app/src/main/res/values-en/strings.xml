@@ -970,6 +970,26 @@
     <string name="session_mgmt_role_system">System</string>
     <string name="session_mgmt_hide_reasoning">Hide reasoning</string>
     <string name="session_mgmt_show_reasoning">Show reasoning</string>
+
+    <!-- 自研：会话目录组织与分享 -->
+    <string name="session_folder_move_to">Move to folder</string>
+    <string name="session_folder_new">New folder</string>
+    <string name="session_folder_rename">Rename folder</string>
+    <string name="session_folder_delete">Delete folder</string>
+    <string name="session_folder_delete_hint">Sessions return to unfiled; nothing is deleted</string>
+    <string name="session_folder_unfiled">Unfiled</string>
+    <string name="session_archive">Archive</string>
+    <string name="session_archive_confirm_running">Archiving stops the running turn. Archive anyway?</string>
+    <string name="session_archived_title">Archived</string>
+    <string name="session_archived_empty">No archived sessions</string>
+    <string name="session_restore">Restore</string>
+    <string name="session_share">Share</string>
+    <string name="session_batch_archive">Archive selected</string>
+    <string name="session_batch_move_folder">Move selected</string>
+    <string name="session_batch_share">Share selected</string>
+    <string name="session_drawer_organize_menu">Organize</string>
+    <string name="session_sort_recent">Recent activity</string>
+    <string name="session_sort_created">created</string>
     <string name="chat_rename_session">Rename Session</string>
     <string name="chat_session_name">Session name</string>
     <string name="chat_export_session">Export Session</string>

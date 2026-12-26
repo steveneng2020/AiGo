@@ -8,6 +8,7 @@ import com.aicode.core.util.FileLogger
 import com.aicode.core.workspace.model.Workspace
 import com.aicode.core.workspace.model.WorkspaceRef
 import com.aicode.core.workspace.model.WorkspaceType
+import com.aicode.feature.agent.domain.model.SessionFolder
 import com.aicode.feature.agent.domain.checkpoint.CheckpointManager
 import com.aicode.feature.agent.domain.model.AgentUIMessage
 import com.aicode.feature.agent.domain.model.ChatSession
@@ -16,6 +17,8 @@ import com.aicode.feature.agent.domain.session.SessionSelectionStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.presentation.AgentUIState
 import com.aicode.feature.agent.presentation.run.AgentRunManager
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionOrganizer
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SessionSortMode
 import com.aicode.feature.backup.domain.BackupManager
 import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
@@ -27,6 +30,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -114,7 +118,8 @@ class SessionManagementViewModel @Inject constructor(
     private val agentRunManager: AgentRunManager,
     private val checkpointManager: CheckpointManager,
     private val backupManager: BackupManager,
-    private val sessionSelectionStore: SessionSelectionStore
+    private val sessionSelectionStore: SessionSelectionStore,
+    private val sessionOrganizer: SelfDevSessionOrganizer
 ) : ViewModel() {
 
     private companion object {
@@ -180,7 +185,7 @@ class SessionManagementViewModel @Inject constructor(
         buildWorkspaceBuckets(
             workspaces = workspaces,
             currentWorkspace = currentWs,
-            rootSessions = entities.filter { it.parentId == null },
+            rootSessions = entities.filter { it.parentId == null && it.archivedAt == 0L },
             projectsRootPath = projectsRootPath
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -434,6 +439,42 @@ class SessionManagementViewModel @Inject constructor(
             append(flat, start, end)
             if (end < flat.length) append('\u2026')
         }
+    }
+
+    // ── 会话目录组织（自研追加）：文件夹 / 归档 / 排序，逻辑在 SelfDevSessionOrganizer ──
+
+    val sortMode: StateFlow<SessionSortMode> get() = sessionOrganizer.sortMode
+
+    fun setSortMode(mode: SessionSortMode) = sessionOrganizer.setSortMode(mode)
+
+    fun foldersFlow(workspacePath: String): Flow<List<SessionFolder>> =
+        sessionOrganizer.foldersByWorkspace(workspacePath)
+
+    fun archivedSessionsFlow(workspacePath: String): Flow<List<ChatSession>> =
+        sessionOrganizer.archivedSessionsByWorkspace(workspacePath)
+
+    fun moveToFolder(sessionIds: Collection<String>, folderId: String?) = viewModelScope.launch {
+        sessionOrganizer.moveToFolder(sessionIds, folderId)
+    }
+
+    fun archiveSessions(sessionIds: Collection<String>) = viewModelScope.launch {
+        sessionOrganizer.archiveSessions(sessionIds)
+    }
+
+    fun restoreSessions(sessionIds: Collection<String>) = viewModelScope.launch {
+        sessionOrganizer.restoreSessions(sessionIds)
+    }
+
+    fun createFolder(workspacePath: String, name: String) = viewModelScope.launch {
+        sessionOrganizer.createFolder(workspacePath, name)
+    }
+
+    fun renameFolder(folderId: String, name: String) = viewModelScope.launch {
+        sessionOrganizer.renameFolder(folderId, name)
+    }
+
+    fun deleteFolder(folderId: String) = viewModelScope.launch {
+        sessionOrganizer.deleteFolder(folderId)
     }
 }
 

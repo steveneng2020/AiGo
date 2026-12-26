@@ -3,6 +3,7 @@ package com.aicode.feature.agent.domain.repository
 import com.aicode.feature.agent.domain.model.AgentMode
 import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.domain.model.GoalStatus
+import com.aicode.feature.agent.domain.model.SessionFolder
 import kotlinx.coroutines.flow.Flow
 
 /** 会话记录的 domain 端口：读取返回 [ChatSession]，写入接收 [ChatSession]。 */
@@ -127,4 +128,25 @@ interface ChatSessionRepository {
     suspend fun updateWorkflow(id: String, workflowId: String?, workflowState: String? = null)
 
     suspend fun updateWorkflowState(id: String, workflowState: String?)
+
+    // ── 会话目录组织（文件夹 / 归档）domain 端口 ──
+
+    fun foldersFlow(workspacePath: String): Flow<List<SessionFolder>>
+
+    /** 新建文件夹；名称空或工作区空返回 null。 */
+    suspend fun createFolder(workspacePath: String, name: String): String?
+
+    suspend fun renameFolder(folderId: String, name: String)
+
+    /** 删文件夹：会话先退回未分组再删文件夹，不删会话。 */
+    suspend fun deleteFolder(folderId: String)
+
+    suspend fun moveSessionsToFolder(sessionIds: Collection<String>, folderId: String?)
+
+    /** archivedAt=0 表示恢复；>0 表示归档时间戳。 */
+    suspend fun setSessionsArchived(sessionIds: Collection<String>, archivedAt: Long)
+
+    fun archivedSessionsFlow(workspacePath: String): Flow<List<ChatSession>>
+
+    fun activeRootSessionsFlow(workspacePath: String): Flow<List<ChatSession>>
 }

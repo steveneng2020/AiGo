@@ -31,6 +31,9 @@ import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.presentation.sessionmgmt.MoveSessionsOutcome
 import com.aicode.feature.agent.presentation.sessionmgmt.SessionManagementViewModel
 import com.aicode.feature.agent.presentation.sessionmgmt.WorkspaceBucket
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevArchiveConfirmDialog
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionFolderSheet
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.shareSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +68,8 @@ internal fun SessionManagementHostContent(
     var pendingRenameSession by remember { mutableStateOf<ChatSession?>(null) }
     var menuSession by remember { mutableStateOf<Pair<ChatSession, WorkspaceBucket>?>(null) }
     var pendingExportSessionId by remember { mutableStateOf<String?>(null) }
+    var folderSheetTarget by remember { mutableStateOf<Pair<Set<String>, String>?>(null) }
+    var pendingArchiveIds by remember { mutableStateOf<Set<String>?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -238,6 +243,22 @@ internal fun SessionManagementHostContent(
                 val safeTitle = session.title.replace(Regex("[^\\w\\u4e00-\\u9fa5\\-]"), "_")
                 exportLauncher.launch("aicode-session-$safeTitle-${System.currentTimeMillis()}.tar.gz")
             },
+            onMoveFolder = {
+                menuSession = null
+                folderSheetTarget = setOf(session.id) to bucket.path
+            },
+            onArchive = {
+                menuSession = null
+                if (session.id in activeOrQueuedIds) {
+                    pendingArchiveIds = setOf(session.id)
+                } else {
+                    viewModel.archiveSessions(setOf(session.id))
+                }
+            },
+            onShare = {
+                menuSession = null
+                scope.launch { shareSession(context, session.id, session.title) }
+            },
             onBatchSelect = {
                 menuSession = null
                 selection.enterWith(session.id)
@@ -404,6 +425,32 @@ internal fun SessionManagementHostContent(
                     Text(stringResource(R.string.common_cancel))
                 }
             }
+        )
+    }
+
+    folderSheetTarget?.let { (ids, path) ->
+        val folders by viewModel.foldersFlow(path).collectAsStateWithLifecycle(initialValue = emptyList())
+        SelfDevSessionFolderSheet(
+            folders = folders,
+            currentFolderId = ids.firstOrNull()?.let { allRootSessions[it]?.folderId },
+            onSelectFolder = { folderId ->
+                folderSheetTarget = null
+                viewModel.moveToFolder(ids, folderId)
+            },
+            onCreateFolder = { name -> viewModel.createFolder(path, name) },
+            onRenameFolder = { id, name -> viewModel.renameFolder(id, name) },
+            onDeleteFolder = { id -> viewModel.deleteFolder(id) },
+            onDismiss = { folderSheetTarget = null }
+        )
+    }
+
+    pendingArchiveIds?.let { ids ->
+        SelfDevArchiveConfirmDialog(
+            onConfirm = {
+                pendingArchiveIds = null
+                viewModel.archiveSessions(ids)
+            },
+            onDismiss = { pendingArchiveIds = null }
         )
     }
 }

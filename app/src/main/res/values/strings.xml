@@ -995,6 +995,26 @@
     <string name="session_mgmt_hide_reasoning">收起思考过程</string>
     <string name="session_mgmt_show_reasoning">展开思考过程</string>
 
+    <!-- 自研：会话目录组织与分享 -->
+    <string name="session_folder_move_to">移到文件夹</string>
+    <string name="session_folder_new">新建文件夹</string>
+    <string name="session_folder_rename">重命名文件夹</string>
+    <string name="session_folder_delete">删除文件夹</string>
+    <string name="session_folder_delete_hint">会话将退回未分组，不会被删除</string>
+    <string name="session_folder_unfiled">未分组</string>
+    <string name="session_archive">归档</string>
+    <string name="session_archive_confirm_running">归档将停止进行中的一轮，确认归档？</string>
+    <string name="session_archived_title">已归档</string>
+    <string name="session_archived_empty">暂无归档会话</string>
+    <string name="session_restore">恢复</string>
+    <string name="session_share">分享</string>
+    <string name="session_batch_archive">批量归档</string>
+    <string name="session_batch_move_folder">批量移文件夹</string>
+    <string name="session_batch_share">批量分享</string>
+    <string name="session_drawer_organize_menu">目录组织</string>
+    <string name="session_sort_recent">最近活动</string>
+    <string name="session_sort_created">创建时间</string>
+
     <!-- Subagent -->
     <string name="subagent_tab_sessions">会话</string>
     <string name="drawer_tab_files">文件</string>

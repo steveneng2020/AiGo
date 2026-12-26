@@ -379,7 +379,7 @@ class SessionCoordinator @Inject constructor(
             scope.instanceId,
             scope.workspaceIds,
             scope.legacyIn()
-        ).filter { it.parentId == null && scope.belongsTo(it, focus.ref, focus.path) }
+        ).filter { it.parentId == null && it.archivedAt == 0L && scope.belongsTo(it, focus.ref, focus.path) }
     }
 
     /** 指定会话是否属于目标工作区（根/子代理均可）；legacy 仅在路径无歧义时通过。 */
@@ -417,7 +417,7 @@ class SessionCoordinator @Inject constructor(
     ): Flow<SidebarSessionGroups> =
         combine(workspaceRepository.workspaces, _workspaceFocus, sessions, externalGroups) { workspaces, focus, sessionList, extGroups ->
             val scope = buildQueryScope(workspaces, focus)
-            val roots = sessionList.filter { it.parentId == null }
+            val roots = sessionList.filter { it.parentId == null && it.archivedAt == 0L }
             val focusInstance = focus.ref?.backendInstanceId
             val visibleWorkspaces = if (focusInstance == null) workspaces
             else workspaces.filter { it.ref.backendInstanceId == focusInstance }

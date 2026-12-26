@@ -1138,4 +1138,71 @@ class SelfDevelopedWiringTest {
             "内置文档必须由启动步骤释放"
         )
     }
+
+    // ── 11. 会话分享（自研） ────────────────────────────────
+
+    /**
+     * 分享必须复用备份的单会话导出并经 FileProvider 授权。
+     *
+     * 失效表现：分享入口被合并覆盖后点了没反应，
+     * 或接收方拿到真实文件路径无权限打开（丢了授权 URI）。
+     */
+    @Test
+    fun `会话分享必须走备份导出与 FileProvider 授权`() {
+        val sessionShare =
+            "com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevSessionShare.kt"
+        assertContains(sessionShare, "backupManager.exportSession(sessionId, output)",
+            "分享必须复用 BackupManager 的单会话导出，不得另写打包逻辑")
+        assertContains(sessionShare, "File(context.cacheDir, \"share\")",
+            "分享包必须落在 cacheDir/share/，与 file_paths.xml 的 cache-path 对应")
+        assertContains(sessionShare, "FileProvider.getUriForFile(",
+            "分享必须经 FileProvider 取授权 URI，禁止直接暴露文件路径")
+        assertContains(sessionShare, "Intent(Intent.ACTION_SEND)",
+            "分享必须使用系统 ACTION_SEND")
+        assertContains(sessionShare, "type = \"application/gzip\"",
+            "会话包是 tar.gz，MIME 必须为 application/gzip")
+        assertContains(sessionShare, "putExtra(Intent.EXTRA_SUBJECT, title)",
+            "分享必须携带会话标题作为主题")
+        assertContains(sessionShare, "putExtra(Intent.EXTRA_TEXT, title)",
+            "分享必须携带正文文本")
+        assertContains(sessionShare, "addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)",
+            "分享意图必须授予临时读权限，否则接收方打不开")
+    }
+
+    // ── 12. 会话目录组织接线（自研） ────────────────────────
+
+    /**
+     * 文件夹/归档/多选/分享的接线一旦被上游合并覆盖，入口会静默消失。
+     * 这里锁定菜单行、抽屉菜单、批量栏、归档过滤与批量分享五组接线。
+     */
+    @Test
+    fun `会话目录组织五组接线必须在位`() {
+        val panels =
+            "com/aicode/feature/agent/presentation/sessionmgmt/component/SessionManagementPanels.kt"
+        assertContains(panels, "SelfDevSessionOrganizeRows(",
+            "会话菜单必须挂移到文件夹/归档/分享三行")
+        val host =
+            "com/aicode/feature/agent/presentation/sessionmgmt/component/SessionManagementHost.kt"
+        assertContains(host, "SelfDevSessionFolderSheet(",
+            "管理页必须挂文件夹选择 sheet")
+        assertContains(host, "shareSession(context",
+            "单会话分享必须接 SelfDevSessionShare")
+        val drawer = "com/aicode/feature/agent/presentation/component/ChatDrawer.kt"
+        assertContains(drawer, "SelfDevBatchOrganizeBar(",
+            "多选工具栏必须挂批量归档/移文件夹/分享")
+        val nav = "com/aicode/AppNavigation.kt"
+        assertContains(nav, "SelfDevDrawerOrganizeMenu(",
+            "工作区「…」菜单必须挂目录组织四项")
+        assertContains(nav, "SelfDevArchivedSessionsScreen(",
+            "已归档页必须有宿主")
+        assertContains(nav, "shareSessions(context, ids)",
+            "批量分享必须接 shareSessions")
+        val coordinator = "com/aicode/feature/agent/presentation/session/SessionCoordinator.kt"
+        assertContains(coordinator, "archivedAt == 0L",
+            "抽屉主列表必须隐藏归档会话")
+        val mgmtVm =
+            "com/aicode/feature/agent/presentation/sessionmgmt/SessionManagementViewModel.kt"
+        assertContains(mgmtVm, "archivedAt == 0L",
+            "管理页主列表必须隐藏归档会话")
+    }
 }

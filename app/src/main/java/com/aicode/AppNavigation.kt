@@ -84,6 +84,11 @@ import com.aicode.core.ui.settingsPageBackground
 import com.aicode.feature.starprompt.domain.StarPromptCoordinator
 import com.aicode.feature.workspace.presentation.WorkspaceViewModel
 import com.aicode.feature.workspace.presentation.component.WorkspaceSidebarDialogHost
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevArchivedSessionsScreen
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevDrawerOrganizeMenu
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevNewFolderDialog
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevSessionOrganizeViewModel
+import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.shareSessions
 import com.aicode.navigation.ChatNavGraphState
 import com.aicode.navigation.chatNavGraph
 import com.aicode.navigation.pluginNavGraph
@@ -338,14 +343,57 @@ fun AppNavigation(
 
     WorkspaceSwitchConfirmDialog(workspaceNavigation)
 
+    // 会话目录组织（自研）：工作区「…」菜单的组织项、新建文件夹命名与已归档页都挂在根节点。
+    val sessionOrganizeViewModel: SelfDevSessionOrganizeViewModel = hiltViewModel()
+    val sessionSortMode by sessionOrganizeViewModel.sortMode.collectAsStateWithLifecycle()
+    var newFolderWorkspacePath by remember { mutableStateOf<String?>(null) }
+    var archivedWorkspacePath by remember { mutableStateOf<String?>(null) }
+
     WorkspaceSidebarDialogHost(
         dialog = workspaceNavigation.workspaceSidebarDialog,
         viewModel = workspaceViewModel,
         isWorkspaceBusy = { ws -> agentViewModel.isWorkspaceBusy(ws.ref, ws.path) },
         onWorkspaceAdded = { ws -> workspaceNavigation.requestWorkspaceNavigation(WorkspaceNavigation(ws.ref, ws.path)) },
         onDialogChange = { workspaceNavigation.workspaceSidebarDialog = it },
-        onDismiss = { workspaceNavigation.workspaceSidebarDialog = null }
+        onDismiss = { workspaceNavigation.workspaceSidebarDialog = null },
+        organizeMenu = { ref ->
+            val menuPath = workspaceGroups.firstOrNull { it.ref == ref }?.path.orEmpty()
+            SelfDevDrawerOrganizeMenu(
+                sortMode = sessionSortMode,
+                onNewFolder = {
+                    workspaceNavigation.workspaceSidebarDialog = null
+                    newFolderWorkspacePath = menuPath
+                },
+                onOpenArchived = {
+                    workspaceNavigation.workspaceSidebarDialog = null
+                    archivedWorkspacePath = menuPath
+                },
+                onBatchSelect = {
+                    workspaceNavigation.workspaceSidebarDialog = null
+                    sessionOrganizeViewModel.requestEnterSelection()
+                },
+                onSortModeChange = sessionOrganizeViewModel::setSortMode
+            )
+        }
     )
+
+    newFolderWorkspacePath?.let { path ->
+        SelfDevNewFolderDialog(
+            onConfirm = { name ->
+                sessionOrganizeViewModel.createFolder(path, name)
+                newFolderWorkspacePath = null
+            },
+            onDismiss = { newFolderWorkspacePath = null }
+        )
+    }
+
+    archivedWorkspacePath?.let { path ->
+        SelfDevArchivedSessionsScreen(
+            workspacePath = path,
+            viewModel = sessionOrganizeViewModel,
+            onDismiss = { archivedWorkspacePath = null }
+        )
+    }
 
     // 编辑器的保存/工作区切换确认挂在根节点：即使聊天视图当前没有渲染编辑器，也能完成 guard。
     EditorDocumentDialogs(viewModel = codeEditorViewModel)
@@ -509,6 +557,7 @@ fun AppNavigation(
             currentWorkspace = currentWorkspace,
             workspaceGroups = workspaceGroups,
             workspaceNavigation = workspaceNavigation,
+            onShareSessions = { ids -> scope.launch { shareSessions(context, ids) } },
             revealChatOnPhone = { editorSurface.revealChatOnPhone() },
             openWorkbench = openWorkbench,
             openFile = openFile,
