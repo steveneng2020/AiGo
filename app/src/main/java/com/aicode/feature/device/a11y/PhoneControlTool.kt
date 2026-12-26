@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
+import com.aicode.core.permission.Capability
+import com.aicode.core.permission.CapabilityGate
 import com.aicode.feature.agent.domain.a11y.A11yNodeLocator
 import com.aicode.feature.agent.domain.a11y.A11yOperationStack
 import com.aicode.feature.agent.domain.a11y.A11ySemanticAction
@@ -37,7 +39,7 @@ class PhoneControlTool @Inject constructor(
     override val name = "PhoneControl"
     override val description =
         "通过无障碍服务控制手机：screenshot（截图）、uiTree（读取当前界面节点）、" +
-            "click（按坐标点击）、inputText（向焦点输入框写入文本）、back/home/recents（全局导航）、" +
+            "click（按坐标点击）、swipe（按坐标滑动）、inputText（向焦点输入框写入文本）、back/home/recents（全局导航）、" +
             "nodeClick（按 id/text 语义定位并点击）、nodeText（按语义定位并写入文本）、" +
             "undo（撤销最近一次文本写入）、lastOps（查看最近操作栈）。" +
             "需在设置中开启 AiGo 无障碍服务。"
@@ -48,12 +50,15 @@ class PhoneControlTool @Inject constructor(
         "action" to ToolParameter(
             name = "action",
             type = ParameterType.STRING,
-            description = "screenshot / uiTree / click / inputText / back / home / recents / nodeClick / nodeText / undo / lastOps",
+            description = "screenshot / uiTree / click / swipe / inputText / back / home / recents / nodeClick / nodeText / undo / lastOps",
             required = true
         ),
         "id" to ToolParameter(name = "id", type = ParameterType.STRING, description = "nodeClick/nodeText 的 resourceId 定位", required = false),
         "x" to ToolParameter(name = "x", type = ParameterType.INTEGER, description = "click 的横坐标", required = false),
         "y" to ToolParameter(name = "y", type = ParameterType.INTEGER, description = "click 的纵坐标", required = false),
+        "x2" to ToolParameter(name = "x2", type = ParameterType.INTEGER, description = "swipe 的终点横坐标", required = false),
+        "y2" to ToolParameter(name = "y2", type = ParameterType.INTEGER, description = "swipe 的终点纵坐标", required = false),
+        "duration" to ToolParameter(name = "duration", type = ParameterType.INTEGER, description = "swipe 的滑动时长（毫秒，默认 300）", required = false),
         "text" to ToolParameter(name = "text", type = ParameterType.STRING, description = "inputText 要写入的文本", required = false)
     )
 
@@ -82,14 +87,43 @@ class PhoneControlTool @Inject constructor(
                 val x = args["x"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
                 val y = args["y"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
                 if (x == null || y == null) return ToolResult.Error("click 需要 x 与 y", "INVALID_ARGS")
-                if (service.clickAt(x, y)) ToolResult.Success(JsonPrimitive("已点击 ($x, $y)"))
-                else ToolResult.Error("点击手势派发失败", "CLICK_FAILED")
+                CapabilityGate.require(context, Capability.GUI_CONTROL)?.let {
+                    return ToolResult.Error(it, "CAPABILITY_DENIED")
+                }
+                SelfDevGuiOverlay.showTap(context, x, y)
+                val outcome = executeGui(service, GuiAction.Click(listOf(GuiAnchor(x = x, y = y))))
+                if (outcome.isSuccess) ToolResult.Success(JsonPrimitive("已点击 ($x, $y)"))
+                else ToolResult.Error("点击未生效：${(outcome as GuiOutcome.Failure).describe()}", "CLICK_FAILED")
+            }
+            "swipe" -> {
+                val x = args["x"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
+                val y = args["y"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
+                val x2 = args["x2"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
+                val y2 = args["y2"]?.jsonPrimitive?.contentOrNull?.toFloatOrNull()
+                if (x == null || y == null || x2 == null || y2 == null) {
+                    return ToolResult.Error("swipe 需要 x、y、x2 与 y2", "INVALID_ARGS")
+                }
+                val duration = args["duration"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 300L
+                CapabilityGate.require(context, Capability.GUI_CONTROL)?.let {
+                    return ToolResult.Error(it, "CAPABILITY_DENIED")
+                }
+                SelfDevGuiOverlay.showSwipe(context, x, y, x2, y2)
+                val outcome = executeGui(
+                    service,
+                    GuiAction.Swipe(endX = x2, endY = y2, durationMs = duration, anchors = listOf(GuiAnchor(x = x, y = y))),
+                )
+                if (outcome.isSuccess) ToolResult.Success(JsonPrimitive("已滑动 ($x, $y) → ($x2, $y2)"))
+                else ToolResult.Error("滑动未生效：${(outcome as GuiOutcome.Failure).describe()}", "SWIPE_FAILED")
             }
             "inputText" -> {
                 val text = args["text"]?.jsonPrimitive?.contentOrNull
                     ?: return ToolResult.Error("inputText 需要 text", "INVALID_ARGS")
-                if (service.inputText(text)) ToolResult.Success(JsonPrimitive("已输入 ${text.length} 个字符"))
-                else ToolResult.Error("没有可输入的焦点输入框", "INPUT_FAILED")
+                CapabilityGate.require(context, Capability.GUI_CONTROL)?.let {
+                    return ToolResult.Error(it, "CAPABILITY_DENIED")
+                }
+                val outcome = executeGui(service, GuiAction.InputText(text, listOf(GuiAnchor())))
+                if (outcome.isSuccess) ToolResult.Success(JsonPrimitive("已输入 ${text.length} 个字符"))
+                else ToolResult.Error("输入未生效：${(outcome as GuiOutcome.Failure).describe()}", "INPUT_FAILED")
             }
             "back", "home", "recents" -> {
                 val globalAction = when (action) {
@@ -152,6 +186,16 @@ class PhoneControlTool @Inject constructor(
             "lastOps" -> ToolResult.Success(JsonPrimitive(opStack.snapshot().joinToString("\n")))
             else -> ToolResult.Error("未知 action：$action", "UNKNOWN_ACTION")
         }
+    }
+
+    /** 闭环执行：先取界面快照，执行后由快照对比判定是否生效。 */
+    private suspend fun executeGui(service: AiGoAccessibilityService, action: GuiAction): GuiOutcome {
+        val before = service.guiSnapshot()
+        val executor = SelfDevGuiExecutor(
+            actor = service.guiActor(),
+            captureScreenshotHash = { service.guiSnapshot().screenshotHash },
+        )
+        return executor.execute(action, verify = service.guiVerifier(before))
     }
 
     private fun buildLocator(args: Map<String, JsonElement>): A11yNodeLocator? {
