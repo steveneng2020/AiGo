@@ -54,9 +54,17 @@
 ---
 
 ## v1.0.2-rc1 — 2026-12-27
-<!-- aigo-release-vc:2024 -->
+<!-- aigo-release-vc:2025 -->
 
-本轮更新（未发布草稿）：自研插话气泡独立成块、剪贴板提示诊断 release 可见。
+本轮更新（未发布草稿）：会话目录组织（文件夹/归档/多选批量/分享）、自研插话气泡独立成块、剪贴板提示诊断 release 可见，并修复 76→77 迁移启动崩溃。
+
+### 新增
+
+- **会话目录组织**：工作区「…」菜单新增目录组织（新建文件夹/已归档/批量选择/排序）；会话可移入文件夹、归档（活跃轮先停再归档）、恢复；多选批量归档/移文件夹/分享；分享经 FileProvider 走系统面板；删文件夹只退回未分组不删会话。 <!-- SelfDevSessionOrganizer,SelfDevSessionFolderSheet,SelfDevArchivedSessionsScreen,SelfDevBatchOrganizeBar,shareSessions -->
+
+### 修复
+
+- **76→77 迁移启动崩溃**：旧 SQL 迁移建的 session_folders 与实体 schema 不一致（sortOrder 多 DEFAULT、缺索引）且失败后已提交留半迁移态；改守卫式 Kotlin 迁移（按 pragma 加列+重建正确形状+补索引），半迁移设备与全新安装均可重放。 <!-- MIGRATION_76_77 -->
 
 ### 优化
 
