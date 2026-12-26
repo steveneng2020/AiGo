@@ -19,8 +19,14 @@ class MigrationFilesParseTest {
     private val migrationsDir = File("src/main/assets/migrations")
     private val dbSource = File("src/main/java/com/aicode/feature/agent/data/local/database/AgentDatabase.kt")
 
-    private fun migrationFiles(): List<File> =
+    private fun allMigrationFiles(): List<File> =
         migrationsDir.listFiles { f -> f.name.endsWith(".sql") }?.sortedBy { it.name } ?: emptyList()
+
+    private fun migrationFiles(): List<File> =
+        allMigrationFiles().filter {
+            // 与 MigrationLoader 同口径：KOTLIN 标记文件仅维持版本账本，实际迁移在 Kotlin 守卫式迁移里。
+            !it.readText().lineSequence().firstOrNull { line -> line.isNotBlank() }.orEmpty().startsWith("-- KOTLIN:")
+        }
 
     @Test
     fun every_non_blank_script_splits_into_statements() {
@@ -36,7 +42,7 @@ class MigrationFilesParseTest {
 
     @Test
     fun versions_are_contiguous_unique_and_match_schema_version() {
-        val versions = migrationFiles().mapNotNull { file ->
+        val versions = allMigrationFiles().mapNotNull { file ->
             Regex("(\\d+)_").find(file.name)?.groupValues?.get(1)?.toInt()
         }.sorted()
         assertTrue("没有解析到任何迁移版本号", versions.isNotEmpty())
