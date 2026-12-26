@@ -83,6 +83,24 @@ class ModelMetadataService @Inject constructor(
         return mergeModelMetadata(modelId, auto, custom)
     }
 
+    /** provider/models 声明的 supported_endpoint_types（键为归一化模型 id）；声明优先于模态推断。 */
+    private val declaredEndpoints = java.util.concurrent.ConcurrentHashMap<String, List<EndpointType>>()
+
+    /** 注册 provider/models 返回的 supported_endpoint_types；无法识别的条目忽略，全未知时不覆盖推断。 */
+    fun registerDeclaredEndpoints(endpointsByModel: Map<String, List<String>>) {
+        endpointsByModel.forEach { (model, rawTypes) ->
+            val parsed = parseDeclaredEndpoints(rawTypes)
+            if (parsed.isNotEmpty()) declaredEndpoints[normalizeModelId(model)] = parsed
+        }
+    }
+
+    /** 模型主模态：声明的端点类型优先，缺失时按模型 id 推断。 */
+    fun modalityOf(model: String): Modality = resolveModality(model, declaredEndpoints[normalizeModelId(model)])
+
+    /** 模型测试端点：声明中与模态匹配的首个优先，缺失时按模态回退默认端点。 */
+    fun endpointFor(model: String, modality: Modality): EndpointType =
+        resolveEndpoint(model, modality, declaredEndpoints[normalizeModelId(model)])
+
     /** 启动时统一调用：经统一拉取器从本仓库刷新模型目录（12h 缓存，失败静默）。 */
     suspend fun refreshFromNetworkIfStale() {
         if (refreshAttemptedThisProcess) return
@@ -396,4 +414,105 @@ class ModelMetadataService @Inject constructor(
             "(thinking)", "(xhigh)", "(high)", "(low)"
         )
     }
+}
+
+/** 模型主模态：决定连通性测试打哪类端点。 */
+enum class Modality { CHAT, IMAGE, VIDEO, AUDIO }
+
+/** 测试端点类型；[path] 为 OpenAI 兼容 v1 下的相对路径。 */
+enum class EndpointType(val path: String, val modality: Modality) {
+    CHAT_COMPLETIONS("chat/completions", Modality.CHAT),
+    RESPONSES("responses", Modality.CHAT),
+    IMAGES_GENERATIONS("images/generations", Modality.IMAGE),
+    VIDEOS("videos", Modality.VIDEO),
+    AUDIO_SPEECH("audio/speech", Modality.AUDIO),
+    AUDIO_TRANSCRIPTIONS("audio/transcriptions", Modality.AUDIO);
+
+    companion object {
+        /** 解析 supported_endpoint_types 原始值；兼容 v1/ 前缀、大小写与常见别名，未知返回 null。 */
+        fun fromRaw(raw: String): EndpointType? {
+            val normalized = raw.trim().lowercase()
+                .removePrefix("/").removePrefix("v1/").removePrefix("v1beta/").removeSuffix("/")
+            return when (normalized) {
+                "chat/completions", "chat" -> CHAT_COMPLETIONS
+                "responses", "response" -> RESPONSES
+                "images/generations", "image/generations", "images", "image" -> IMAGES_GENERATIONS
+                "videos", "video", "video/generations", "videos/generations" -> VIDEOS
+                "audio/speech", "speech", "tts" -> AUDIO_SPEECH
+                "audio/transcriptions", "audio/transcription", "transcriptions", "transcription", "stt" -> AUDIO_TRANSCRIPTIONS
+                else -> null
+            }
+        }
+    }
+}
+
+/** 解析声明列表：未知条目丢弃、去重；全未知时返回空（调用方回退推断）。 */
+internal fun parseDeclaredEndpoints(rawTypes: List<String>): List<EndpointType> =
+    rawTypes.mapNotNull { EndpointType.fromRaw(it) }.distinct()
+
+/** 注册与查询共用的键归一化：小写 + 剥离 Gemini 风格 models/ 前缀。 */
+internal fun normalizeModelId(modelId: String): String =
+    modelId.trim().lowercase().removePrefix("models/")
+
+/** 声明优先的模态判定；无声明时按模型 id 推断。 */
+internal fun resolveModality(modelId: String, declared: List<EndpointType>?): Modality {
+    if (!declared.isNullOrEmpty()) {
+        // 同时声明多类端点时 chat 优先：能聊天的模型走聊天端点测试最稳。
+        return when {
+            declared.any { it.modality == Modality.CHAT } -> Modality.CHAT
+            declared.any { it.modality == Modality.IMAGE } -> Modality.IMAGE
+            declared.any { it.modality == Modality.VIDEO } -> Modality.VIDEO
+            else -> Modality.AUDIO
+        }
+    }
+    return inferModality(modelId)
+}
+
+/** 端点选择：声明里与模态匹配的首个优先；否则按模态回退默认端点。 */
+internal fun resolveEndpoint(modelId: String, modality: Modality, declared: List<EndpointType>?): EndpointType {
+    declared?.firstOrNull { it.modality == modality }?.let { return it }
+    return when (modality) {
+        Modality.CHAT -> EndpointType.CHAT_COMPLETIONS
+        Modality.IMAGE -> EndpointType.IMAGES_GENERATIONS
+        Modality.VIDEO -> EndpointType.VIDEOS
+        Modality.AUDIO -> if (isTranscriptionModel(modelId)) EndpointType.AUDIO_TRANSCRIPTIONS else EndpointType.AUDIO_SPEECH
+    }
+}
+
+/** 缺失声明时按模型 id 推断模态；取最后一段路径避免 vendor 前缀误判。 */
+internal fun inferModality(modelId: String): Modality {
+    val id = normalizeModelId(modelId).substringAfterLast('/')
+    return when {
+        isVideoModel(id) -> Modality.VIDEO
+        isImageModel(id) -> Modality.IMAGE
+        isAudioModel(id) -> Modality.AUDIO
+        else -> Modality.CHAT
+    }
+}
+
+private fun isVideoModel(id: String): Boolean =
+    id.startsWith("sora") || id.startsWith("veo") || id.startsWith("gen-3") || id.startsWith("gen-4") ||
+        id.contains("kling") || id.contains("cogvideo") || id.contains("seedance") || id.contains("hunyuan-video") ||
+        id.contains("wan2") || id.contains("video") || id.contains("pixverse") || id.contains("runway") ||
+        id.contains("luma") || id.contains("hailuo") ||
+        id.contains("-t2v") || id.contains("-i2v")
+
+private fun isImageModel(id: String): Boolean =
+    id.startsWith("gpt-image") || id.startsWith("dall-e") || id.startsWith("imagen") ||
+        id.startsWith("sd3") || id.startsWith("sd-") ||
+        id.endsWith("-image") ||
+        id.contains("nano-banana") || id.contains("flux") || id.contains("stable-diffusion") ||
+        id.contains("midjourney") || id.contains("seedream") || id.contains("cogview") ||
+        id.contains("wanx") || id.contains("qwen-image") || id.contains("kolors") || id.contains("ideogram")
+
+private fun isAudioModel(id: String): Boolean =
+    id.startsWith("tts") || id.startsWith("speech") ||
+        id.contains("whisper") || id.contains("transcribe") || id.contains("transcription") ||
+        id.contains("-tts") || id.contains("audio") ||
+        id.contains("cosyvoice") || id.contains("sensevoice") || id.contains("paraformer")
+
+private fun isTranscriptionModel(modelId: String): Boolean {
+    val id = normalizeModelId(modelId).substringAfterLast('/')
+    return id.contains("whisper") || id.contains("transcribe") || id.contains("transcription") ||
+        id.contains("paraformer") || id.contains("sensevoice")
 }

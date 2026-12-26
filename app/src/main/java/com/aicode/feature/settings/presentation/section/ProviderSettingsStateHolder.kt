@@ -2,9 +2,9 @@ package com.aicode.feature.settings.presentation.section
 
 import android.content.Context
 import com.aicode.R
-import com.aicode.feature.agent.domain.provider.ModelMetadataSource
 import com.aicode.feature.agent.domain.provider.ProviderRequestConcurrencyLimiter
 import com.aicode.feature.settings.data.remote.ModelApiService
+import com.aicode.feature.settings.data.remote.ModelMetadataService
 import com.aicode.feature.agent.data.repository.CompactionModelSettingsRepository
 import com.aicode.feature.agent.data.repository.DefaultModelSettingsRepository
 import com.aicode.feature.agent.data.repository.ImageGenModelSettingsRepository
@@ -41,7 +41,7 @@ class ProviderSettingsStateHolder @Inject constructor(
     private val repository: AIProviderRepository,
     private val modelApiService: ModelApiService,
     private val requestConcurrencyLimiter: ProviderRequestConcurrencyLimiter,
-    private val modelMetadataService: ModelMetadataSource,
+    private val modelMetadataService: ModelMetadataService,
     private val providerDashboardRunner: ProviderDashboardRunner,
     private val defaultModelSettingsRepository: DefaultModelSettingsRepository,
     private val visionModelSettingsRepository: VisionModelSettingsRepository,
@@ -245,7 +245,7 @@ class ProviderSettingsStateHolder @Inject constructor(
         viewModelScope.launch {
             _testing.update { it + model }
             val result = requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
-                modelApiService.testModel(provider.effectiveBaseUrl(), provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+                modelApiService.testModel(provider.effectiveBaseUrl(), provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders, modelMetadataService.modalityOf(model))
             }
             _testResults.update { it + (model to result) }
             _testing.update { it - model }
@@ -259,7 +259,7 @@ class ProviderSettingsStateHolder @Inject constructor(
      */
     suspend fun runModelTest(provider: AIProviderConfig, model: String): ModelTestResult =
         requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
-            modelApiService.testModel(provider.effectiveBaseUrl(), provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders)
+            modelApiService.testModel(provider.effectiveBaseUrl(), provider.firstUsableApiKey, provider.type, provider.useFullUrl, provider.useResponseApi, model, provider.customHeaders, modelMetadataService.modalityOf(model))
         }
 
     fun clearTestResults() {
