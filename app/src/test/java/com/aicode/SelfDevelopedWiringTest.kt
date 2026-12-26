@@ -821,6 +821,11 @@ class SelfDevelopedWiringTest {
             "图片上传路径必须生成 includeImageData 的缩略图与预览数据"
         )
         assertContains(
+            "com/aicode/feature/agent/presentation/component/AttachmentPickers.kt",
+            "viewModel.queuedRequests.value.firstOrNull()",
+            "队列非空时新附件默认路由到队首排队插话，禁止只落输入草稿"
+        )
+        assertContains(
             "com/aicode/feature/agent/presentation/component/MessageAttachmentComponents.kt",
             "attachment.isPreviewableImage",
             "已发送附件必须按图片类型渲染缩略图并可点击预览"

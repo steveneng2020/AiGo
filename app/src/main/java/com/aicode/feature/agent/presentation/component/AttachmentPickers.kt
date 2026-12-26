@@ -67,7 +67,15 @@ internal fun rememberAttachmentUploadState(
             return
         }
         // 限额基准：排队消息用自己的附件数，输入框草稿用草稿数。
-        val baseCount = if (queuedTargetId != null) queuedTargetCount ?: 0 else pendingAttachments.size
+        // 未显式指定队列目标时（剪贴板/+选图/拍照等），默认路由到当前会话队首排队插话，
+        // 避免新截图落进输入草稿而排队插话附件不变；队列空则回退草稿。
+        val defaultQueued = if (queuedTargetId == null) viewModel.queuedRequests.value.firstOrNull() else null
+        val targetId = queuedTargetId ?: defaultQueued?.id
+        val baseCount = if (targetId != null) {
+            queuedTargetCount ?: defaultQueued?.inputAttachments?.size ?: 0
+        } else {
+            pendingAttachments.size
+        }
         if (!hasAttachmentSlots(baseCount)) {
             Toast.makeText(context, maxAttachmentMessage(context, MAX_PENDING_ATTACHMENTS), Toast.LENGTH_SHORT).show()
             return
@@ -88,8 +96,8 @@ internal fun rememberAttachmentUploadState(
                                 .toPendingAttachment()
                         }
                     }.onSuccess { uploaded ->
-                        if (queuedTargetId != null) {
-                            viewModel.appendQueuedAttachment(queuedTargetId, uploaded)
+                        if (targetId != null) {
+                            viewModel.appendQueuedAttachment(targetId, uploaded)
                         } else {
                             viewModel.addAttachmentDraft(uploaded, targetSessionId)
                         }
