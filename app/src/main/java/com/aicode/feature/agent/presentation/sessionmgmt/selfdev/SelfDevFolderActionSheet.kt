@@ -3,6 +3,7 @@ package com.aicode.feature.agent.presentation.sessionmgmt.selfdev
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import compose.icons.feathericons.Edit2
 import compose.icons.feathericons.Trash2
 
 /** 文件夹头长按菜单：重命名 / 删除（删文件夹只把会话退回未分组，不删会话）。 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SelfDevFolderActionSheet(
     folder: SessionFolder,
