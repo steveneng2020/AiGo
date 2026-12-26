@@ -158,10 +158,10 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
 
     /** 剪贴板有未处理的新图优先提示，否则检查是否出现了新的系统截图。 */
     fun refreshImageHint() {
-        fun logNoHintOnce(reason: String) {
+        fun logNoHintReason(reason: String) {
             if (lastNoHintReason != reason) {
                 lastNoHintReason = reason
-                FileLogger.d("ClipboardImageHint", "提示条未显示：$reason")
+                FileLogger.i("ClipboardImageHint", "提示条未显示：$reason")
             }
         }
         val clipboardSignature = if (clipboardHasImage(context)) clipboardImageSignature(context) else null
@@ -180,7 +180,7 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
             if (canReadMedia) {
                 setScreenshotBaseline(ScreenshotImageReader.latest(context)?.id ?: 0L)
             }
-            logNoHintOnce("首次建立截图基线；媒体权限=$canReadMedia")
+            logNoHintReason("首次建立截图基线；媒体权限=$canReadMedia")
             available = false
             activeSignature = null
             return
@@ -200,7 +200,7 @@ fun rememberClipboardImageHintState(): ClipboardImageHintState {
             clipboardSignature == handledSignature -> "剪贴板图已处理(去重)"
             else -> "剪贴板图提示已超时"
         }
-        logNoHintOnce("$clipboardReason；媒体权限=${ScreenshotImageReader.canRead(context)}；无新截图(baseline=$baseline)")
+        logNoHintReason("$clipboardReason；媒体权限=${ScreenshotImageReader.canRead(context)}；无新截图(baseline=$baseline)")
         available = false
         activeSignature = null
     }

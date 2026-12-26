@@ -80,6 +80,10 @@ class SelfDevelopedWiringTest {
     private val settingsDialogs = "com/aicode/feature/settings/presentation/component/SettingsDialogs.kt"
     private val skillsAndSubAgentsStateHolder = "com/aicode/feature/settings/presentation/section/SkillsAndSubAgentsStateHolder.kt"
     private val backupRestoreFlow = "com/aicode/feature/backup/data/BackupRestoreFlow.kt"
+    private val messageBubbles =
+        "com/aicode/feature/agent/presentation/component/MessageBubbles.kt"
+    private val interjectionBubble =
+        "com/aicode/feature/agent/presentation/component/SelfDevInterjectionBubble.kt"
 
     @Test
     fun `插件提供商同步必须由独立职责接线`() {
@@ -516,25 +520,48 @@ class SelfDevelopedWiringTest {
      */
     @Test
     fun `插话消息必须有视觉标识`() {
+        // 三层标识的实现已迁到独立自研组件 SelfDevInterjectionBubble；MessageBubbles 只留调用接线。
         assertContains(
-            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
-            "message.isUserInterjection",
-            "MessageBubbles 必须判断 isUserInterjection，否则插话和普通提问长得一样"
+            messageBubbles,
+            "interjection = message.isUserInterjection",
+            "MessageBubbles 必须把 isUserInterjection 传给气泡，否则插话和普通提问长得一样"
         )
         assertContains(
-            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+            interjectionBubble,
             "R.string.chat_bg_user_interjection",
             "插话气泡上方必须有「用户在工作期间插入了一条消息」说明行"
         )
         assertContains(
-            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
+            interjectionBubble,
             "R.string.chat_interjection_ack",
             "插话末行必须有「已打断当前回复，正在优先处理」确认文案，否则插话像丢进去没下文"
         )
         assertContains(
-            "com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
-            "topPadding = if (message.isUserInterjection) 0.dp else Spacing.xs",
+            interjectionBubble,
+            "if (message.isUserInterjection) 0.dp else Spacing.xs",
             "插话附件必须紧贴气泡（top padding 归零），否则图片与气泡被双倍间距拆开"
+        )
+        // 调用点接线：三层缺一层都会让插话标识静默失效。
+        assertContains(
+            messageBubbles,
+            "SelfDevInterjectionHeader(message)",
+            "MessageBubbles 必须调用插话上方说明行组件"
+        )
+        assertContains(
+            messageBubbles,
+            "SelfDevInterjectionAck(message)",
+            "MessageBubbles 必须调用插话末行确认组件"
+        )
+        assertContains(
+            messageBubbles,
+            "topPadding = selfDevInterjectionAttachmentTopPadding(message)",
+            "MessageBubbles 附件间距必须走插话策略 helper"
+        )
+        // 两层文案只对用户插话渲染，普通消息不得出现。
+        assertContains(
+            interjectionBubble,
+            "message.role != MessageRole.USER || !message.isUserInterjection",
+            "插话说明/确认必须只对用户插话消息渲染"
         )
     }
 

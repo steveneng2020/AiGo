@@ -75,7 +75,6 @@ import compose.icons.feathericons.RotateCcw
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import androidx.compose.ui.text.style.TextAlign
 
 /**
  * 单条消息的缓存命中率：命中缓存的输入 / 总输入（inputTokens 含缓存命中部分），与设置页 Token 统计同口径。
@@ -200,19 +199,7 @@ internal fun AgentMessageItem(
                 // 助手消息左对齐，用户消息右对齐
                 horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
             ) {
-                if (isUser && message.isUserInterjection) {
-                    // 说明行必须放在气泡上方的独立行：放进下面的 Row 会让 fillMaxWidth
-                    // 占满横向空间，气泡被挤到零宽而看不见，只留正文溢出叠在附件上。
-                    Text(
-                        text = stringResource(R.string.chat_bg_user_interjection),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = Spacing.xs)
-                    )
-                }
+                SelfDevInterjectionHeader(message)
                 if (hasContent || message.role == MessageRole.TOOL) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically
@@ -274,26 +261,12 @@ internal fun AgentMessageItem(
                     SelfDevInlineMedia(message.content)
                 }
                 if ((isUser || message.role == MessageRole.ASSISTANT) && hasAttachments) {
-                    // 插话的图片/文件紧贴气泡：附件自己那道 top padding 归零。
                     MessageAttachmentList(
                         attachments = message.attachments,
-                        topPadding = if (message.isUserInterjection) 0.dp else Spacing.xs
+                        topPadding = selfDevInterjectionAttachmentTopPadding(message)
                     )
                 }
-                // 插话的确认文案统一排在最后：带附件时在文件/图片下方，不带的就在气泡下方。
-                // 放在附件之前会让「已打断…并优先处理」卡在气泡与图片中间，把两者拆开。
-                if (isUser && message.isUserInterjection) {
-                    Text(
-                        text = stringResource(R.string.chat_interjection_ack),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = Spacing.xs)
-                    )
-                }
+                SelfDevInterjectionAck(message)
                 // 气泡下方的元信息行（工具消息不显示）：用户消息每条都常驻「时间 + 复制/回退/更多」，
                 // 助手消息只挂整段会话最新的一条，避免每条回复下面都吊一排按钮把聊天记录割碎。
                 // 排列固定为「统计（用量/缓存/耗时）→ 复制 → 更多选项」：信息在前，操作入口收在行尾。

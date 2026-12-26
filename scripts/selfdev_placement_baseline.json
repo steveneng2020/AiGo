@@ -247,13 +247,6 @@
       "local_changed_lines": 118,
       "plan": "文档站差异",
       "classification": "reasonable_wiring"
-    },
-    {
-      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt",
-      "upstream_commits_90d": 12,
-      "local_changed_lines": 187,
-      "plan": "插话三层气泡与轮次用量展示暂留 MessageBubbles；下一轮迁出到独立 SelfDev 气泡组件文件（参照 HandoffDialogs.kt），迁出后移除本豁免",
-      "classification": "needs_split"
     }
   ],
   "audit_only": [

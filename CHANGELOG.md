@@ -53,6 +53,16 @@
 
 ---
 
+## v1.0.2-rc1 — 2026-12-26
+<!-- aigo-release-vc:2015 -->
+
+本轮更新（未发布草稿）：自研插话气泡独立成块、剪贴板提示诊断 release 可见。
+
+### 优化
+
+- **自研插话气泡独立成块**：MessageBubbles 里的自研插话/轮次气泡迁到独立自研组件，上游文件仅留一行调用，降低后续上游同步冲突面。 <!-- SelfDevInterjectionHeader,SelfDevInterjectionAck -->
+- **剪贴板提示诊断 release 可见**：提示条未显示原因的诊断日志从 debug 级提升为 info 级，正式包也能落盘定位「提示条为何不出现」。 <!-- logNoHintReason -->
+
 ## v1.0.1 — 2026-12-26
 <!-- aigo-release-vc:2014 -->
 
