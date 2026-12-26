@@ -607,6 +607,9 @@ fun ChatDrawerContent(
             onExport = {},
             onScheduleSession = {},
             onBatchSelect = {},
+            onMoveFolder = {},
+            onArchive = {},
+            onShare = {},
             onDelete = {
                 menuExternalSession = null
                 pendingExternalDelete = ext

@@ -26,7 +26,12 @@ internal fun SelfDevFolderActionSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AdaptiveModalBottomSheet(onDismissRequest = onDismiss) {
+    AdaptiveModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier,
+        sheetGesturesEnabled = true,
+        alwaysBottom = false
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
