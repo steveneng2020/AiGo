@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from datetime import datetime, timezone, timedelta
@@ -93,6 +94,44 @@ def archive_stale(records: list[tuple[Path, dict]], now: float) -> list[str]:
         except Exception:
             pass
     return archived
+
+
+def unregistered_gradle_invocations(now: float, window_hours: float = 24) -> list[tuple[str, str]]:
+    """扫描 tool-output 里直接跑 gradlew 构建/测试的命令，比对登记窗口。
+
+    登记闭环检查只能查「已登记的是否闭环」，查不到「该登记没登记」。
+    这里补机器判定：凡 Bash/terminal 直接调 gradlew assemble/compile/test，
+    必须有一条带 supervise_task_id 的登记窗口覆盖它，否则判违规。
+    （经 refresh_build_freshness.py 等脚本间接 spawn 的 gradle 不在 tool-output
+    命令文本里，属已知盲区，靠规范禁止项兜底。）
+    """
+    tool_output = Path.home() / ".aicode" / "tool-output"
+    if not tool_output.is_dir():
+        return []
+    since_file = ROOT / "scripts" / "long_task_supervision_since.txt"
+    since = float(since_file.read_text().strip()) if since_file.is_file() else 0.0
+    spans = [
+        (r.get("begin_at") or 0, r.get("end_at") or now)
+        for _, r in load_records()
+        if not r.get("_corrupt") and (r.get("supervise_task_id") or "").strip()
+    ]
+    pattern = re.compile(r"gradlew[^\n]*?(assemble\w*|compile\w*Kotlin|test\w*UnitTest)")
+    bad: list[tuple[str, str]] = []
+    for p in tool_output.glob("*.log"):
+        m = re.match(r"(?:bash|term|terminal)-(\d{13})\.log$", p.name)
+        ts = int(m.group(1)) / 1000 if m else p.stat().st_mtime
+        if now - ts > window_hours * 3600 or ts < since:
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            continue
+        if "gradlew" not in text or not pattern.search(text):
+            continue
+        if any(b - 120 <= ts <= e + 120 for b, e in spans):
+            continue
+        bad.append((p.name, fmt(ts)))
+    return bad
 
 
 def main() -> int:
@@ -156,6 +195,12 @@ def main() -> int:
                 problems.append(
                     f"{name}（{label}）: 状态已是 {status} 但缺 end_at，未闭环。"
                 )
+
+    for name, ts in unregistered_gradle_invocations(now):
+        problems.append(
+            f"{name}（{ts}）: 直接跑 gradlew 构建/测试但无覆盖登记+监督者。"
+            f"长任务必须 terminal+notify+同轮派监督+登记。"
+        )
 
     if problems:
         print(f"[FAIL] {len(problems)} 处长任务监督不合规：")
