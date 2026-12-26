@@ -31,7 +31,7 @@ object CapabilityGate {
     /** 已授权返回 null；未授权返回含能力 key 与开启指引的中文拒绝文案，可直接展示给用户或回传给模型。 */
     fun require(context: Context, cap: Capability): String? {
         if (isEnabled(context, cap)) return null
-        return "能力 ${cap.key}（${cap.label}）未授权。请前往「设置 → 权限与后台 → 能力授权」开启「${cap.label}」开关后重试。"
+        return "能力 ${cap.key}（${cap.label}）未授权。请前往「设置 → 权限与后台 → 软件权限 → 能力授权」开启「${cap.label}」开关后重试。"
     }
 
     fun all(): List<Capability> = Capability.entries.toList()

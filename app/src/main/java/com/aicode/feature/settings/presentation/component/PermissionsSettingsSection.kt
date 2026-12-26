@@ -119,8 +119,6 @@ internal fun PermissionsSection(
             )
         }
 
-        CapabilitySettingsSection()
-
         SettingsGroupHeader(text = stringResource(R.string.perm_rules_group))
         CollapsibleGroupHeader(
             text = if (projectName != null) {
