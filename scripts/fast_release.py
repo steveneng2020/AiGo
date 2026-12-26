@@ -73,10 +73,21 @@ def build(version: str, tools: Path, benchmark: bool = False) -> int:
     # 保留单 JVM；KGP 2.2.21 传统 in-process 路径会清除 IC 状态。
     # Build Tools API 已固化在 gradle.properties；此处不再重复传 -P，避免与普通 gradle
     # 命令的配置缓存属性集合不一致而互相击穿缓存。
+    # 堆上限按可用内存收敛：heap 超过 MemAvailable 会触发 swap，R8/ASM 退化数倍
+    # （实测 6144m 在 available≈4GB 时 R8 8m29 vs 内存充裕 5m45）。留 1GB 给系统/ Kotlin daemon。
+    avail_mb = 6144
+    try:
+        for line in Path('/proc/meminfo').read_text().splitlines():
+            if line.startswith('MemAvailable:'):
+                avail_mb = int(line.split()[1]) // 1024
+                break
+    except OSError:
+        pass
+    heap_mb = min(6144, max(2048, avail_mb - 1024))
     cmd = [
         'sh', 'gradlew', '--offline', '--profile', '--console=plain',
         '--max-workers=4',
-        '-Dorg.gradle.jvmargs=-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC',
+        f'-Dorg.gradle.jvmargs=-Xmx{heap_mb}m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC',
         *(['--no-build-cache'] if benchmark else []),
         '-Pkotlin.build.report.output=file',
         f'-PversionNameOverride={version}',
