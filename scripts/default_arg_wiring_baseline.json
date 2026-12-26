@@ -181,9 +181,6 @@
   "modifier",
   "onRefresh"
  ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:0|RenderTextBlock": [
-  "modifier"
- ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/AdaptiveCardRenderer.kt:1|RenderElement": [
   "modifier"
  ],
@@ -473,9 +470,6 @@
  "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageActionsBottomSheet.kt:2|MessageActionItem": [
   "isDestructive"
  ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageAttachmentComponents.kt:0|MessageAttachmentRow": [
-  "onClick"
- ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageBubbles.kt:0|ChatMetaText": [
   "modifier"
  ],
@@ -535,17 +529,13 @@
   "enabled"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ProviderDashboardBar.kt:0|AdaptiveCardView": [
-  "formState",
-  "modifier",
-  "onSubmit"
+  "modifier"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ProviderDashboardBar.kt:0|ExpandableChevronIcon": [
   "modifier"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ProviderDashboardBar.kt:1|AdaptiveCardView": [
-  "formState",
-  "modifier",
-  "onSubmit"
+  "modifier"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/RewindOptionsBottomSheet.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
@@ -1635,12 +1625,6 @@
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreCards.kt:3|McpPill": [
   "modifier"
  ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreCards.kt:4|McpPill": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreCards.kt:5|McpPill": [
-  "modifier"
- ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreDetailSection.kt:0|SegmentedTabs": [
   "enabled",
   "modifier"
@@ -1684,9 +1668,6 @@
   "iconKey",
   "trailing"
  ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSection.kt:0|SettingsEmptyState": [
-  "actions"
- ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginStoreSheets.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
   "modifier",
@@ -1704,9 +1685,6 @@
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|ModelSearchField": [
   "iconKey",
   "trailing"
- ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/PluginsSection.kt:0|SettingsEmptyState": [
-  "actions"
  ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|AppTextField": [
   "enabled",
@@ -3280,7 +3258,6 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:20|SettingsRow": [
   "enabled",
-  "iconKey",
   "modifier",
   "subtitle",
   "trailing"
@@ -3357,12 +3334,6 @@
   "trailing"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:32|SettingsRow": [
-  "enabled",
-  "modifier",
-  "subtitle",
-  "trailing"
- ],
- "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsMenu.kt:33|SettingsRow": [
   "enabled",
   "iconKey",
   "modifier",

@@ -249,8 +249,6 @@ internal fun AppPermissionsSection(
                 }
             )
         }
-
-        CapabilitySettingsSection()
     }
 
     if (showStorageDeniedDialog) {

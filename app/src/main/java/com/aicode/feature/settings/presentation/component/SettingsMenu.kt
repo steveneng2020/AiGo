@@ -295,22 +295,16 @@ internal fun SettingsMenu(
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Shield,
-                iconKey = "settings.appPermissions",
-                title = stringResource(SettingsSection.AppPermissions.titleRes),
-                onClick = { onOpen(SettingsSection.AppPermissions) }
+                iconKey = "settings.permissionsHub",
+                title = stringResource(SettingsSection.PermissionsHub.titleRes),
+                onClick = { onOpen(SettingsSection.PermissionsHub) }
             )
             SettingsDivider()
             SettingsRow(
                 icon = FeatherIcons.Activity,
+                iconKey = "settings.permissionHealth",
                 title = stringResource(SettingsSection.PermissionHealth.titleRes),
                 onClick = { onOpen(SettingsSection.PermissionHealth) }
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = FeatherIcons.Terminal,
-                iconKey = "settings.rootPermission",
-                title = stringResource(SettingsSection.RootPermission.titleRes),
-                onClick = { onOpen(SettingsSection.RootPermission) }
             )
             SettingsDivider()
             SettingsRow(

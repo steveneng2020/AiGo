@@ -73,7 +73,7 @@ class CapabilityGateTest {
             assertNotNull("${cap.key} 未授权必须拒绝", denial)
             assertTrue("拒绝文案须含能力标识", denial!!.contains(cap.key))
             assertTrue("拒绝文案须含能力名称", denial.contains(cap.label))
-            assertTrue("拒绝文案须含开启指引", denial.contains("设置 → 权限与后台 → 软件权限 → 能力授权"))
+            assertTrue("拒绝文案须含开启指引", denial.contains("设置 → 权限与后台 → 权限与能力 → 能力授权"))
         }
     }
 

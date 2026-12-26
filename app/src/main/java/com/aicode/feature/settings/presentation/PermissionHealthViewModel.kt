@@ -84,7 +84,10 @@ class PermissionHealthViewModel @Inject constructor(
         runCatching {
             val intent: Intent? = when (action) {
                 PermissionHealthProbe.Action.BATTERY_OPTIMIZATION ->
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    Intent(
+                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:${context.packageName}"),
+                    )
 
                 PermissionHealthProbe.Action.OVERLAY ->
                     Intent(
@@ -98,19 +101,26 @@ class PermissionHealthViewModel @Inject constructor(
                         Uri.parse("package:${context.packageName}"),
                     )
 
-                // 存储权限交给 UI 层用运行时请求弹框处理，这里不跳设置页。
-                // 原因：本应用 targetSdk=28，READ/WRITE_EXTERNAL_STORAGE 是普通运行时权限，
-                // 直接 requestPermissions 一步到位；跳「应用信息 → 权限」要多点两次，
-                // 而且系统没有直达单个 runtime 权限的稳定 Action。
-                // 这里返回 null 表示「无系统页可跳」，由调用方决定弹框。
-                PermissionHealthProbe.Action.STORAGE -> null
+                // 存储已授予时跳应用信息页供用户查看/撤销；未授予由 UI 层运行时请求。
+                PermissionHealthProbe.Action.STORAGE ->
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.parse("package:${context.packageName}"))
 
-                // Root 与无障碍都没有直达的系统页：
-                // Root 权限是 root 管理器（Magisk/KernelSU）给的，系统设置里没有这个开关；
-                // 无障碍虽有系统页，但各家 ROM 的 Action 名不统一，跳过去经常失败。
-                // 两者都返回 null，由 UI 层决定去本应用自己的设置页。
+                // Root 开关在本应用设置里，系统设置没有这一项，由 UI 层跳本应用页。
                 PermissionHealthProbe.Action.ROOT -> null
-                PermissionHealthProbe.Action.ACCESSIBILITY -> null
+
+                // 无障碍有标准公开 Action，直跳系统无障碍列表。
+                PermissionHealthProbe.Action.ACCESSIBILITY ->
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+
+                PermissionHealthProbe.Action.AUTOSTART -> {
+                    com.aicode.feature.settings.presentation.component.OemAutoStartGuide
+                        .openAutoStartSettings(context)
+                    null
+                }
+
+                PermissionHealthProbe.Action.SHIZUKU ->
+                    context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
 
                 PermissionHealthProbe.Action.NOTIFICATION ->
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

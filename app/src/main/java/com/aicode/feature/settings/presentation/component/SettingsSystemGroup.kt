@@ -40,22 +40,12 @@ internal fun SettingsSystemGroupBody(
                     onPromote = { viewModel.promoteRuleToGlobal(it) },
                     onDeleteGlobal = { viewModel.deleteGlobalRule(it) }
                 )
-                SettingsSection.AppPermissions -> {
-                    val shizukuViewModel: ShizukuViewModel =
-                        androidx.hilt.navigation.compose.hiltViewModel()
-                    val shizukuState by shizukuViewModel.state.collectAsStateWithLifecycle()
-                    AppPermissionsSection(
-                        shizukuState = shizukuState,
-                        onRequestShizukuPermission = { shizukuViewModel.requestPermission() },
-                        onOpenShizuku = { shizukuViewModel.openShizukuApp() },
-                        onRefreshShizuku = { shizukuViewModel.refresh() },
-                        onOpenAccessibility = { section = SettingsSection.Accessibility }
-                    )
-                }
+                SettingsSection.PermissionsHub,
+                SettingsSection.RootPermission -> SelfDevPermissionsHubSection()
+                SettingsSection.AppPermissions,
                 SettingsSection.PermissionHealth -> PermissionHealthScreen(
-                    onOpenRootSettings = { section = SettingsSection.RootPermission }
+                    onOpenRootSettings = { section = SettingsSection.PermissionsHub }
                 )
-                SettingsSection.RootPermission -> RootSection()
                 SettingsSection.Accessibility -> AccessibilitySection()
                 SettingsSection.Handoff -> {
                     val providers by viewModel.providers.collectAsStateWithLifecycle()

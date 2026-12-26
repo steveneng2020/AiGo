@@ -124,10 +124,8 @@ internal fun PermissionHealthScreen(
                         // 所以一律照常跳转。
                         if (item.action == PermissionHealthProbe.Action.STORAGE) {
                             if (item.state == PermissionHealthProbe.State.READY) {
-                                // 已授予：没有可申请的。不跳系统页——Android 没有直达
-                                // 运行时权限列表的公开 Action，MIUI 上试过会落在「应用信息」
-                                // 首页，用户还得自己往下找。改成提示路径。
-                                viewModel.showStorageGrantedHint()
+                                // 已授予：跳应用信息页供查看/撤销（系统无直达运行时权限列表的 Action）。
+                                viewModel.onItemClick(item.action)
                             } else {
                                 storageLauncher.launch(
                                     arrayOf(

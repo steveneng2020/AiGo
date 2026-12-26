@@ -70,6 +70,12 @@ class PermissionHealthProbe @Inject constructor(
 
         /** 跳到系统无障碍服务列表。 */
         ACCESSIBILITY,
+
+        /** 跳到厂商自启动管理页。 */
+        AUTOSTART,
+
+        /** 跳到 Shizuku 应用启动/授权。 */
+        SHIZUKU,
     }
 
     data class Item(
@@ -88,6 +94,7 @@ class PermissionHealthProbe @Inject constructor(
      */
     suspend fun probeAll(): List<Item> = listOf(
         root(), accessibility(), battery(), overlay(), storage(), notification(), apkInstall(),
+        autostart(), shizuku(),
     )
 
     /**
@@ -299,4 +306,35 @@ class PermissionHealthProbe @Inject constructor(
     /** 汇总就绪数，用于页面顶部一句话总结。 */
     fun summary(items: List<Item>): Pair<Int, Int> =
         items.count { it.state == State.READY } to items.size
+
+    /**
+     * 自启动：厂商策略各异、无公开 API 可判，永远 ATTENTION 并引导去系统页确认，
+     * 不假装能自动检测（误报 READY 会让用户以为已允许而被杀后台）。
+     */
+    private fun autostart(): Item = Item(
+        key = "autostart",
+        title = "自启动管理",
+        description = "厂商策略无法自动检测，点击前往系统自启动管理确认已允许",
+        state = State.ATTENTION,
+        action = Action.AUTOSTART,
+    )
+
+    /** Shizuku：binder 存活且已授权才 READY；服务未运行或未授权均 MISSING。 */
+    private fun shizuku(): Item {
+        val alive = runCatching { rikka.shizuku.Shizuku.pingBinder() }.getOrDefault(false)
+        val granted = alive && runCatching {
+            rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        return Item(
+            key = "shizuku",
+            title = "Shizuku",
+            description = when {
+                granted -> "服务运行中且已授权，AI 可执行 adb 级命令"
+                alive -> "服务运行中但未授权，点击前往 Shizuku 授权"
+                else -> "服务未运行，点击打开 Shizuku 启动服务"
+            },
+            state = if (granted) State.READY else State.MISSING,
+            action = Action.SHIZUKU,
+        )
+    }
 }

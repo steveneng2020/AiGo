@@ -38,6 +38,7 @@ internal enum class SettingsSection(@param:StringRes val titleRes: Int) {
     Proxy(R.string.proxy_title),
     Log(R.string.settings_log),
     Permissions(R.string.settings_permissions),
+    PermissionsHub(R.string.settings_permissions_hub),
     AppPermissions(R.string.settings_app_permissions),
     PermissionHealth(R.string.settings_permission_health),
     RootPermission(R.string.settings_root_permission),

@@ -290,6 +290,7 @@ internal fun SettingsSectionContent(
                                     SettingsSection.About ->
                                         SettingsGeneralGroupBody(current, groups.general, ui)
                                     SettingsSection.Permissions,
+                                    SettingsSection.PermissionsHub,
                                     SettingsSection.AppPermissions,
                                     SettingsSection.PermissionHealth,
                                     SettingsSection.RootPermission,

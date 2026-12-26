@@ -76,7 +76,7 @@ sealed interface RootProbeUi {
  * 让用户知道还有这些选项，而不是开关消失后以为没有。
  */
 @Composable
-internal fun RootSection(viewModel: RootViewModel = hiltViewModel()) {
+internal fun RootSection(viewModel: RootViewModel = hiltViewModel(), embedded: Boolean = false) {
     val availability by viewModel.probe.collectAsStateWithLifecycle()
     val probing by viewModel.probing.collectAsStateWithLifecycle()
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
@@ -129,6 +129,7 @@ internal fun RootSection(viewModel: RootViewModel = hiltViewModel()) {
         onSetStreamFps = viewModel::setStreamFps,
         onSetStreamQuality = viewModel::setStreamQuality,
         onHandBack = viewModel::handBackToDisplay,
+        embedded = embedded,
     )
 }
 
@@ -159,16 +160,21 @@ internal fun RootSectionContent(
     onReleaseDisplay: () -> Unit,
     onLaunchDisplay: (String) -> Unit,
     onPresentToMain: () -> Unit,
+    embedded: Boolean = false,
 ) {
     // 关掉总开关时提示用户：真正生效要重开会话。工具表在会话启动时构建。
     var showRestartHint by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.lg)
-            .padding(bottom = Spacing.xl),
+        modifier = if (embedded) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.lg)
+                .padding(bottom = Spacing.xl)
+        },
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         RootStatusCard(probe = probe, onReprobe = onReprobe)

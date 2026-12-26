@@ -59,9 +59,8 @@
 | 入口 | 说明 |
 | --- | --- |
 | 工具授权 | AI 工具开关与授权规则 → [文档](/guide/permissions) |
-| 软件权限 | 安装未知应用、存储、电池优化、自启动、显示在其他应用上层、无障碍服务、Shizuku → [文档](/guide/app-permissions) |
-| 权限健康 | 一屏看完全部权限与状态（N/M 项就绪，只读体检）→ [文档](/guide/permission-health) |
-| Root 权限 | Root 探测、三道开关、受保护路径策略与虚拟屏自测 → [文档](/guide/root) |
+| 权限与能力 | AI 能力授权四类开关、Root 范围与确认、虚拟屏自测 → [文档](/guide/root) |
+| 权限健康 | 一屏看完全部权限与状态（N/M 项就绪），每项可点击跳对应设置页 → [文档](/guide/permission-health) |
 | 后台运行 | 后台保活、屏幕常亮、AI 完成通知、实时通知、授权审批通知、后台断网排查 → [文档](/guide/background-run) |
 | 自动交接 | 阈值触发与立即交接、交接文档五段、摘要模型 → [文档](/guide/handoff) |
 

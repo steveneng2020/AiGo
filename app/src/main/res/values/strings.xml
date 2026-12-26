@@ -478,6 +478,7 @@
     <string name="notification_approval_action_reject">拒绝</string>
     <string name="notification_approval_action_approve_plan">批准</string>
     <string name="settings_app_permissions">软件权限</string>
+    <string name="settings_permissions_hub">权限与能力</string>
     <string name="settings_permission_health">权限健康</string>
     <string name="settings_permission_health_summary">%1$d / %2$d 项就绪</string>
     <string name="settings_permission_health_group">权限与状态</string>
