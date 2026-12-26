@@ -22,23 +22,27 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 /** 当前屏幕截图；Android 11 以下或无权限时返回 null。 */
 internal suspend fun AiGoAccessibilityService.a11yScreenshot(): Bitmap? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-    return suspendCancellableCoroutine { cont ->
-        takeScreenshot(
-            Display.DEFAULT_DISPLAY,
-            mainExecutor,
-            object : AccessibilityService.TakeScreenshotCallback {
-                override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
-                    val bitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                    screenshot.hardwareBuffer.close()
-                    cont.resume(bitmap)
-                }
+    // 服务未声明 canTakeScreenshot 时 takeScreenshot 同步抛 IllegalStateException（不走 onFailure），
+    // 必须捕获降级为 null，让闭环校验回退到仅节点树对比，而不是整次点击失败。
+    return runCatching {
+        suspendCancellableCoroutine { cont ->
+            takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: AccessibilityService.ScreenshotResult) {
+                        val bitmap = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                        screenshot.hardwareBuffer.close()
+                        cont.resume(bitmap)
+                    }
 
-                override fun onFailure(errorCode: Int) {
-                    cont.resume(null)
+                    override fun onFailure(errorCode: Int) {
+                        cont.resume(null)
+                    }
                 }
-            }
-        )
-    }
+            )
+        }
+    }.getOrNull()
 }
 
 /** 当前活动窗口的节点树（最多 200 个节点，含可点击与文本）。 */
