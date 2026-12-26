@@ -201,6 +201,31 @@ def upstream_provenance_ref() -> str | None:
     return None
 
 
+def _resolve_commits(shorts: list[str]) -> dict[str, str | None]:
+    """一次 cat-file --batch-check 解析全部短哈希，避免逐哈希 spawn。
+
+    PRoot 容器在数十次 git 子进程后会 SIGTRAP 杀后续 git（表现为 diff/rev-parse
+    无故失败、把有效哈希误报不存在），故来源核验必须批量化。
+    """
+    if not shorts:
+        return {}
+    proc = subprocess.run(
+        ["git", "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+        input="\n".join(f"{s}^{{commit}}" for s in shorts),
+        cwd=ROOT, text=True, capture_output=True,
+    )
+    resolved: dict[str, str | None] = {}
+    for short, line in zip(shorts, proc.stdout.splitlines()):
+        parts = line.split()
+        resolved[short] = parts[0] if len(parts) == 2 and parts[1] == "commit" else None
+    return resolved
+
+
+def _commit_set(ref: str) -> set[str]:
+    result = git("rev-list", ref)
+    return set(result.stdout.split()) if result.returncode == 0 else set()
+
+
 def validate_upstream(text: str) -> list[str]:
     problems = []
     upstream_ref = upstream_provenance_ref()
@@ -209,7 +234,19 @@ def validate_upstream(text: str) -> list[str]:
     # 上游条目必须像自研条目一样先标类型：读者要能一眼看出这一条是新增还是修复，
     # 不能因为是同步进来的就只给个名字。
     kind_prefix = re.compile(r"^(新增|改进|优化|修复|变更)\s*·\s+")
-    for version, title in upstream_items(text):
+    items = list(upstream_items(text))
+    shorts: list[str] = []
+    for _version, title in items:
+        port = PORT_PREFIX_RE.search(title)
+        if port:
+            shorts.extend(re.split(r"[、,，]\s*", port.group(1)))
+        else:
+            for group in re.findall(r"[（(]([0-9a-f]{7,40}(?:、[0-9a-f]{7,40})*)[）)]", title):
+                shorts.extend(group.split("、"))
+    resolved = _resolve_commits(shorts)
+    upstream_set = _commit_set(upstream_ref)
+    head_set = _commit_set("HEAD") if any(PORT_PREFIX_RE.search(t) for _v, t in items) else set()
+    for version, title in items:
         if not kind_prefix.match(title):
             problems.append(
                 f"{version} 上游条目缺类型前缀（新增 · / 改进 · / 优化 · / 修复 ·）：{title}"
@@ -219,14 +256,12 @@ def validate_upstream(text: str) -> list[str]:
             # 上游功能先于上游发版被移植：没有 upstream/main 提交可标，改校验本地移植提交
             # 确实在当前历史里，且尚未进入 upstream/main（否则应直接标上游提交）。
             for short in re.split(r"[、,，]\s*", port.group(1)):
-                resolved = git("rev-parse", "--verify", "-q", f"{short}^{{commit}}")
-                if resolved.returncode:
+                sha = resolved.get(short)
+                if sha is None:
                     problems.append(f"{version} 移植来源 {short} 不存在：{title}")
-                    continue
-                sha = resolved.stdout.strip()
-                if git("merge-base", "--is-ancestor", sha, "HEAD").returncode:
+                elif sha not in head_set:
                     problems.append(f"{version} 移植来源 {short} 不在当前历史中：{title}")
-                elif git("merge-base", "--is-ancestor", sha, upstream_ref).returncode == 0:
+                elif sha in upstream_set:
                     problems.append(
                         f"{version} 移植来源 {short} 已属于 {upstream_ref}，应直接标注上游提交：{title}"
                     )
@@ -237,11 +272,10 @@ def validate_upstream(text: str) -> list[str]:
             continue
         for group in groups:
             for short in group.split("、"):
-                resolved = git("rev-parse", "--verify", "-q", f"{short}^{{commit}}")
-                if resolved.returncode:
+                sha = resolved.get(short)
+                if sha is None:
                     problems.append(f"{version} 来源 {short} 不存在或不唯一：{title}")
-                    continue
-                if git("merge-base", "--is-ancestor", resolved.stdout.strip(), upstream_ref).returncode:
+                elif sha not in upstream_set:
                     problems.append(f"{version} 来源 {short} 不属于 {upstream_ref}：{title}")
     return problems
 
