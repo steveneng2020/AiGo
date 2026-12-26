@@ -69,6 +69,12 @@ internal fun ChatFloatingLayer(
         label = "floating-panel-alpha"
     )
     val clipboardImageHint = rememberClipboardImageHintState()
+    // 经 + /拍照/文件等路径插入图片附件后，剪贴板/截图提示应随之收起；
+    // 提示条自身的插入路径已先 dismiss，这里覆盖其余附件入口，避免提示与❌残留。
+    val hasImageAttachment = state.input.attachments.any { it.isImage }
+    LaunchedEffect(hasImageAttachment) {
+        if (hasImageAttachment) clipboardImageHint.dismiss()
+    }
     var showRequestDiagnostics by remember { mutableStateOf(false) }
     var requestDiagnosticsSnapshot by remember {
         mutableStateOf(emptyList<com.aicode.feature.agent.domain.diagnostics.RequestSnapshot>())
