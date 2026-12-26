@@ -1,10 +1,14 @@
 package com.aicode.feature.agent.domain.tool.root
 
+import android.content.Context
+import com.aicode.core.permission.Capability
+import com.aicode.core.permission.CapabilityGate
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.execution.domain.BoundedOutput
 import com.aicode.feature.agent.domain.root.RootCommandRejectedException
 import com.aicode.feature.agent.domain.root.RootDisabledException
 import com.aicode.feature.agent.domain.root.RootManager
+import com.aicode.feature.agent.domain.root.RootSafetyGuard
 import com.aicode.feature.agent.domain.root.RootSettingsRepository
 import com.aicode.feature.agent.domain.root.RootTokenizer
 import com.aicode.feature.agent.domain.root.RootUnavailableException
@@ -15,6 +19,7 @@ import com.aicode.feature.agent.domain.tool.ToolCapability
 import com.aicode.feature.agent.domain.tool.ToolParameter
 import com.aicode.feature.agent.domain.tool.ToolPermissionPolicy
 import com.aicode.feature.agent.domain.tool.ToolResult
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
@@ -36,6 +41,13 @@ import kotlinx.serialization.json.longOrNull
  * 2. **私有数据开关关闭** → 命令含受保护路径直接拒绝（本文件）
  * 3. **跳过确认关闭** → 每次调用都弹确认框（在权限引擎层生效）
  *
+ * ## 安全守卫（[RootSafetyGuard]）
+ *
+ * 路径策略之后、执行之前还有一层：rm 改写为隔离区移动（`undo <batch>` 可恢复），
+ * rm/setprop/pm uninstall 默认 dry-run（confirm=1 才真正执行），
+ * 作用于关键系统进程的 kill/stop/force-stop 直接拒绝。
+ * 执行前另经 [CapabilityGate.require] 校验能力授权总线的 ROOT 开关。
+ *
  * ## 与工作模式的联动
  *
  * 本工具声明 [ToolCapability.EXECUTE_COMMANDS]，因此：
@@ -46,7 +58,8 @@ import kotlinx.serialization.json.longOrNull
  */
 class RootTool @Inject constructor(
     private val rootManager: RootManager,
-    private val settings: RootSettingsRepository
+    private val settings: RootSettingsRepository,
+    @param:ApplicationContext private val context: Context
 ) : AgentTool() {
     private companion object {
         const val TAG = "RootTool"
@@ -93,6 +106,8 @@ class RootTool @Inject constructor(
         "以 root 身份在 Android 宿主上执行命令，可读写任意目录（包括其他应用的私有数据）、" +
             "挂载目录、修改系统设置、操作 Magisk 模块。需设备已 root 且用户在设置中开启 root 权限。" +
             "只接受单条命令，不支持管道、重定向、命令替换或串联，需要多步操作请拆成多次调用。" +
+            "rm/setprop/pm uninstall 等破坏性操作默认 dry-run 预览（见 confirm 参数）；" +
+            "rm 实际执行时移入隔离区而非真删，可用 `undo <批次>` 恢复。" +
             "普通容器内操作请用 Bash，ADB 权限级别的操作请用 Shizuku。"
 
     override val permissionPolicy = ToolPermissionPolicy.ASK
@@ -110,6 +125,13 @@ class RootTool @Inject constructor(
             type = ParameterType.INTEGER,
             description = "命令最长执行时间（秒），默认 $DEFAULT_TIMEOUT_SECONDS 秒，" +
                 "上限 $MAX_TIMEOUT_SECONDS 秒。",
+            required = false
+        ),
+        "confirm" to ToolParameter(
+            name = "confirm",
+            type = ParameterType.INTEGER,
+            description = "置 1 才真正执行破坏性操作（rm/setprop/pm uninstall），默认 0 只返回 dry-run 预览。" +
+                "rm 在 confirm=1 时把目标移入隔离区而非真删，之后可用 `undo <批次>` 恢复。",
             required = false
         )
     )
@@ -186,6 +208,24 @@ class RootTool @Inject constructor(
 
         return try {
             val timeoutMs = resolveTimeoutMs(args)
+            CapabilityGate.require(context, Capability.ROOT)?.let { reason ->
+                return ToolResult.Error(reason, code = "ROOT_CAPABILITY_DENIED")
+            }
+            val confirm = args["confirm"]?.jsonPrimitive?.longOrNull == 1L
+            when (val decision = RootSafetyGuard.guard(
+                argv,
+                confirm,
+                shell = { step -> rootManager.execute(step, timeoutMs) },
+                stagingDir = context.cacheDir
+            )) {
+                is RootSafetyGuard.GuardDecision.DryRun ->
+                    return ToolResult.Success(JsonPrimitive(decision.preview))
+                is RootSafetyGuard.GuardDecision.Deny ->
+                    return ToolResult.Error(decision.reason, code = decision.code)
+                is RootSafetyGuard.GuardDecision.Quarantine ->
+                    return executeQuarantine(decision, timeoutMs)
+                RootSafetyGuard.GuardDecision.Allow -> Unit
+            }
             val result = rootManager.execute(argv, timeoutMs)
             val output = BoundedOutput().apply { append(result.output) }.build()
             FileLogger.v(
@@ -205,5 +245,30 @@ class RootTool @Inject constructor(
             FileLogger.e(TAG, "root exec 失败: $command", e)
             ToolResult.Error("执行 root 命令失败：${e.message}")
         }
+    }
+
+    /** 隔离/恢复步骤逐条执行、失败即停，避免 mv 未成功就继续清理 manifest。 */
+    private suspend fun executeQuarantine(
+        decision: RootSafetyGuard.GuardDecision.Quarantine,
+        timeoutMs: Long
+    ): ToolResult {
+        val output = StringBuilder()
+        for (step in decision.steps) {
+            val result = rootManager.execute(step, timeoutMs)
+            output.append(result.output)
+            if (result.exitCode != 0) {
+                return ToolResult.Error(
+                    "隔离/恢复步骤失败（退出码 ${result.exitCode}）：${RootTokenizer.join(step)}\n$output",
+                    code = "ROOT_TRASH_STEP_FAILED"
+                )
+            }
+        }
+        val text = BoundedOutput().apply {
+            append(output.toString())
+            append("\n")
+            append(decision.hint)
+        }.build()
+        FileLogger.v(TAG, "root 隔离批次 ${decision.batchId} 完成，共 ${decision.steps.size} 步")
+        return ToolResult.Success(JsonPrimitive(text))
     }
 }
