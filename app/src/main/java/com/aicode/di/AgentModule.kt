@@ -112,7 +112,7 @@ object AgentModule {
             context,
             AgentDatabase::class.java,
             AgentDatabase.DATABASE_NAME
-        ).addMigrations(*MigrationLoader.loadMigrations(context))
+        ).addMigrations(*MigrationLoader.loadMigrations(context), com.aicode.core.db.MIGRATION_76_77)
             .build()
     }
 

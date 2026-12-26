@@ -1,3 +1,4 @@
-ALTER TABLE chat_sessions ADD COLUMN folderId TEXT;
-ALTER TABLE chat_sessions ADD COLUMN archivedAt INTEGER NOT NULL DEFAULT 0;
-CREATE TABLE IF NOT EXISTS session_folders (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, workspacePath TEXT NOT NULL, createdAt INTEGER NOT NULL, sortOrder INTEGER NOT NULL DEFAULT 0);
+-- KOTLIN: 76->77 由守卫式 Kotlin 迁移执行（见 core/db/Migration76To77.kt）。
+-- 原因：vc2021 的 SQL 版迁移与实体 schema 不一致（sortOrder 多 DEFAULT、缺索引）且失败后已提交，
+-- 设备处于「user_version=76 + 半迁移」态，纯 SQL 重跑 ADD COLUMN 会再炸；Kotlin 版按 pragma 守卫可重放。
+-- 本文件仅维持 check_migrations 的版本连续账本，MigrationLoader 见标记跳过。

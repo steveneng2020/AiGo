@@ -52,7 +52,11 @@ object MigrationLoader {
         // File format: {version}_{description}.sql, e.g., "7_add_workspace_path.sql"
         for (fileName in files) {
             if (!fileName.endsWith(".sql")) continue
-            
+            // 标记文件仅维持版本账本，实际迁移由 Kotlin 守卫式迁移执行（可重放半迁移态）。
+            val head = runCatching {
+                assetManager.open("$migrationsDir/$fileName").bufferedReader().use { it.readLine() }
+            }.getOrNull().orEmpty()
+            if (head.startsWith("-- KOTLIN:")) continue
             val versionStr = fileName.substringBefore('_')
             val version = versionStr.toIntOrNull() ?: continue
             
