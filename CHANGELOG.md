@@ -54,13 +54,13 @@
 ---
 
 ## v1.0.2-rc1 — 2026-12-27
-<!-- aigo-release-vc:2029 -->
+<!-- aigo-release-vc:2031 -->
 
 本轮更新（未发布草稿）：会话目录组织（文件夹/归档/多选批量/分享）、自研插话气泡独立成块、剪贴板提示诊断 release 可见，并修复 76→77 迁移启动崩溃。
 
 ### 新增
 
-- **会话目录组织**：工作区「…」菜单新增目录组织（新建文件夹/已归档/批量选择/排序）；会话可移入文件夹、归档（活跃轮先停再归档）、恢复；多选批量归档/移文件夹/分享；分享经 FileProvider 走系统面板；删文件夹只退回未分组不删会话。 <!-- SelfDevSessionOrganizer,SelfDevSessionFolderSheet,SelfDevArchivedSessionsScreen,SelfDevBatchOrganizeBar,shareSessions -->
+- **会话目录组织**：工作区「…」菜单新增目录组织（新建文件夹/已归档/批量选择/排序）；会话可移入文件夹、归档（活跃轮先停再归档）、恢复；已归档页支持新建归档文件夹、筛选、单条/批量移动，多选时新建会直接收纳所选会话；多选批量归档/移文件夹/分享；分享经 FileProvider 走系统面板；删文件夹只退回未分组不删会话。 <!-- SelfDevSessionOrganizer,SelfDevSessionFolderSheet,SelfDevArchivedSessionsScreen,SelfDevBatchOrganizeBar,shareSessions -->
 
 ### 修复
 

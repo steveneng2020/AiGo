@@ -53,6 +53,17 @@ class SelfDevSessionOrganizeViewModel @Inject constructor(
         organizer.createFolder(workspacePath, name)
     }
 
+    fun createFolderAndMove(
+        workspacePath: String,
+        name: String,
+        sessionIds: Collection<String>,
+        onComplete: (String?) -> Unit
+    ) = viewModelScope.launch {
+        val folderId = organizer.createFolder(workspacePath, name)
+        if (folderId != null && sessionIds.isNotEmpty()) organizer.moveToFolder(sessionIds, folderId)
+        onComplete(folderId)
+    }
+
     fun renameFolder(folderId: String, name: String) = viewModelScope.launch {
         organizer.renameFolder(folderId, name)
     }

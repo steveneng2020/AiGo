@@ -33,6 +33,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +97,7 @@ fun SelfDevArchivedSessionsScreen(
     var selectedFolderId by rememberSaveable(workspacePath) { mutableStateOf(ALL_ARCHIVED_FOLDER_ID) }
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var folderSheetTarget by remember { mutableStateOf<Set<String>?>(null) }
+    var pendingNewFolderSessionIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val selection = rememberListSelectionState()
     var pendingDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
     val archivedFolderIds = remember(folders) { folders.map { it.id }.toSet() }
@@ -164,12 +166,24 @@ fun SelfDevArchivedSessionsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    IconButton(onClick = { showNewFolderDialog = true }) {
+                    TextButton(
+                        onClick = {
+                            pendingNewFolderSessionIds = if (selection.isActive) {
+                                selection.selectedKeys.toSet()
+                            } else {
+                                emptySet()
+                            }
+                            showNewFolderDialog = true
+                        }
+                    ) {
                         Icon(
                             imageVector = FeatherIcons.FolderPlus,
-                            contentDescription = stringResource(R.string.session_folder_new),
-                            tint = MaterialTheme.colorScheme.primary
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Spacer(Modifier.width(Spacing.xs))
+                        Text(stringResource(R.string.session_folder_new), maxLines = 1)
                     }
                 }
                 Row(
@@ -288,30 +302,48 @@ fun SelfDevArchivedSessionsScreen(
                         modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
                         SelectionActionButton(
-                            text = stringResource(R.string.session_batch_move_folder),
+                            text = stringResource(R.string.session_folder_move_to),
                             onClick = { folderSheetTarget = selection.selectedKeys.toSet() },
                             modifier = Modifier,
                             enabled = selection.selectedCount > 0,
                             loading = false,
-                            icon = null
+                            icon = FeatherIcons.Folder
                         )
-                        SelectionActionButton(
-                            text = stringResource(R.string.session_restore),
-                            onClick = {
-                                val ids = selection.selectedKeys.toSet()
-                                selection.exit()
-                                restoreArchivedSessions(ids)
-                            },
-                            modifier = Modifier,
-                            enabled = selection.selectedCount > 0,
-                            loading = false,
-                            icon = null
-                        )
-                        SelectionActionDangerButton(
-                            text = stringResource(R.string.common_batch_delete),
-                            enabled = selection.selectedCount > 0,
-                            onClick = { pendingDeleteIds = selection.selectedKeys.toSet() }
-                        )
+                        Box {
+                            var batchMenuExpanded by remember { mutableStateOf(false) }
+                            IconButton(
+                                onClick = { batchMenuExpanded = true },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = FeatherIcons.MoreVertical,
+                                    contentDescription = stringResource(R.string.session_archived_session_actions),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = batchMenuExpanded,
+                                onDismissRequest = { batchMenuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.session_restore)) },
+                                    leadingIcon = { Icon(FeatherIcons.RotateCcw, contentDescription = null) },
+                                    onClick = {
+                                        batchMenuExpanded = false
+                                        val ids = selection.selectedKeys.toSet()
+                                        selection.exit()
+                                        restoreArchivedSessions(ids)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.common_batch_delete)) },
+                                    onClick = {
+                                        batchMenuExpanded = false
+                                        pendingDeleteIds = selection.selectedKeys.toSet()
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -321,10 +353,19 @@ fun SelfDevArchivedSessionsScreen(
     showNewFolderDialog.takeIf { it }?.let {
         SelfDevNewFolderDialog(
             onConfirm = { name ->
-                viewModel.createFolder(folderScope, name)
+                viewModel.createFolderAndMove(folderScope, name, pendingNewFolderSessionIds) { folderId ->
+                    if (folderId != null && pendingNewFolderSessionIds.isNotEmpty()) {
+                        selectedFolderId = folderId
+                        selection.exit()
+                    }
+                    pendingNewFolderSessionIds = emptySet()
+                    showNewFolderDialog = false
+                }
+            },
+            onDismiss = {
+                pendingNewFolderSessionIds = emptySet()
                 showNewFolderDialog = false
             },
-            onDismiss = { showNewFolderDialog = false },
             initialName = ""
         )
     }
@@ -341,7 +382,11 @@ fun SelfDevArchivedSessionsScreen(
                 selection.exit()
                 folderSheetTarget = null
             },
-            onCreateFolder = { name -> viewModel.createFolder(folderScope, name) },
+            onCreateFolder = { name ->
+                viewModel.createFolderAndMove(folderScope, name, ids) { folderId ->
+                    if (folderId != null) selectedFolderId = folderId
+                }
+            },
             onRenameFolder = { id, name -> viewModel.renameFolder(id, name) },
             onDeleteFolder = { id -> viewModel.deleteFolder(id) },
             onDismiss = { folderSheetTarget = null }
