@@ -388,4 +388,7 @@ interface ChatSessionDao {
 
     @Query("UPDATE chat_sessions SET archivedAt = :archivedAt WHERE id IN (:ids)")
     suspend fun batchSetArchived(ids: List<String>, archivedAt: Long)
+
+    @Query("UPDATE chat_sessions SET archivedOrder = :order WHERE id = :id")
+    suspend fun updateArchivedOrder(id: String, order: Int)
 }

@@ -27,6 +27,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -64,11 +65,15 @@ import com.aicode.core.ui.SelectionActionDangerButton
 import com.aicode.core.ui.rememberListSelectionState
 import com.aicode.feature.agent.domain.model.ChatSession
 import compose.icons.FeatherIcons
+import compose.icons.feathericons.ArrowDown
 import compose.icons.feathericons.ArrowLeft
+import compose.icons.feathericons.ArrowUp
+import compose.icons.feathericons.Check
 import compose.icons.feathericons.Folder
 import compose.icons.feathericons.FolderPlus
 import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.RotateCcw
+import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.X
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -91,6 +96,8 @@ fun SelfDevArchivedSessionsScreen(
     onDismiss: () -> Unit
 ) {
     val sessions by viewModel.archivedFlow(workspacePath).collectAsStateWithLifecycle(initialValue = emptyList())
+    val archivedSortMode by viewModel.archivedSortMode.collectAsStateWithLifecycle()
+    val archivedSortAscending by viewModel.archivedSortAscending.collectAsStateWithLifecycle()
     val folderScope = remember(workspacePath) { archivedFolderScope(workspacePath) }
     val folders by viewModel.foldersFlow(folderScope).collectAsStateWithLifecycle(initialValue = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
@@ -113,8 +120,11 @@ fun SelfDevArchivedSessionsScreen(
             matchesQuery && matchesFolder
         }
     }
-    LaunchedEffect(filtered, selection.isActive) {
-        selection.retainOnly(filtered.map { it.id }.toSet())
+    val displayed = remember(filtered, archivedSortMode, archivedSortAscending) {
+        applyArchivedSort(filtered, archivedSortMode, archivedSortAscending)
+    }
+    LaunchedEffect(displayed, selection.isActive) {
+        selection.retainOnly(displayed.map { it.id }.toSet())
     }
 
     fun restoreArchivedSessions(ids: Set<String>) {
@@ -162,10 +172,72 @@ fun SelfDevArchivedSessionsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = filtered.size.toString(),
+                        text = displayed.size.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Box {
+                        var sortMenuExpanded by remember { mutableStateOf(false) }
+                        IconButton(onClick = { sortMenuExpanded = true }) {
+                            Icon(
+                                imageVector = FeatherIcons.Sliders,
+                                contentDescription = stringResource(R.string.session_archived_sort),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false }
+                        ) {
+                            val modeOptions = listOf(
+                                ArchivedSortMode.MANUAL to R.string.session_sort_manual,
+                                ArchivedSortMode.NAME to R.string.session_sort_name,
+                                ArchivedSortMode.ARCHIVED_TIME to R.string.session_sort_archived_time
+                            )
+                            modeOptions.forEach { (mode, labelRes) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(labelRes)) },
+                                    trailingIcon = if (archivedSortMode == mode) {
+                                        {
+                                            Icon(
+                                                imageVector = FeatherIcons.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        sortMenuExpanded = false
+                                        viewModel.setArchivedSortMode(mode)
+                                    }
+                                )
+                            }
+                            HorizontalDivider()
+                            listOf(
+                                true to R.string.session_sort_asc,
+                                false to R.string.session_sort_desc
+                            ).forEach { (ascending, labelRes) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(labelRes)) },
+                                    enabled = archivedSortMode != ArchivedSortMode.MANUAL,
+                                    trailingIcon = if (archivedSortAscending == ascending) {
+                                        {
+                                            Icon(
+                                                imageVector = FeatherIcons.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        sortMenuExpanded = false
+                                        viewModel.setArchivedSortAscending(ascending)
+                                    }
+                                )
+                            }
+                        }
+                    }
                     TextButton(
                         onClick = {
                             pendingNewFolderSessionIds = if (selection.isActive) {
@@ -264,7 +336,12 @@ fun SelfDevArchivedSessionsScreen(
                                 bottom = if (selection.isActive) 88.dp else Spacing.xl
                             )
                         ) {
-                            items(filtered, key = { it.id }) { session ->
+                            items(displayed, key = { it.id }) { session ->
+                                val index = displayed.indexOf(session)
+                                val canMoveUp = index > 0 &&
+                                    displayed[index - 1].isPinned == session.isPinned
+                                val canMoveDown = index < displayed.lastIndex &&
+                                    displayed[index + 1].isPinned == session.isPinned
                                 ArchivedSessionRow(
                                     session = session,
                                     selectionMode = selection.isActive,
@@ -278,19 +355,24 @@ fun SelfDevArchivedSessionsScreen(
                                     onRestore = {
                                         restoreArchivedSessions(setOf(session.id))
                                     },
-                                    onMoveToFolder = { folderSheetTarget = setOf(session.id) }
+                                    onMoveToFolder = { folderSheetTarget = setOf(session.id) },
+                                    canMoveUp = canMoveUp,
+                                    canMoveDown = canMoveDown,
+                                    onMoveUp = { viewModel.moveArchivedSession(displayed.map { it.id }, session.id, -1) },
+                                    onMoveDown = { viewModel.moveArchivedSession(displayed.map { it.id }, session.id, 1) },
+                                    onTogglePin = { viewModel.setArchivedPinned(session.id, !session.isPinned) }
                                 )
                                 Spacer(Modifier.height(Spacing.xs))
                             }
                         }
                     }
-                    val allSelected = filtered.isNotEmpty() && filtered.all { selection.isSelected(it.id) }
+                    val allSelected = displayed.isNotEmpty() && displayed.all { selection.isSelected(it.id) }
                     FloatingSelectionBar(
                         visible = selection.isActive,
                         selectedCount = selection.selectedCount,
                         allSelected = allSelected,
                         onToggleSelectAll = {
-                            if (allSelected) selection.clear() else selection.replaceAll(filtered.map { it.id })
+                            if (allSelected) selection.clear() else selection.replaceAll(displayed.map { it.id })
                         },
                         onExit = { selection.exit() },
                         showCloseButton = true,
@@ -417,7 +499,12 @@ private fun ArchivedSessionRow(
     onLongClick: () -> Unit,
     onCheckedChange: () -> Unit,
     onRestore: () -> Unit,
-    onMoveToFolder: () -> Unit
+    onMoveToFolder: () -> Unit,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onTogglePin: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
     Surface(
@@ -479,6 +566,38 @@ private fun ArchivedSessionRow(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false }
                 ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.session_archived_move_up)) },
+                        enabled = canMoveUp,
+                        leadingIcon = { Icon(FeatherIcons.ArrowUp, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onMoveUp()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.session_archived_move_down)) },
+                        enabled = canMoveDown,
+                        leadingIcon = { Icon(FeatherIcons.ArrowDown, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onMoveDown()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (session.isPinned) R.string.chat_unpin_session
+                                    else R.string.chat_pin_session
+                                )
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onTogglePin()
+                        }
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.session_folder_move_to)) },
                         leadingIcon = {

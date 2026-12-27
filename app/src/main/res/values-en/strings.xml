@@ -993,6 +993,14 @@
     <string name="session_drawer_organize_menu">Organize</string>
     <string name="session_sort_recent">Recent activity</string>
     <string name="session_sort_created">created</string>
+    <string name="session_archived_sort">Sort</string>
+    <string name="session_sort_manual">Manual</string>
+    <string name="session_sort_name">Name</string>
+    <string name="session_sort_archived_time">Archived time</string>
+    <string name="session_sort_asc">Ascending</string>
+    <string name="session_sort_desc">Descending</string>
+    <string name="session_archived_move_up">Move up</string>
+    <string name="session_archived_move_down">Move down</string>
     <string name="chat_rename_session">Rename Session</string>
     <string name="chat_session_name">Session name</string>
     <string name="chat_export_session">Export Session</string>

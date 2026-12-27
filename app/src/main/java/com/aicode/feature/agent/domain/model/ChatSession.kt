@@ -88,5 +88,7 @@ data class ChatSession(
     /** 会话文件夹 id；null 表示未分组。 */
     val folderId: String? = null,
     /** 归档时间戳；0 表示未归档。 */
-    val archivedAt: Long = 0L
+    val archivedAt: Long = 0L,
+    /** 已归档页手动排序序号（越小越靠前）。 */
+    val archivedOrder: Int = 0
 )

@@ -64,7 +64,8 @@ abstract class AgentDatabase : RoomDatabase() {
         // 上游 bb119b84 的 tokensEstimated 迁移原本编号 70，但 70 已被
         // 70_add_user_interjection_flag 占用，且 71/72 也已存在，故顺延为 73。
         // 77 = 会话目录组织（folderId/archivedAt/session_folders，additive）。
-        const val SCHEMA_VERSION = 77
+        // 78 = 已归档页手动排序序号（archivedOrder，additive）。
+        const val SCHEMA_VERSION = 78
 
         /** 数据库文件名（落在 `databases/` 下，另有 Room 默认 WAL 模式产生的 `-wal`/`-shm`）。 */
         const val DATABASE_NAME = "aicode_agent_db"

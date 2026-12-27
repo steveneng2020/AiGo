@@ -61,7 +61,7 @@ class SelfDevAutoResumeTest {
         store.arm(checkpoint())
         every { agentRunManager.enqueueAgentRequest(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns Unit
         coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
-            id = "s1", title = "会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+            id = "s1", title = "AiGo会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
         )
         val resume = coordinator(store)
         resume.versionCodeProvider = { 100L }
@@ -106,7 +106,7 @@ class SelfDevAutoResumeTest {
         val store = store()
         store.arm(checkpoint())
         coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
-            id = "s1", title = "会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace",
+            id = "s1", title = "AiGo会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace",
             providerId = "plugin:jieapi.magpie-gateway:magpie"
         )
         val resume = coordinator(store)
@@ -120,17 +120,44 @@ class SelfDevAutoResumeTest {
     }
 
     @Test
-    fun prefersCheckpointSessionWhenAnotherRootIsSelected() = runBlocking {
+    fun prefersLaunchSnapshotOverCheckpointAndLiveSelection() = runBlocking {
         val store = store()
         store.arm(checkpoint(sessionId = "s1"))
         coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
-            id = "s1", title = "原会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+            id = "s1", title = "AiGo原会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
         )
         coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
-            id = "s2", title = "最近选中", createdAt = 1, updatedAt = 2, workspacePath = "~/workspace"
+            id = "s2", title = "AiGo最近选中", createdAt = 1, updatedAt = 2, workspacePath = "~/workspace"
         )
-        coEvery { sessionSelectionStore.load() } returns ("s2" to "~/workspace")
         val resume = coordinator(store)
+        coEvery { sessionSelectionStore.load() } returns ("s1" to "~/workspace")
+        resume.launchSelectionLoader = { "s2" }
+        resume.versionCodeProvider = { 100L }
+
+        assertTrue(resume.tryResume(now = 2_000L))
+        assertNull(store.peek())
+        verify(exactly = 1) {
+            agentRunManager.enqueueAgentRequest(
+                request = "继续验收新包",
+                projectRoot = "~/workspace",
+                targetSessionId = "s2",
+                isAutoTrigger = true,
+                persistUserMessage = true
+            )
+        }
+    }
+
+    @Test
+    fun fallsBackToCheckpointWhenLaunchSnapshotUnavailable() = runBlocking {
+        val store = store()
+        store.arm(checkpoint(sessionId = "s1"))
+        coEvery { sessionUseCase.getSessionById("s2") } returns null
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
+            id = "s1", title = "AiGo原会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+        )
+        val resume = coordinator(store)
+        coEvery { sessionSelectionStore.load() } returns ("s2" to "~/workspace")
+        resume.launchSelectionLoader = { "s2" }
         resume.versionCodeProvider = { 100L }
 
         assertTrue(resume.tryResume(now = 2_000L))
@@ -147,19 +174,130 @@ class SelfDevAutoResumeTest {
     }
 
     @Test
+    fun fallsBackToCheckpointWhenLaunchSnapshotArchived() = runBlocking {
+        val store = store()
+        store.arm(checkpoint(sessionId = "s1"))
+        coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
+            id = "s2", title = "AiGo已归档", createdAt = 1, updatedAt = 1,
+            workspacePath = "~/workspace", archivedAt = 123L
+        )
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
+            id = "s1", title = "AiGo原会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+        )
+        val resume = coordinator(store)
+        resume.launchSelectionLoader = { "s2" }
+        resume.versionCodeProvider = { 100L }
+
+        assertTrue(resume.tryResume(now = 2_000L))
+        assertNull(store.peek())
+        verify(exactly = 1) {
+            agentRunManager.enqueueAgentRequest(
+                request = "继续验收新包",
+                projectRoot = "~/workspace",
+                targetSessionId = "s1",
+                isAutoTrigger = true,
+                persistUserMessage = true
+            )
+        }
+    }
+
+    @Test
+    fun fallsBackToCheckpointWhenLaunchSnapshotNotDevRelated() = runBlocking {
+        val store = store()
+        store.arm(checkpoint(sessionId = "s1"))
+        coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
+            id = "s2", title = "普通会话", createdAt = 1, updatedAt = 1, workspacePath = "/tmp/other"
+        )
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
+            id = "s1", title = "AiGo原会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+        )
+        val resume = coordinator(store)
+        resume.launchSelectionLoader = { "s2" }
+        resume.versionCodeProvider = { 100L }
+
+        assertTrue(resume.tryResume(now = 2_000L))
+        assertNull(store.peek())
+        verify(exactly = 1) {
+            agentRunManager.enqueueAgentRequest(
+                request = "继续验收新包",
+                projectRoot = "~/workspace",
+                targetSessionId = "s1",
+                isAutoTrigger = true,
+                persistUserMessage = true
+            )
+        }
+    }
+
+    @Test
+    fun launchSnapshotIsReadOnlyOnceAcrossPolls() = runBlocking {
+        val store = store()
+        store.arm(checkpoint(sessionId = "s1"))
+        coEvery { sessionUseCase.getSessionById("s1") } returns ChatSession(
+            id = "s1", title = "AiGo会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+        )
+        val resume = coordinator(store)
+        var reads = 0
+        resume.launchSelectionLoader = {
+            reads++
+            "s1"
+        }
+        resume.versionCodeProvider = { 100L }
+        coEvery { providerReadiness.awaitReady(any(), any()) } returns false
+
+        assertFalse(resume.tryResume(now = 2_000L, providerWaitMs = 0L))
+        coEvery { providerReadiness.awaitReady(any(), any()) } returns true
+
+        assertTrue(resume.tryResume(now = 4_000L))
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun devRelatedWhenTitleStartsWithAiGoEvenWithOrdinaryWorkspace() {
+        val session = ChatSession(
+            id = "s1", title = "AiGo测试", createdAt = 1, updatedAt = 1, workspacePath = "/tmp/other"
+        )
+        assertTrue(coordinator(store()).isDevRelatedSession(session))
+    }
+
+    @Test
+    fun devRelatedWhenWorkspaceContainsAiGoDevEvenWithOrdinaryTitle() {
+        val session = ChatSession(
+            id = "s1", title = "普通会话", createdAt = 1, updatedAt = 1, workspacePath = "/data/AiGo开发/app"
+        )
+        assertTrue(coordinator(store()).isDevRelatedSession(session))
+    }
+
+    @Test
+    fun devRelatedWhenWorkspaceContainsCodeRepo() {
+        val session = ChatSession(
+            id = "s1", title = "普通会话", createdAt = 1, updatedAt = 1, workspacePath = "/root/workspace/代码仓库"
+        )
+        assertTrue(coordinator(store()).isDevRelatedSession(session))
+    }
+
+    @Test
+    fun notDevRelatedWhenNeitherTitleNorWorkspaceMatches() {
+        val session = ChatSession(
+            id = "s1", title = "普通会话", createdAt = 1, updatedAt = 1, workspacePath = "/tmp/other"
+        )
+        assertFalse(coordinator(store()).isDevRelatedSession(session))
+    }
+
+    @Test
     fun fallsBackToSelectedActiveSessionWhenCheckpointSessionArchived() = runBlocking {
         val store = store()
         store.arm(checkpoint(sessionId = "archived"))
         coEvery { sessionUseCase.getSessionById("archived") } returns ChatSession(
-            id = "archived", title = "已归档旧会话", createdAt = 1, updatedAt = 1,
+            id = "archived", title = "AiGo已归档旧会话", createdAt = 1, updatedAt = 1,
             workspacePath = "~/workspace", archivedAt = 123L
         )
         coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
-            id = "s2", title = "当前会话", createdAt = 1, updatedAt = 2,
+            id = "s2", title = "AiGo当前会话", createdAt = 1, updatedAt = 2,
             workspacePath = "~/workspace"
         )
         val resume = coordinator(store)
         coEvery { sessionSelectionStore.load() } returns ("s2" to "~/workspace")
+        resume.launchSelectionLoader = { null }
         resume.versionCodeProvider = { 100L }
 
         assertTrue(resume.tryResume(now = 2_000L))
@@ -181,10 +319,11 @@ class SelfDevAutoResumeTest {
         store.arm(checkpoint(sessionId = "deleted-session"))
         coEvery { sessionUseCase.getSessionById("deleted-session") } returns null
         coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
-            id = "s2", title = "当前会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
+            id = "s2", title = "AiGo当前会话", createdAt = 1, updatedAt = 1, workspacePath = "~/workspace"
         )
         val resume = coordinator(store)
         coEvery { sessionSelectionStore.load() } returns ("s2" to "~/workspace")
+        resume.launchSelectionLoader = { null }
         resume.versionCodeProvider = { 100L }
 
         assertTrue(resume.tryResume(now = 2_000L))

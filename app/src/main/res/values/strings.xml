@@ -1017,6 +1017,14 @@
     <string name="session_drawer_organize_menu">目录组织</string>
     <string name="session_sort_recent">最近活动</string>
     <string name="session_sort_created">创建时间</string>
+    <string name="session_archived_sort">排序</string>
+    <string name="session_sort_manual">手动排序</string>
+    <string name="session_sort_name">按名称</string>
+    <string name="session_sort_archived_time">按归档时间</string>
+    <string name="session_sort_asc">正序</string>
+    <string name="session_sort_desc">倒序</string>
+    <string name="session_archived_move_up">上移</string>
+    <string name="session_archived_move_down">下移</string>
 
     <!-- Subagent -->
     <string name="subagent_tab_sessions">会话</string>

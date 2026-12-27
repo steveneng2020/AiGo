@@ -59,7 +59,10 @@ data class ChatSessionEntity(
     val folderId: String? = null,
     /** 归档时间戳；0 表示未归档。归档≠删除，可恢复。 */
     @ColumnInfo(defaultValue = "0")
-    val archivedAt: Long = 0L
+    val archivedAt: Long = 0L,
+    /** 已归档页手动排序序号（越小越靠前）；仅在手动排序模式使用。 */
+    @ColumnInfo(defaultValue = "0")
+    val archivedOrder: Int = 0
 ) {
     @get:Ignore
     val workspaceRef: WorkspaceRef?
@@ -94,7 +97,8 @@ data class ChatSessionEntity(
         workflowId = workflowId,
         workflowState = workflowState,
         folderId = folderId,
-        archivedAt = archivedAt
+        archivedAt = archivedAt,
+        archivedOrder = archivedOrder
     )
 
     companion object {
@@ -128,7 +132,8 @@ data class ChatSessionEntity(
             workflowId = session.workflowId,
             workflowState = session.workflowState,
             folderId = session.folderId,
-            archivedAt = session.archivedAt
+            archivedAt = session.archivedAt,
+            archivedOrder = session.archivedOrder
         )
     }
 }

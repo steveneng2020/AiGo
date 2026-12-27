@@ -228,6 +228,10 @@ class RoomChatSessionRepository @Inject constructor(
     override fun archivedSessionsFlow(workspacePath: String): Flow<List<ChatSession>> =
         dao.archivedSessionsByWorkspace(workspacePath).toDomainFlow()
 
+    override suspend fun setArchivedOrder(orders: Map<String, Int>) {
+        orders.forEach { (id, order) -> dao.updateArchivedOrder(id, order) }
+    }
+
     override fun activeRootSessionsFlow(workspacePath: String): Flow<List<ChatSession>> =
         dao.activeRootSessionsByWorkspace(workspacePath).toDomainFlow()
 

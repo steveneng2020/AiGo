@@ -17,6 +17,35 @@ enum class SessionSortMode {
     CREATED_AT
 }
 
+/** 已归档页排序：手动（archivedOrder）/ 按名称 / 按归档时间；正倒序由 [applyArchivedSort] 的 ascending 控制。 */
+enum class ArchivedSortMode {
+    MANUAL,
+    NAME,
+    ARCHIVED_TIME
+}
+
+/** 置顶恒在最前；ascending 只影响非置顶段的比较方向（手动模式忽略方向）。 */
+internal fun applyArchivedSort(
+    sessions: List<ChatSession>,
+    mode: ArchivedSortMode,
+    ascending: Boolean
+): List<ChatSession> {
+    val comparator: Comparator<ChatSession> = when (mode) {
+        ArchivedSortMode.MANUAL ->
+            compareBy<ChatSession> { it.archivedOrder }.thenByDescending { it.archivedAt }
+        ArchivedSortMode.NAME -> {
+            val asc = compareBy<ChatSession> { it.title.lowercase() }.thenBy { it.id }
+            if (ascending) asc else asc.reversed()
+        }
+        ArchivedSortMode.ARCHIVED_TIME -> {
+            val asc = compareBy<ChatSession> { it.archivedAt }.thenBy { it.id }
+            if (ascending) asc else asc.reversed()
+        }
+    }
+    val (pinned, rest) = sessions.partition { it.isPinned }
+    return pinned.sortedWith(comparator) + rest.sortedWith(comparator)
+}
+
 /**
  * 会话目录组织（文件夹 / 归档 / 排序）的唯一逻辑落点：
  * 会话管理页的 [com.aicode.feature.agent.presentation.sessionmgmt.SessionManagementViewModel]
@@ -36,6 +65,43 @@ class SelfDevSessionOrganizer @Inject constructor(
 
     fun setSortMode(mode: SessionSortMode) {
         _sortMode.value = mode
+    }
+
+    private val _archivedSortMode = MutableStateFlow(ArchivedSortMode.ARCHIVED_TIME)
+    val archivedSortMode: StateFlow<ArchivedSortMode> = _archivedSortMode.asStateFlow()
+
+    /** false = 倒序（归档时间最新在前，与改造前默认一致）。 */
+    private val _archivedSortAscending = MutableStateFlow(false)
+    val archivedSortAscending: StateFlow<Boolean> = _archivedSortAscending.asStateFlow()
+
+    fun setArchivedSortMode(mode: ArchivedSortMode) {
+        _archivedSortMode.value = mode
+    }
+
+    fun setArchivedSortAscending(ascending: Boolean) {
+        _archivedSortAscending.value = ascending
+    }
+
+    /**
+     * 已归档页上移/下移：在当前可见顺序内交换相邻两条，并把整份可见顺序写入 archivedOrder。
+     * 不可跨越置顶边界（调用方传的 orderedIds 已按当前显示顺序给出，置顶与非置顶各自连续）。
+     */
+    suspend fun moveArchivedSession(orderedIds: List<String>, sessionId: String, delta: Int): Boolean {
+        val index = orderedIds.indexOf(sessionId)
+        if (index < 0) return false
+        val target = index + delta
+        if (target !in orderedIds.indices) return false
+        val next = orderedIds.toMutableList()
+        val moved = next[index]
+        next[index] = next[target]
+        next[target] = moved
+        _archivedSortMode.value = ArchivedSortMode.MANUAL
+        sessionRepository.setArchivedOrder(next.withIndex().associate { it.value to it.index })
+        return true
+    }
+
+    suspend fun setArchivedPinned(sessionId: String, pinned: Boolean) {
+        sessionRepository.updatePinned(sessionId, pinned)
     }
 
     // 工作区「…」菜单在根节点组合，抽屉的多选状态在 ChatDrawerContent 内部，

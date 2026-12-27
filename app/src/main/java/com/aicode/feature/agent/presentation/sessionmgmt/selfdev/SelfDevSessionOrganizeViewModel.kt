@@ -31,6 +31,10 @@ class SelfDevSessionOrganizeViewModel @Inject constructor(
 
     val sortMode: StateFlow<SessionSortMode> = organizer.sortMode
 
+    val archivedSortMode: StateFlow<ArchivedSortMode> = organizer.archivedSortMode
+
+    val archivedSortAscending: StateFlow<Boolean> = organizer.archivedSortAscending
+
     val enterSelectionRequests: StateFlow<Int> = organizer.enterSelectionRequests
 
     val currentWorkspacePath: StateFlow<String> = workspaceRepository.current
@@ -38,6 +42,18 @@ class SelfDevSessionOrganizeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     fun setSortMode(mode: SessionSortMode) = organizer.setSortMode(mode)
+
+    fun setArchivedSortMode(mode: ArchivedSortMode) = organizer.setArchivedSortMode(mode)
+
+    fun setArchivedSortAscending(ascending: Boolean) = organizer.setArchivedSortAscending(ascending)
+
+    fun moveArchivedSession(orderedIds: List<String>, sessionId: String, delta: Int) = viewModelScope.launch {
+        organizer.moveArchivedSession(orderedIds, sessionId, delta)
+    }
+
+    fun setArchivedPinned(sessionId: String, pinned: Boolean) = viewModelScope.launch {
+        organizer.setArchivedPinned(sessionId, pinned)
+    }
 
     fun requestEnterSelection() = organizer.requestEnterSelection()
 

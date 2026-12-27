@@ -148,5 +148,8 @@ interface ChatSessionRepository {
 
     fun archivedSessionsFlow(workspacePath: String): Flow<List<ChatSession>>
 
+    /** 批量写已归档页手动排序序号（id → 序号，越小越靠前）。 */
+    suspend fun setArchivedOrder(orders: Map<String, Int>)
+
     fun activeRootSessionsFlow(workspacePath: String): Flow<List<ChatSession>>
 }

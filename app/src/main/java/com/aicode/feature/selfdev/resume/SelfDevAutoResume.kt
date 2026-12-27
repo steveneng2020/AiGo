@@ -3,6 +3,7 @@ package com.aicode.feature.selfdev.resume
 import android.content.Context
 import android.os.Build
 import com.aicode.core.util.FileLogger
+import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.domain.session.SessionSelectionStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.presentation.run.AgentRunManager
@@ -60,6 +61,36 @@ class SelfDevAutoResume @Inject constructor(
     /** 可替换的时钟（测试注入用）。 */
     internal var nowMillis: () -> Long = System::currentTimeMillis
 
+    /** 启动时快照的选中会话读取入口（测试注入用）；仅在首次 tryResume 时调用一次。 */
+    internal var launchSelectionLoader: suspend () -> String? = { sessionSelectionStore.load().first }
+
+    private var launchSelectionLoaded = false
+    private var launchSelectedId: String? = null
+
+    private suspend fun launchSelectedSnapshot(): String? {
+        if (!launchSelectionLoaded) {
+            launchSelectedId = runCatching { launchSelectionLoader() }.getOrNull()
+            launchSelectionLoaded = true
+        }
+        return launchSelectedId
+    }
+
+    /**
+     * 开发相关会话口径：标题以 AiGo 开头，或工作区位于 AiGo 开发目录。
+     * 自动续跑只应落在开发会话上，避免把续跑指令写进用户其他项目的会话。
+     */
+    internal fun isDevRelatedSession(session: ChatSession): Boolean {
+        val title = session.title
+        val workspace = session.workspacePath
+        return title.startsWith("AiGo", ignoreCase = true) ||
+            workspace.contains("AiGo开发") ||
+            workspace.contains("/代码仓库")
+    }
+
+    private suspend fun activeDevRoot(id: String?): ChatSession? =
+        id?.let { sessionUseCase.getSessionById(it) }
+            ?.takeIf { it.parentId == null && it.archivedAt == 0L && isDevRelatedSession(it) }
+
     /** 返回是否已成功消费并投递。 */
     internal suspend fun tryResume(
         now: Long = nowMillis(),
@@ -73,18 +104,24 @@ class SelfDevAutoResume @Inject constructor(
         }
         val versionCode = versionCodeProvider()
         if (versionCode < checkpoint.expectedVersionCode) return false
-        val selectedId = runCatching { sessionSelectionStore.load() }.getOrNull()?.first
-        val selectedRoot = selectedId?.let { sessionUseCase.getSessionById(it) }
-            ?.takeIf { it.parentId == null && it.archivedAt == 0L }
-        val checkpointRoot = sessionUseCase.getSessionById(checkpoint.sessionId)
-            ?.takeIf { it.parentId == null && it.archivedAt == 0L }
-        val session = checkpointRoot ?: selectedRoot ?: return false
+        val snapshotId = launchSelectedSnapshot()
+        val snapshotRoot = activeDevRoot(snapshotId)
+        val checkpointRoot = if (snapshotRoot == null) activeDevRoot(checkpoint.sessionId) else null
+        val selectedRoot = if (snapshotRoot == null && checkpointRoot == null) {
+            val liveSelectedId = runCatching { sessionSelectionStore.load() }.getOrNull()?.first
+            activeDevRoot(liveSelectedId)
+        } else null
+        val session = snapshotRoot ?: checkpointRoot ?: selectedRoot ?: return false
         val targetSessionId = session.id
-        if (checkpointRoot == null) {
-            FileLogger.w(
-                TAG,
-                "续跑检查点会话不可用（不存在/非根/已归档），改用最近选中会话: checkpoint=${checkpoint.sessionId} target=$targetSessionId"
-            )
+        if (targetSessionId != checkpoint.sessionId) {
+            val reason = when {
+                snapshotRoot != null ->
+                    "改用启动快照会话: snapshot=$snapshotId"
+                else ->
+                    "启动快照与检查点会话均不可用（不存在/非根/已归档/非开发相关），改用实时选中会话: " +
+                        "snapshot=$snapshotId checkpoint=${checkpoint.sessionId}"
+            }
+            FileLogger.w(TAG, "续跑目标不是检查点会话（$reason） target=$targetSessionId")
         }
         val providerId = providerReadiness.resolveProviderId(session.providerId)
         if (!providerReadiness.awaitReady(providerId, providerWaitMs)) {

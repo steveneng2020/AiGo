@@ -227,7 +227,8 @@ data class ChatSessionDto(
     val backendInstanceId: String? = null,
     val workspaceId: String? = null,
     val folderId: String? = null,
-    val archivedAt: Long = 0L
+    val archivedAt: Long = 0L,
+    val archivedOrder: Int = 0
 )
 
 @Serializable
