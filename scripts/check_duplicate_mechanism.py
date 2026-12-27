@@ -30,6 +30,10 @@ REVIEWED = {
         "插件跨会话插话分发：空闲委托 enqueueAgentRequest，忙碌改走 USER_MESSAGE 通知；不是第二套队列机制（reviewed 2026-12-28，上游 4b031974 迁移）.",
     ("app/src/main/java/com/aicode/feature/workspace/domain/remote/SyncEngine.kt", "enqueueLocalChanges"):
         "批量包装：截断标记 + 逐个调用既有 enqueueLocalChange，无独立队列（reviewed 2026-12-28，上游 334e0347 同步）.",
+    ("app/src/main/java/com/aicode/feature/execution/domain/ContainerInstaller.kt", "pendingEntries"):
+        "deleteTree 的目录删除遍历栈，与同文件 containerPathIsFile 的 pendingSegments 用途不同；上游同步重命名后复核通过（reviewed 2026-12-28）.",
+    ("app/src/main/java/com/aicode/feature/execution/domain/ContainerInstaller.kt", "pendingSegments"):
+        "containerPathIsFile 的路径段解析栈，非任务队列；与 deleteTree 的 pendingEntries 不重复（reviewed 2026-12-28）.",
 }
 
 
@@ -133,7 +137,9 @@ def main() -> int:
                 new_containers.append(match.group(1))
         old_containers = re.findall(r"val\s+(\w+)\s*[=:]\s*.*(?:ArrayDeque|Deque)", old)
         if new_containers and old_containers:
-            findings.append((path, f"新增队列 {new_containers}，同文件已有 {old_containers}"))
+            unreviewed = [name for name in new_containers if (path, name) not in REVIEWED]
+            if unreviewed:
+                findings.append((path, f"新增队列 {unreviewed}，同文件已有 {old_containers}"))
         new_methods = []
         for line in lines:
             match = re.match(r"\s*(?:private\s+|internal\s+|public\s+)?(?:suspend\s+)?fun\s+(\w+)", line)
