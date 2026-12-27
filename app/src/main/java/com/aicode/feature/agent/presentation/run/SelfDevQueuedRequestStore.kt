@@ -104,6 +104,7 @@ internal data class SelfDevQueuedInterjection(
 internal data class SelfDevStoredRequest(
     val id: String,
     val request: String,
+    val createdAt: Long = 0,
     val modelRequest: String = request,
     val currentFile: String? = null,
     val selectedCode: String? = null,
@@ -168,6 +169,7 @@ internal object SelfDevQueuedRequestCodec {
     private fun toStored(request: QueuedRequest) = SelfDevStoredRequest(
         id = request.id,
         request = request.request,
+        createdAt = request.createdAt,
         modelRequest = request.modelRequest,
         currentFile = request.currentFile,
         selectedCode = request.selectedCode,
@@ -183,6 +185,7 @@ internal object SelfDevQueuedRequestCodec {
     private fun fromStored(stored: SelfDevStoredRequest) = QueuedRequest(
         id = stored.id,
         request = stored.request,
+        createdAt = stored.createdAt.takeIf { it > 0 } ?: System.currentTimeMillis(),
         modelRequest = stored.modelRequest,
         currentFile = stored.currentFile,
         selectedCode = stored.selectedCode,
