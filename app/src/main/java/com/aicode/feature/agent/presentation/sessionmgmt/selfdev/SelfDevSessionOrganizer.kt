@@ -101,7 +101,14 @@ class SelfDevSessionOrganizer @Inject constructor(
         sessionRepository.setSessionsArchived(ids, System.currentTimeMillis())
     }
 
-    suspend fun restoreSessions(sessionIds: Collection<String>) {
-        sessionRepository.setSessionsArchived(sessionIds, 0L)
+    suspend fun restoreSessions(
+        sessionIds: Collection<String>,
+        archivedFolderSessionIds: Collection<String> = emptyList()
+    ) {
+        val ids = sessionIds.distinct()
+        if (ids.isEmpty()) return
+        val idsInArchivedFolders = archivedFolderSessionIds.distinct()
+        if (idsInArchivedFolders.isNotEmpty()) sessionRepository.moveSessionsToFolder(idsInArchivedFolders, null)
+        sessionRepository.setSessionsArchived(ids, 0L)
     }
 }

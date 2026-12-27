@@ -982,6 +982,9 @@
     <string name="session_archive_confirm_running">Archiving stops the running turn. Archive anyway?</string>
     <string name="session_archived_title">Archived</string>
     <string name="session_archived_empty">No archived sessions</string>
+    <string name="session_archived_all_folders">All</string>
+    <string name="session_archived_folder_empty">No archived sessions in this folder</string>
+    <string name="session_archived_session_actions">Archived session actions</string>
     <string name="session_restore">Restore</string>
     <string name="session_share">Share</string>
     <string name="session_batch_archive">Archive selected</string>

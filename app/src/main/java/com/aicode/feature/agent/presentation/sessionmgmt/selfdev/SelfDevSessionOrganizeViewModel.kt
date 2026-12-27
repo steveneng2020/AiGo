@@ -69,8 +69,11 @@ class SelfDevSessionOrganizeViewModel @Inject constructor(
         organizer.archiveSessions(sessionIds)
     }
 
-    fun restoreSessions(sessionIds: Collection<String>) = viewModelScope.launch {
-        organizer.restoreSessions(sessionIds)
+    fun restoreSessions(
+        sessionIds: Collection<String>,
+        archivedFolderSessionIds: Collection<String> = emptyList()
+    ) = viewModelScope.launch {
+        organizer.restoreSessions(sessionIds, archivedFolderSessionIds)
     }
 
     fun deleteSessionsPermanently(sessionIds: Collection<String>) = viewModelScope.launch {

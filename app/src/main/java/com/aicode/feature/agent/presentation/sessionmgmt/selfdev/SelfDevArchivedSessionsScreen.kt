@@ -2,6 +2,7 @@ package com.aicode.feature.agent.presentation.sessionmgmt.selfdev
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,11 +17,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -58,6 +64,9 @@ import com.aicode.core.ui.rememberListSelectionState
 import com.aicode.feature.agent.domain.model.ChatSession
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowLeft
+import compose.icons.feathericons.Folder
+import compose.icons.feathericons.FolderPlus
+import compose.icons.feathericons.MoreVertical
 import compose.icons.feathericons.RotateCcw
 import compose.icons.feathericons.X
 import java.text.SimpleDateFormat
@@ -69,6 +78,11 @@ import java.util.Locale
  * 以全屏 Dialog 承载（抽屉「…」菜单在根节点组合，走 Dialog 不需要改导航图）。
  * 归档≠删除：恢复把 archivedAt 清零回主列表；彻底删除沿用会话删除的 checkpoint 清理。
  */
+private const val ALL_ARCHIVED_FOLDER_ID = "__all_archived_folders__"
+private const val UNFILED_ARCHIVED_FOLDER_ID = "__unfiled_archived_sessions__"
+
+internal fun archivedFolderScope(workspacePath: String): String = "archived-session-folders::$workspacePath"
+
 @Composable
 fun SelfDevArchivedSessionsScreen(
     workspacePath: String,
@@ -76,15 +90,37 @@ fun SelfDevArchivedSessionsScreen(
     onDismiss: () -> Unit
 ) {
     val sessions by viewModel.archivedFlow(workspacePath).collectAsStateWithLifecycle(initialValue = emptyList())
+    val folderScope = remember(workspacePath) { archivedFolderScope(workspacePath) }
+    val folders by viewModel.foldersFlow(folderScope).collectAsStateWithLifecycle(initialValue = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
+    var selectedFolderId by rememberSaveable(workspacePath) { mutableStateOf(ALL_ARCHIVED_FOLDER_ID) }
+    var showNewFolderDialog by remember { mutableStateOf(false) }
+    var folderSheetTarget by remember { mutableStateOf<Set<String>?>(null) }
     val selection = rememberListSelectionState()
     var pendingDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
-    val filtered = remember(sessions, query) {
+    val archivedFolderIds = remember(folders) { folders.map { it.id }.toSet() }
+    val filtered = remember(sessions, folders, query, selectedFolderId) {
         val keyword = query.trim()
-        if (keyword.isEmpty()) sessions else sessions.filter { it.title.contains(keyword, ignoreCase = true) }
+        sessions.filter { session ->
+            val matchesQuery = keyword.isEmpty() || session.title.contains(keyword, ignoreCase = true)
+            val matchesFolder = when (selectedFolderId) {
+                ALL_ARCHIVED_FOLDER_ID -> true
+                UNFILED_ARCHIVED_FOLDER_ID -> session.folderId !in archivedFolderIds
+                else -> session.folderId == selectedFolderId
+            }
+            matchesQuery && matchesFolder
+        }
     }
     LaunchedEffect(filtered, selection.isActive) {
         selection.retainOnly(filtered.map { it.id }.toSet())
+    }
+
+    fun restoreArchivedSessions(ids: Set<String>) {
+        val archivedFolderSessionIds = sessions.asSequence()
+            .filter { it.id in ids && it.folderId in archivedFolderIds }
+            .map { it.id }
+            .toSet()
+        viewModel.restoreSessions(ids, archivedFolderSessionIds)
     }
 
     Dialog(
@@ -128,6 +164,45 @@ fun SelfDevArchivedSessionsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    IconButton(onClick = { showNewFolderDialog = true }) {
+                        Icon(
+                            imageVector = FeatherIcons.FolderPlus,
+                            contentDescription = stringResource(R.string.session_folder_new),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = selectedFolderId == ALL_ARCHIVED_FOLDER_ID,
+                        onClick = { selectedFolderId = ALL_ARCHIVED_FOLDER_ID },
+                        label = { Text(stringResource(R.string.session_archived_all_folders), maxLines = 1) }
+                    )
+                    FilterChip(
+                        selected = selectedFolderId == UNFILED_ARCHIVED_FOLDER_ID,
+                        onClick = { selectedFolderId = UNFILED_ARCHIVED_FOLDER_ID },
+                        label = { Text(stringResource(R.string.session_folder_unfiled), maxLines = 1) }
+                    )
+                    folders.forEach { folder ->
+                        FilterChip(
+                            selected = selectedFolderId == folder.id,
+                            onClick = { selectedFolderId = folder.id },
+                            label = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = FeatherIcons.Folder,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                    }
                 }
                 ModelSearchField(
                     query = query,
@@ -157,7 +232,11 @@ fun SelfDevArchivedSessionsScreen(
                             Text(
                                 text = stringResource(
                                     if (query.isNotBlank()) R.string.chat_search_no_result
-                                    else R.string.session_archived_empty
+                                    else if (selectedFolderId == ALL_ARCHIVED_FOLDER_ID) {
+                                        R.string.session_archived_empty
+                                    } else {
+                                        R.string.session_archived_folder_empty
+                                    }
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -182,7 +261,10 @@ fun SelfDevArchivedSessionsScreen(
                                     },
                                     onLongClick = { selection.enterWith(session.id) },
                                     onCheckedChange = { selection.toggle(session.id) },
-                                    onRestore = { viewModel.restoreSessions(setOf(session.id)) }
+                                    onRestore = {
+                                        restoreArchivedSessions(setOf(session.id))
+                                    },
+                                    onMoveToFolder = { folderSheetTarget = setOf(session.id) }
                                 )
                                 Spacer(Modifier.height(Spacing.xs))
                             }
@@ -206,13 +288,24 @@ fun SelfDevArchivedSessionsScreen(
                         modifier = Modifier.align(Alignment.BottomCenter)
                     ) {
                         SelectionActionButton(
-                            text = stringResource(R.string.session_restore),
+                            text = stringResource(R.string.session_batch_move_folder),
+                            onClick = { folderSheetTarget = selection.selectedKeys.toSet() },
+                            modifier = Modifier,
                             enabled = selection.selectedCount > 0,
+                            loading = false,
+                            icon = null
+                        )
+                        SelectionActionButton(
+                            text = stringResource(R.string.session_restore),
                             onClick = {
                                 val ids = selection.selectedKeys.toSet()
                                 selection.exit()
-                                viewModel.restoreSessions(ids)
-                            }
+                                restoreArchivedSessions(ids)
+                            },
+                            modifier = Modifier,
+                            enabled = selection.selectedCount > 0,
+                            loading = false,
+                            icon = null
                         )
                         SelectionActionDangerButton(
                             text = stringResource(R.string.common_batch_delete),
@@ -223,6 +316,36 @@ fun SelfDevArchivedSessionsScreen(
                 }
             }
         }
+    }
+
+    showNewFolderDialog.takeIf { it }?.let {
+        SelfDevNewFolderDialog(
+            onConfirm = { name ->
+                viewModel.createFolder(folderScope, name)
+                showNewFolderDialog = false
+            },
+            onDismiss = { showNewFolderDialog = false },
+            initialName = ""
+        )
+    }
+
+    folderSheetTarget?.let { ids ->
+        val currentFolderIds = sessions.filter { it.id in ids }.mapNotNull { it.folderId }
+            .filter { it in archivedFolderIds }.toSet()
+        SelfDevSessionFolderSheet(
+            folders = folders,
+            currentFolderId = currentFolderIds.singleOrNull(),
+            onSelectFolder = { folderId ->
+                viewModel.moveToFolder(ids, folderId)
+                selectedFolderId = folderId ?: UNFILED_ARCHIVED_FOLDER_ID
+                selection.exit()
+                folderSheetTarget = null
+            },
+            onCreateFolder = { name -> viewModel.createFolder(folderScope, name) },
+            onRenameFolder = { id, name -> viewModel.renameFolder(id, name) },
+            onDeleteFolder = { id -> viewModel.deleteFolder(id) },
+            onDismiss = { folderSheetTarget = null }
+        )
     }
 
     pendingDeleteIds?.let { ids ->
@@ -248,7 +371,8 @@ private fun ArchivedSessionRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onCheckedChange: () -> Unit,
-    onRestore: () -> Unit
+    onRestore: () -> Unit,
+    onMoveToFolder: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
     Surface(
@@ -296,13 +420,41 @@ private fun ArchivedSessionRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = onRestore) {
-                Icon(
-                    imageVector = FeatherIcons.RotateCcw,
-                    contentDescription = stringResource(R.string.session_restore),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
+            Box {
+                var menuExpanded by remember { mutableStateOf(false) }
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        imageVector = FeatherIcons.MoreVertical,
+                        contentDescription = stringResource(R.string.session_archived_session_actions),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.session_folder_move_to)) },
+                        leadingIcon = {
+                            Icon(FeatherIcons.Folder, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onMoveToFolder()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.session_restore)) },
+                        leadingIcon = {
+                            Icon(FeatherIcons.RotateCcw, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onRestore()
+                        }
+                    )
+                }
             }
         }
     }

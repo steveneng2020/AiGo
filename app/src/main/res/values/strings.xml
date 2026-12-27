@@ -1006,6 +1006,9 @@
     <string name="session_archive_confirm_running">归档将停止进行中的一轮，确认归档？</string>
     <string name="session_archived_title">已归档</string>
     <string name="session_archived_empty">暂无归档会话</string>
+    <string name="session_archived_all_folders">全部</string>
+    <string name="session_archived_folder_empty">此文件夹暂无归档会话</string>
+    <string name="session_archived_session_actions">归档会话操作</string>
     <string name="session_restore">恢复</string>
     <string name="session_share">分享</string>
     <string name="session_batch_archive">批量归档</string>
