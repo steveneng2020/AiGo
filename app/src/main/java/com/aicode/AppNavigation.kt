@@ -372,7 +372,10 @@ fun AppNavigation(
                     workspaceNavigation.workspaceSidebarDialog = null
                     sessionOrganizeViewModel.requestEnterSelection()
                 },
-                onSortModeChange = sessionOrganizeViewModel::setSortMode
+                onSortModeChange = { mode ->
+                    workspaceNavigation.workspaceSidebarDialog = null
+                    sessionOrganizeViewModel.setSortMode(mode)
+                }
             )
         }
     )

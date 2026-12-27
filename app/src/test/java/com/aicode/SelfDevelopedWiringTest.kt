@@ -1193,6 +1193,11 @@ class SelfDevelopedWiringTest {
         val nav = "com/aicode/AppNavigation.kt"
         assertContains(nav, "SelfDevDrawerOrganizeMenu(",
             "工作区「…」菜单必须挂目录组织四项")
+        assertContains(
+            nav,
+            "workspaceNavigation.workspaceSidebarDialog = null\n                    sessionOrganizeViewModel.setSortMode(mode)",
+            "排序项点击后必须先关面板再切排序模式（否则看着没反应）"
+        )
         assertContains(nav, "SelfDevArchivedSessionsScreen(",
             "已归档页必须有宿主")
         assertContains(nav, "shareSessions(context, ids)",
