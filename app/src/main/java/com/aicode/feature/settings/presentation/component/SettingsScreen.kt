@@ -67,9 +67,6 @@ import com.aicode.core.ui.settingsPageBackground
  */
 private const val USER_GUIDE_DOCS_URL = "https://steveneng2020.github.io/AiGo"
 
-/** 插件包选择器接受的类型：部分文件管理器会把 .zip 报成 octet-stream。 */
-private val PluginPackageMimeTypes = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
-
 /** 大屏设置页左侧常驻菜单宽度。 */
 private val SettingsMenuWidth = 320.dp
 

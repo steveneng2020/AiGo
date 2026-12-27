@@ -42,7 +42,7 @@ internal class SelfDevPluginReleaseResolver(
             val version = plugin.version ?: assetVersion(plugin.id, name) ?: continue
             val url = "https://github.com/$owner/$repo/releases/download/$tag/$name"
             val size = probeAssetSize(url) ?: continue
-            return PluginReleaseAsset(version = version, name = name, url = url, size = size)
+            return PluginReleaseAsset(pluginId = plugin.id, version = version, name = name, url = url, size = size)
         }
         throw NoMatchingReleaseException("未找到插件资产: ${expected ?: "${plugin.id}_*.zip"}")
     }
