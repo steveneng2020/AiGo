@@ -385,7 +385,11 @@ enum class PluginErrorCode {
     CONTENT_INVALID,
     THEME_DEV_UNSUPPORTED,
     STORAGE_FAILED,
-    PREVIEW_EXPIRED
+    PREVIEW_EXPIRED,
+    REPOSITORY_INVALID,
+    REPOSITORY_UNREACHABLE,
+    RELEASE_NOT_FOUND,
+    DOWNLOAD_FAILED
 }
 
 data class PluginError(val code: PluginErrorCode, val detail: String = "")

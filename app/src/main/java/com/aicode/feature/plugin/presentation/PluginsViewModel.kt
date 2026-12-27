@@ -14,6 +14,7 @@ import com.aicode.feature.plugin.domain.InstalledPlugin
 import com.aicode.feature.plugin.domain.PluginInstallOrigin
 import com.aicode.feature.plugin.domain.PluginManager
 import com.aicode.feature.plugin.domain.PluginPreview
+import com.aicode.feature.plugin.data.index.PluginReleaseAsset
 import com.aicode.feature.plugin.runtime.PluginDependencyUiState
 import com.aicode.feature.plugin.runtime.PluginProviderRegistrar
 import com.aicode.feature.plugin.runtime.PluginRuntimeStatus
@@ -90,6 +91,8 @@ class PluginsViewModel @Inject constructor(
     val batchState: StateFlow<PluginBatchUiState?> = installCoordinator.batchState
 
     val pendingToggles: StateFlow<Map<String, Boolean>> = installCoordinator.pendingToggles
+
+    val repositoryResolve: StateFlow<PluginRepositoryResolveState> = installCoordinator.repositoryResolve
 
     val dependencyStates: StateFlow<Map<String, PluginDependencyUiState>> = runtimeState.dependencyStates
 
@@ -176,6 +179,21 @@ class PluginsViewModel @Inject constructor(
     /** 关闭预览 / 错误提示；预览中的暂存包同时丢弃。 */
     fun dismissImport() {
         installCoordinator.dismissImport(viewModelScope)
+    }
+
+    /** 按仓库地址查找可安装的插件包；结果在 [repositoryResolve] 里。 */
+    fun resolveRepository(input: String) {
+        installCoordinator.resolveRepository(input, viewModelScope)
+    }
+
+    /** 下载选定的插件包并进入安装预览。 */
+    fun installFromRepository(repository: String, asset: PluginReleaseAsset) {
+        installCoordinator.installFromRepository(repository, asset, viewModelScope)
+    }
+
+    /** 关闭「添加插件」弹层时清掉上次查询结果。 */
+    fun resetRepositoryResolve() {
+        installCoordinator.resetRepositoryResolve()
     }
 
     fun setDevMode(enabled: Boolean) {

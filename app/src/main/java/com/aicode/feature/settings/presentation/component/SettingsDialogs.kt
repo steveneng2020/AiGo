@@ -76,6 +76,7 @@ internal data class SettingsDialogsState(
     val promptsAnnouncementText: String,
     val skillFileLauncher: ActivityResultLauncher<Array<String>>,
     val skillZipLauncher: ActivityResultLauncher<Array<String>>,
+    val pluginZipLauncher: ActivityResultLauncher<Array<String>>,
     val logLevel: LogLevel,
     val selectedPlugin: InstalledPlugin?,
     val pluginLanguageTag: String,
@@ -480,6 +481,16 @@ internal fun SettingsRootDialogs(state: SettingsDialogsState, ui: SettingsUiStat
 
             if (showPluginSettingsSheet && section == SettingsSection.Plugins) {
                 pluginController.SettingsSheet(onDismiss = { showPluginSettingsSheet = false })
+            }
+
+            if (showPluginAddSheet && section == SettingsSection.Plugins) {
+                pluginController.AddSheet(
+                    onImportFile = {
+                        showPluginAddSheet = false
+                        pluginZipLauncher.launch(PluginPackageMimeTypes)
+                    },
+                    onDismiss = { showPluginAddSheet = false }
+                )
             }
 
             subAgentToDelete?.let { target ->
