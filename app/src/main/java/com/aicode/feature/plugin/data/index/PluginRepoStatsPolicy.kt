@@ -12,7 +12,7 @@ internal object PluginRepoStatsPolicy {
     const val MAX_CHANGELOG_BODY_CHARS = 8_000
 
     fun isCacheFresh(fetchedAt: Long, now: Long): Boolean =
-        fetchedAt > 0L && now - fetchedAt < CACHE_TTL_MS
+        fetchedAt > 0L && now >= fetchedAt && now - fetchedAt < CACHE_TTL_MS
 
     fun assetVersion(id: String, name: String): String? {
         val prefix = "${id}_"
