@@ -147,6 +147,35 @@ class SelfDevAutoResumeTest {
     }
 
     @Test
+    fun fallsBackToSelectedActiveSessionWhenCheckpointSessionArchived() = runBlocking {
+        val store = store()
+        store.arm(checkpoint(sessionId = "archived"))
+        coEvery { sessionUseCase.getSessionById("archived") } returns ChatSession(
+            id = "archived", title = "已归档旧会话", createdAt = 1, updatedAt = 1,
+            workspacePath = "~/workspace", archivedAt = 123L
+        )
+        coEvery { sessionUseCase.getSessionById("s2") } returns ChatSession(
+            id = "s2", title = "当前会话", createdAt = 1, updatedAt = 2,
+            workspacePath = "~/workspace"
+        )
+        val resume = coordinator(store)
+        coEvery { sessionSelectionStore.load() } returns ("s2" to "~/workspace")
+        resume.versionCodeProvider = { 100L }
+
+        assertTrue(resume.tryResume(now = 2_000L))
+        assertNull(store.peek())
+        verify(exactly = 1) {
+            agentRunManager.enqueueAgentRequest(
+                request = "继续验收新包",
+                projectRoot = "~/workspace",
+                targetSessionId = "s2",
+                isAutoTrigger = true,
+                persistUserMessage = true
+            )
+        }
+    }
+
+    @Test
     fun fallsBackToLastSelectedSessionWhenCheckpointSessionMissing() = runBlocking {
         val store = store()
         store.arm(checkpoint(sessionId = "deleted-session"))
