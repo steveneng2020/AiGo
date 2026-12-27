@@ -74,6 +74,12 @@ internal fun OnboardingOverlayHost(
                 }
                 coordinator.nextStep()
             }
+            OnboardingStep.TERMINAL_INITIALIZATION -> {
+                coordinator.nextStep()
+            }
+            OnboardingStep.AUTO_MODE -> {
+                coordinator.nextStep()
+            }
             OnboardingStep.SEND_MESSAGE -> {
                 coordinator.complete()
             }
