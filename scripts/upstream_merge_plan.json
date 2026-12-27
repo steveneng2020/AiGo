@@ -1,69 +1,195 @@
 {
   "schema_version": 1,
-  "reviewed_upstream": "648a9a2a820d7203876b86676e46477dd01d4e82",
+  "reviewed_upstream": "04ee962498756cbd1fc68e9361f6da13580eeb9d",
   "previous_batch": {
-    "base": "980d3d9f21dc7866e34724898e81891ac9dedf1e",
-    "target": "648a9a2a820d7203876b86676e46477dd01d4e82",
+    "base": "0b30c3bf9b0193c334af716911401bf5f8e8ffcf",
+    "target": "04ee962498756cbd1fc68e9361f6da13580eeb9d",
     "commits": [
       {
-        "sha": "7851dfbd02e4754582847a8acc86345ae2c29794",
-        "decision": "merged",
-        "reason": "perf(agent): 流式期间重组范围收缩到尾部列表项；已移植并保留自研历史窗口冻结/插话/排队接线",
-        "evidence": "git 7851dfbd"
+        "sha": "840b54b5b129afffac6519571f6ac21db4972085",
+        "decision": "migrated",
+        "reason": "本地已重构插件统计(gateway/policy)与自研批量安装，需同时并入仓库解析/release 安装页；已移植并保留本地批量队列与统计策略",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/data/index/PluginIndexClient.kt"
       },
       {
-        "sha": "d27121938f9e7c35690d68b4b31d3b037a4d5b03",
-        "decision": "merged",
-        "reason": "feat(ui): 全局动效 token 与面板进出场收口；已移植",
-        "evidence": "git d2712193"
+        "sha": "27214d769cea5ec67d73ef3de6826a0d8fbc8c53",
+        "decision": "migrated",
+        "reason": "上游插件安装分支合并提交：基线侧 648a9a2a 已在上一轮合并，功能侧由 840b54b5/9ac7b0b5/58d83266/04ee9624 逐个移植",
+        "evidence": "merge parents: 840b54b5,648a9a2a"
       },
       {
-        "sha": "56611b7bb87d4dba5ed6da8db3e8d3d29a5b731d",
-        "decision": "merged",
-        "reason": "feat(ui): 按压反馈/消息入场/尾部状态/会话骨架屏；已移植",
-        "evidence": "git 56611b7b"
+        "sha": "9ac7b0b58609188d010964b336d105f2c9ddf948",
+        "decision": "migrated",
+        "reason": "仓库安装确认流程与本地仓库确认交互/文档冲突，代码按上游保留本地批量入口并调整文档；已移植",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginInstallCoordinator.kt"
       },
       {
-        "sha": "0a73f6587bf8a25b2a7d1536d9c28c2cf91f92b1",
+        "sha": "334e03476aa446420c801bd85250494943b481f8",
         "decision": "merged",
-        "reason": "feat(ui): 同路由面板切换短淡入；已移植",
-        "evidence": "git 0a73f658"
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 7e18b42b",
+        "evidence": "git 334e0347"
       },
       {
-        "sha": "b2230b7b51d8e42da7cbac1e9b9df9416cd4c3a0",
-        "decision": "merged",
-        "reason": "feat(plugin): 商店首次加载骨架屏；已移植",
-        "evidence": "git b2230b7b"
+        "sha": "58d83266d58b3c580c967f442d0fffa8f02fc779",
+        "decision": "migrated",
+        "reason": "本地把仓库统计收敛到 PluginRepoStatsRepository/Policy 且 preview 带 development 参数；按上游 token 暂存/解析代数/资产身份校验合并，测试两侧并存",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginInstallCoordinator.kt"
       },
       {
-        "sha": "62eecac9947259a4f42ba5c845dad56fde474dde",
+        "sha": "b5d872c22b8f65a9f2712dfdd41c0d37117ef380",
         "decision": "merged",
-        "reason": "feat(plugin): 商店搜索框与分类栏加载期可见；已移植",
-        "evidence": "git 62eecac9"
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 8be667a1",
+        "evidence": "git b5d872c2"
       },
       {
-        "sha": "797c27186a44d868b7482df4342a58adbd917bae",
+        "sha": "af4bf56e8a0f93fb31d8c6082f92dba8b01b54dd",
         "decision": "merged",
-        "reason": "fix(plugin): 空/错状态居中统一风格；已移植并保留本地名次/已安装标记",
-        "evidence": "git 797c2718"
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 1a29e4d2",
+        "evidence": "git af4bf56e"
       },
       {
-        "sha": "8a1bb1260b2bdc90d7f5465404abe559ef191ba7",
+        "sha": "6e6785ed739e00040b1e8f144373fd1883f93aec",
         "decision": "merged",
-        "reason": "fix(agent): 流式落库不再与占位条目撞列表键；已移植",
-        "evidence": "git 8a1bb126"
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 597cc774",
+        "evidence": "git 6e6785ed"
       },
       {
-        "sha": "9b1cbed89ceb6d52ed4f7407292d8a110cb590cb",
+        "sha": "4132ca5153967973f3acc80c6e5cdf205999c764",
         "decision": "merged",
-        "reason": "fix(plugin): 下载取消测试断言竞态修复；已移植",
-        "evidence": "git 9b1cbed8"
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 18195562",
+        "evidence": "git 4132ca51"
       },
       {
-        "sha": "648a9a2a820d7203876b86676e46477dd01d4e82",
+        "sha": "2172fb2b6c5b3c1da12b8333afb3e514568ee438",
+        "decision": "migrated",
+        "reason": "本地 OnboardingOverlayHost 已把 onNextStep 合并成 onboardingAdvance 单份实现，按上游在 when 中补 TERMINAL_INITIALIZATION/AUTO_MODE 分支，不恢复重复 when 块",
+        "evidence": "app/src/main/java/com/aicode/OnboardingOverlayHost.kt"
+      },
+      {
+        "sha": "9825a160cbc31324d78558bb09891be4ae1f3d65",
         "decision": "merged",
-        "reason": "fix(agent): 移除聊天入场动画并修复流式滚动抽动；已移植，MessageBubbles 保留自研轮次/插话块",
-        "evidence": "git 648a9a2a"
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 d1d7299c",
+        "evidence": "git 9825a160"
+      },
+      {
+        "sha": "dadce088d27cddc5e9961b252d2d686885e9bdc3",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 2c3f8662",
+        "evidence": "git dadce088"
+      },
+      {
+        "sha": "4b03197443ad9c39dee3245d59063218658032b4",
+        "decision": "migrated",
+        "reason": "本地请求队列已收敛到 SelfDevInterjectionCoordinator，保留本地优先级插话并补 clearRequests/queueChanged/messageId/userMessageId 与插件 interject 分支",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt"
+      },
+      {
+        "sha": "ae245472a732cf35d1aeefad3982d48048c6a469",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 99d8799f",
+        "evidence": "git ae245472"
+      },
+      {
+        "sha": "1bcfb4bbb987cf8f316f959cfb1ff47430dcb30d",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 c293a2de",
+        "evidence": "git 1bcfb4bb"
+      },
+      {
+        "sha": "bc8b6f3cf6b2b32a3220d8177b82a329a6f1fafb",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 0f1e4bd3",
+        "evidence": "git bc8b6f3c"
+      },
+      {
+        "sha": "70b98bbd86bb756896c4e0574bd2911435cfbea5",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 fc9bd868",
+        "evidence": "git 70b98bbd"
+      },
+      {
+        "sha": "cb41b9147a96e59aa838c7c2e3151f455992d6dd",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 df4a0622",
+        "evidence": "git cb41b914"
+      },
+      {
+        "sha": "c457e631b0b4de6bc5d2bc4378cfbf70ad7e3039",
+        "decision": "excluded",
+        "reason": "仅文档追加文件树挂载说明；本地 docs-site 已改写且由 docs facts 门禁约束，不采用上游文档措辞；重新评估触发：整册文档按上游结构重排时随 791856e2 整批处理",
+        "evidence": "docs-site/docs/guide/files.md"
+      },
+      {
+        "sha": "cf6d498a7b96d09ff0b2dbf65a61f22a7151e859",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 e98422d1",
+        "evidence": "git cf6d498a"
+      },
+      {
+        "sha": "ad533bd894d75a05204f27280fc95687d5d9f3ef",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 608c1b8e",
+        "evidence": "git ad533bd8"
+      },
+      {
+        "sha": "3594ee41cae86159343818418d47591c0edbc2fb",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 28e0f64d",
+        "evidence": "git 3594ee41"
+      },
+      {
+        "sha": "8134be7eef7a00a153e2c3b5e540afe03229e7a9",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 957834ed",
+        "evidence": "git 8134be7e"
+      },
+      {
+        "sha": "07334658b73ea6d293d64e40c906dc73a8692f54",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 2e6fb3b1",
+        "evidence": "git 07334658"
+      },
+      {
+        "sha": "089c0cff1a72ebc10ef0b9589a13c5f9eadf1a1a",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 830b674d",
+        "evidence": "git 089c0cff"
+      },
+      {
+        "sha": "fec7ea1b7bf337dbae97ca36c8a66fe9bf0d8c9b",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 2d8be2ec",
+        "evidence": "git fec7ea1b"
+      },
+      {
+        "sha": "6c1fb13440e2d76224ccc480de939b7f41e19f64",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 8f795327",
+        "evidence": "git 6c1fb134"
+      },
+      {
+        "sha": "791856e2cbe019ceb4eca1792e72f8298729095f",
+        "decision": "excluded",
+        "reason": "上游 59 文件大范围文档重构，与本地已定制文档体系/版本提示冲突；合并会回退 AiGo 文档与门禁事实；重新评估触发：启动整册文档对齐上游结构（含侧栏配置）时单独专轮",
+        "evidence": "docs-site/docs/sidebars.ts"
+      },
+      {
+        "sha": "81e1e7e471e14019b2540585e6fb3aee7191d8d0",
+        "decision": "migrated",
+        "reason": "本地工作区更多菜单有自研 showcase/organizeMenu 入口，保留并追加创建工作树入口；chat 文档保留本地版本并补工作树说明",
+        "evidence": "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceActionSheets.kt"
+      },
+      {
+        "sha": "fd59e044f7a87c4918973b430a1f95e2b5c328d0",
+        "decision": "migrated",
+        "reason": "插件 schema 保留 AiGo 品牌与严格校验说明；模板构建保留本地 vue 全局注入实现，仅把页面大小上限按上游对齐 2MB",
+        "evidence": "plugins/schema/plugin.schema.json"
+      },
+      {
+        "sha": "04ee962498756cbd1fc68e9361f6da13580eeb9d",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 9f7eada4",
+        "evidence": "git 04ee9624"
       }
     ]
   },
