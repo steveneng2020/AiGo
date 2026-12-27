@@ -773,7 +773,7 @@ class AgentRunManagerSlashCommandTest {
         waitFor("等待队列清空") { manager.queuedRequests.value[sessionId].orEmpty().isEmpty() }
         assertEquals(2, started.get())
         assertEquals(1, maxRunning.get())
-        assertFalse(manager.cancellingSessions.value.contains(sessionId))
+        waitFor("等待取消标记清理") { sessionId !in manager.cancellingSessions.value }
     }
 
     /** 轮询等待条件成立（最多 [timeoutMs]），避免固定 sleep 造成的偶发失败。 */
