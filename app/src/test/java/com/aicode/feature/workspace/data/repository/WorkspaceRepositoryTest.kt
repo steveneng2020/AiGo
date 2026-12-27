@@ -150,6 +150,7 @@ class WorkspaceRepositoryTest {
         chatSessionRepository = chatSessionRepository,
         generalSettingsRepository = generalSettingsRepository,
         credentialInjectSettings = credentialInjectSettings,
+        worktreeManager = mockk(relaxed = true),
         scope = repoScope
     )
 
