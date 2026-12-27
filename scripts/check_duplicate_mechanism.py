@@ -22,6 +22,14 @@ REVIEWED = {
         "Only appends a file attachment to an existing queued item and delegates to AgentRunManager; separate from enqueue/move/update/interject (reviewed 2026-12-22).",
     ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "processNextInQueue"):
         "Thin delegation to InterjectionCoordinator.processNextInQueue; upstream refactor moved queue consumption into the coordinator, not a second queue mechanism (reviewed 2026-12-22).",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "clearQueuedRequests"):
+        "清空某会话队列并委托 SelfDevInterjectionCoordinator.clearRequests + 发 queueChanged 事件；与入队/移除/更新不重复（reviewed 2026-12-28，上游 4b031974 迁移）.",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "publishQueueChanged"):
+        "仅向 observationEvents 广播队列变更事件，无队列存储状态（reviewed 2026-12-28）.",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "interjectMessage"):
+        "插件跨会话插话分发：空闲委托 enqueueAgentRequest，忙碌改走 USER_MESSAGE 通知；不是第二套队列机制（reviewed 2026-12-28，上游 4b031974 迁移）.",
+    ("app/src/main/java/com/aicode/feature/workspace/domain/remote/SyncEngine.kt", "enqueueLocalChanges"):
+        "批量包装：截断标记 + 逐个调用既有 enqueueLocalChange，无独立队列（reviewed 2026-12-28，上游 334e0347 同步）.",
 }
 
 

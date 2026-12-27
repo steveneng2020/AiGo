@@ -456,6 +456,11 @@
  "app/src/main/java/com/aicode/feature/agent/presentation/component/FileBrowserTab.kt:0|ExpandableChevronIcon": [
   "modifier"
  ],
+ "app/src/main/java/com/aicode/feature/agent/presentation/component/FileBrowserTab.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/MessageActionsBottomSheet.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
   "modifier",
@@ -722,14 +727,6 @@
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevArchivedSessionsScreen.kt:0|ModelSearchField": [
   "iconKey",
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevArchivedSessionsScreen.kt:0|SelectionActionButton": [
-  "icon",
-  "loading",
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevArchivedSessionsScreen.kt:0|SelectionActionDangerButton": [
   "modifier"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevDrawerOrganizeMenu.kt:0|OrganizeMenuRow": [
@@ -1082,6 +1079,9 @@
   "singleLine",
   "supportingText",
   "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/browser/presentation/BrowserContent.kt:0|BrowserErrorPage": [
+  "modifier"
  ],
  "app/src/main/java/com/aicode/feature/browser/presentation/BrowserDialogs.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
@@ -1522,6 +1522,41 @@
   "iconKey",
   "modifier",
   "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginAddSheet.kt:0|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginAddSheet.kt:0|AppTextField": [
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "singleLine",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginAddSheet.kt:0|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginAddSheet.kt:1|AdaptiveModalBottomSheet": [
+  "alwaysBottom",
+  "modifier",
+  "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginAddSheet.kt:1|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/PluginAddSheet.kt:2|SettingsRow": [
+  "enabled",
+  "iconKey",
+  "modifier"
  ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/PluginChatDisplayPermission.kt:0|AppSwitch": [
   "modifier"
@@ -3895,11 +3930,15 @@
   "modifier",
   "sheetGesturesEnabled"
  ],
- "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceActionSheets.kt:2|WorkspaceAddActionRow": [
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceActionSheets.kt:1|WorkspaceAddActionRow": [
   "destructive",
   "enabled"
  ],
  "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceActionSheets.kt:3|WorkspaceAddActionRow": [
+  "destructive",
+  "enabled"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceActionSheets.kt:4|WorkspaceAddActionRow": [
   "destructive",
   "enabled"
  ],
@@ -3912,6 +3951,23 @@
   "trailingIcon"
  ],
  "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceDialogs.kt:1|AppTextField": [
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceDialogs.kt:2|AppTextField": [
+  "labelComposable",
+  "leadingIcon",
+  "placeholderComposable",
+  "readOnly",
+  "supportingText",
+  "trailingIcon"
+ ],
+ "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceDialogs.kt:3|AppTextField": [
+  "isError",
   "labelComposable",
   "leadingIcon",
   "placeholderComposable",

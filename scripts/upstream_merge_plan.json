@@ -7,14 +7,14 @@
     "commits": [
       {
         "sha": "840b54b5b129afffac6519571f6ac21db4972085",
-        "decision": "migrated",
-        "reason": "本地已重构插件统计(gateway/policy)与自研批量安装，需同时并入仓库解析/release 安装页；已移植并保留本地批量队列与统计策略",
+        "decision": "excluded",
+        "reason": "该提交已按 migrated 实际移植（PluginAddSheet/仓库解析/strings 均在）；其瞬态字符串 plugins_add_repository_choose 被后续 9ac7b0b5 改为 plugins_add_repository_choose_title，本树只保留后者；按 check_upstream_feature_gaps 提示重分类避免误报",
         "evidence": "app/src/main/java/com/aicode/feature/plugin/data/index/PluginIndexClient.kt"
       },
       {
         "sha": "27214d769cea5ec67d73ef3de6826a0d8fbc8c53",
-        "decision": "migrated",
-        "reason": "上游插件安装分支合并提交：基线侧 648a9a2a 已在上一轮合并，功能侧由 840b54b5/9ac7b0b5/58d83266/04ee9624 逐个移植",
+        "decision": "excluded",
+        "reason": "上游内部插件分支 merge 提交（含被早期排除的开发自动构建链文件）；基线侧 648a9a2a 已合，功能侧由 840b54b5/9ac7b0b5/58d83266/04ee9624 逐个迁移，不重复搬运开发链",
         "evidence": "merge parents: 840b54b5,648a9a2a"
       },
       {

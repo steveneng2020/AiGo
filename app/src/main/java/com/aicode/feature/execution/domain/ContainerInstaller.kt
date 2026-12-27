@@ -586,14 +586,14 @@ class ContainerInstaller @Inject constructor(
      */
     private fun deleteTree(root: File, startCount: Int, onProgress: (Int) -> Unit): Int {
         var count = startCount
-        val pending = ArrayDeque<File>()
+        val pendingEntries = ArrayDeque<File>()
         val dirs = ArrayDeque<File>()
-        pending.addLast(root)
-        while (pending.isNotEmpty()) {
-            val entry = pending.removeLast()
+        pendingEntries.addLast(root)
+        while (pendingEntries.isNotEmpty()) {
+            val entry = pendingEntries.removeLast()
             if (isRealDirectory(entry)) {
                 dirs.addLast(entry)
-                entry.listFiles()?.forEach { pending.addLast(it) }
+                entry.listFiles()?.forEach { pendingEntries.addLast(it) }
             } else if (entry.delete()) {
                 count++
                 if (count % DELETE_PROGRESS_STEP == 0) onProgress(count)
@@ -771,10 +771,10 @@ internal fun rootfsHasUsableShell(rootfsDir: File, shellPath: String?): Boolean 
 
 private fun containerPathIsFile(rootfsDir: File, containerPath: String): Boolean {
     var current = rootfsDir
-    val pending = ArrayDeque(containerPath.trim('/').split('/').filter { it.isNotEmpty() })
+    val pendingSegments = ArrayDeque(containerPath.trim('/').split('/').filter { it.isNotEmpty() })
     var links = 0
-    while (pending.isNotEmpty()) {
-        val segment = pending.removeFirst()
+    while (pendingSegments.isNotEmpty()) {
+        val segment = pendingSegments.removeFirst()
         if (segment == ".") continue
         if (segment == "..") {
             current = current.parentFile ?: return false
@@ -785,7 +785,7 @@ private fun containerPathIsFile(rootfsDir: File, containerPath: String): Boolean
             if (++links > 40) return false
             val target = Files.readSymbolicLink(candidate.toPath()).toString()
             if (target.startsWith("/")) current = rootfsDir
-            target.split('/').filter { it.isNotEmpty() }.asReversed().forEach(pending::addFirst)
+            target.split('/').filter { it.isNotEmpty() }.asReversed().forEach(pendingSegments::addFirst)
         } else {
             current = candidate
         }
