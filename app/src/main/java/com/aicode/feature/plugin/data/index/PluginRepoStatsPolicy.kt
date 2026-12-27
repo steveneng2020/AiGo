@@ -2,6 +2,8 @@ package com.aicode.feature.plugin.data.index
 
 import com.aicode.feature.plugin.domain.SemVer
 
+internal const val PLUGIN_REPO_STATS_CACHE_TTL_MS = PluginRepoStatsPolicy.CACHE_TTL_MS
+
 internal fun isPluginRepoStatsCacheFresh(fetchedAt: Long, now: Long): Boolean =
     PluginRepoStatsPolicy.isCacheFresh(fetchedAt, now)
 
