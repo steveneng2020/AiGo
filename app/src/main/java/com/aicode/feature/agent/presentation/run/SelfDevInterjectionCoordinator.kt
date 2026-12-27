@@ -103,6 +103,13 @@ internal class SelfDevInterjectionCoordinator(
         }
     }
 
+    fun clearRequests(sessionId: String) {
+        synchronized(lock) {
+            _queuedRequests.update { it - sessionId }
+            savePendingRequests()
+        }
+    }
+
     fun updateRequestText(sessionId: String, id: String, newText: String) {
         val text = newText.trim()
         if (text.isEmpty()) return
