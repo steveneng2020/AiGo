@@ -265,7 +265,9 @@ internal fun ProviderKeysPage(
                         label = stringResource(R.string.provider_multi_key_status_codes),
                         value = switchStatusCodes,
                         onValueChange = { input -> onSetSwitchStatusCodes(input.filter { it.isDigit() || it == ',' }) },
-                        placeholder = stringResource(R.string.provider_multi_key_status_codes_hint)
+                        placeholder = stringResource(R.string.provider_multi_key_status_codes_hint),
+                        isError = false,
+                        supportingText = null
                     )
                     SettingsDivider()
                     StepperRow(
@@ -361,7 +363,9 @@ private fun ProviderKeyCard(
                                 .size(20.dp)
                                 .clickable { valueVisible = !valueVisible }
                         )
-                    }
+                    },
+                    isError = false,
+                    supportingText = null
                 )
                 ProviderTextFieldRow(
                     label = stringResource(R.string.provider_multi_key_weight),
@@ -371,7 +375,9 @@ private fun ProviderKeyCard(
                             input.filter { it.isDigit() }.take(7).toIntOrNull()?.coerceAtMost(MAX_KEY_WEIGHT) ?: 0
                         )
                     },
-                    keyboardType = KeyboardType.Number
+                    keyboardType = KeyboardType.Number,
+                    isError = false,
+                    supportingText = null
                 )
                 Text(
                     text = stringResource(R.string.provider_multi_key_weight_hint),
@@ -385,7 +391,9 @@ private fun ProviderKeyCard(
                     value = key.baseUrl,
                     onValueChange = onBaseUrlChange,
                     placeholder = stringResource(R.string.provider_multi_key_base_url_placeholder),
-                    keyboardType = KeyboardType.Uri
+                    keyboardType = KeyboardType.Uri,
+                    isError = false,
+                    supportingText = null
                 )
                 Text(
                     text = stringResource(R.string.provider_multi_key_base_url_hint),

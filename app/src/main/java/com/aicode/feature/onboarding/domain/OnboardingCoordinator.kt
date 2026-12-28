@@ -19,11 +19,12 @@ class OnboardingCoordinator(
         }
     }
 
-    /** 推进到下一步（或完成）。 */
-    fun nextStep() {
-        stateHolder.nextStep()
+    /** 推进到下一步（或完成）；过期事件不会改变当前引导步骤。 */
+    fun nextStep(expectedStep: OnboardingStep? = null): Boolean {
+        if (!stateHolder.nextStep(expectedStep)) return false
         val current = stateHolder.state.value
         scope.launch { onPersist(current.status) }
+        return true
     }
 
     /** 回退或跳转到指定步骤（如关闭弹窗时回退到触发按钮）。 */

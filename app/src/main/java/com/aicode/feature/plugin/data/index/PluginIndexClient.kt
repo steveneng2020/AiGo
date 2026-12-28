@@ -397,7 +397,11 @@ class PluginIndexClient @Inject constructor(
 
     /** 经 [GitHubApi] 直连 api.github.com（可选 token、限流感知），解析失败按「没有匹配的 Release」处理。 */
     private suspend inline fun <reified T> apiGet(url: String): T {
-        val body = api.getJson(url)
+        val body = try {
+            api.getJson(url)
+        } catch (e: IOException) {
+            throw e.toPluginRepositoryApiException() ?: e
+        }
         return try {
             PluginIndexJson.decodeFromString<T>(body)
         } catch (e: Exception) {

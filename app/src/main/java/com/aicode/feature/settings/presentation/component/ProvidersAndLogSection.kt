@@ -52,6 +52,7 @@ import com.aicode.core.ui.SelectionActionIconButton
 import com.aicode.core.ui.SwipeToDeleteRow
 import com.aicode.feature.agent.domain.provider.PluginProviderIds
 import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.repository.ProviderSecretField
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.Trash2
@@ -70,6 +71,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 internal fun ProvidersSection(
     providers: List<AIProviderConfig>,
+    secretFailures: Map<String, Set<ProviderSecretField>> = emptyMap(),
     selection: ListSelectionState,
     onEdit: (AIProviderConfig) -> Unit,
     onDelete: (AIProviderConfig) -> Unit,
@@ -151,6 +153,7 @@ internal fun ProvidersSection(
                     ) {
                         ProviderItem(
                             provider = provider,
+                            hasDecryptFailure = secretFailures[provider.id].orEmpty().isNotEmpty(),
                             onEdit = { onEdit(provider) },
                             onDelete = { onDelete(provider) },
                             deleteEnabled = true,
@@ -247,6 +250,7 @@ internal fun EmptyHint(text: String) {
 @Composable
 fun ProviderItem(
     provider: AIProviderConfig,
+    hasDecryptFailure: Boolean = false,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     deleteEnabled: Boolean = true,
@@ -335,6 +339,11 @@ fun ProviderItem(
                                 backgroundColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                             )
                         }
+                    }
+                    if (hasDecryptFailure) {
+                        SelfDevProviderDecryptListHint(
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                 }
             }

@@ -146,6 +146,57 @@ class WorktreeManagerTest {
     }
 
     @Test
+    fun removeWorktree_fallbackRemovalPrunesImmediatelyAndKeepsBranch() = runTest {
+        val manager = newManager { command ->
+            when {
+                "worktree remove" in command -> CommandResult("", 1)
+                "test -d" in command -> CommandResult("", 0)
+                else -> CommandResult("", 0)
+            }
+        }
+        val parentDir = File(projectsDir, "repo").apply { mkdirs() }
+        val worktree = Workspace(
+            name = "repo · wt",
+            path = File(parentDir, ".worktrees/wt").absolutePath,
+            worktreeParentPath = parentDir.absolutePath
+        )
+
+        val removed = manager.removeWorktree(worktree, isRemote = false)
+
+        assertTrue(removed)
+        val removeIndex = commands.indexOfFirst { "worktree remove" in it.first }
+        val deleteIndex = commands.indexOfFirst { it.first.startsWith("rm -rf --") }
+        val pruneIndex = commands.indexOfFirst { "worktree prune --expire now" in it.first }
+        assertTrue(removeIndex < deleteIndex)
+        assertTrue(deleteIndex < pruneIndex)
+        assertFalse(commands.any { "branch -D" in it.first || "branch -d" in it.first })
+    }
+
+    @Test
+    fun removeWorktree_missingDirectoryPrunesImmediately() = runTest {
+        val manager = newManager { command ->
+            when {
+                "worktree remove" in command -> CommandResult("", 1)
+                "test -d" in command -> CommandResult("", 1)
+                else -> CommandResult("", 0)
+            }
+        }
+        val parentDir = File(projectsDir, "repo").apply { mkdirs() }
+        val worktree = Workspace(
+            name = "repo · wt",
+            path = File(parentDir, ".worktrees/wt").absolutePath,
+            worktreeParentPath = parentDir.absolutePath
+        )
+
+        val removed = manager.removeWorktree(worktree, isRemote = false)
+
+        assertTrue(removed)
+        assertEquals(1, commands.count { "worktree prune --expire now" in it.first })
+        assertFalse(commands.any { it.first.startsWith("rm -rf --") })
+        assertFalse(commands.any { "branch -D" in it.first || "branch -d" in it.first })
+    }
+
+    @Test
     fun removeWorktree_local_removesFromContainerRepoPath() = runTest {
         val manager = newManager()
         val parentDir = File(projectsDir, "repo").apply { mkdirs() }

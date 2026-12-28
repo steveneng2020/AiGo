@@ -58,8 +58,17 @@ class LegacyCredentialMigrator @Inject constructor(
             } finally {
                 rowsCursor.close()
             }
-            if (rows.isNotEmpty()) {
+            val persisted = try {
                 fileCredentialRepository.mergeLegacy(rows)
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "迁移旧 git 凭据写入文件失败，保留旧表 $TABLE: ${e.message}")
+                return@withContext
+            }
+            if (!persisted) {
+                FileLogger.w(TAG, "迁移旧 git 凭据未写入文件，保留旧表 $TABLE")
+                return@withContext
+            }
+            if (rows.isNotEmpty()) {
                 FileLogger.i(TAG, "已从旧表迁移 ${rows.size} 条 git 凭据到文件")
             }
             db.execSQL("DROP TABLE IF EXISTS $TABLE")

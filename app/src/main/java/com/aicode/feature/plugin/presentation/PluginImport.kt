@@ -379,6 +379,9 @@ internal fun pluginErrorMessage(error: PluginError): String {
         PluginErrorCode.PREVIEW_EXPIRED -> stringResource(R.string.plugins_error_preview_expired)
         PluginErrorCode.REPOSITORY_INVALID -> stringResource(R.string.plugins_error_repository_invalid)
         PluginErrorCode.REPOSITORY_UNREACHABLE -> stringResource(R.string.plugins_error_repository_unreachable)
+        PluginErrorCode.REPOSITORY_NOT_FOUND -> stringResource(R.string.plugins_error_repository_not_found)
+        PluginErrorCode.REPOSITORY_RATE_LIMITED -> stringResource(R.string.plugins_error_repository_rate_limited)
+        PluginErrorCode.REPOSITORY_REQUEST_FAILED -> stringResource(R.string.plugins_error_repository_request_failed, detail)
         PluginErrorCode.RELEASE_NOT_FOUND -> stringResource(R.string.plugins_error_release_not_found)
         PluginErrorCode.DOWNLOAD_FAILED -> stringResource(R.string.plugins_error_download_failed)
     }

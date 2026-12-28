@@ -20,6 +20,7 @@ import com.aicode.feature.agent.domain.provider.model.ModelMetadata
 import com.aicode.feature.agent.domain.provider.model.ModelTestResult
 import com.aicode.feature.agent.domain.provider.model.ProviderDashboardState
 import com.aicode.feature.agent.domain.provider.model.ProviderType
+import com.aicode.feature.agent.domain.repository.ProviderSecretField
 import com.aicode.feature.agent.domain.skill.SkillForm
 import com.aicode.feature.agent.domain.skill.SkillScope
 import com.aicode.feature.agent.domain.subagent.AgentDefinitionForm
@@ -195,6 +196,7 @@ class SettingsViewModel @Inject constructor(
     val dashboardTestState: StateFlow<ProviderDashboardState> get() = providerHolder.dashboardTestState
     val dashboardScripts: StateFlow<List<String>> get() = providerHolder.dashboardScripts
     val providerDashboards: StateFlow<Map<String, ProviderDashboardState>> get() = providerHolder.providerDashboards
+    val providerSecretFailures: StateFlow<Map<String, Set<ProviderSecretField>>> get() = providerHolder.secretDecryptionFailures
     fun setProviderEnabled(id: String, isEnabled: Boolean) = providerHolder.setProviderEnabled(id, isEnabled)
     fun setProvidersEnabled(ids: Collection<String>, isEnabled: Boolean) =
         providerHolder.setProvidersEnabled(ids, isEnabled)

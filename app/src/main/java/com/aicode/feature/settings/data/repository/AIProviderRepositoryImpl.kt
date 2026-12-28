@@ -1,6 +1,6 @@
 package com.aicode.feature.settings.data.repository
 
-import com.aicode.core.security.KeystoreCipher
+import com.aicode.core.security.SecretCipher
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.data.local.database.AgentDatabase
 import com.aicode.feature.settings.data.local.dao.AIProviderDao
@@ -11,11 +11,16 @@ import com.aicode.feature.agent.domain.provider.model.ProviderType
 import com.aicode.core.net.ProxyType
 import com.aicode.feature.agent.domain.provider.model.sanitized
 import com.aicode.feature.agent.domain.repository.AIProviderRepository
+import com.aicode.feature.agent.domain.repository.ProviderSecretField
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -25,7 +30,8 @@ import javax.inject.Singleton
 @Singleton
 class AIProviderRepositoryImpl @Inject constructor(
     private val aiProviderDao: AIProviderDao,
-    private val agentDatabase: AgentDatabase
+    private val agentDatabase: AgentDatabase,
+    private val cipher: SecretCipher
 ) : AIProviderRepository {
 
     private companion object {
@@ -38,26 +44,35 @@ class AIProviderRepositoryImpl @Inject constructor(
         private fun decodeMap(raw: String): Map<String, String>? =
             if (raw.isBlank()) emptyMap()
             else runCatching { json.decodeFromString<Map<String, String>>(raw) }.getOrNull()
+    }
 
-        /**
-         * 库里该列非空却解不出 map，且编辑页没带来新值时返回原列不动：
-         * 设置页以读出的空 map 为基底整行回写，放行会把这一列覆盖成空。
-         */
-        private fun keepUnreadableColumn(stored: String?, incoming: Map<String, String>): String? {
-            if (incoming.isNotEmpty()) return null
-            val decrypted = stored?.let { KeystoreCipher.decryptString(it) } ?: return null
-            return if (decrypted.isNotBlank() && decodeMap(decrypted) == null) stored else null
+    private val _secretDecryptionFailures = MutableStateFlow<Map<String, Set<ProviderSecretField>>>(emptyMap())
+    override val secretDecryptionFailures: StateFlow<Map<String, Set<ProviderSecretField>>> =
+        _secretDecryptionFailures.asStateFlow()
+
+    private fun AIProviderEntity.failedSecretFields(): Set<ProviderSecretField> =
+        failedSecretFields(apiKey, apiKeys, proxyPassword, customHeaders, scriptParams, cipher)
+
+    private fun recordSecretFailures(id: String, failures: Set<ProviderSecretField>) {
+        _secretDecryptionFailures.update { current ->
+            if (failures.isEmpty()) current - id else current + (id to failures)
         }
     }
 
     override fun getAllProviders(): Flow<List<AIProviderConfig>> {
         return aiProviderDao.getAllProviders().map { entities ->
+            _secretDecryptionFailures.value = entities
+                .map { it.id to it.failedSecretFields() }
+                .filter { it.second.isNotEmpty() }
+                .toMap()
             entities.map { it.toDomainModel() }
         }.flowOn(Dispatchers.IO)
     }
 
     override suspend fun getProviderById(id: String): AIProviderConfig? = withContext(Dispatchers.IO) {
-        aiProviderDao.getProviderById(id)?.toDomainModel()
+        val entity = aiProviderDao.getProviderById(id)
+        recordSecretFailures(id, entity?.failedSecretFields().orEmpty())
+        entity?.toDomainModel()
     }
 
     /**
@@ -69,7 +84,9 @@ class AIProviderRepositoryImpl @Inject constructor(
             val current = aiProviderDao.getProviderById(provider.id)
             val sortOrder = current?.sortOrder ?: (aiProviderDao.getMaxSortOrder() + 1)
             FileLogger.i(TAG, "保存提供商 id=${provider.id} name=${provider.name} sortOrder=$sortOrder")
-            aiProviderDao.insertProvider(provider.copy(sortOrder = sortOrder).sanitized().toEntity(current))
+            val saved = provider.copy(sortOrder = sortOrder).sanitized().toEntity(current)
+            aiProviderDao.insertProvider(saved)
+            recordSecretFailures(saved.id, saved.failedSecretFields())
         }
     }
 
@@ -87,6 +104,7 @@ class AIProviderRepositoryImpl @Inject constructor(
     override suspend fun deleteProvider(id: String) {
         FileLogger.i(TAG, "删除提供商 id=$id")
         aiProviderDao.deleteProvider(id)
+        recordSecretFailures(id, emptySet())
     }
 
     /** 批量删除：单事务提交，任一条失败整体回滚，避免删一半留下脏列表。 */
@@ -94,6 +112,7 @@ class AIProviderRepositoryImpl @Inject constructor(
         if (ids.isEmpty()) return@withContext
         FileLogger.i(TAG, "批量删除提供商 ${ids.size} 个: ${ids.joinToString()}")
         agentDatabase.withTransaction { aiProviderDao.deleteProviders(ids) }
+        _secretDecryptionFailures.update { current -> current - ids.toSet() }
     }
 
     override suspend fun setProvidersEnabled(ids: Collection<String>, isEnabled: Boolean): Unit = withContext(Dispatchers.IO) {
@@ -109,7 +128,14 @@ class AIProviderRepositoryImpl @Inject constructor(
 
     override suspend fun setProviderApiKey(id: String, apiKey: String) {
         FileLogger.i(TAG, "更新提供商 API Key id=$id")
-        aiProviderDao.setProviderApiKey(id, KeystoreCipher.encryptString(apiKey))
+        val current = aiProviderDao.getProviderById(id)
+        val stored = resolveSecretColumn(current?.apiKey, apiKey, cipher)
+        aiProviderDao.setProviderApiKey(id, stored)
+        val failure = if (isSecretDecryptFailure(stored, cipher)) setOf(ProviderSecretField.API_KEY) else emptySet()
+        _secretDecryptionFailures.update { existing ->
+            val remaining = existing[id].orEmpty() - ProviderSecretField.API_KEY + failure
+            if (remaining.isEmpty()) existing - id else existing + (id to remaining)
+        }
     }
 
     override suspend fun updateModels(id: String, models: List<String>) {
@@ -128,9 +154,9 @@ class AIProviderRepositoryImpl @Inject constructor(
             id = id,
             name = name,
             type = try { ProviderType.valueOf(type) } catch (e: Exception) { ProviderType.OPENAI },
-            apiKey = KeystoreCipher.decryptString(apiKey),
+            apiKey = cipher.decryptStringOrNull(apiKey) ?: "",
             multiKeyEnabled = multiKeyEnabled,
-            apiKeys = decodeProviderKeys(KeystoreCipher.decryptString(apiKeys)),
+            apiKeys = decodeProviderKeys(cipher.decryptStringOrNull(apiKeys) ?: ""),
             keyRotationStrategy = runCatching { KeyRotationStrategy.valueOf(keyRotationStrategy) }
                 .getOrDefault(KeyRotationStrategy.SEQUENTIAL),
             keyFailoverThreshold = keyFailoverThreshold,
@@ -156,9 +182,9 @@ class AIProviderRepositoryImpl @Inject constructor(
             proxyHost = proxyHost,
             proxyPort = proxyPort,
             proxyUsername = proxyUsername,
-            proxyPassword = KeystoreCipher.decryptString(proxyPassword),
-            customHeaders = decodeMap(KeystoreCipher.decryptString(customHeaders)) ?: emptyMap(),
-            scriptParams = decodeMap(KeystoreCipher.decryptString(scriptParams)) ?: emptyMap()
+            proxyPassword = cipher.decryptStringOrNull(proxyPassword) ?: "",
+            customHeaders = decodeMap(cipher.decryptStringOrNull(customHeaders) ?: "") ?: emptyMap(),
+            scriptParams = decodeMap(cipher.decryptStringOrNull(scriptParams) ?: "") ?: emptyMap()
         ).sanitized()
     }
 
@@ -167,9 +193,9 @@ class AIProviderRepositoryImpl @Inject constructor(
             id = id,
             name = name,
             type = type.name,
-            apiKey = KeystoreCipher.encryptString(apiKey),
+            apiKey = resolveSecretColumn(current?.apiKey, apiKey, cipher),
             multiKeyEnabled = multiKeyEnabled,
-            apiKeys = KeystoreCipher.encryptString(encodeProviderKeys(apiKeys)),
+            apiKeys = resolveSecretColumn(current?.apiKeys, encodeProviderKeys(apiKeys), cipher),
             keyRotationStrategy = keyRotationStrategy.name,
             keyFailoverThreshold = keyFailoverThreshold,
             keyCooldownMinutes = keyCooldownMinutes,
@@ -193,11 +219,9 @@ class AIProviderRepositoryImpl @Inject constructor(
             proxyHost = proxyHost,
             proxyPort = proxyPort,
             proxyUsername = proxyUsername,
-            proxyPassword = KeystoreCipher.encryptString(proxyPassword),
-            customHeaders = keepUnreadableColumn(current?.customHeaders, customHeaders)
-                ?: KeystoreCipher.encryptString(encodeMap(customHeaders)),
-            scriptParams = keepUnreadableColumn(current?.scriptParams, scriptParams)
-                ?: KeystoreCipher.encryptString(encodeMap(scriptParams))
+            proxyPassword = resolveSecretColumn(current?.proxyPassword, proxyPassword, cipher),
+            customHeaders = resolveSecretColumn(current?.customHeaders, encodeMap(customHeaders), cipher),
+            scriptParams = resolveSecretColumn(current?.scriptParams, encodeMap(scriptParams), cipher)
         )
     }
 }

@@ -114,14 +114,22 @@ object KeystoreCipher : SecretCipher {
     }
 
     /** 解密字符串；非密文（旧明文）原样返回。 */
-    override fun decryptString(value: String): String {
+    override fun decryptString(value: String): String = decryptStringOrNull(value) ?: ""
+
+    /**
+     * 解密字符串并保留失败语义：非密文（旧明文）原样返回，空串返回空串；
+     * AICODEENC1 密文解密失败或格式非法返回 null。
+     */
+    override fun decryptStringOrNull(value: String): String? {
         if (!isEncryptedString(value)) return value
         return try {
             val body = Base64.getDecoder().decode(value.removePrefix(STRING_PREFIX))
-            String(decryptBytes(body), Charsets.UTF_8)
+            val plain = String(decryptBytes(body), Charsets.UTF_8)
+            // decryptBytes 失败返回空数组；空明文不会生成密文（encryptString 对空串原样返回）。
+            plain.ifEmpty { null }
         } catch (e: IllegalArgumentException) {
             FileLogger.w(TAG, "解密失败：密文格式非法", e)
-            ""
+            null
         }
     }
 }

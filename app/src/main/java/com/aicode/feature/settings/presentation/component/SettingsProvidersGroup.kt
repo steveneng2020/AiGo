@@ -3,6 +3,7 @@ package com.aicode.feature.settings.presentation.component
 import androidx.compose.runtime.Composable
 import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
 import com.aicode.feature.agent.domain.provider.model.ModelMetadata
+import com.aicode.feature.agent.domain.repository.ProviderSecretField
 import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.agent.domain.subagent.SubagentModelTier
 import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
@@ -11,6 +12,7 @@ import com.aicode.feature.agent.domain.subagent.SubagentTierSelection
 internal data class SettingsProvidersState(
     val viewModel: SettingsViewModel,
     val providers: List<AIProviderConfig>,
+    val secretFailures: Map<String, Set<ProviderSecretField>> = emptyMap(),
     val modelMetadata: Map<String, ModelMetadata>,
     val visionProviderId: String,
     val visionModel: String,
@@ -34,6 +36,7 @@ internal fun SettingsProvidersGroupBody(
             when (current) {
                 SettingsSection.Providers -> ProvidersSection(
                     providers = providers,
+                    secretFailures = secretFailures,
                     selection = selectionFor(SettingsSection.Providers),
                     onEdit = {
                         editingProvider = it

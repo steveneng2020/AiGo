@@ -20,6 +20,7 @@ import com.aicode.feature.agent.domain.provider.model.ProviderType
 import com.aicode.feature.agent.domain.provider.model.modelMetadataKey
 import com.aicode.feature.agent.domain.repository.AIProviderRepository
 import com.aicode.feature.agent.domain.repository.ProviderModelEvents
+import com.aicode.feature.agent.domain.repository.ProviderSecretField
 import com.aicode.feature.settings.domain.service.ProviderDashboardRunner
 import com.aicode.feature.settings.presentation.FetchState
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -54,6 +55,10 @@ class ProviderSettingsStateHolder @Inject constructor(
     private val _providers = MutableStateFlow<List<AIProviderConfig>>(emptyList())
     val providers: StateFlow<List<AIProviderConfig>> = _providers.asStateFlow()
 
+    private val _secretDecryptionFailures = MutableStateFlow<Map<String, Set<ProviderSecretField>>>(emptyMap())
+    val secretDecryptionFailures: StateFlow<Map<String, Set<ProviderSecretField>>> =
+        _secretDecryptionFailures.asStateFlow()
+
     private val _fetchState = MutableStateFlow<FetchState>(FetchState.Idle)
     val fetchState: StateFlow<FetchState> = _fetchState.asStateFlow()
 
@@ -81,6 +86,10 @@ class ProviderSettingsStateHolder @Inject constructor(
         viewModelScope.launch {
             repository.getAllProviders()
                 .collectLatest { _providers.value = it }
+        }
+        viewModelScope.launch {
+            repository.secretDecryptionFailures
+                .collectLatest { _secretDecryptionFailures.value = it }
         }
     }
 

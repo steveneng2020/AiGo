@@ -12,6 +12,7 @@ import com.aicode.feature.agent.domain.session.AgentChatRequest
 import com.aicode.feature.agent.domain.session.AgentChatRequestBus
 import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.agent.domain.session.ChatQueuePort
+import com.aicode.feature.agent.domain.session.QueuedChatRequestInfo
 import com.aicode.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.tool.PendingToolPermission
@@ -90,6 +91,7 @@ class PluginChatServiceTest {
         toolPermissionManager: ToolPermissionManager = mockk(relaxed = true),
         askUserQuestionManager: AskUserQuestionManager = mockk(relaxed = true),
         planApprovalManager: PlanApprovalManager = mockk(relaxed = true),
+        chatQueuePort: ChatQueuePort = mockk(relaxed = true),
         pluginObservations: PluginObservationEvents = mockk(relaxed = true),
         workspace: String? = workspacePath
     ): PluginChatService {
@@ -108,7 +110,6 @@ class PluginChatServiceTest {
         val reasoning = mockk<ModelReasoningEffortRepository>(relaxed = true)
         every { reasoning.get("provider", "model") } returns "high"
         val messagePersistence = mockk<MessagePersistenceUseCase>(relaxed = true)
-        val queue = mockk<ChatQueuePort>(relaxed = true)
         val fileAccess = mockk<FileAccessProvider>(relaxed = true)
         val channelResolver = mockk<PluginExecutionChannelResolver>(relaxed = true)
         val homeResolver = mockk<PathHomeResolver>(relaxed = true)
@@ -126,7 +127,7 @@ class PluginChatServiceTest {
             chatSessionRepository = sessionRepository,
             messageRepository = messageRepository,
             messagePersistenceUseCase = messagePersistence,
-            chatQueuePort = queue,
+            chatQueuePort = chatQueuePort,
             fileAccess = fileAccess,
             executionChannelResolver = channelResolver,
             homeResolver = homeResolver,
@@ -316,6 +317,86 @@ class PluginChatServiceTest {
 
         coVerify { sessionRepository.getRootSessionsByWorkspaceOnce(workspacePath) }
         coVerify(exactly = 0) { sessionRepository.getAllSessionsByWorkspaceOnce(any()) }
+    }
+
+    @Test
+    fun listQueuedMessages_returnsRequestedSessionQueueInPositionOrder() = runTest {
+        val queue = mockk<ChatQueuePort>()
+        every { queue.list("session-2") } returns listOf(
+            QueuedChatRequestInfo("q-1", "first", 10L, 0),
+            QueuedChatRequestInfo("q-2", "second", 20L, 1)
+        )
+        val sessionUseCase = mockk<SessionUseCase>(relaxed = true)
+        coEvery { sessionUseCase.getSessionById("session-2") } returns session(id = "session-2")
+        val service = service(sessionUseCase = sessionUseCase, chatQueuePort = queue)
+
+        val result = service.listQueuedMessages(pluginId, buildJsonObject { put("sessionId", "session-2") }) as JsonObject
+
+        assertEquals("session-2", result["sessionId"]!!.jsonPrimitive.content)
+        assertEquals(
+            listOf("q-1", "q-2"),
+            result["messages"]!!.jsonArray.map { it.jsonObject["messageId"]!!.jsonPrimitive.content }
+        )
+        assertEquals(listOf(0, 1), result["messages"]!!.jsonArray.map { it.jsonObject["position"]!!.jsonPrimitive.content.toInt() })
+        verify(exactly = 1) { queue.list("session-2") }
+        verify(exactly = 0) { queue.list("session-1") }
+    }
+
+    @Test
+    fun cancelMessage_targetsOnlyRequestedSessionQueue() = runTest {
+        val queue = mockk<ChatQueuePort>()
+        every { queue.cancel("session-2", "q-2") } returns true
+        val sessionUseCase = mockk<SessionUseCase>(relaxed = true)
+        coEvery { sessionUseCase.getSessionById("session-2") } returns session(id = "session-2")
+        val service = service(sessionUseCase = sessionUseCase, chatQueuePort = queue)
+
+        val result = service.cancelMessage(pluginId, buildJsonObject {
+            put("sessionId", "session-2")
+            put("messageId", "q-2")
+        }) as JsonObject
+
+        assertEquals("session-2", result["sessionId"]!!.jsonPrimitive.content)
+        assertEquals(1, result["cancelled"]!!.jsonPrimitive.content.toInt())
+        verify(exactly = 1) { queue.cancel("session-2", "q-2") }
+        verify(exactly = 0) { queue.cancel("session-1", any()) }
+    }
+
+    @Test
+    fun cancelAll_targetsOnlyRequestedSessionQueueAndReturnsCount() = runTest {
+        val queue = mockk<ChatQueuePort>()
+        every { queue.cancelAll("session-2") } returns 3
+        val sessionUseCase = mockk<SessionUseCase>(relaxed = true)
+        coEvery { sessionUseCase.getSessionById("session-2") } returns session(id = "session-2")
+        val service = service(sessionUseCase = sessionUseCase, chatQueuePort = queue)
+
+        val result = service.cancelMessage(pluginId, buildJsonObject {
+            put("sessionId", "session-2")
+            put("all", true)
+        }) as JsonObject
+
+        assertEquals(3, result["cancelled"]!!.jsonPrimitive.content.toInt())
+        verify(exactly = 1) { queue.cancelAll("session-2") }
+        verify(exactly = 0) { queue.cancelAll("session-1") }
+    }
+
+    @Test
+    fun editMessage_targetsQueuedItemInRequestedSession() = runTest {
+        val queue = mockk<ChatQueuePort>()
+        every { queue.edit("session-2", "q-2", "revised") } returns true
+        val sessionUseCase = mockk<SessionUseCase>(relaxed = true)
+        coEvery { sessionUseCase.getSessionById("session-2") } returns session(id = "session-2")
+        val service = service(sessionUseCase = sessionUseCase, chatQueuePort = queue)
+
+        val result = service.editMessage(pluginId, buildJsonObject {
+            put("sessionId", "session-2")
+            put("messageId", "q-2")
+            put("text", "revised")
+        }) as JsonObject
+
+        assertEquals(true, result["queued"]!!.jsonPrimitive.boolean)
+        assertEquals(true, result["ok"]!!.jsonPrimitive.boolean)
+        verify(exactly = 1) { queue.edit("session-2", "q-2", "revised") }
+        verify(exactly = 0) { queue.edit("session-1", any(), any()) }
     }
 
     @Test

@@ -69,6 +69,8 @@ object McpConfigParser {
                         "sse" -> McpTransportType.SSE
                         else -> McpTransportType.STREAMABLE_HTTP
                     }
+                    // headers（含 Authorization）按 mcp.json 原文读写，不走 KeystoreCipher；
+                    // OAuth token 另存于 McpTokenStore（base64+反转混淆，非 KeystoreCipher）。
                     val headers = (obj["headers"] as? JsonObject)?.mapNotNull { (k, v) ->
                         (v as? JsonPrimitive)?.contentOrNull?.let { k to it }
                     }?.toMap() ?: emptyMap()

@@ -133,7 +133,7 @@ internal fun NavGraphBuilder.chatNavGraph(state: ChatNavGraphState) {
                     onSelectModelInOnboarding = {
                         val onboarding = state.onboardingStateHolder.state.value
                         if (onboarding.active && onboarding.step == OnboardingStep.SIMULATE_CHOOSE_MODEL) {
-                            state.onboardingCoordinator.nextStep()
+                            state.onboardingCoordinator.nextStep(OnboardingStep.SIMULATE_CHOOSE_MODEL)
                         }
                     },
                     onDismissModelSheetInOnboarding = {

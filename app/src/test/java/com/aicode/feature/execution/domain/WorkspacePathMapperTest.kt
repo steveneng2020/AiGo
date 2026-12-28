@@ -260,6 +260,17 @@ class WorkspacePathMapperTest {
     }
 
     @Test
+    fun localFolderMount_rejectsSiblingPrefixAndNormalizesMountPath() {
+        val host = tmp.newFolder("Docs")
+        registerLocalFolderMount(host.absolutePath, " /mnt/Docs/ ")
+
+        assertEquals(host.absolutePath, WorkspacePathMapper.localFolderHostPath("/mnt/Docs/"))
+        assertEquals(File(host, "file.txt").absolutePath, WorkspacePathMapper.localFolderHostPath("/mnt/Docs/file.txt"))
+        assertEquals(null, WorkspacePathMapper.localFolderHostPath("/mnt/Docs-old/file.txt"))
+        assertEquals(false, WorkspacePathMapper.isLocalFolderContainerPath("/mnt/Docs-old"))
+    }
+
+    @Test
     fun localFolderMount_rejectsPathOutsideMntAndUnregisterRemovesMapping() {
         val host = tmp.newFolder("Docs")
         WorkspacePathMapper.registerLocalFolder(host.absolutePath, "/etc/Docs")

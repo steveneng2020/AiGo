@@ -99,7 +99,7 @@ class WorktreeManager @Inject constructor(
         return null
     }
 
-    /** 删除工作树（强制，分支保留）。登记已失效时先 prune 再清理残留目录。 */
+    /** 删除工作树（强制，分支保留）；回退清理目录后立即 prune 失效登记。 */
     suspend fun removeWorktree(worktree: Workspace, isRemote: Boolean): Boolean {
         val parentPath = worktree.worktreeParentPath ?: return false
         val repoPath = repoPathFor(parentPath, isRemote) ?: return false
@@ -109,9 +109,13 @@ class WorktreeManager @Inject constructor(
             projectPath = parentPath
         )
         if (removed.exitCode == 0) return true
-        runCommand("git -C ${shellQuote(repoPath)} worktree prune", projectPath = parentPath)
-        if (runCommand("test -d ${shellQuote(worktreePath)}", projectPath = parentPath).exitCode != 0) return true
-        return runCommand("rm -rf -- ${shellQuote(worktreePath)}", projectPath = parentPath).exitCode == 0
+        if (runCommand("test -d ${shellQuote(worktreePath)}", projectPath = parentPath).exitCode == 0) {
+            if (runCommand("rm -rf -- ${shellQuote(worktreePath)}", projectPath = parentPath).exitCode != 0) return false
+        }
+        return runCommand(
+            "git -C ${shellQuote(repoPath)} worktree prune --expire now",
+            projectPath = parentPath
+        ).exitCode == 0
     }
 
     /** 把宿主路径转换为 git 命令要操作的路径：本地为容器内固定路径，远程为真实路径。 */

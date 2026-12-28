@@ -26,7 +26,9 @@ internal fun ProviderTextFieldRow(
     placeholder: String = "",
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardType: KeyboardType = KeyboardType.Text,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    isError: Boolean = false,
+    supportingText: (@Composable () -> Unit)? = null
 ) {
     AppTextField(
         value = value,
@@ -35,6 +37,8 @@ internal fun ProviderTextFieldRow(
         placeholder = if (placeholder.isNotBlank()) placeholder else null,
         singleLine = true,
         visualTransformation = visualTransformation,
+        isError = isError,
+        supportingText = supportingText,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         trailingIcon = trailing,
         modifier = Modifier

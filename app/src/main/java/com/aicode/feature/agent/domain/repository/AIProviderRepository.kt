@@ -1,9 +1,18 @@
 package com.aicode.feature.agent.domain.repository
 import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** 供应商可被加密存储的敏感字段；用于向 UI 暴露解密失败状态。 */
+enum class ProviderSecretField {
+    API_KEY, API_KEYS, PROXY_PASSWORD, CUSTOM_HEADERS, SCRIPT_PARAMS
+}
 
 interface AIProviderRepository {
     fun getAllProviders(): Flow<List<AIProviderConfig>>
+
+    /** providerId -> 解密失败字段集合；字段重新填写并保存后清除。 */
+    val secretDecryptionFailures: StateFlow<Map<String, Set<ProviderSecretField>>>
     suspend fun getProviderById(id: String): AIProviderConfig?
     suspend fun saveProvider(provider: AIProviderConfig)
     suspend fun deleteProvider(id: String)

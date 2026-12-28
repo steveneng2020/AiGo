@@ -6,9 +6,13 @@ import com.aicode.core.security.SecretCipher
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.credentials.domain.model.GitCredential
 import com.aicode.feature.credentials.domain.repository.CredentialRepository
+import com.aicode.feature.credentials.domain.repository.CredentialStoreState
+import com.aicode.feature.credentials.domain.repository.CredentialStoreUnreadableException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -41,13 +45,20 @@ class FileCredentialRepository @Inject constructor(
     private val mutex = Mutex()
 
     /** 启动时整文件读不出来；此后拒绝一切写回，否则会把磁盘上的凭据覆盖成空文件。 */
-    private val readable: Boolean
+    private var readable: Boolean
     private val _credentials = MutableStateFlow<List<GitCredential>>(emptyList())
+    private val _storeState = MutableStateFlow(CredentialStoreState.READABLE)
+    override val storeState: StateFlow<CredentialStoreState> = _storeState.asStateFlow()
 
     init {
         val parsed = parse(credentialsFile)
-        readable = parsed != null
-        _credentials.value = parsed ?: emptyList()
+        readable = parsed.credentials != null
+        _credentials.value = parsed.credentials ?: emptyList()
+        _storeState.value = when {
+            parsed.credentials != null -> CredentialStoreState.READABLE
+            parsed.decryptFailed -> CredentialStoreState.DECRYPT_FAILED
+            else -> CredentialStoreState.UNREADABLE
+        }
     }
 
     override fun getAll(): Flow<List<GitCredential>> = _credentials
@@ -63,7 +74,7 @@ class FileCredentialRepository @Inject constructor(
         if (host.isEmpty()) return@withLock
         if (!readable) {
             FileLogger.w(TAG, "git-credentials 启动时无法读取，已拒绝保存以免覆盖磁盘内容")
-            return@withLock
+            throw CredentialStoreUnreadableException(_storeState.value)
         }
         val updated = _credentials.value
             .filterNot { it.host == host } +
@@ -76,7 +87,7 @@ class FileCredentialRepository @Inject constructor(
     override suspend fun delete(id: String) = mutex.withLock {
         if (!readable) {
             FileLogger.w(TAG, "git-credentials 启动时无法读取，已拒绝删除以免覆盖磁盘内容")
-            return@withLock
+            throw CredentialStoreUnreadableException(_storeState.value)
         }
         val updated = _credentials.value.filterNot { it.id == id }
         writeFile(updated)
@@ -84,38 +95,60 @@ class FileCredentialRepository @Inject constructor(
         FileLogger.i(TAG, "删除凭据 id=$id")
     }
 
-    suspend fun mergeLegacy(credentials: List<GitCredential>) = mutex.withLock {
+    suspend fun mergeLegacy(credentials: List<GitCredential>): Boolean = mutex.withLock {
         if (!readable) {
             FileLogger.w(TAG, "git-credentials 启动时无法读取，已拒绝迁移以免覆盖磁盘内容")
-            return@withLock
+            return@withLock false
         }
         val updated = LegacyCredentialMigration.merge(_credentials.value, credentials)
         writeFile(updated)
         _credentials.value = updated
+        true
     }
+
+    private data class ParseResult(
+        val credentials: List<GitCredential>?,
+        val decryptFailed: Boolean = false
+    )
 
     /**
      * 解析 git-credentials 文件；格式异常的行跳过，不影响其他凭据。
-     * 整文件读不出来，或非空文件一条都解不出（不是本程序的格式）时返回 null，调用方必须据此拒绝写回。
+     * 整文件读不出来，或非空文件一条都解不出（不是本程序的格式）时 credentials 为 null，
+     * 调用方必须据此拒绝写回；旧密文解不出来时另标记 decryptFailed。
      */
-    private fun parse(file: File): List<GitCredential>? {
-        if (!file.isFile) return emptyList()
+    private fun parse(file: File): ParseResult {
+        if (!file.isFile) return ParseResult(emptyList())
         val raw = runCatching { file.readText() }.getOrElse {
             FileLogger.w(TAG, "读取 git-credentials 失败: ${it.message}")
-            return null
+            return ParseResult(null)
         }
         return runCatching {
             if (cipher.isEncryptedString(raw)) {
-                val plain = cipher.decryptString(raw)
-                if (plain.isBlank()) return@runCatching null
-                LegacyCredentialMigration.parseStore(plain).takeIf { it.isNotEmpty() }
+                val plain = cipher.decryptStringOrNull(raw)
+                if (plain == null || plain.isBlank()) return@runCatching ParseResult(null, decryptFailed = true)
+                ParseResult(LegacyCredentialMigration.parseStore(plain).takeIf { it.isNotEmpty() })
             } else {
-                LegacyCredentialMigration.parseLegacy(raw)
+                ParseResult(LegacyCredentialMigration.parseLegacy(raw))
             }
         }.getOrElse {
             FileLogger.w(TAG, "解析 git-credentials 失败: ${it.message}")
-            null
+            ParseResult(null)
         }
+    }
+
+    override suspend fun resetUnreadableStore() = mutex.withLock {
+        if (readable) return@withLock
+        val file = credentialsFile
+        if (file.isFile) {
+            val backup = File(file.parentFile, "${file.name}.unreadable-${System.currentTimeMillis()}")
+            if (!file.renameTo(backup)) {
+                throw IllegalStateException("无法备份不可读的凭据文件")
+            }
+            FileLogger.w(TAG, "凭据文件无法读取，已保留备份 ${backup.name}")
+        }
+        readable = true
+        _credentials.value = emptyList()
+        _storeState.value = CredentialStoreState.READABLE
     }
 
     private fun writeFile(list: List<GitCredential>) {

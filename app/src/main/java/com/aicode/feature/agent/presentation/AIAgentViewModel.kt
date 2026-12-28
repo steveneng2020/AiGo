@@ -16,6 +16,7 @@ import com.aicode.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.subagent.SubAgentEventBus
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchQueueTracker
+import com.aicode.feature.agent.presentation.selfdev.SelfDevAgentPresentation
 import com.aicode.feature.handoff.domain.HandoffDocumentGenerator
 import com.aicode.feature.handoff.domain.HandoffSettingsRepository
 import com.aicode.feature.handoff.presentation.HandoffUiCoordinator
@@ -72,9 +73,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -133,7 +134,7 @@ class AIAgentViewModel @Inject constructor(
     private val toolExecutionRecordDao: ToolExecutionRecordDao,
     private val handoffSettings: HandoffSettingsRepository,
     private val handoffDocumentGenerator: HandoffDocumentGenerator,
-    private val requestDiagnostics: SelfDevRequestDiagnostics,
+    requestDiagnostics: SelfDevRequestDiagnostics,
     private val subAgentEventBus: SubAgentEventBus,
     private val selfDevAutoDispatchQueueTracker: SelfDevAutoDispatchQueueTracker,
     private val sessionUseCase: SessionUseCase,
@@ -219,12 +220,12 @@ class AIAgentViewModel @Inject constructor(
         if (id.isNullOrBlank()) 0 else subAgentEventBus.activeCount(id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    val currentSessionAutoDispatchQueuedCount: StateFlow<Int> = combine(
-        currentSessionId,
-        selfDevAutoDispatchQueueTracker.queuedCounts
-    ) { id, queued ->
-        if (id.isNullOrBlank()) 0 else queued[id] ?: 0
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    private val selfDevPresentation = SelfDevAgentPresentation(
+        scope = viewModelScope,
+        requestDiagnostics = requestDiagnostics,
+        currentSessionId = currentSessionId,
+        autoDispatchQueueTracker = selfDevAutoDispatchQueueTracker
+    )
 
     /**
      * 当前设置的交接阈值，供提示文案显示。
@@ -232,6 +233,8 @@ class AIAgentViewModel @Inject constructor(
      */
     private val _handoffThreshold = MutableStateFlow(HandoffSettingsRepository.DEFAULT_THRESHOLD)
     val handoffThreshold: StateFlow<Long> = _handoffThreshold.asStateFlow()
+    val currentSessionAutoDispatchQueuedCount: StateFlow<Int> =
+        selfDevPresentation.currentSessionAutoDispatchQueuedCount
 
     private val handoffUiCoordinator = HandoffUiCoordinator(
         scope = viewModelScope,
@@ -1105,7 +1108,7 @@ class AIAgentViewModel @Inject constructor(
     }
 
     /** 最近几次主会话请求的诊断摘要，供用量面板的「请求诊断」查看。 */
-    fun recentRequestSnapshots(): List<RequestSnapshot> = requestDiagnostics.snapshots()
+    fun recentRequestSnapshots(): List<RequestSnapshot> = selfDevPresentation.recentRequestSnapshots()
 
     /** 手动触发当前会话的上下文压缩；运行中改为排队到本轮结束。 */
     fun compactCurrentSession() {

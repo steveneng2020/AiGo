@@ -262,6 +262,7 @@ class McpConfigRepository @Inject constructor(
                     } else {
                         put("url", server.url ?: "")
                         if (server.type == McpTransportType.SSE) put("type", "sse")
+                        // headers（含 Authorization）原样写回 mcp.json，不调用 KeystoreCipher 加解密。
                         if (server.headers.isNotEmpty()) {
                             putJsonObject("headers") {
                                 server.headers.forEach { (key, value) -> put(key, value) }

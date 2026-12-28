@@ -11,6 +11,8 @@ import com.aicode.feature.credentials.data.remote.GitHubDeviceFlowClient
 import com.aicode.feature.credentials.data.remote.GitHubTokenPollResult
 import com.aicode.feature.credentials.domain.model.GitCredential
 import com.aicode.feature.credentials.domain.repository.CredentialRepository
+import com.aicode.feature.credentials.domain.repository.CredentialStoreState
+import com.aicode.feature.credentials.domain.repository.CredentialStoreUnreadableException
 import com.aicode.feature.git.domain.GitRepository
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -92,6 +94,8 @@ class CredentialViewModel @Inject constructor(
         val showAutoInjectPrompt: Boolean = false,
         /** 当前是否远程模式（决定开关是否显示）。 */
         val isRemote: Boolean = false,
+        /** 凭据文件整体读取/解密状态。 */
+        val storeState: CredentialStoreState = CredentialStoreState.READABLE,
         val toast: String? = null
     )
 
@@ -108,7 +112,11 @@ class CredentialViewModel @Inject constructor(
         val toast: String? = null
     )
 
-    val state: StateFlow<UiState> = combine(credentialRepository.getAll(), _extra) { creds, extra ->
+    val state: StateFlow<UiState> = combine(
+        credentialRepository.getAll(),
+        credentialRepository.storeState,
+        _extra
+    ) { creds, storeState, extra ->
         UiState(
             credentials = creds,
             userName = extra.userName,
@@ -118,6 +126,7 @@ class CredentialViewModel @Inject constructor(
             autoInjectEnabled = extra.autoInjectEnabled,
             showAutoInjectPrompt = extra.showAutoInjectPrompt,
             isRemote = extra.isRemote,
+            storeState = storeState,
             toast = extra.toast
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, UiState())
@@ -155,6 +164,15 @@ class CredentialViewModel @Inject constructor(
                 credentialRepository.save(credential)
                 syncInjectionIfEnabled() // 凭据变更后重新同步到已开启注入的远程服务器
                 toast(context.getString(R.string.credential_toast_saved))
+            } catch (e: CredentialStoreUnreadableException) {
+                FileLogger.w(TAG, "保存凭据失败：凭据文件不可读 state=${e.state}")
+                toast(
+                    if (e.state == CredentialStoreState.DECRYPT_FAILED) {
+                        context.getString(R.string.credential_toast_save_decrypt_failed)
+                    } else {
+                        context.getString(R.string.credential_toast_save_failed, e.message.orEmpty())
+                    }
+                )
             } catch (e: Exception) {
                 FileLogger.e(TAG, "保存凭据失败", e)
                 toast(context.getString(R.string.credential_toast_save_failed, e.message))
@@ -164,9 +182,26 @@ class CredentialViewModel @Inject constructor(
 
     fun deleteCredential(id: String) {
         viewModelScope.launch {
-            credentialRepository.delete(id)
-            syncInjectionIfEnabled() // 删凭据后从远程注入文件移除，否则远程仍能用旧凭据
-            toast(context.getString(R.string.credential_toast_deleted))
+            try {
+                credentialRepository.delete(id)
+                syncInjectionIfEnabled() // 删凭据后从远程注入文件移除，否则远程仍能用旧凭据
+                toast(context.getString(R.string.credential_toast_deleted))
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "删除凭据失败: ${e.message}")
+                toast(context.getString(R.string.credential_toast_delete_failed, e.message.orEmpty()))
+            }
+        }
+    }
+
+    fun resetUnreadableCredentialStore() {
+        viewModelScope.launch {
+            try {
+                credentialRepository.resetUnreadableStore()
+                toast(context.getString(R.string.credential_store_reset_done))
+            } catch (e: Exception) {
+                FileLogger.e(TAG, "重置凭据文件失败", e)
+                toast(context.getString(R.string.credential_store_reset_failed, e.message.orEmpty()))
+            }
         }
     }
 
@@ -319,6 +354,16 @@ class CredentialViewModel @Inject constructor(
             credentialRepository.save(
                 GitCredential(id = GITHUB_HOST, host = GITHUB_HOST, username = login, token = accessToken)
             )
+        } catch (e: CredentialStoreUnreadableException) {
+            FileLogger.w(TAG, "GitHub 登录后写入凭据失败：凭据文件不可读 state=${e.state}")
+            _quickLogin.value = QuickLoginUiState.Failed(
+                if (e.state == CredentialStoreState.DECRYPT_FAILED) {
+                    context.getString(R.string.credential_toast_save_decrypt_failed)
+                } else {
+                    e.message ?: context.getString(R.string.credential_device_unknown_error)
+                }
+            )
+            return
         } catch (e: Exception) {
             FileLogger.e(TAG, "GitHub 登录后写入凭据失败", e)
             _quickLogin.value = QuickLoginUiState.Failed(e.message ?: context.getString(R.string.credential_device_unknown_error))

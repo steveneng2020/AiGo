@@ -1,5 +1,6 @@
 package com.aicode.feature.plugin.data.index
 
+import com.aicode.core.net.GitHubRateLimitException
 import java.io.IOException
 import java.net.URI
 import kotlin.coroutines.resume
@@ -15,6 +16,22 @@ import okhttp3.Request
 import okhttp3.Response
 
 internal const val GITHUB_API = "https://api.github.com"
+
+internal class PluginRepositoryApiException(
+    val statusCode: Int?,
+    val rateLimited: Boolean = false,
+    cause: IOException? = null
+) : IOException("GitHub API request failed${statusCode?.let { ": HTTP $it" }.orEmpty()}", cause)
+
+internal fun IOException.toPluginRepositoryApiException(): PluginRepositoryApiException? {
+    if (this is GitHubRateLimitException) {
+        return PluginRepositoryApiException(statusCode = null, rateLimited = true, cause = this)
+    }
+    val statusCode = Regex("HTTP (\\d{3})").matchEntire(message.orEmpty())
+        ?.groupValues?.get(1)?.toIntOrNull()
+        ?: return null
+    return PluginRepositoryApiException(statusCode = statusCode, cause = this)
+}
 
 internal fun parseGitHubRepo(repository: String): Pair<String, String>? {
     val uri = runCatching { URI(repository) }.getOrNull() ?: return null

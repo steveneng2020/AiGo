@@ -65,6 +65,22 @@ class OnboardingStateHolderTest {
     }
 
     @Test
+    fun `expected step rejects stale duplicate and preserves terminal initialization`() {
+        val h = holder()
+        h.start()
+        repeat(8) { h.nextStep() }
+        assertEquals(OnboardingStep.SIMULATE_CHOOSE_MODEL, h.state.value.step)
+
+        assertTrue(h.nextStep(OnboardingStep.SIMULATE_CHOOSE_MODEL))
+        assertEquals(OnboardingStep.TERMINAL_INITIALIZATION, h.state.value.step)
+        assertFalse(h.nextStep(OnboardingStep.SIMULATE_CHOOSE_MODEL))
+        assertEquals(OnboardingStep.TERMINAL_INITIALIZATION, h.state.value.step)
+
+        assertTrue(h.nextStep(OnboardingStep.TERMINAL_INITIALIZATION))
+        assertEquals(OnboardingStep.AUTO_MODE, h.state.value.step)
+    }
+
+    @Test
     fun `goToStep changes current step when active`() {
         val h = holder()
         h.start()

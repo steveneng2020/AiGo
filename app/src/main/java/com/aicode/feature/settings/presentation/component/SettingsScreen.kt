@@ -109,6 +109,7 @@ fun SettingsScreen(
     onTrialSkillPrompt: (String) -> Unit = {}
 ) {
     val providers by viewModel.providers.collectAsStateWithLifecycle()
+    val providerSecretFailures by viewModel.providerSecretFailures.collectAsStateWithLifecycle()
     val logLevel by viewModel.logLevel.collectAsStateWithLifecycle()
     val logViewer = viewModel.logViewer
     val logViewerState by logViewer.state.collectAsStateWithLifecycle()
@@ -553,6 +554,7 @@ fun SettingsScreen(
         providers = SettingsProvidersState(
             viewModel = viewModel,
             providers = providers,
+            secretFailures = providerSecretFailures,
             modelMetadata = modelMetadata,
             visionProviderId = visionProviderId,
             visionModel = visionModel,

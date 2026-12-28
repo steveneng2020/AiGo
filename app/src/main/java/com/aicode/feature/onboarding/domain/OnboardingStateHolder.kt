@@ -31,15 +31,17 @@ class OnboardingStateHolder {
     }
 
     /** 前进到下一步；如果是最后一步则完成引导。 */
-    fun nextStep() {
-        if (!_state.value.active) return
+    fun nextStep(expectedStep: OnboardingStep? = null): Boolean {
+        if (!_state.value.active) return false
         val current = _state.value.step
+        if (expectedStep != null && current != expectedStep) return false
         val next = current.next()
         if (next == null) {
             completeNow()
         } else {
             _state.value = _state.value.copy(step = next)
         }
+        return true
     }
 
     /** 回退或跳转到指定引导步骤。 */

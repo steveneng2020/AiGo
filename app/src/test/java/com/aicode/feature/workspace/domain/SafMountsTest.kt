@@ -47,10 +47,20 @@ class SafMountsTest {
     }
 
     @Test
+    fun resolve_rejectsSiblingPathWithSamePrefixAndNormalizesTrailingSlash() {
+        register("/.aicode-saf/Docs", "content://docs/tree/docs")
+
+        assertEquals("/.aicode-saf/Docs" to "content://docs/tree/docs", SafMounts.resolve("/.aicode-saf/Docs/"))
+        assertNull(SafMounts.resolve("/.aicode-saf/Docs-old/file.txt"))
+        assertFalse(SafMounts.isSafPath("/.aicode-saf/Docs-old"))
+    }
+
+    @Test
     fun allocateRootPath_dedupesSameDisplayName() {
         assertEquals("/.aicode-saf/Download", SafMounts.allocateRootPath("Download"))
         register("/.aicode-saf/Download", "content://docs/tree/a")
         assertEquals("/.aicode-saf/Download-2", SafMounts.allocateRootPath("Download"))
         assertEquals("/.aicode-saf/a_b", SafMounts.allocateRootPath("a:b"))
+        assertEquals("/.aicode-saf/saf", SafMounts.allocateRootPath("  "))
     }
 }

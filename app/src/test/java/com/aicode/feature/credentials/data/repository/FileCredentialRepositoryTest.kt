@@ -5,12 +5,16 @@ import android.content.Context
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
 import com.aicode.core.security.SecretCipher
+import com.aicode.core.security.KeystoreCipher
 import com.aicode.core.testenv.RobolectricEnvGuard
 import com.aicode.feature.credentials.domain.model.GitCredential
+import com.aicode.feature.credentials.domain.repository.CredentialStoreState
+import com.aicode.feature.credentials.domain.repository.CredentialStoreUnreadableException
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Test
@@ -65,13 +69,53 @@ class FileCredentialRepositoryTest {
         writePlain(garbage)
         val repo = FileCredentialRepository(context, TestCipher)
 
+        assertEquals(CredentialStoreState.UNREADABLE, repo.storeState.value)
         assertTrue(repo.getAll().first().isEmpty())
 
-        repo.save(GitCredential("x.example.com", "x.example.com", "u", "t"))
-        repo.delete("whatever")
+        val saveFailure = expectUnreadable { repo.save(GitCredential("x.example.com", "x.example.com", "u", "t")) }
+        assertEquals(CredentialStoreState.UNREADABLE, saveFailure.state)
+        val deleteFailure = expectUnreadable { repo.delete("whatever") }
+        assertEquals(CredentialStoreState.UNREADABLE, deleteFailure.state)
         repo.migrateToEncoded()
 
         assertEquals(garbage, file.readText())
+    }
+
+    @Test
+    fun `旧密文无法解密时标记失败、不覆盖且重置后保留备份可重新添加`() = runTest {
+        val brokenCipher = "AICODEENC1:"
+        writePlain(brokenCipher)
+        val repo = FileCredentialRepository(context, TestCipher)
+
+        assertEquals(CredentialStoreState.DECRYPT_FAILED, repo.storeState.value)
+        assertTrue(repo.getAll().first().isEmpty())
+
+        val saveFailure = expectUnreadable { repo.save(GitCredential("x.example.com", "x.example.com", "u", "t")) }
+        assertEquals(CredentialStoreState.DECRYPT_FAILED, saveFailure.state)
+        val deleteFailure = expectUnreadable { repo.delete("x.example.com") }
+        assertEquals(CredentialStoreState.DECRYPT_FAILED, deleteFailure.state)
+        assertEquals(brokenCipher, file.readText())
+
+        repo.resetUnreadableStore()
+
+        assertEquals(CredentialStoreState.READABLE, repo.storeState.value)
+        assertFalse(file.exists())
+        val backup = file.parentFile!!.listFiles { f -> f.name.startsWith("${file.name}.unreadable-") }.orEmpty()
+        assertEquals(1, backup.size)
+        assertEquals(brokenCipher, backup.single().readText())
+
+        repo.save(GitCredential("x.example.com", "x.example.com", "u", "t"))
+        assertTrue(KeystoreCipher.isEncryptedString(file.readText()))
+        assertEquals("t", repo.findForHost("x.example.com")?.token)
+    }
+
+    private suspend fun expectUnreadable(block: suspend () -> Unit): CredentialStoreUnreadableException {
+        try {
+            block()
+        } catch (e: CredentialStoreUnreadableException) {
+            return e
+        }
+        throw AssertionError("expected CredentialStoreUnreadableException")
     }
 
     @Test
@@ -102,7 +146,13 @@ private object TestCipher : SecretCipher {
         if (plain.isEmpty()) plain
         else PREFIX + Base64.encodeToString(plain.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
 
-    override fun decryptString(value: String): String =
-        if (!isEncryptedString(value)) value
-        else String(Base64.decode(value.removePrefix(PREFIX), Base64.DEFAULT), Charsets.UTF_8)
+    override fun decryptString(value: String): String = decryptStringOrNull(value) ?: ""
+
+    override fun decryptStringOrNull(value: String): String? {
+        if (!isEncryptedString(value)) return value
+        return runCatching {
+            String(Base64.decode(value.removePrefix(PREFIX), Base64.DEFAULT), Charsets.UTF_8)
+                .ifEmpty { null }
+        }.getOrNull()
+    }
 }

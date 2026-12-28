@@ -8,6 +8,7 @@ import com.aicode.core.util.FileLogger
 import com.aicode.feature.plugin.data.PluginDevPackageBuilder
 import com.aicode.feature.plugin.data.index.NoMatchingReleaseException
 import com.aicode.feature.plugin.data.index.PluginIndexClient
+import com.aicode.feature.plugin.data.index.PluginRepositoryApiException
 import com.aicode.feature.plugin.data.index.PluginOfficialRepositories
 import com.aicode.feature.plugin.data.index.PluginReleaseAsset
 import com.aicode.feature.plugin.data.index.parseGitHubRepository
@@ -578,7 +579,17 @@ class PluginInstallCoordinator @Inject constructor(
                 throw e
             } catch (e: IOException) {
                 FileLogger.w(TAG, "读取插件仓库 Release 失败: $repository", e)
-                PluginRepositoryResolveState.Failed(PluginError(PluginErrorCode.REPOSITORY_UNREACHABLE))
+                val apiError = e as? PluginRepositoryApiException
+                val error = when {
+                    apiError?.rateLimited == true -> PluginError(PluginErrorCode.REPOSITORY_RATE_LIMITED)
+                    apiError?.statusCode == 404 -> PluginError(PluginErrorCode.REPOSITORY_NOT_FOUND)
+                    apiError?.statusCode != null -> PluginError(
+                        PluginErrorCode.REPOSITORY_REQUEST_FAILED,
+                        apiError.statusCode.toString()
+                    )
+                    else -> PluginError(PluginErrorCode.REPOSITORY_UNREACHABLE)
+                }
+                PluginRepositoryResolveState.Failed(error)
             }
             repositoryResolveGeneration.runIfCurrent(request) {
                 _repositoryResolve.value = state

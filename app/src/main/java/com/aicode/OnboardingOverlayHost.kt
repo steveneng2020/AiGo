@@ -30,31 +30,31 @@ internal fun OnboardingOverlayHost(
     scope: CoroutineScope
 ) {
     // 引导推进：onNextStep 与 onTargetClick 的语义与实现完全相同，共用同一份 when 避免行为分叉。
-    val onboardingAdvance: () -> Unit = {
+    val onboardingAdvance: (OnboardingStep) -> Unit = { sourceStep ->
         val step = stateHolder.state.value.step
-        when (step) {
+        if (step == sourceStep) when (step) {
             OnboardingStep.OPEN_SIDEBAR -> {
                 // 大屏侧栏本来就常驻，这里相当于「确保它展开」，不能再往 modal 抽屉里叠一层；
                 // 窄窗才真正拉开抽屉。
                 if (expanded) sidebarCollapsed.value = false else scope.launch { drawerState.open() }
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.ENTER_SETTINGS -> {
                 navController.navigate("settings")
                 scope.launch { drawerState.snapTo(DrawerValue.Closed) }
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.CONFIG_PROVIDER -> {
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.PROVIDER_ADD -> {
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.PROVIDER_CONFIG_INFO -> {
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.PROVIDER_FETCH_MODELS -> {
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.SIMULATE_FETCH_DIALOG -> {
                 val current = settingsViewModel.providers.value.firstOrNull()
@@ -62,23 +62,23 @@ internal fun OnboardingOverlayHost(
                     settingsViewModel.saveProvider(current.copy(models = listOf("deepseek-v4-flash")))
                 }
                 navController.popBackStack()
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.OPEN_MODEL_PICKER -> {
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.SIMULATE_CHOOSE_MODEL -> {
                 val current = settingsViewModel.providers.value.firstOrNull()
                 if (current != null && current.models.isNotEmpty()) {
                     agentViewModel.setSessionProviderModel(current.id, current.effectiveModel.ifEmpty { current.models.first() })
                 }
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.TERMINAL_INITIALIZATION -> {
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.AUTO_MODE -> {
-                coordinator.nextStep()
+                coordinator.nextStep(step)
             }
             OnboardingStep.SEND_MESSAGE -> {
                 coordinator.complete()

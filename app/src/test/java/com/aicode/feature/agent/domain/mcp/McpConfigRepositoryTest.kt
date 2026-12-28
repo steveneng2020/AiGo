@@ -9,6 +9,7 @@ import io.mockk.mockk
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -67,5 +68,34 @@ class McpConfigRepositoryTest {
 
         fresh.setGlobalServers(fresh.getGlobalServers() + McpServerConfig(name = "added", url = "http://127.0.0.1/mcp"))
         assertEquals(setOf("old", "added"), McpConfigRepository(installer, workspace, root, hub).getGlobalServers().map { it.name }.toSet())
+    }
+
+    @Test
+    fun `headers 含 Authorization 原样读写，不走 KeystoreCipher`() = runTest {
+        val globalDir = tmp.newFolder("aicode-headers")
+        val workspaceDir = tmp.newFolder("ws-headers")
+        val workspace = mockk<WorkspaceRepository>(relaxed = true)
+        every { workspace.currentPath() } returns workspaceDir.absolutePath
+        val installer = mockk<ContainerInstaller>(relaxed = true)
+        every { installer.aicodeDir } returns globalDir
+        val root = mockk<ProjectAicodeRoot>()
+        every { root.forPath(any()) } answers { File(firstArg<String>(), ".aicode") }
+        val hub = mockk<FileChangeHub>(relaxed = true)
+        val repo = McpConfigRepository(installer, workspace, root, hub)
+        val token = "Bearer " + listOf("raw", "token").joinToString("-")
+        val authKey = "Authorization"
+        val expected = mapOf(authKey to token, "X-Custom" to "value")
+
+        repo.setGlobalServers(
+            listOf(McpServerConfig(name = "remote", url = "https://example.com/mcp", headers = expected))
+        )
+        val rawJson = File(globalDir, "mcp.json").readText()
+        assertFalse(rawJson.contains("AICODEENC1:"))
+        assertEquals(expected, repo.getGlobalServers().single().headers)
+
+        val reloaded = McpConfigRepository(installer, workspace, root, hub).getGlobalServers().single()
+        assertEquals(authKey, reloaded.headers.keys.first { it == authKey })
+        assertEquals(token, reloaded.headers[authKey])
+        assertEquals("value", reloaded.headers["X-Custom"])
     }
 }

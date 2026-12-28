@@ -9,4 +9,10 @@ interface SecretCipher {
     fun isEncryptedString(value: String?): Boolean
     fun encryptString(plain: String): String
     fun decryptString(value: String): String
+
+    /**
+     * 解密字符串并保留失败语义：非密文原样返回、空串返回空串、
+     * 密文解密失败或格式非法返回 null。
+     */
+    fun decryptStringOrNull(value: String): String?
 }

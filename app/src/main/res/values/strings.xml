@@ -2953,6 +2953,9 @@
     <string name="plugins_error_preview_expired">这次导入已经过期，请重新选择文件。</string>
     <string name="plugins_error_repository_invalid">只支持 GitHub 仓库地址，例如 https://github.com/owner/repo。</string>
     <string name="plugins_error_repository_unreachable">无法访问这个 GitHub 仓库，请检查地址和网络后重试。</string>
+    <string name="plugins_error_repository_not_found">找不到这个 GitHub 仓库，或没有访问权限（私有仓库需要登录 GitHub）。</string>
+    <string name="plugins_error_repository_rate_limited">GitHub API 请求次数已达上限，请稍后再试；在凭据页登录 GitHub 可提高额度。</string>
+    <string name="plugins_error_repository_request_failed">GitHub API 请求失败（HTTP %1$s），请稍后重试。</string>
     <string name="plugins_error_release_not_found">仓库的 Release 里没有可安装的插件包（资产名需为 {id}_{version}.zip）。</string>
     <string name="plugins_error_download_failed">插件包下载失败，请检查网络连接后重试。</string>
     <string name="skills_group_plugin">插件提供</string>
@@ -3388,4 +3391,21 @@
     <string name="tool_construct_redirect_outside_workspace">输出重定向可能越出工作区 %1$s</string>
     <string name="tool_construct_unknown">未知构造</string>
     <string name="plugin_chat_received_file">已接收文件：%1$s（%2$s）</string>
+    <string name="provider_secret_decrypt_failed">密钥因设备密钥变化需重新填写</string>
+    <string name="provider_secret_decrypt_failed_fields">以下字段的密钥因设备密钥变化需重新填写：%1$s</string>
+    <string name="provider_secret_field_decrypt_failed">%1$s：密钥因设备密钥变化需重新填写</string>
+    <string name="provider_secret_field_api_key">API Key</string>
+    <string name="provider_secret_field_api_keys">多 Key</string>
+    <string name="provider_secret_field_proxy_password">代理密码</string>
+    <string name="provider_secret_field_custom_headers">自定义请求头</string>
+    <string name="provider_secret_field_script_params">脚本参数</string>
+    <string name="credential_store_decrypt_failed_title">凭据文件无法解密</string>
+    <string name="credential_store_decrypt_failed_desc">设备密钥已变化，原有 Git 凭据无法解密。原文件已保留，可重置后重新添加凭据。</string>
+    <string name="credential_store_unreadable_desc">凭据文件无法读取。原文件已保留，可重置后重新添加凭据。</string>
+    <string name="credential_reset_store">重置并重新添加</string>
+    <string name="credential_store_reset_done">已重置凭据文件，请重新添加凭据</string>
+    <string name="credential_store_reset_failed">重置凭据文件失败：%1$s</string>
+    <string name="credential_toast_save_decrypt_failed">凭据文件无法解密，请重置后重新添加</string>
+    <string name="credential_toast_delete_failed">删除失败：%1$s</string>
+    <string name="credential_store_unreadable_title">凭据文件无法读取</string>
 </resources>

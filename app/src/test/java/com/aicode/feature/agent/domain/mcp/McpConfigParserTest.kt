@@ -54,4 +54,15 @@ class McpConfigParserTest {
         assertEquals(McpTransportType.STREAMABLE_HTTP, server.type)
         assertEquals(false, server.isSse)
     }
+
+    @Test
+    fun headersIncludingAuthorization_arePreservedVerbatim() {
+        val token = "Bearer " + listOf("plain", "token").joinToString("-")
+        val server = parseSingle(
+            """{"mcpServers":{"remote":{"url":"https://example.com/mcp","headers":{"Authorization":"$token","X-Tenant":"acme"}}}}"""
+        )
+
+        assertEquals(token, server.headers["Authorization"])
+        assertEquals("acme", server.headers["X-Tenant"])
+    }
 }

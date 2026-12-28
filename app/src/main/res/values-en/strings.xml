@@ -2931,6 +2931,9 @@
     <string name="plugins_error_preview_expired">This import has expired. Please pick the file again.</string>
     <string name="plugins_error_repository_invalid">Only GitHub repositories are supported, e.g. https://github.com/owner/repo.</string>
     <string name="plugins_error_repository_unreachable">This GitHub repository couldn\'t be reached. Check the address and your connection, then try again.</string>
+    <string name="plugins_error_repository_not_found">This GitHub repository was not found or you do not have access (private repositories require GitHub sign-in).</string>
+    <string name="plugins_error_repository_rate_limited">GitHub API rate limit reached. Try again later, or sign in to GitHub under Credentials to raise the limit.</string>
+    <string name="plugins_error_repository_request_failed">GitHub API request failed (HTTP %1$s). Please try again later.</string>
     <string name="plugins_error_release_not_found">The repository\'s releases contain no installable plugin package (assets must be named {id}_{version}.zip).</string>
     <string name="plugins_error_download_failed">The plugin package failed to download. Check your connection and try again.</string>
     <string name="skills_group_plugin">From Plugins</string>
@@ -3366,4 +3369,21 @@
     <string name="tool_construct_redirect_outside_workspace">output redirect may escape the workspace: %1$s</string>
     <string name="tool_construct_unknown">unknown construct</string>
     <string name="plugin_chat_received_file">Received file: %1$s (%2$s)</string>
+    <string name="provider_secret_decrypt_failed">Encryption key changed on this device; please re-enter the secret</string>
+    <string name="provider_secret_decrypt_failed_fields">The encryption key changed on this device; please re-enter these fields: %1$s</string>
+    <string name="provider_secret_field_decrypt_failed">%1$s: encryption key changed on this device; please re-enter</string>
+    <string name="provider_secret_field_api_key">API Key</string>
+    <string name="provider_secret_field_api_keys">Multi-Key</string>
+    <string name="provider_secret_field_proxy_password">Proxy password</string>
+    <string name="provider_secret_field_custom_headers">Custom headers</string>
+    <string name="provider_secret_field_script_params">Script parameters</string>
+    <string name="credential_store_decrypt_failed_title">Credential file cannot be decrypted</string>
+    <string name="credential_store_decrypt_failed_desc">The device encryption key changed, so the saved Git credentials cannot be decrypted. The original file has been kept; reset it to add credentials again.</string>
+    <string name="credential_store_unreadable_desc">The credential file cannot be read. The original file has been kept; reset it to add credentials again.</string>
+    <string name="credential_reset_store">Reset and add again</string>
+    <string name="credential_store_reset_done">Credential file reset; please add credentials again</string>
+    <string name="credential_store_reset_failed">Failed to reset credential file: %1$s</string>
+    <string name="credential_toast_save_decrypt_failed">The credential file cannot be decrypted; reset it and add credentials again</string>
+    <string name="credential_toast_delete_failed">Delete failed: %1$s</string>
+    <string name="credential_store_unreadable_title">Credential file cannot be read</string>
 </resources>

@@ -87,6 +87,7 @@ import com.aicode.feature.agent.domain.provider.model.DEFAULT_PROVIDER_MAX_CONCU
 import com.aicode.feature.agent.domain.provider.model.ModelMetadata
 import com.aicode.feature.agent.domain.provider.model.ProviderKey
 import com.aicode.feature.agent.domain.provider.model.ProviderType
+import com.aicode.feature.agent.domain.repository.ProviderSecretField
 import com.aicode.core.net.ProxyConfig
 import com.aicode.feature.agent.domain.provider.model.mergeModelMetadata
 import com.aicode.feature.agent.domain.provider.model.modelMetadataKey
@@ -176,6 +177,9 @@ fun ProviderEditorScreen(
     val dashboardTestState by viewModel.dashboardTestState.collectAsStateWithLifecycle()
     val dashboardScripts by viewModel.dashboardScripts.collectAsStateWithLifecycle()
     val modelMetadata by viewModel.modelMetadata.collectAsStateWithLifecycle()
+    val providerSecretFailures by viewModel.providerSecretFailures.collectAsStateWithLifecycle()
+    val failedSecretFields = providerSecretFailures[editorState.providerId].orEmpty()
+    val unresolvedSecretFields = failedSecretFields.filter { it.isUnresolvedInEditor(editorState) }.toSet()
     val modelIdSet by remember {
         derivedStateOf { editorState.models.toSet() }
     }
@@ -325,6 +329,9 @@ fun ProviderEditorScreen(
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                     // ── 基本信息 ──
+                    if (unresolvedSecretFields.isNotEmpty()) {
+                        SelfDevProviderDecryptBanner(fields = unresolvedSecretFields, modifier = Modifier)
+                    }
                     SettingsGroupHeader(text = stringResource(R.string.provider_section_basic))
                     SettingsGroup(
                         modifier = Modifier.onboardingTarget(OnboardingStep.PROVIDER_CONFIG_INFO)
@@ -332,13 +339,21 @@ fun ProviderEditorScreen(
                         ProviderTextFieldRow(
                             label = stringResource(R.string.common_name),
                             value = editorState.name,
-                            onValueChange = { editorState.name = it }
+                            onValueChange = { editorState.name = it },
+                            isError = false,
+                            supportingText = null
                         )
                         if (!editorState.multiKeyEnabled) {
                             ProviderTextFieldRow(
                                 label = stringResource(R.string.provider_api_key),
                                 value = editorState.apiKey,
                                 onValueChange = { editorState.apiKey = it },
+                                isError = ProviderSecretField.API_KEY in unresolvedSecretFields,
+                                supportingText = if (ProviderSecretField.API_KEY in unresolvedSecretFields) {
+                                    { SelfDevProviderDecryptHintText(ProviderSecretField.API_KEY, modifier = Modifier) }
+                                } else {
+                                    null
+                                },
                                 visualTransformation = if (apiKeyVisible) {
                                     VisualTransformation.None
                                 } else {
@@ -362,7 +377,9 @@ fun ProviderEditorScreen(
                         ProviderTextFieldRow(
                             label = stringResource(R.string.provider_base_url),
                             value = editorState.baseUrl,
-                            onValueChange = { editorState.baseUrl = it }
+                            onValueChange = { editorState.baseUrl = it },
+                            isError = false,
+                            supportingText = null
                         )
                         SettingsDivider()
                         SettingsRow(
@@ -386,6 +403,12 @@ fun ProviderEditorScreen(
                                 )
                             }
                         )
+                        if (ProviderSecretField.CUSTOM_HEADERS in unresolvedSecretFields) {
+                            SelfDevProviderDecryptHintText(
+                                field = ProviderSecretField.CUSTOM_HEADERS,
+                                modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xs)
+                            )
+                        }
                         SettingsDivider()
                         SettingsRow(
                             icon = null,
@@ -417,7 +440,9 @@ fun ProviderEditorScreen(
                                 if (value.all { it in '0'..'9' }) editorState.maxConcurrentRequests = value
                             },
                             placeholder = DEFAULT_PROVIDER_MAX_CONCURRENT_REQUESTS.toString(),
-                            keyboardType = KeyboardType.Number
+                            keyboardType = KeyboardType.Number,
+                            isError = false,
+                            supportingText = null
                         )
                         Text(
                             text = stringResource(R.string.provider_max_concurrent_requests_desc),
@@ -502,6 +527,12 @@ fun ProviderEditorScreen(
                                 }
                             )
                         }
+                        if (ProviderSecretField.API_KEYS in unresolvedSecretFields) {
+                            SelfDevProviderDecryptHintText(
+                                field = ProviderSecretField.API_KEYS,
+                                modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xs)
+                            )
+                        }
                         SettingsDivider()
                         SettingsRow(
                             icon = null,
@@ -519,6 +550,12 @@ fun ProviderEditorScreen(
                                 )
                             }
                         )
+                        if (ProviderSecretField.PROXY_PASSWORD in unresolvedSecretFields) {
+                            SelfDevProviderDecryptHintText(
+                                field = ProviderSecretField.PROXY_PASSWORD,
+                                modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xs)
+                            )
+                        }
                     }
 
                     // ── 自定义面板 (DIY) ──
@@ -559,7 +596,9 @@ fun ProviderEditorScreen(
                                         )
                                     }
                                 }
-                            }
+                            },
+                            isError = false,
+                            supportingText = null
                         )
                         SettingsDivider()
                         Row(
@@ -628,6 +667,12 @@ fun ProviderEditorScreen(
                                 )
                             }
                         )
+                        if (ProviderSecretField.SCRIPT_PARAMS in unresolvedSecretFields) {
+                            SelfDevProviderDecryptHintText(
+                                field = ProviderSecretField.SCRIPT_PARAMS,
+                                modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xs)
+                            )
+                        }
                         if (dashboardTestState !is ProviderDashboardState.Idle) {
                             SettingsDivider()
                             DashboardTestResultBox(

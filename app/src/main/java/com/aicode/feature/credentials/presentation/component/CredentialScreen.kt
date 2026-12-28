@@ -55,6 +55,7 @@ import com.aicode.core.ui.FloatingTabBar
 import com.aicode.core.ui.FloatingTabItem
 import com.aicode.core.ui.SwipeToDeleteRow
 import com.aicode.feature.credentials.domain.model.GitCredential
+import com.aicode.feature.credentials.domain.repository.CredentialStoreState
 import com.aicode.feature.credentials.presentation.CredentialViewModel
 import com.aicode.feature.credentials.presentation.QuickLoginUiState
 import com.aicode.core.ui.SectionHeader
@@ -178,7 +179,20 @@ fun CredentialScreen(
                             }
                         }
                     }
-                    1 -> if (state.credentials.isEmpty()) {
+                    1 -> if (state.storeState != CredentialStoreState.READABLE) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = Spacing.lg)
+                                .padding(top = Spacing.md, bottom = 70.dp)
+                        ) {
+                            SelfDevCredentialStoreErrorCard(
+                                state = state.storeState,
+                                onReset = viewModel::resetUnreadableCredentialStore,
+                                modifier = Modifier
+                            )
+                        }
+                    } else if (state.credentials.isEmpty()) {
                         SettingsEmptyState(
                             icon = FeatherIcons.Key,
                             title = stringResource(R.string.credential_empty_title),

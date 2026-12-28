@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.aicode.feature.onboarding.domain.OnboardingCoordinator
 import com.aicode.feature.onboarding.domain.OnboardingStateHolder
+import com.aicode.feature.onboarding.domain.OnboardingStep
 
 /**
  * 新手聚焦引导总覆层（悬浮在页面最顶层）。
@@ -16,8 +17,8 @@ fun OnboardingOverlay(
     coordinator: OnboardingCoordinator,
     registry: OnboardingTargetRegistry,
     modifier: Modifier = Modifier,
-    onNextStep: (() -> Unit)? = null,
-    onTargetClick: (() -> Unit)? = null
+    onNextStep: ((OnboardingStep) -> Unit)? = null,
+    onTargetClick: ((OnboardingStep) -> Unit)? = null
 ) {
     val state by stateHolder.state.collectAsState()
     if (!state.active) return
@@ -28,9 +29,9 @@ fun OnboardingOverlay(
     SpotlightOverlay(
         currentStep = currentStep,
         targetRect = targetRect,
-        onNext = { onNextStep?.invoke() ?: coordinator.nextStep() },
+        onNext = { onNextStep?.invoke(currentStep) ?: coordinator.nextStep(currentStep) },
         onSkip = { coordinator.skip() },
-        onTargetClick = onTargetClick,
+        onTargetClick = onTargetClick?.let { callback -> { callback(currentStep) } },
         modifier = modifier
     )
 }

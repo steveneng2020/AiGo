@@ -114,7 +114,13 @@ private object TestCipher : SecretCipher {
         if (plain.isEmpty()) plain
         else PREFIX + Base64.encodeToString(plain.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
 
-    override fun decryptString(value: String): String =
-        if (!isEncryptedString(value)) value
-        else String(Base64.decode(value.removePrefix(PREFIX), Base64.DEFAULT), Charsets.UTF_8)
+    override fun decryptString(value: String): String = decryptStringOrNull(value) ?: ""
+
+    override fun decryptStringOrNull(value: String): String? {
+        if (!isEncryptedString(value)) return value
+        return runCatching {
+            String(Base64.decode(value.removePrefix(PREFIX), Base64.DEFAULT), Charsets.UTF_8)
+                .ifEmpty { null }
+        }.getOrNull()
+    }
 }

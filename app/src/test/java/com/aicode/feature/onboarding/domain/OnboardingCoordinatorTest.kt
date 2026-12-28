@@ -63,6 +63,32 @@ class OnboardingCoordinatorTest {
     }
 
     @Test
+    fun `expected step rejects stale model selection and preserves terminal step`() {
+        val stateHolder = OnboardingStateHolder()
+        val persisted = mutableListOf<OnboardingStatus>()
+        val coordinator = OnboardingCoordinator(
+            stateHolder = stateHolder,
+            onPersist = { persisted.add(it) },
+            scope = testScope
+        )
+
+        coordinator.initialize(OnboardingStatus.IN_PROGRESS)
+        repeat(8) { coordinator.nextStep() }
+        assertEquals(OnboardingStep.SIMULATE_CHOOSE_MODEL, stateHolder.state.value.step)
+
+        assertTrue(coordinator.nextStep(OnboardingStep.SIMULATE_CHOOSE_MODEL))
+        assertEquals(OnboardingStep.TERMINAL_INITIALIZATION, stateHolder.state.value.step)
+        val persistedAfterSelection = persisted.size
+
+        assertFalse(coordinator.nextStep(OnboardingStep.SIMULATE_CHOOSE_MODEL))
+        assertEquals(OnboardingStep.TERMINAL_INITIALIZATION, stateHolder.state.value.step)
+        assertEquals(persistedAfterSelection, persisted.size)
+
+        assertTrue(coordinator.nextStep(OnboardingStep.TERMINAL_INITIALIZATION))
+        assertEquals(OnboardingStep.AUTO_MODE, stateHolder.state.value.step)
+    }
+
+    @Test
     fun `skip deactivates and persists skipped`() {
         val stateHolder = OnboardingStateHolder()
         val persisted = mutableListOf<OnboardingStatus>()

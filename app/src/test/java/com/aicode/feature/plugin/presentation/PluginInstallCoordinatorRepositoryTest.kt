@@ -1,10 +1,14 @@
 package com.aicode.feature.plugin.presentation
 
 import android.content.Context
+import com.aicode.core.net.GitHubRateLimitException
+import com.aicode.core.net.isGitHubRateLimited
 import com.aicode.feature.plugin.PluginFixtures
 import com.aicode.feature.plugin.data.index.DownloadedPluginPackage
 import com.aicode.feature.plugin.data.index.PluginIndexClient
 import com.aicode.feature.plugin.data.index.PluginReleaseAsset
+import com.aicode.feature.plugin.data.index.PluginRepositoryApiException
+import com.aicode.feature.plugin.data.index.toPluginRepositoryApiException
 import com.aicode.feature.plugin.domain.ManifestParseResult
 import com.aicode.feature.plugin.domain.PluginApi
 import com.aicode.feature.plugin.domain.PluginContent
@@ -24,6 +28,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -48,6 +53,42 @@ class PluginInstallCoordinatorRepositoryTest {
 
         val failed = awaitFailed(coordinator)
         assertEquals(PluginErrorCode.DOWNLOAD_FAILED, failed.errors.single().code)
+    }
+
+    @Test
+    fun githubRateLimitIsClassifiedSeparatelyFromRepositoryNotFound() = runTest {
+        assertEquals(true, isGitHubRateLimited(403, "0"))
+        assertEquals(false, isGitHubRateLimited(403, "1"))
+
+        val rateLimit = GitHubRateLimitException(1_800_000_000L)
+            .toPluginRepositoryApiException() as PluginRepositoryApiException
+        val notFound = IOException("HTTP 404")
+            .toPluginRepositoryApiException() as PluginRepositoryApiException
+
+        assertEquals(PluginErrorCode.REPOSITORY_RATE_LIMITED, resolveRepositoryError(rateLimit, this))
+        assertEquals(PluginErrorCode.REPOSITORY_NOT_FOUND, resolveRepositoryError(notFound, this))
+    }
+
+    @Test
+    fun unauthorizedForbiddenAndOtherHttpErrorsAreNotClassifiedAsMissingRepository() = runTest {
+        val unauthorized = IOException("HTTP 401")
+            .toPluginRepositoryApiException() as PluginRepositoryApiException
+        val forbidden = IOException("HTTP 403")
+            .toPluginRepositoryApiException() as PluginRepositoryApiException
+        val serverError = IOException("HTTP 500")
+            .toPluginRepositoryApiException() as PluginRepositoryApiException
+
+        assertEquals(PluginErrorCode.REPOSITORY_REQUEST_FAILED, resolveRepositoryError(unauthorized, this))
+        assertEquals(PluginErrorCode.REPOSITORY_REQUEST_FAILED, resolveRepositoryError(forbidden, this))
+        assertEquals(PluginErrorCode.REPOSITORY_REQUEST_FAILED, resolveRepositoryError(serverError, this))
+    }
+
+    @Test
+    fun networkFailureIsClassifiedAsUnreachable() = runTest {
+        assertEquals(
+            PluginErrorCode.REPOSITORY_UNREACHABLE,
+            resolveRepositoryError(IOException("connection reset"), this)
+        )
     }
 
     @Test
@@ -87,6 +128,22 @@ class PluginInstallCoordinatorRepositoryTest {
         assertEquals(PluginErrorCode.CONTENT_INVALID, failed.errors.single().code)
         coVerify(exactly = 1) { manager.discard("staged-token") }
         assertFalse(packageFile.exists())
+    }
+
+    private suspend fun resolveRepositoryError(
+        failure: IOException,
+        scope: CoroutineScope
+    ): PluginErrorCode {
+        val client = mockk<PluginIndexClient>()
+        coEvery { client.resolveRepositoryReleases(any()) } throws failure
+        val coordinator = coordinator(client = client)
+
+        coordinator.resolveRepository("jieapi/plugins", scope)
+
+        val failed = coordinator.repositoryResolve.first {
+            it is PluginRepositoryResolveState.Failed
+        } as PluginRepositoryResolveState.Failed
+        return failed.error.code
     }
 
     private suspend fun awaitFailed(coordinator: PluginInstallCoordinator): PluginImportState.Failed =
