@@ -59,7 +59,7 @@ There is nothing to set up beforehand: install the app, configure a model under 
 ### AI Agent
 
 - **AI Agent** — Built-in tools for file read/write/edit, shell execution, background terminal, code & web search, image recognition, todo lists, and more; streaming output with live Markdown rendering and automatic context compression
-- **Built-in browser** — A multi-tab WebView browser the AI can drive to navigate, click, fill forms and take screenshots to complete web tasks; supports night mode and local file previews
+- **Built-in browser** — A multi-tab WebView browser the AI can drive to navigate, click, fill forms and take screenshots to complete web tasks; supports night mode and local file previews; certificate errors show a warning dialog with one-time allow
 - **Parallel subagents** — Spawn subagents with their own isolated context to research, review or compare approaches in the background without blocking the current chat; six built-in subagents cover exploration, implementation, debugging, review, verification and UI, each constraining the usual failure modes of that kind of task, and you can define your own with a custom model, tool set and prompt
 - **Four run modes** — BUILD for normal development, PLAN for read-only planning (writes blocked at the tool layer), AUTO to approve everything without prompts, EXPERT where a Lead breaks down work, dispatches expert subagents and consolidates results (same permissions as BUILD) — pick the permission scope you trust
 - **Expert mode & subagent collaboration** — Subagents run in isolated context; support fork context, read-only sandbox, time/token budgets and resume; experts can message each other by id and discover siblings via `messagePeer`; a pill at the top of chat shows running subagents; write-path leases prevent parallel subagents from overwriting the same file
@@ -71,7 +71,7 @@ There is nothing to set up beforehand: install the app, configure a model under 
 - **Checkpoints & Undo** — Snapshots are recorded before the agent edits code; one-tap rollback of code, chat history, or both
 - **Skills & Auto Memory** — Global/project-level skills and long-term memory let the AI reuse experience and project conventions across sessions
 - **MCP Protocol** — Connect to local (stdio) or remote (HTTP) MCP servers to dynamically extend AI tool capabilities
-- **Plugin system (preview)** — Install plugins from local `.zip` files (select multiple and install sequentially) or the built-in plugin store to add skills, subagents, AI tools, MCP servers, OpenAI-compatible providers, settings/sidebar pages, run hooks and more in one package, with unified enable/disable and uninstall; third-party source repositories are pre-filled and copyable but still require manual confirmation; plugin logic runs in a container subprocess rather than in the app process. A TypeScript SDK and template are provided for building your own (see the [plugin docs](https://steveneng2020.github.io/AiGo/guide/plugins), currently Chinese only)
+- **Plugin system (preview)** — Install plugins from local `.zip` files (select multiple and install sequentially), the built-in plugin store, or a GitHub repository address (reads the latest `{plugin ID}_{version}.zip` release asset and validates origin/manifest before preview), adding skills, subagents, AI tools, MCP servers, OpenAI-compatible providers, settings/sidebar pages, run hooks and more in one package, with unified enable/disable and uninstall; third-party source repositories are pre-filled and copyable but still require manual confirmation; plugins can manage cross-session queued messages, send files to a session and inject user interjections, choose local/remote execution channels per request, and create sessions in AUTO mode; plugin logic runs in a container subprocess rather than in the app process. A TypeScript SDK and template are provided for building your own (see the [plugin docs](https://steveneng2020.github.io/AiGo/guide/plugins), currently Chinese only)
 - **Tool permissions & custom prompts** — Per-tool authorization rules; system prompts can be overridden by the user and survive app upgrades
 
 ### Models & Providers
@@ -85,8 +85,8 @@ There is nothing to set up beforehand: install the app, configure a model under 
 - **Built-in Terminal & Container** — A local Linux container built on Termux and PRoot with a built-in Alpine image; supports custom rootfs images and host directory mounts; multi-tab terminals that can stay alive in the background
 - **Remote SSH Mode** — Use a remote SSH server as the execution backend: commands, files and terminal all act on the remote project
 - **Shizuku backend** — With Shizuku, the AI can run shell and adb commands on the host Android system to debug or operate other devices (requires per-call approval)
-- **File tree & code editor** — An indented file tree that opens files in a full-screen editor with syntax highlighting for mainstream languages and Markdown preview; `file:line` links in AI replies jump straight to that line, in both local and remote SSH workspaces
-- **Git Integration** — Visual management of status, branches, commit history, diffs and tags, plus staging/discarding changes, sign-off and credentials
+- **File tree & code editor** — An indented file tree that opens files in a full-screen editor with syntax highlighting for mainstream languages and Markdown preview; the file tree can mount device/container/SAF folders with drag-to-reorder; `file:line` links in AI replies jump straight to that line, in both local and remote SSH workspaces
+- **Git Integration** — Visual management of status, branches, commit history, diffs and tags, plus staging/discarding changes, sign-off and credentials; workspaces can create a Git worktree as an independent workspace (shares the repository, stored under `.worktrees/`)
 - **Workspace Sync** — SFTP / FTP synchronization with a built-in FTP server for desktop file management
 
 ### Experience
@@ -105,11 +105,11 @@ Project highlights:
 
 - **EXPERT mode** — the lead breaks down the task, dispatches expert subagents and aggregates results; experts can talk to peers by id via `messagePeer`; subagents support forked context, read-only sandbox, time/token budgets and resume, with write-path leases so parallel subagents do not overwrite each other
 - **Six switchable app icons** — tap the icon on the About page; home screen, status bar and notification icons all follow
-- **Permission health check** — one screen showing which of the 5 permissions (background, overlay, storage, notifications, install) is missing and what breaks without it
+- **Permission health check** — one screen showing the 9 permission/status items (Root, accessibility, background run, overlay, storage, notifications, install apps, auto-start, Shizuku) and what breaks without them
 - **Six built-in subagents** — explore / implement / debug / review / verify / UI, each constraining the usual failure modes of that kind of task
 - **Skills marketplace and scheduled tasks** — switch to the scene-pack marketplace from the floating bottom tabs on the Skills page, with a search field at the top of the Skills list; supports search, install, preview and removal; scheduled tasks with natural-language schedules, notify policies and run history
 - **Background virtual display and deep phone capabilities** — give the AI a background screen without disturbing yours; tiered Root permissions with path allowlists, self-healing accessibility and phone-control tools, AI standards handbook
-- **Auto-resume after install** — reopening after an update injects the resume prompt back into the original session (unattended re-launch needs Root with a watchdog script)
+- **Auto-resume after install** — reopening after an update injects the resume prompt into the active dev session selected at launch (checkpoint session is fallback only; unattended re-launch needs Root with a watchdog script)
 - **Data protection** — trash keeps old content for protected directories; backup import previews the scope and skips sessions that already exist
 
 ## Getting Started
