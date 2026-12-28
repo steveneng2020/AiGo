@@ -3372,6 +3372,7 @@
     <string name="chat_voice_cancel">Cancel</string>
     <string name="chat_voice_done">Done</string>
     <string name="chat_voice_permission_denied">Microphone permission is required for voice input</string>
+    <string name="chat_voice_error_engine_permission">Speech engine permission error; check the system speech service or choose another recognition engine</string>
     <string name="chat_voice_unavailable">No speech recognition service is available on this device</string>
     <string name="chat_voice_error_no_speech">No speech recognized, please try again</string>
     <string name="chat_voice_error_network">Speech recognition service connection failed, please try again</string>

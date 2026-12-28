@@ -196,7 +196,7 @@ internal class SelfDevVoiceInputManager(private val context: Context) {
             SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
             SpeechRecognizer.ERROR_SERVER -> SelfDevVoiceError.NETWORK
             SpeechRecognizer.ERROR_AUDIO -> SelfDevVoiceError.AUDIO
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SelfDevVoiceError.PERMISSION
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SelfDevVoiceError.ENGINE_PERMISSION
             else -> SelfDevVoiceError.GENERIC
         }
     }
@@ -357,6 +357,7 @@ private fun toast(context: Context, resId: Int) {
 private fun voiceErrorMessage(error: SelfDevVoiceError): Int = when (error) {
     SelfDevVoiceError.UNAVAILABLE -> R.string.chat_voice_unavailable
     SelfDevVoiceError.PERMISSION -> R.string.chat_voice_permission_denied
+    SelfDevVoiceError.ENGINE_PERMISSION -> R.string.chat_voice_error_engine_permission
     SelfDevVoiceError.NO_SPEECH -> R.string.chat_voice_error_no_speech
     SelfDevVoiceError.NETWORK -> R.string.chat_voice_error_network
     SelfDevVoiceError.AUDIO,

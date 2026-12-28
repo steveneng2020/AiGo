@@ -3394,6 +3394,7 @@
     <string name="chat_voice_cancel">取消</string>
     <string name="chat_voice_done">完成</string>
     <string name="chat_voice_permission_denied">需要麦克风权限才能使用语音输入</string>
+    <string name="chat_voice_error_engine_permission">系统语音引擎权限异常，请检查系统语音服务或更换语音识别引擎</string>
     <string name="chat_voice_unavailable">本机没有可用的语音识别服务</string>
     <string name="chat_voice_error_no_speech">未识别到语音，请重试</string>
     <string name="chat_voice_error_network">语音识别服务连接失败，请重试</string>

@@ -39,7 +39,7 @@ class SelfDevVoiceInputTest {
 
     @Test
     fun mapErrorHandlesPermissionAudioAndUnknownCodes() {
-        assertEquals(SelfDevVoiceError.PERMISSION, SelfDevVoiceInputManager.mapError(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
+        assertEquals(SelfDevVoiceError.ENGINE_PERMISSION, SelfDevVoiceInputManager.mapError(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS))
         assertEquals(SelfDevVoiceError.AUDIO, SelfDevVoiceInputManager.mapError(SpeechRecognizer.ERROR_AUDIO))
         assertEquals(SelfDevVoiceError.GENERIC, SelfDevVoiceInputManager.mapError(SpeechRecognizer.ERROR_CLIENT))
         assertEquals(SelfDevVoiceError.GENERIC, SelfDevVoiceInputManager.mapError(999))

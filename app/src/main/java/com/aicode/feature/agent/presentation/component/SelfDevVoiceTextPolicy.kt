@@ -4,6 +4,7 @@ package com.aicode.feature.agent.presentation.component
 internal enum class SelfDevVoiceError {
     UNAVAILABLE,
     PERMISSION,
+    ENGINE_PERMISSION,
     NO_SPEECH,
     NETWORK,
     AUDIO,
