@@ -3388,15 +3388,4 @@
     <string name="tool_construct_redirect_outside_workspace">输出重定向可能越出工作区 %1$s</string>
     <string name="tool_construct_unknown">未知构造</string>
     <string name="plugin_chat_received_file">已接收文件：%1$s（%2$s）</string>
-    <string name="chat_voice_input">语音输入</string>
-    <string name="chat_voice_listening">正在聆听…</string>
-    <string name="chat_voice_listening_hint">请开始说话，识别文字会实时填入输入框</string>
-    <string name="chat_voice_cancel">取消</string>
-    <string name="chat_voice_done">完成</string>
-    <string name="chat_voice_permission_denied">需要麦克风权限才能使用语音输入</string>
-    <string name="chat_voice_error_engine_permission">系统语音引擎权限异常，请检查系统语音服务或更换语音识别引擎</string>
-    <string name="chat_voice_unavailable">本机没有可用的语音识别服务</string>
-    <string name="chat_voice_error_no_speech">未识别到语音，请重试</string>
-    <string name="chat_voice_error_network">语音识别服务连接失败，请重试</string>
-    <string name="chat_voice_error_generic">语音识别失败，请重试</string>
 </resources>
