@@ -1,6 +1,7 @@
 package com.aicode.feature.agent.presentation.component
 
 import android.Manifest
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -210,7 +211,15 @@ internal fun SelfDevVoiceInputButton(
 ) {
     val context = LocalContext.current
     val manager = remember(context) { SelfDevVoiceInputManager(context.applicationContext) }
-    val available = remember(manager) { manager.isAvailable() }
+    val canHandleRecognizerIntent = remember(context) {
+        context.packageManager.resolveActivity(
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH),
+            PackageManager.MATCH_DEFAULT_ONLY
+        ) != null
+    }
+    val available = remember(manager, canHandleRecognizerIntent) {
+        manager.isAvailable() || canHandleRecognizerIntent
+    }
     if (!available) return
 
     var listening by remember { mutableStateOf(false) }
@@ -220,6 +229,36 @@ internal fun SelfDevVoiceInputButton(
 
     DisposableEffect(manager) {
         onDispose { manager.release() }
+    }
+
+    val recognizerActivityLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val recognized = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+            ?.trim()
+            .orEmpty()
+        if (result.resultCode == Activity.RESULT_OK && recognized.isNotEmpty()) {
+            onValueChange(SelfDevVoiceTextPolicy.join(baseText, recognized))
+        }
+    }
+
+    fun launchSystemRecognizer() {
+        if (!canHandleRecognizerIntent) {
+            toast(context, R.string.chat_voice_unavailable)
+            return
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.chat_voice_listening))
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            Locale.getDefault().toLanguageTag().takeIf { it.isNotBlank() }?.let {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, it)
+            }
+        }
+        runCatching { recognizerActivityLauncher.launch(intent) }
+            .onFailure { toast(context, R.string.chat_voice_error_generic) }
     }
 
     fun begin() {
@@ -239,7 +278,11 @@ internal fun SelfDevVoiceInputButton(
             onError = { error ->
                 partial = ""
                 listening = false
-                toast(context, voiceErrorMessage(error))
+                if (error == SelfDevVoiceError.ENGINE_PERMISSION || error == SelfDevVoiceError.UNAVAILABLE) {
+                    launchSystemRecognizer()
+                } else {
+                    toast(context, voiceErrorMessage(error))
+                }
             }
         )
     }
