@@ -6,7 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
+import android.content.pm.ResolveInfo
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -89,14 +89,17 @@ internal class SelfDevVoiceInputManager(private val context: Context) {
             return ComponentName(resolved.packageName, resolved.name)
         }
         val fallback = runCatching { pm.queryIntentServices(intent, 0) }.getOrNull().orEmpty()
-            .mapNotNull { it.serviceInfo }
-            .filter { it.enabled && it.packageName != context.packageName }
+            .filter {
+                val info = it.serviceInfo
+                info != null && info.enabled && info.packageName != context.packageName
+            }
             .sortedWith(
-                compareByDescending<ServiceInfo> {
-                    (it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0
+                compareByDescending<ResolveInfo> {
+                    val flags = it.serviceInfo.applicationInfo?.flags ?: 0
+                    flags and ApplicationInfo.FLAG_SYSTEM != 0
                 }.thenByDescending { it.priority }
             )
-            .firstOrNull() ?: return null
+            .firstOrNull()?.serviceInfo ?: return null
         return ComponentName(fallback.packageName, fallback.name)
     }
 
