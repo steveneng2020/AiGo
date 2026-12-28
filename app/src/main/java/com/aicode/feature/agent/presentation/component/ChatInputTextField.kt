@@ -335,6 +335,11 @@ internal fun ChatInputFieldArea(
             )
         )
 
+        SelfDevVoiceInputButton(
+            value = state.value,
+            onValueChange = actions.onValueChange
+        )
+
         if (inputOverflows) {
             IconButton(
                 onClick = onExpandInput,

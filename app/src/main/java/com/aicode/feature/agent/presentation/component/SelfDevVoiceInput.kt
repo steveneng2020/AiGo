@@ -1,0 +1,317 @@
+package com.aicode.feature.agent.presentation.component
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.aicode.R
+import com.aicode.core.theme.Spacing
+import com.aicode.core.theme.ThemeIcon
+import com.aicode.core.ui.AnchorPopup
+import compose.icons.FeatherIcons
+import compose.icons.feathericons.Mic
+import java.util.Locale
+
+/**
+ * Android 系统语音识别封装：调用设备自带的 RecognitionService，不接云端 ASR、不需要 API Key。
+ *
+ * 与系统服务交互的回调统一在主线程；每次取消/重开会推进 generation，使旧识别会话迟到的
+ * 回调直接丢弃，避免「取消后结果又写回输入框」。
+ */
+internal class SelfDevVoiceInputManager(private val context: Context) {
+
+    private var recognizer: SpeechRecognizer? = null
+    private var generation = 0
+
+    fun isAvailable(): Boolean = runCatching {
+        SpeechRecognizer.isRecognitionAvailable(context)
+    }.getOrDefault(false)
+
+    fun start(
+        onPartial: (String) -> Unit,
+        onFinal: (String) -> Unit,
+        onError: (SelfDevVoiceError) -> Unit
+    ) {
+        release()
+        val gen = ++generation
+        val engine = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+        if (engine == null) {
+            onError(SelfDevVoiceError.UNAVAILABLE)
+            return
+        }
+        recognizer = engine
+        engine.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (gen != generation) return
+                firstResult(partialResults)?.takeIf { it.isNotBlank() }?.let(onPartial)
+            }
+
+            override fun onResults(results: Bundle?) {
+                if (gen != generation) return
+                val text = firstResult(results)?.trim().orEmpty()
+                release()
+                if (text.isEmpty()) onError(SelfDevVoiceError.NO_SPEECH) else onFinal(text)
+            }
+
+            override fun onError(error: Int) {
+                if (gen != generation) return
+                val mapped = mapError(error)
+                release()
+                onError(mapped)
+            }
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            Locale.getDefault().toLanguageTag().takeIf { it.isNotBlank() }?.let {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, it)
+            }
+        }
+        runCatching { engine.startListening(intent) }.onFailure {
+            if (gen == generation) {
+                release()
+                onError(SelfDevVoiceError.GENERIC)
+            }
+        }
+    }
+
+    /** 放弃当前识别：结果与错误回调不再送达。 */
+    fun cancel() {
+        generation++
+        destroyRecognizer()
+    }
+
+    fun release() {
+        generation++
+        destroyRecognizer()
+    }
+
+    private fun destroyRecognizer() {
+        val engine = recognizer
+        recognizer = null
+        runCatching { engine?.destroy() }
+    }
+
+    private fun firstResult(bundle: Bundle?): String? =
+        bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+
+    companion object {
+        fun mapError(code: Int): SelfDevVoiceError = when (code) {
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SelfDevVoiceError.NO_SPEECH
+            SpeechRecognizer.ERROR_NETWORK,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+            SpeechRecognizer.ERROR_SERVER -> SelfDevVoiceError.NETWORK
+            SpeechRecognizer.ERROR_AUDIO -> SelfDevVoiceError.AUDIO
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SelfDevVoiceError.PERMISSION
+            else -> SelfDevVoiceError.GENERIC
+        }
+    }
+}
+
+/** 输入框右侧麦克风按钮：本机无语音识别服务时不显示；点击开始/结束一次语音输入。 */
+@Composable
+internal fun SelfDevVoiceInputButton(
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val manager = remember(context) { SelfDevVoiceInputManager(context.applicationContext) }
+    val available = remember(manager) { manager.isAvailable() }
+    if (!available) return
+
+    var listening by remember { mutableStateOf(false) }
+    var partial by remember { mutableStateOf("") }
+    var baseText by remember { mutableStateOf("") }
+    var anchor by remember { mutableStateOf(IntRect.Zero) }
+
+    DisposableEffect(manager) {
+        onDispose { manager.release() }
+    }
+
+    fun begin() {
+        baseText = value
+        partial = ""
+        listening = true
+        manager.start(
+            onPartial = { text ->
+                partial = text
+                onValueChange(SelfDevVoiceTextPolicy.join(baseText, text))
+            },
+            onFinal = { text ->
+                onValueChange(SelfDevVoiceTextPolicy.join(baseText, text))
+                partial = ""
+                listening = false
+            },
+            onError = { error ->
+                partial = ""
+                listening = false
+                toast(context, voiceErrorMessage(error))
+            }
+        )
+    }
+
+    fun finish() {
+        manager.cancel()
+        partial = ""
+        listening = false
+    }
+
+    fun cancelListening() {
+        if (listening) onValueChange(baseText)
+        manager.cancel()
+        partial = ""
+        listening = false
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            begin()
+        } else {
+            toast(context, R.string.chat_voice_permission_denied)
+        }
+    }
+
+    Box {
+        IconButton(
+            onClick = {
+                if (listening) {
+                    finish()
+                } else if (
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    begin()
+                } else {
+                    permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            },
+            modifier = Modifier
+                .size(32.dp)
+                .onGloballyPositioned { coordinates ->
+                    val bounds = coordinates.boundsInWindow()
+                    anchor = IntRect(
+                        left = bounds.left.toInt(),
+                        top = bounds.top.toInt(),
+                        right = bounds.right.toInt(),
+                        bottom = bounds.bottom.toInt()
+                    )
+                }
+        ) {
+            ThemeIcon(
+                key = "chat.voice",
+                imageVector = FeatherIcons.Mic,
+                contentDescription = stringResource(R.string.chat_voice_input),
+                tint = if (listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        if (listening) {
+            AnchorPopup(
+                anchor = anchor,
+                onDismiss = { cancelListening() },
+                fillWidth = false,
+                onDoubleTap = null
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeIcon(
+                            key = "chat.voice",
+                            imageVector = FeatherIcons.Mic,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(Spacing.xs))
+                        Text(
+                            text = stringResource(R.string.chat_voice_listening),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        text = partial.ifBlank { stringResource(R.string.chat_voice_listening_hint) },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(Spacing.sm))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { cancelListening() }) {
+                            Text(stringResource(R.string.chat_voice_cancel))
+                        }
+                        Spacer(Modifier.width(Spacing.xs))
+                        Button(onClick = { finish() }) {
+                            Text(stringResource(R.string.chat_voice_done))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun toast(context: Context, resId: Int) {
+    Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
+}
+
+private fun voiceErrorMessage(error: SelfDevVoiceError): Int = when (error) {
+    SelfDevVoiceError.UNAVAILABLE -> R.string.chat_voice_unavailable
+    SelfDevVoiceError.PERMISSION -> R.string.chat_voice_permission_denied
+    SelfDevVoiceError.NO_SPEECH -> R.string.chat_voice_error_no_speech
+    SelfDevVoiceError.NETWORK -> R.string.chat_voice_error_network
+    SelfDevVoiceError.AUDIO,
+    SelfDevVoiceError.GENERIC -> R.string.chat_voice_error_generic
+}
