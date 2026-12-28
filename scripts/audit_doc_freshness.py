@@ -64,6 +64,12 @@ def main() -> int:
     if ph_count > 0 and m_en and int(m_en.group(1)) != ph_count:
         problems.append(f"README.en.md 权限健康写 {m_en.group(1)} 项，源码实际 {ph_count} 项")
 
+    # 1b. 仅开发者/需外部脚本的功能不得列入 README 普通特性
+    if "安装后自动续跑" in readme:
+        problems.append("README.md 仍把「安装后自动续跑」（需外部检查点/Root watcher）列为普通特性，应删除或移至开发者说明")
+    if "Auto-resume after install" in readme_en:
+        problems.append("README.en.md 仍把 Auto-resume after install 列为普通特性，应删除或移至开发者说明")
+
     # 2. 已废弃 UI 描述
     for path in [ROOT / "README.md", ROOT / "README.en.md", *DOCS_SITE.rglob("*.md")]:
         text = path.read_text(encoding="utf-8", errors="replace")
