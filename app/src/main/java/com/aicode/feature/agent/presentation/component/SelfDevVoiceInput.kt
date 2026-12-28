@@ -1,11 +1,16 @@
 package com.aicode.feature.agent.presentation.component
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Toast
@@ -45,6 +50,7 @@ import com.aicode.R
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.ThemeIcon
 import com.aicode.core.ui.AnchorPopup
+import com.aicode.core.util.FileLogger
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Mic
 import java.util.Locale
@@ -60,9 +66,39 @@ internal class SelfDevVoiceInputManager(private val context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var generation = 0
 
-    fun isAvailable(): Boolean = runCatching {
+    fun isAvailable(): Boolean = recognitionComponent() != null || runCatching {
         SpeechRecognizer.isRecognitionAvailable(context)
     }.getOrDefault(false)
+
+    /**
+     * 选定系统识别服务：优先用户设置 `voice_recognition_service`；某些 HyperOS/精简系统
+     * 该设置为空，此时即使系统有可用 RecognitionService，默认 API 也会报
+     * "no selected voice recognition service"，所以回退到默认解析结果，再不行就优先选启用的系统内置服务。
+     */
+    private fun recognitionComponent(): ComponentName? {
+        val selected = runCatching {
+            Settings.Secure.getString(context.contentResolver, "voice_recognition_service")
+        }.getOrNull()
+        selected?.let { ComponentName.unflattenFromString(it) }?.let { return it }
+        val intent = Intent(RecognitionService.SERVICE_INTERFACE)
+        val pm = context.packageManager
+        val resolved = runCatching {
+            pm.resolveService(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }.getOrNull()?.serviceInfo
+        if (resolved != null && resolved.enabled) {
+            return ComponentName(resolved.packageName, resolved.name)
+        }
+        val fallback = runCatching { pm.queryIntentServices(intent, 0) }.getOrNull().orEmpty()
+            .mapNotNull { it.serviceInfo }
+            .filter { it.enabled && it.packageName != context.packageName }
+            .sortedWith(
+                compareByDescending<ServiceInfo> {
+                    (it.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0
+                }.thenByDescending { it.priority }
+            )
+            .firstOrNull() ?: return null
+        return ComponentName(fallback.packageName, fallback.name)
+    }
 
     fun start(
         onPartial: (String) -> Unit,
@@ -71,7 +107,12 @@ internal class SelfDevVoiceInputManager(private val context: Context) {
     ) {
         release()
         val gen = ++generation
-        val engine = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+        val component = recognitionComponent()
+        val engine = if (component != null) {
+            runCatching { SpeechRecognizer.createSpeechRecognizer(context, component) }.getOrNull()
+        } else {
+            runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
+        }
         if (engine == null) {
             onError(SelfDevVoiceError.UNAVAILABLE)
             return
@@ -100,6 +141,7 @@ internal class SelfDevVoiceInputManager(private val context: Context) {
             override fun onError(error: Int) {
                 if (gen != generation) return
                 val mapped = mapError(error)
+                FileLogger.w(TAG, "语音识别错误 code=$error mapped=$mapped")
                 release()
                 onError(mapped)
             }
@@ -142,6 +184,8 @@ internal class SelfDevVoiceInputManager(private val context: Context) {
         bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
 
     companion object {
+        private const val TAG = "SelfDevVoiceInput"
+
         fun mapError(code: Int): SelfDevVoiceError = when (code) {
             SpeechRecognizer.ERROR_NO_MATCH,
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> SelfDevVoiceError.NO_SPEECH

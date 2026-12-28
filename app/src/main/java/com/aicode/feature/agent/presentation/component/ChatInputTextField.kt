@@ -271,7 +271,13 @@ internal fun ChatInputFieldArea(
         ClipboardImageHint(
             fromScreenshot = clipboardImageFromScreenshot,
             onClick = onPasteClipboardImage,
-            onDismiss = onDismissClipboardImage
+            onDismiss = onDismissClipboardImage,
+            trailing = {
+                SelfDevVoiceInputButton(
+                    value = state.value,
+                    onValueChange = actions.onValueChange
+                )
+            }
         )
     }
 
@@ -335,10 +341,12 @@ internal fun ChatInputFieldArea(
             )
         )
 
-        SelfDevVoiceInputButton(
-            value = state.value,
-            onValueChange = actions.onValueChange
-        )
+        if (!clipboardImageAvailable) {
+            SelfDevVoiceInputButton(
+                value = state.value,
+                onValueChange = actions.onValueChange
+            )
+        }
 
         if (inputOverflows) {
             IconButton(
