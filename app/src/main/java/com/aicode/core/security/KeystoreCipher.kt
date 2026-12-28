@@ -27,6 +27,7 @@ object KeystoreCipher : SecretCipher {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
     private const val IV_LEN = 12
+    private const val DECRYPT_FAILURE_LOG_INTERVAL_MS = 5 * 60 * 1000L
 
     /** 字符串密文前缀；不含此前缀的值按旧明文处理。 */
     private const val STRING_PREFIX = "AICODEENC1:"
@@ -65,6 +66,29 @@ object KeystoreCipher : SecretCipher {
     fun isEncryptedBytes(bytes: ByteArray): Boolean =
         bytes.size >= BYTE_MAGIC.size + IV_LEN && BYTE_MAGIC.indices.all { bytes[it] == BYTE_MAGIC[it] }
 
+    /** 解密失败汇总节流：同一密钥不匹配会随每次读取重复出现，避免把日志刷满（2026-12-28）。 */
+    private var lastDecryptFailureLogAt = 0L
+    private var suppressedDecryptFailures = 0
+
+    private fun logDecryptFailure(e: GeneralSecurityException) {
+        val now = System.currentTimeMillis()
+        synchronized(lock) {
+            if (now - lastDecryptFailureLogAt < DECRYPT_FAILURE_LOG_INTERVAL_MS) {
+                suppressedDecryptFailures++
+                return
+            }
+            val suppressed = suppressedDecryptFailures
+            suppressedDecryptFailures = 0
+            lastDecryptFailureLogAt = now
+            FileLogger.w(
+                TAG,
+                "解密失败：密文与当前 Keystore 密钥不匹配或已损坏" +
+                    if (suppressed > 0) "（此前 $suppressed 次同类失败已省略）" else "",
+                e
+            )
+        }
+    }
+
     fun decryptBytes(encrypted: ByteArray): ByteArray {
         require(isEncryptedBytes(encrypted)) { "不是加密数据" }
         val iv = encrypted.copyOfRange(BYTE_MAGIC.size, BYTE_MAGIC.size + IV_LEN)
@@ -76,7 +100,7 @@ object KeystoreCipher : SecretCipher {
         } catch (e: GeneralSecurityException) {
             // 密文与当前 Keystore 密钥不匹配（密钥丢失后按新密钥重建）或数据损坏。
             // 返回空值而非抛出，避免单个坏字段把整条读取 Flow 带崩。
-            FileLogger.w(TAG, "解密失败：密文与当前 Keystore 密钥不匹配或已损坏", e)
+            logDecryptFailure(e)
             ByteArray(0)
         }
     }
