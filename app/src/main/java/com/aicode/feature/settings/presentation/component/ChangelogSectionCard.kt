@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -46,33 +47,48 @@ import com.aicode.core.ui.SettingsGroup
 
 
 /**
- * 把一行文本里的 `**粗体**` 转成带样式的 [AnnotatedString]。
+ * 把更新日记正文里的 `**粗体**` 与 `` `行内代码` `` 转成带样式的 [AnnotatedString]。
  *
- * 更新日记正文里会写 `**这一点很关键**` 做局部强调，不解析就会在界面上
- * 原样显示出星号。这里只处理双层星号这一种内联语法——标题的粗体由
- * 解析器拆成单独字段，不走这里。
+ * 不解析就会在界面上原样显示星号和反引号；行内代码用等宽字体区分。
+ * 标题的粗体由解析器拆成单独字段，不走这里。
  */
-private fun markdownBold(text: String): AnnotatedString = buildAnnotatedString {
+private fun markdownInline(text: String): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < text.length) {
-        val start = text.indexOf("**", i)
-        if (start < 0) {
+        val boldStart = text.indexOf("**", i).let { if (it < 0) Int.MAX_VALUE else it }
+        val codeStart = text.indexOf('`', i).let { if (it < 0) Int.MAX_VALUE else it }
+        if (boldStart == Int.MAX_VALUE && codeStart == Int.MAX_VALUE) {
             append(text.substring(i))
             break
         }
-        val end = text.indexOf("**", start + 2)
-        if (end < 0) {
-            // 落单的星号：原样保留，不要吃掉后面的正文。
-            append(text.substring(i))
-            break
-        }
-        append(text.substring(i, start))
-        if (end > start + 2) {
-            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                append(text.substring(start + 2, end))
+        if (boldStart <= codeStart) {
+            val end = text.indexOf("**", boldStart + 2)
+            if (end < 0) {
+                // 落单的星号：原样保留，不要吃掉后面的正文。
+                append(text.substring(i))
+                break
             }
+            append(text.substring(i, boldStart))
+            if (end > boldStart + 2) {
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                    append(text.substring(boldStart + 2, end))
+                }
+            }
+            i = end + 2
+        } else {
+            val end = text.indexOf('`', codeStart + 1)
+            if (end < 0) {
+                append(text.substring(i))
+                break
+            }
+            append(text.substring(i, codeStart))
+            if (end > codeStart + 1) {
+                withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
+                    append(text.substring(codeStart + 1, end))
+                }
+            }
+            i = end + 1
         }
-        i = end + 2
     }
 }
 
@@ -213,7 +229,7 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
 
         release.summary.forEach { paragraph ->
             Text(
-                text = markdownBold(paragraph),
+                text = markdownInline(paragraph),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -247,7 +263,7 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (entry.title.isNotBlank()) {
                                 Text(
-                                    text = markdownBold(entry.title),
+                                    text = markdownInline(entry.title),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -255,7 +271,7 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                             }
                             if (entry.detail.isNotBlank()) {
                                 Text(
-                                    text = markdownBold(entry.detail),
+                                    text = markdownInline(entry.detail),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
