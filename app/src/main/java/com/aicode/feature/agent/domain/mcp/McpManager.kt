@@ -356,11 +356,13 @@ class McpManager @Inject constructor(
         }
     }
 
-    /** 退出登录：清除该 server 的令牌并重连（将再次变为需要授权）。 */
-    suspend fun logout(name: String) {
-        val cfg = effectiveServers().firstOrNull { it.name == name } ?: return
-        oauthManager.logout(cfg)
-        reloadServer(name)
+    /** 退出登录：清除该 server 的令牌并重连（将再次变为需要授权）；写盘失败返回失败。 */
+    suspend fun logout(name: String): Result<Unit> {
+        val cfg = effectiveServers().firstOrNull { it.name == name } ?: return Result.success(Unit)
+        return runCatching {
+            oauthManager.logout(cfg)
+            reloadServer(name)
+        }
     }
 
     /** 取消某个 server 正在进行的 OAuth 授权。 */

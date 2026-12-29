@@ -8,6 +8,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Named
@@ -92,13 +96,16 @@ class McpTokenStore @Inject constructor(
         }
     }
 
-    /** 读-改-写：磁盘读不出来时中止，不把空存储写回去覆盖令牌。 */
+    /**
+     * 读-改-写：磁盘读不出来时中止，不把空存储写回去覆盖令牌；
+     * 写盘失败时抛出异常且不更新内存缓存，避免界面/会话显示成功而磁盘仍是旧状态。
+     */
     private suspend fun update(transform: (StoreRoot) -> StoreRoot) {
         mutex.withLock {
             val current = cache ?: readFromDisk()
             if (current == null) {
                 FileLogger.w(TAG, "OAuth 存储读取失败，已拒绝写入以免覆盖磁盘内容")
-                return@withLock
+                throw IOException("OAuth 存储读取失败，已拒绝写入")
             }
             val next = transform(current)
             writeToDisk(next)
@@ -119,18 +126,25 @@ class McpTokenStore @Inject constructor(
     }
 
     private suspend fun writeToDisk(root: StoreRoot) = withContext(Dispatchers.IO) {
-        runCatching {
-            file.parentFile?.mkdirs()
+        val parent = file.parentFile ?: throw IOException("OAuth 存储缺少父目录")
+        if (!parent.isDirectory && !parent.mkdirs()) {
+            throw IOException("无法创建 OAuth 存储目录：${parent.absolutePath}")
+        }
+        val tmp = File(parent, "${file.name}.tmp")
+        try {
             val encoded = encode(JSON.encodeToString(StoreRoot.serializer(), root))
-            val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.writeText(encoded)
-            if (file.exists()) file.delete()
-            if (!tmp.renameTo(file)) {
-                file.writeText(encoded)
-                tmp.delete()
+            try {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
             }
-        }.onFailure { FileLogger.w(TAG, "写入 OAuth 存储失败：${it.message}") }
-        Unit
+        } catch (e: IOException) {
+            FileLogger.w(TAG, "写入 OAuth 存储失败：${e.message}")
+            throw e
+        } finally {
+            if (tmp.exists()) tmp.delete()
+        }
     }
 
     /** 编码：base64 后整体反转，使文件不是可直接回显的明文。 */

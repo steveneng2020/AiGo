@@ -1776,6 +1776,7 @@
     <string name="mcp_json_import_hint">Paste an mcpServers config, e.g. {&quot;mcpServers&quot;:{&quot;demo&quot;:{&quot;url&quot;:&quot;https://...&quot;}}}</string>
     <string name="mcp_json_import_action">Import</string>
     <string name="mcp_json_import_empty">No MCP server was parsed</string>
+    <string name="mcp_config_write_failed">Failed to save MCP configuration</string>
     <string name="mcp_type_stdio">stdio</string>
     <string name="mcp_tools_count">%1$d tools</string>
     <string name="mcp_details">Details</string>

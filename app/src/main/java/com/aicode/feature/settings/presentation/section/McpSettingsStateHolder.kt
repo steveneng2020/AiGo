@@ -1,7 +1,9 @@
 package com.aicode.feature.settings.presentation.section
 
 import android.content.Context
+import android.widget.Toast
 import com.aicode.R
+import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.mcp.McpConfigRepository
 import com.aicode.feature.agent.domain.mcp.McpManager
 import com.aicode.feature.agent.domain.mcp.McpScope
@@ -50,6 +52,25 @@ class McpSettingsStateHolder @Inject constructor(
         }
     }
 
+    private fun toastWriteFailure(error: Throwable) {
+        FileLogger.w("McpSettings", "MCP 配置写入失败：${error.message}")
+        Toast.makeText(
+            context.applicationContext,
+            error.message ?: context.getString(R.string.mcp_config_write_failed),
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private suspend fun writeServers(scope: McpScope, servers: List<McpServerConfig>): Boolean {
+        val result = if (scope == McpScope.GLOBAL) {
+            mcpConfigRepository.setGlobalServers(servers)
+        } else {
+            mcpConfigRepository.setProjectServers(servers)
+        }
+        result.onFailure { toastWriteFailure(it) }
+        return result.isSuccess
+    }
+
     fun upsertMcpServer(originalName: String?, initialScope: McpScope?, config: McpServerConfig, scope: McpScope) {
         viewModelScope.launch {
             saveMcpServerInternal(originalName, initialScope, config, scope)
@@ -61,13 +82,13 @@ class McpSettingsStateHolder @Inject constructor(
         initialScope: McpScope?,
         config: McpServerConfig,
         scope: McpScope
-    ) {
+    ): Boolean {
         // 作用域迁移：仅当保存作用域与原来不同时，从原作用域移除旧条目，
         // 避免残留条目在合并时（项目优先）继续覆盖新作用域的配置。
         if (originalName != null && initialScope != null && initialScope != scope) {
             val oldBase = if (initialScope == McpScope.GLOBAL) mcpConfigRepository.getGlobalServers() else mcpConfigRepository.getProjectServers()
             val oldUpdated = oldBase.filterNot { it.name == originalName }
-            if (initialScope == McpScope.GLOBAL) mcpConfigRepository.setGlobalServers(oldUpdated) else mcpConfigRepository.setProjectServers(oldUpdated)
+            if (!writeServers(initialScope, oldUpdated)) return false
         }
         val base = if (scope == McpScope.GLOBAL) mcpConfigRepository.getGlobalServers() else mcpConfigRepository.getProjectServers()
         val ordered = LinkedHashMap<String, McpServerConfig>()
@@ -77,7 +98,7 @@ class McpSettingsStateHolder @Inject constructor(
         }
         ordered[config.name] = config
         val updated = ordered.values.toList()
-        if (scope == McpScope.GLOBAL) mcpConfigRepository.setGlobalServers(updated) else mcpConfigRepository.setProjectServers(updated)
+        if (!writeServers(scope, updated)) return false
         _mcpReloading.value = true
         try {
             // 仅重连被改动的 server，其他 server 不受影响；重命名时先断开旧名。
@@ -88,6 +109,7 @@ class McpSettingsStateHolder @Inject constructor(
         } finally {
             _mcpReloading.value = false
         }
+        return true
     }
 
     /** 保存最新表单配置并立即发起 OAuth 授权，确保弹窗中修改的 client_id 等字段即时生效。 */
@@ -99,7 +121,7 @@ class McpSettingsStateHolder @Inject constructor(
     ) {
         if (_mcpAuthState.value.inProgress) return
         viewModelScope.launch {
-            saveMcpServerInternal(originalName, initialScope, config, scope)
+            if (!saveMcpServerInternal(originalName, initialScope, config, scope)) return@launch
             _mcpAuthState.value = McpAuthUiState(serverName = config.name, inProgress = true)
             val result = mcpManager.authorize(config.name)
             _mcpAuthState.value = when {
@@ -114,7 +136,7 @@ class McpSettingsStateHolder @Inject constructor(
         viewModelScope.launch {
             val base = if (scope == McpScope.GLOBAL) mcpConfigRepository.getGlobalServers() else mcpConfigRepository.getProjectServers()
             val updated = base.filterNot { it.name == name }
-            if (scope == McpScope.GLOBAL) mcpConfigRepository.setGlobalServers(updated) else mcpConfigRepository.setProjectServers(updated)
+            if (!writeServers(scope, updated)) return@launch
             _mcpReloading.value = true
             try {
                 mcpManager.removeServer(name)
@@ -140,11 +162,7 @@ class McpSettingsStateHolder @Inject constructor(
                     mcpConfigRepository.getProjectServers()
                 }
                 val updated = base.filterNot { it.name in nameSet }
-                if (scope == McpScope.GLOBAL) {
-                    mcpConfigRepository.setGlobalServers(updated)
-                } else {
-                    mcpConfigRepository.setProjectServers(updated)
-                }
+                if (!writeServers(scope, updated)) return@launch
             }
             _mcpReloading.value = true
             try {
@@ -167,11 +185,7 @@ class McpSettingsStateHolder @Inject constructor(
                     mcpConfigRepository.getProjectServers()
                 }
                 val updated = base.map { if (it.name in nameSet) it.copy(enabled = enabled) else it }
-                if (scope == McpScope.GLOBAL) {
-                    mcpConfigRepository.setGlobalServers(updated)
-                } else {
-                    mcpConfigRepository.setProjectServers(updated)
-                }
+                if (!writeServers(scope, updated)) return@launch
             }
             _mcpReloading.value = true
             try {
@@ -199,7 +213,7 @@ class McpSettingsStateHolder @Inject constructor(
         viewModelScope.launch {
             val base = if (scope == McpScope.GLOBAL) mcpConfigRepository.getGlobalServers() else mcpConfigRepository.getProjectServers()
             val updated = base.map { if (it.name == name) it.copy(enabled = enabled) else it }
-            if (scope == McpScope.GLOBAL) mcpConfigRepository.setGlobalServers(updated) else mcpConfigRepository.setProjectServers(updated)
+            if (!writeServers(scope, updated)) return@launch
             _mcpReloading.value = true
             try {
                 mcpManager.reloadServer(name)
@@ -250,11 +264,12 @@ class McpSettingsStateHolder @Inject constructor(
                 existing.forEach { merged[it.name] = it }
                 valid.forEach { merged[it.name] = it }
                 val list = merged.values.toList()
-                if (scope == McpScope.GLOBAL) {
+                val result = if (scope == McpScope.GLOBAL) {
                     mcpConfigRepository.setGlobalServers(list)
                 } else {
                     mcpConfigRepository.setProjectServers(list)
                 }
+                result.getOrThrow()
             }.onSuccess {
                 _mcpImportState.value = McpImportUiState(importedCount = valid.size)
                 mcpManager.reload()
@@ -270,8 +285,12 @@ class McpSettingsStateHolder @Inject constructor(
 
     fun logoutMcpServer(name: String) {
         viewModelScope.launch {
-            mcpManager.logout(name)
-            _mcpAuthState.value = McpAuthUiState()
+            val result = mcpManager.logout(name)
+            _mcpAuthState.value = if (result.isSuccess) {
+                McpAuthUiState()
+            } else {
+                McpAuthUiState(serverName = name, error = result.exceptionOrNull()?.message)
+            }
         }
     }
 

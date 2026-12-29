@@ -127,7 +127,8 @@ class ManageMcpTool @Inject constructor(
             if (scope == McpScope.PROJECT) mcpConfigRepository.getProjectServers() else mcpConfigRepository.getGlobalServers()
 
         suspend fun writeServers(servers: List<McpServerConfig>) {
-            if (scope == McpScope.PROJECT) mcpConfigRepository.setProjectServers(servers) else mcpConfigRepository.setGlobalServers(servers)
+            val result = if (scope == McpScope.PROJECT) mcpConfigRepository.setProjectServers(servers) else mcpConfigRepository.setGlobalServers(servers)
+            result.getOrThrow()
         }
 
         return try {

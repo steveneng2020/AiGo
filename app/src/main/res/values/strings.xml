@@ -1800,6 +1800,7 @@
     <string name="mcp_json_import_hint">粘贴 mcpServers 配置，例如 {&quot;mcpServers&quot;:{&quot;demo&quot;:{&quot;url&quot;:&quot;https://...&quot;}}}</string>
     <string name="mcp_json_import_action">导入</string>
     <string name="mcp_json_import_empty">未解析到任何 MCP 服务器</string>
+    <string name="mcp_config_write_failed">MCP 配置写入失败</string>
     <string name="mcp_type_stdio">stdio</string>
     <string name="mcp_tools_count">%1$d 个工具</string>
     <string name="mcp_details">详情</string>

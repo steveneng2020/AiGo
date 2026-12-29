@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -68,6 +69,25 @@ class McpConfigRepositoryTest {
 
         fresh.setGlobalServers(fresh.getGlobalServers() + McpServerConfig(name = "added", url = "http://127.0.0.1/mcp"))
         assertEquals(setOf("old", "added"), McpConfigRepository(installer, workspace, root, hub).getGlobalServers().map { it.name }.toSet())
+    }
+
+    @Test
+    fun `配置写入失败时返回失败且不留下临时文件`() = runTest {
+        val notADirectory = tmp.newFile("aicode-is-file")
+        val workspaceDir = tmp.newFolder("ws-write-fail")
+        val workspace = mockk<WorkspaceRepository>(relaxed = true)
+        every { workspace.currentPath() } returns workspaceDir.absolutePath
+        val installer = mockk<ContainerInstaller>(relaxed = true)
+        every { installer.aicodeDir } returns notADirectory
+        val root = mockk<ProjectAicodeRoot>()
+        every { root.forPath(any()) } answers { File(firstArg<String>(), ".aicode") }
+        val hub = mockk<FileChangeHub>(relaxed = true)
+        val repo = McpConfigRepository(installer, workspace, root, hub)
+
+        val result = repo.setGlobalServers(listOf(McpServerConfig(name = "new", command = "echo")))
+        assertTrue(result.isFailure)
+        assertFalse(File(notADirectory, "mcp.json").exists())
+        assertFalse(File(notADirectory, "mcp.json.tmp").exists())
     }
 
     @Test

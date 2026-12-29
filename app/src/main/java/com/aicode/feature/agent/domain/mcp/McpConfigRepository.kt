@@ -33,6 +33,10 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -160,8 +164,21 @@ class McpConfigRepository @Inject constructor(
     }
 
     private fun writeFile(file: File, json: String) {
-        file.parentFile?.mkdirs()
-        file.writeText(json)
+        val parent = file.parentFile ?: throw IOException("MCP 配置缺少父目录")
+        if (!parent.isDirectory && !parent.mkdirs()) {
+            throw IOException("无法创建 MCP 配置目录：${parent.absolutePath}")
+        }
+        val temp = File(parent, "${file.name}.tmp")
+        try {
+            temp.writeText(json)
+            try {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
     }
 
     /** 全局 MCP 配置流。 */
@@ -195,31 +212,39 @@ class McpConfigRepository @Inject constructor(
         return parse(getProjectState(path).value ?: DEFAULT_JSON)
     }
 
-    suspend fun setGlobalServers(servers: List<McpServerConfig>) {
+    suspend fun setGlobalServers(servers: List<McpServerConfig>): Result<Unit> {
         ensureGlobalLoaded()
         if (!isWritable(globalState.value)) {
             FileLogger.w(TAG, "全局 MCP 配置无法解析，已拒绝写入以免覆盖磁盘上的其他 server")
-            return
+            return Result.failure(IOException("全局 MCP 配置无法解析，已拒绝写入"))
         }
         val json = serialize(servers)
-        mutex.withLock {
-            withContext(Dispatchers.IO) { writeFile(globalFile, json) }
-            globalState.value = json
+        return runCatching {
+            mutex.withLock {
+                withContext(Dispatchers.IO) { writeFile(globalFile, json) }
+                globalState.value = json
+            }
+        }.onFailure {
+            FileLogger.w(TAG, "写入全局 MCP 配置失败：${it.message}")
         }
     }
 
-    suspend fun setProjectServers(servers: List<McpServerConfig>) {
+    suspend fun setProjectServers(servers: List<McpServerConfig>): Result<Unit> {
         val path = workspaceRepository.currentPath()
         ensureProjectLoaded(path)
         val state = getProjectState(path)
         if (!isWritable(state.value)) {
             FileLogger.w(TAG, "项目 MCP 配置无法解析，已拒绝写入以免覆盖磁盘上的其他 server")
-            return
+            return Result.failure(IOException("项目 MCP 配置无法解析，已拒绝写入"))
         }
         val json = serialize(servers)
-        mutex.withLock {
-            withContext(Dispatchers.IO) { writeFile(projectFileForPath(path), json) }
-            state.value = json
+        return runCatching {
+            mutex.withLock {
+                withContext(Dispatchers.IO) { writeFile(projectFileForPath(path), json) }
+                state.value = json
+            }
+        }.onFailure {
+            FileLogger.w(TAG, "写入项目 MCP 配置失败：${it.message}")
         }
     }
 

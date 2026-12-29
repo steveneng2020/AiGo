@@ -169,7 +169,10 @@ class McpOAuthManager @Inject constructor(
             .getOrElse { FileLogger.w(TAG, "[${cfg.name}] 刷新令牌前获取元数据失败：${it.message}"); return }
         val refreshed = runCatching { exchangeRefreshToken(metadata, state.registration, refreshToken) }
             .getOrElse { FileLogger.w(TAG, "[${cfg.name}] 刷新令牌失败：${it.message}"); return }
-        tokenStore.putTokens(state.issuer, refreshed)
+        runCatching { tokenStore.putTokens(state.issuer, refreshed) }.onFailure {
+            FileLogger.w(TAG, "[${cfg.name}] 刷新令牌写入失败，保留旧会话: ${it.message}")
+            return
+        }
         sessions[cfg.name] = state.copy(tokens = refreshed)
     }
 

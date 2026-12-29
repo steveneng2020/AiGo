@@ -4,8 +4,10 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 /** 令牌存储：按 issuer 读写、跨实例持久化、文件不做明文直读。 */
 class McpTokenStoreTest {
@@ -42,6 +44,29 @@ class McpTokenStoreTest {
 
         val reopened = McpTokenStore(file)
         assertEquals("secret-token", reopened.getTokens("issuer")?.accessToken)
+    }
+
+    @Test
+    fun write_failure_does_not_update_cache() = runBlocking {
+        val parent = File.createTempFile("mcp-oauth-parent", ".dir")
+        parent.delete()
+        parent.mkdirs()
+        val file = File(parent, "mcp-oauth.json")
+        val store = McpTokenStore(file)
+        store.putTokens("issuer", OAuthTokens("old-token"))
+
+        parent.deleteRecursively()
+        parent.writeText("block")
+
+        var failed = false
+        try {
+            store.putTokens("issuer", OAuthTokens("new-token"))
+        } catch (_: IOException) {
+            failed = true
+        }
+        assertTrue(failed)
+        assertEquals("old-token", store.getTokens("issuer")?.accessToken)
+        assertTrue(parent.delete())
     }
 
     @Test
