@@ -16,6 +16,11 @@
       "reason": "上游主题图标重构的统一图标入口，属于既有主题图标系统的内部收口；下一版更新日记统一记录主题图标能力"
     },
     {
+      "version": "v1.0.2-rc4",
+      "path": "app/src/main/java/com/aicode/core/ui/AppIcon.kt",
+      "reason": "上游同步主题图标能力（fef9645c、28836b2f），用户可见能力已在「上游同步」条目记录；统一图标入口不重复写入自研条目"
+    },
+    {
       "version": "v1.0.2-rc3",
       "path": "app/src/main/java/com/aicode/feature/agent/domain/mcp/selfdev/SelfDevMcpImageSupport.kt",
       "reason": "自研 MCP 工具图片解析/落盘/结果构建辅助，用户可见能力随下一版更新日记统一记录"
