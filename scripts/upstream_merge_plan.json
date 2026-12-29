@@ -25,33 +25,33 @@
       },
       {
         "sha": "fef9645c9226d86531a66043a0defacd7dc6d284",
-        "decision": "excluded",
-        "reason": "主题图标图形级覆盖涉及 30+ 文件与本地 ThemeIcons 改动，需与 28836b2f 成对处理；重新评估触发：启动主题图标专轮时",
-        "evidence": "app/src/main/java/com/aicode/core/ui/AppIcon.kt"
+        "decision": "merged",
+        "reason": "按上游同步 glyphs/AppIcon 与主题图标守卫；保留本地自研组件并同步改用 AppIcon，本地提交 57c3ce35",
+        "evidence": "git fef9645c"
       },
       {
         "sha": "28836b2f0674291146e45383d879e13152e30a63",
-        "decision": "excluded",
-        "reason": "主题图标供应商/文件树注册与 fef9645c 耦合且本地 ThemeIcons 已改；重新评估触发：启动主题图标专轮时与 fef9645c 一起处理",
-        "evidence": "app/src/main/java/com/aicode/core/theme/ThemeIcons.kt"
+        "decision": "merged",
+        "reason": "按上游原样合入 providerIcons/fileIcons 主题图标注册、校验与测试；本地提交 25e72121",
+        "evidence": "git 28836b2f"
       },
       {
         "sha": "5789a6dbd85352c3c119487688d062284b9e976c",
-        "decision": "excluded",
-        "reason": "CLAUDE.md 精简与新增 check_all 脚本涉及本地规则/门禁差异；重新评估触发：启动文档与规则索引导出专轮时",
-        "evidence": "CLAUDE.md"
+        "decision": "migrated",
+        "reason": "合入上游 docs/agent/* 与 scripts/check_all.py；本地 CLAUDE.md 含 AiGo 同步/门禁规范故保留，本地提交 70081b75",
+        "evidence": "docs/agent/architecture.md"
       },
       {
         "sha": "370e74273a8b79ac4858b78acaa95070a9f1de22",
-        "decision": "excluded",
-        "reason": "仅删除上游插件三轴架构设计文档，本地该文档未同步；重新评估触发：启动插件文档/架构专轮时一并处理",
-        "evidence": "docs/architecture/plugin-three-axis-architecture.md"
+        "decision": "merged",
+        "reason": "按上游原样删除插件三轴解耦架构文档；本地提交 6f526f59",
+        "evidence": "git 370e7427"
       },
       {
         "sha": "10913ef730048b95211990efa3b858d1e4fb0871",
-        "decision": "excluded",
-        "reason": "精简内置提示词并移除 Hook 提示词对账，本地 prompts 多文件已定制且含自研模块；重新评估触发：启动提示词体系/Hook 对账专轮时",
-        "evidence": "app/src/main/assets/prompts/60-tools-and-paths.md"
+        "decision": "merged",
+        "reason": "按上游精简内置提示词并移除 Hook 提示词对账，保留 AiGo 品牌与 EXPERT 语义；本地提交 af45280e",
+        "evidence": "git 10913ef7"
       },
       {
         "sha": "0ffd3de3cec231838749f626b7dfcd801668647c",
