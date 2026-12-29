@@ -44,6 +44,7 @@ import com.aicode.feature.plugin.presentation.PluginTipBanner
 import com.aicode.feature.plugin.presentation.PluginsViewModel
 import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.workspace.presentation.WorkspaceViewModel
+import com.aicode.navigation.selfdev.selfDevHomeStateKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -83,7 +84,7 @@ internal class ChatNavGraphState(
 
 /** 聊天主页：手机为聊天 / 编辑器二选一，大屏为聊天 + 右栏工作台（编辑器/终端/Git/浏览器/插件页）。 */
 internal fun NavGraphBuilder.chatNavGraph(state: ChatNavGraphState) {
-    composable("chat") {
+    composable("chat") { entry ->
         val onboardingUiState by state.onboardingStateHolder.state.collectAsStateWithLifecycle()
         // 聊天区内覆盖 LocalUriHandler：Markdown 链接点击默认经此 handler 派发。
         // 文件路径类链接（无 scheme 或 file://）拦下来跳编辑器，其余（http/https 等）仍走系统浏览器。
@@ -173,7 +174,7 @@ internal fun NavGraphBuilder.chatNavGraph(state: ChatNavGraphState) {
                             .weight(if (paneOpen) state.editorSurface.paneSplit else 1f)
                             .onSizeChanged { leftPaneWidthPx = it.width }
                     ) {
-                        state.homeStateHolder.SaveableStateProvider("home-chat") {
+                        state.homeStateHolder.SaveableStateProvider(selfDevHomeStateKey(entry.id, "chat")) {
                             chatSurface()
                         }
                     }
@@ -215,7 +216,7 @@ internal fun NavGraphBuilder.chatNavGraph(state: ChatNavGraphState) {
                         val paneModifier = Modifier.weight(1f - state.editorSurface.paneSplit)
                         // 编辑器切到终端/Git/插件时也保存局部状态，切回同一编辑器标签不丢预览/滚动等。
                         if (state.editorSurface.paneKind == WorkbenchPaneKind.EDITOR) {
-                            state.homeStateHolder.SaveableStateProvider("home-editor") {
+                            state.homeStateHolder.SaveableStateProvider(selfDevHomeStateKey(entry.id, "editor")) {
                                 paneContent(paneModifier)
                             }
                         } else {
@@ -237,11 +238,11 @@ internal fun NavGraphBuilder.chatNavGraph(state: ChatNavGraphState) {
             } else {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (state.editorSurface.paneKind == WorkbenchPaneKind.EDITOR) {
-                        state.homeStateHolder.SaveableStateProvider("home-editor") {
+                        state.homeStateHolder.SaveableStateProvider(selfDevHomeStateKey(entry.id, "editor")) {
                             editorSurface()
                         }
                     } else {
-                        state.homeStateHolder.SaveableStateProvider("home-chat") {
+                        state.homeStateHolder.SaveableStateProvider(selfDevHomeStateKey(entry.id, "chat")) {
                             chatSurface()
                         }
                     }

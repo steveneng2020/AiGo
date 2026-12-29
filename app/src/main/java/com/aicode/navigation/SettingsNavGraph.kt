@@ -16,6 +16,7 @@ import com.aicode.feature.onboarding.domain.OnboardingStep
 import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.settings.presentation.component.SettingsScreen
 import com.aicode.feature.starprompt.domain.StarPromptCoordinator
+import com.aicode.navigation.selfdev.navigateToChatRoot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -78,9 +79,7 @@ internal fun NavGraphBuilder.settingsNavGraph(
                     onboardingRepository.resetToInProgress()
                     onboardingCoordinator.resetAndStart()
                     revealChatOnPhone()
-                    navController.navigate("chat") {
-                        popUpTo("chat") { inclusive = false }
-                    }
+                    navController.navigateToChatRoot()
                 }
             },
             onShowStarPrompt = { starPromptCoordinator.showManual() },

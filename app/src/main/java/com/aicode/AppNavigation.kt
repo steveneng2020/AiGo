@@ -83,6 +83,7 @@ import com.aicode.feature.settings.presentation.UpdateCheckUiState
 import com.aicode.core.ui.settingsPageBackground
 import com.aicode.feature.starprompt.domain.StarPromptCoordinator
 import com.aicode.feature.workspace.presentation.WorkspaceViewModel
+import com.aicode.navigation.selfdev.navigateToChatRoot
 import com.aicode.feature.workspace.presentation.component.WorkspaceSidebarDialogHost
 import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevArchivedSessionsScreen
 import com.aicode.feature.agent.presentation.sessionmgmt.selfdev.SelfDevDrawerOrganizeMenu
@@ -672,9 +673,7 @@ fun AppNavigation(
                     agentViewModel.updateInputDraft(if (existing.isBlank()) prompt else existing + "\n" + prompt)
                     scope.launch {
                         editorSurface.revealChatOnPhone()
-                        navController.navigate("chat") {
-                            popUpTo("chat") { inclusive = false }
-                        }
+                        navController.navigateToChatRoot()
                     }
                 }
             )
