@@ -29,9 +29,9 @@ fun OnboardingOverlay(
     SpotlightOverlay(
         currentStep = currentStep,
         targetRect = targetRect,
-        onNext = { onNextStep?.invoke(currentStep) ?: coordinator.nextStep(currentStep) },
+        onNext = { step -> onNextStep?.invoke(step) ?: coordinator.nextStep(step) },
         onSkip = { coordinator.skip() },
-        onTargetClick = onTargetClick?.let { callback -> { callback(currentStep) } },
+        onTargetClick = onTargetClick?.let { callback -> { step -> callback(step) } },
         modifier = modifier
     )
 }

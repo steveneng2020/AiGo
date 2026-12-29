@@ -1,14 +1,18 @@
 package com.aicode
 
+import android.os.SystemClock
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
 import androidx.navigation.NavHostController
 import com.aicode.feature.agent.presentation.AIAgentViewModel
 import com.aicode.feature.onboarding.domain.OnboardingCoordinator
 import com.aicode.feature.onboarding.domain.OnboardingStateHolder
 import com.aicode.feature.onboarding.domain.OnboardingStep
+import com.aicode.feature.onboarding.domain.shouldAcceptOnboardingAdvance
 import com.aicode.feature.onboarding.presentation.OnboardingOverlay
 import com.aicode.feature.onboarding.presentation.OnboardingTargetRegistry
 import com.aicode.feature.settings.presentation.SettingsViewModel
@@ -30,9 +34,17 @@ internal fun OnboardingOverlayHost(
     scope: CoroutineScope
 ) {
     // 引导推进：onNextStep 与 onTargetClick 的语义与实现完全相同，共用同一份 when 避免行为分叉。
-    val onboardingAdvance: (OnboardingStep) -> Unit = { sourceStep ->
-        val step = stateHolder.state.value.step
-        if (step == sourceStep) when (step) {
+    // 事件必须来自当前卡片步骤，且同一手势 450ms 内的重复回调直接丢弃。
+    val lastAdvanceAt = remember { mutableLongStateOf(0L) }
+    val onboardingAdvance: (OnboardingStep) -> Unit = advance@{ sourceStep ->
+        val state = stateHolder.state.value
+        val now = SystemClock.elapsedRealtime()
+        if (!shouldAcceptOnboardingAdvance(state.step, sourceStep, now, lastAdvanceAt.longValue)) {
+            return@advance
+        }
+        lastAdvanceAt.longValue = now
+        val step = state.step
+        when (step) {
             OnboardingStep.OPEN_SIDEBAR -> {
                 // 大屏侧栏本来就常驻，这里相当于「确保它展开」，不能再往 modal 抽屉里叠一层；
                 // 窄窗才真正拉开抽屉。

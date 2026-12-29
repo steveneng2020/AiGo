@@ -81,6 +81,15 @@ class OnboardingStateHolderTest {
     }
 
     @Test
+    fun `advance guard rejects wrong step and rapid duplicate step callback`() {
+        val current = OnboardingStep.PROVIDER_CONFIG_INFO
+        assertTrue(shouldAcceptOnboardingAdvance(current, current, nowMillis = 10_000L, lastAdvanceAtMillis = 0L))
+        assertFalse(shouldAcceptOnboardingAdvance(current, OnboardingStep.PROVIDER_ADD, nowMillis = 10_000L, lastAdvanceAtMillis = 0L))
+        assertFalse(shouldAcceptOnboardingAdvance(current, current, nowMillis = 10_100L, lastAdvanceAtMillis = 10_000L))
+        assertTrue(shouldAcceptOnboardingAdvance(current, current, nowMillis = 10_500L, lastAdvanceAtMillis = 10_000L))
+    }
+
+    @Test
     fun `goToStep changes current step when active`() {
         val h = holder()
         h.start()

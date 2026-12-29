@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -90,9 +91,9 @@ import kotlin.math.roundToInt
 fun SpotlightOverlay(
     currentStep: OnboardingStep,
     targetRect: Rect?,
-    onNext: () -> Unit,
+    onNext: (OnboardingStep) -> Unit,
     onSkip: () -> Unit,
-    onTargetClick: (() -> Unit)? = null,
+    onTargetClick: ((OnboardingStep) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -116,7 +117,25 @@ fun SpotlightOverlay(
         rememberUpdatedState(0.70f)
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val currentStepState by rememberUpdatedState(currentStep)
+    val onNextState by rememberUpdatedState(onNext)
+    val onTargetClickState by rememberUpdatedState(onTargetClick)
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            // 覆层必须吞掉未被卡片/按钮消费的触摸，防止穿透到下方页面控件。
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        event.changes.forEach { change ->
+                            if (!change.isConsumed) change.consume()
+                        }
+                    }
+                }
+            }
+    ) {
         val screenWidthPx = constraints.maxWidth.toFloat()
         val screenHeightPx = constraints.maxHeight.toFloat()
 
@@ -189,14 +208,15 @@ fun SpotlightOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .pointerInput(targetRect, optimalTargetRect, onTargetClick) {
+                .pointerInput(targetRect, optimalTargetRect) {
                     detectTapGestures { offset ->
                         // 如果点击落在当前高亮区域内，优先响应高亮目标行为
                         if (targetRect != null && spotlightAlpha.value > 0.3f) {
                             val inHole = offset.x in optimalTargetRect.left..optimalTargetRect.right &&
                                 offset.y in optimalTargetRect.top..optimalTargetRect.bottom
                             if (inHole) {
-                                onTargetClick?.invoke() ?: onNext()
+                                val step = currentStepState
+                                onTargetClickState?.invoke(step) ?: onNextState(step)
                                 return@detectTapGestures
                             }
                         }
@@ -311,7 +331,7 @@ fun SpotlightOverlay(
             ) { step ->
                 SpotlightCard(
                     step = step,
-                    onNext = onNext,
+                    onNext = { onNext(step) },
                     onSkip = onSkip,
                     modifier = Modifier.widthIn(max = cardWidthDp)
                 )

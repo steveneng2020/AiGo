@@ -77,3 +77,17 @@ internal fun OnboardingStep.next(): OnboardingStep? {
     val nextIndex = ordinal + 1
     return if (nextIndex < OnboardingStep.all.size) OnboardingStep.all[nextIndex] else null
 }
+
+internal const val ONBOARDING_ADVANCE_DEBOUNCE_MS = 450L
+
+/**
+ * 引导推进事件必须同时匹配当前步骤，并避开同一手势的重复回调窗口；
+ * 防止卡片旧内容或点击穿透把 4/12 一次推进到 6/12。
+ */
+internal fun shouldAcceptOnboardingAdvance(
+    currentStep: OnboardingStep,
+    sourceStep: OnboardingStep,
+    nowMillis: Long,
+    lastAdvanceAtMillis: Long
+): Boolean = currentStep == sourceStep &&
+    (lastAdvanceAtMillis <= 0L || nowMillis - lastAdvanceAtMillis >= ONBOARDING_ADVANCE_DEBOUNCE_MS)
