@@ -4,6 +4,7 @@ import com.aicode.feature.plugin.runtime.PluginProcessTransport.BoundedLineReade
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PluginProcessTransportTest {
@@ -56,6 +57,16 @@ class PluginProcessTransportTest {
         assertEquals(BoundedLineReader.Line.Text("6789"), reader.readLine())
         assertEquals(BoundedLineReader.Line.Text("ok"), reader.readLine())
         assertEquals(BoundedLineReader.Line.Eof, reader.readLine())
+    }
+
+    @Test
+    fun ownProcessGroupIdFromStat_acceptsOnlyGroupLeaderAndHandlesParensInComm() {
+        val leader = "28874 (node) S 26119 28874 28874 0 -1 4194560 1 0 0 0 0 0 0 0 20 0 1 0 1"
+        assertEquals(28874, ownProcessGroupIdFromStat(28874, leader))
+
+        val childWithParens = "28895 (magpie (cli)) S 28874 28874 28874 0 -1"
+        assertNull(ownProcessGroupIdFromStat(28895, childWithParens))
+        assertNull(ownProcessGroupIdFromStat(28874, "broken stat"))
     }
 
     private class TrickleInputStream(

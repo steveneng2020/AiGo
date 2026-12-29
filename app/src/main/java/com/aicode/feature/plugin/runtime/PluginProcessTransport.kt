@@ -1,5 +1,7 @@
 package com.aicode.feature.plugin.runtime
 
+import android.system.Os
+import android.system.OsConstants
 import com.aicode.feature.execution.domain.ContainerProfile
 import com.aicode.feature.execution.domain.LinuxContainerEngine
 import com.aicode.feature.plugin.domain.PluginHostException
@@ -41,6 +43,19 @@ open class PluginProcessException(val code: String, override val message: String
 class PluginIpcUnavailableException(message: String) : PluginProcessException("PLUGIN_IPC_UNAVAILABLE", message)
 
 /**
+ * 从 `/proc/<pid>/stat` 提取进程组号；仅当该进程本身是组长时返回，避免误杀无关进程组。
+ * 字段格式：`pid (comm) state ppid pgrp ...`，comm 可包含空格与括号，故从最后一个 `)` 后切分。
+ */
+internal fun ownProcessGroupIdFromStat(pid: Long, stat: String): Int? {
+    val close = stat.lastIndexOf(')')
+    if (close < 0 || close + 1 >= stat.length) return null
+    val fields = stat.substring(close + 1).trim().split(Regex("\\s+"))
+    val pgrp = fields.getOrNull(2)?.toIntOrNull() ?: return null
+    val pidInt = pid.toInt()
+    return pgrp.takeIf { it > 0 && it == pidInt }
+}
+
+/**
  * 插件进程的 NDJSON JSON-RPC 通道。
  *
  * 宿主与插件都按行读写 JSON：带 `id` 与 `method` 的是请求，带 `id` 无 `method` 的是响应，
@@ -74,6 +89,7 @@ class PluginProcessTransport(
     private val pending = ConcurrentHashMap<Long, CompletableDeferred<JsonElement>>()
 
     @Volatile private var process: Process? = null
+    @Volatile private var processGroupId: Int? = null
     @Volatile private var writer: BufferedWriter? = null
     @Volatile private var binaryChannel: PluginBinaryChannel? = null
     @Volatile private var closed = false
@@ -198,6 +214,7 @@ class PluginProcessTransport(
         runCatching { ipcSocketFile?.delete() }
         runCatching { writer?.close() }
         runCatching { process?.destroy() }
+        killProcessGroup()
         writer = null
         process = null
         failAllPending("插件进程已关闭")
@@ -207,6 +224,7 @@ class PluginProcessTransport(
         if (process != null) return@withLock
         if (closed) throw PluginProcessException("PLUGIN_CLOSED", "[$pluginId] 运行时已关闭")
         PluginLog.i(pluginId, "启动插件进程: $program ${programArgs.joinToString(" ")}")
+        val childrenBefore = directChildPids()
         val p = try {
             engine.startStdioProcess(
                 program = program,
@@ -220,6 +238,8 @@ class PluginProcessTransport(
             throw PluginProcessException("PLUGIN_START_FAILED", "[$pluginId] 启动进程失败: ${e.message}")
         }
         process = p
+        processGroupId = resolveProcessPid(p, childrenBefore)
+            ?.let { readOwnProcessGroupId(it) }
         writer = p.outputStream.bufferedWriter()
         scope.launch { readLoop(p) }
         scope.launch { drainStderr(p) }
@@ -268,6 +288,9 @@ class PluginProcessTransport(
         } finally {
             PluginLog.i(pluginId, "stdout 已结束")
             logExitCode(p)
+            // 宿主 node 被系统 SIGKILL 时无法执行自身 exit handler，会留下仍占端口的子进程（如
+            // magpie-cli）；按启动时记录的进程组清理它，避免 guard 的 TCP 探测误判端点可用。
+            killProcessGroup()
             runCatching { binaryChannel?.close() }
             binaryChannel = null
             runCatching { ipcSocketFile?.delete() }
@@ -454,6 +477,54 @@ class PluginProcessTransport(
         val code = runCatching { p.exitValue() }.getOrNull() ?: return
         if (code == 0) PluginLog.i(pluginId, "进程退出 exitCode=0")
         else PluginLog.w(pluginId, "进程退出 exitCode=$code")
+    }
+
+    private fun readOwnProcessGroupId(pid: Int): Int? {
+        val stat = runCatching { File("/proc/$pid/stat").readText() }.getOrNull() ?: return null
+        return ownProcessGroupIdFromStat(pid.toLong(), stat)
+    }
+
+    /**
+     * Android 的 java.lang.Process 没有 pid()（Java 9 API 未暴露）；优先反射读取实现类 pid 字段，
+     * 失败时用启动前后 /proc 直接子进程差集按命令匹配，找到当前插件宿主进程。
+     */
+    private fun resolveProcessPid(p: Process, childrenBefore: Set<Int>): Int? {
+        val byField = runCatching {
+            val field = p.javaClass.getDeclaredField("pid").apply { isAccessible = true }
+            (field.get(p) as? Number)?.toInt()
+        }.getOrNull()
+        if (byField != null && byField > 0) return byField
+        val newChildren = directChildPids() - childrenBefore
+        if (newChildren.isEmpty()) return null
+        val tokens = listOf(File(program).name) + programArgs
+        val matched = newChildren.filter { pid ->
+            val cmdline = runCatching { File("/proc/$pid/cmdline").readText() }.getOrNull().orEmpty()
+            tokens.any { token -> token.isNotBlank() && cmdline.contains(token) }
+        }
+        return (matched.ifEmpty { newChildren.toList() }).maxOrNull()
+    }
+
+    private fun directChildPids(): Set<Int> {
+        val self = android.os.Process.myPid()
+        val proc = File("/proc")
+        val entries = proc.listFiles() ?: return emptySet()
+        val result = mutableSetOf<Int>()
+        for (entry in entries) {
+            val pid = entry.name.toIntOrNull() ?: continue
+            val stat = runCatching { File(entry, "stat").readText() }.getOrNull() ?: continue
+            val close = stat.lastIndexOf(')')
+            if (close < 0 || close + 1 >= stat.length) continue
+            val fields = stat.substring(close + 1).trim().split(Regex("\\s+"))
+            val ppid = fields.getOrNull(1)?.toIntOrNull() ?: continue
+            if (ppid == self) result.add(pid)
+        }
+        return result
+    }
+
+    private fun killProcessGroup() {
+        val pgid = processGroupId ?: return
+        processGroupId = null
+        runCatching { Os.kill(-pgid, OsConstants.SIGKILL) }
     }
 
     private fun failAllPending(reason: String) {
