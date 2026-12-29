@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
+import com.aicode.R
 import com.aicode.core.permission.Capability
 import com.aicode.core.permission.CapabilityGate
 import com.aicode.feature.agent.domain.a11y.A11yNodeLocator
@@ -90,6 +91,16 @@ class PhoneControlTool @Inject constructor(
                 CapabilityGate.require(context, Capability.GUI_CONTROL)?.let {
                     return ToolResult.Error(it, "CAPABILITY_DENIED")
                 }
+                if (SelfDevGuiSelfProtection.shouldBlockStopClick(
+                        foregroundPackage = AiGoAccessibilityService.foregroundPackage,
+                        ownPackage = context.packageName,
+                        x = x,
+                        y = y,
+                        stopBounds = service.a11yStopControlBounds(context.getString(R.string.chat_stop)),
+                    )
+                ) {
+                    return ToolResult.Error("已拒绝点击 AiGo 自身的停止按钮，避免中断当前会话", "SELF_STOP_BLOCKED")
+                }
                 SelfDevGuiOverlay.showTap(context, x, y)
                 val outcome = executeGui(service, GuiAction.Click(listOf(GuiAnchor(x = x, y = y))))
                 if (outcome.isSuccess) ToolResult.Success(JsonPrimitive("已点击 ($x, $y)"))
@@ -137,6 +148,15 @@ class PhoneControlTool @Inject constructor(
             "nodeClick" -> {
                 val locator = buildLocator(args)
                     ?: return ToolResult.Error("nodeClick 需要 id 或 text 定位", "INVALID_ARGS")
+                if (SelfDevGuiSelfProtection.shouldBlockStopNodeClick(
+                        foregroundPackage = AiGoAccessibilityService.foregroundPackage,
+                        ownPackage = context.packageName,
+                        locatorText = locator.text,
+                        stopLabel = context.getString(R.string.chat_stop),
+                    )
+                ) {
+                    return ToolResult.Error("已拒绝点击 AiGo 自身的停止按钮，避免中断当前会话", "SELF_STOP_BLOCKED")
+                }
                 val node = service.a11yFindNode(locator)
                 val ok = node != null && service.a11yClickNode(node)
                 val action = A11ySemanticAction(A11ySemanticAction.Kind.CLICK, locator = locator)

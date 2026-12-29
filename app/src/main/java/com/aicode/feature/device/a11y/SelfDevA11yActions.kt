@@ -129,6 +129,13 @@ private fun findNodeByDescription(
     return null
 }
 
+internal fun AiGoAccessibilityService.a11yStopControlBounds(label: String): SelfProtectionBounds? {
+    val node = a11yFindNode(A11yNodeLocator(contentDescription = label)) ?: return null
+    val bounds = Rect().also { node.getBoundsInScreen(it) }
+    if (bounds.isEmpty) return null
+    return SelfProtectionBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+}
+
 /** 节点点击：优先 ACTION_CLICK，不可点则点其 bounds 中心。 */
 internal fun AiGoAccessibilityService.a11yClickNode(node: AccessibilityNodeInfo): Boolean {
     var current: AccessibilityNodeInfo? = node
