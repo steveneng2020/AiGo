@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aicode.R
+import com.aicode.core.ui.AppIcon
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import compose.icons.FeatherIcons
@@ -79,7 +80,7 @@ internal fun SelfDevArcColorRow(
                                     )
                                     if (option.id == colorId) {
                                         Spacer(Modifier.width(Spacing.xs))
-                                        androidx.compose.material3.AppIcon(
+                                        AppIcon(
                                             imageVector = FeatherIcons.Check,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,

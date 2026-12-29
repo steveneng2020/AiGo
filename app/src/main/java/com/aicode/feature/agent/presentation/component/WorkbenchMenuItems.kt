@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.aicode.R
-import com.aicode.core.theme.ThemeIcon
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Check
 import compose.icons.feathericons.GitBranch
@@ -132,12 +131,12 @@ private fun TouchLockMenuItem(onClick: () -> Unit, onLongClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ThemeIcon(
-            key = "chat.touchLock",
+        AppIcon(
             imageVector = FeatherIcons.Lock,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            themeKey = "chat.touchLock"
         )
         Spacer(Modifier.width(12.dp))
         // 主标题 + 副标题两行排版，与其余菜单项（DropdownMenuItem 分支）一致。
@@ -180,12 +179,12 @@ private fun WorkbenchMenuItem(
             }
         },
         leadingIcon = {
-            ThemeIcon(
-                key = iconKey,
+            AppIcon(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                themeKey = iconKey
             )
         },
         trailingIcon = if (active) {
