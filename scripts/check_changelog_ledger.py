@@ -123,7 +123,8 @@ def _expected_commits(since: str, revision: str) -> tuple[list[dict], list[str]]
     if _git("merge-base", "--is-ancestor", since, revision).returncode:
         return [], [f"台账基线 {since[:10]} 不是当前提交的祖先"]
     result: list[dict] = []
-    for sha in _git("rev-list", "--no-merges", f"{since}..{revision}").stdout.splitlines():
+    # 只检查主线第一父提交；真实上游合并带入的第二父历史由 upstream_merge_plan 门禁负责。
+    for sha in _git("rev-list", "--first-parent", "--no-merges", f"{since}..{revision}").stdout.splitlines():
         files_out = _git(
             "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha, "--", "app/src/main"
         ).stdout.strip()

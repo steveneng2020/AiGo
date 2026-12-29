@@ -195,7 +195,9 @@ def check_commit_declarations(tree: str, baseline_path: Path = BASELINE_FILE) ->
     revision = tree if commit_ref.returncode == 0 else "HEAD"
     if _git("merge-base", "--is-ancestor", enforce_after, revision).returncode:
         return [f"覆盖基提交 {enforce_after[:10]} 不是当前提交的祖先，无法校验提交尾注"], 0
-    commits = _git("rev-list", "--no-merges", f"{enforce_after}..{revision}").stdout.splitlines()
+    # 真实上游合并会把第二父历史带入区间；只沿主线第一父检查本地提交，
+    # 上游历史由 upstream_merge_plan 门禁单独校验。
+    commits = _git("rev-list", "--first-parent", "--no-merges", f"{enforce_after}..{revision}").stdout.splitlines()
     checked = 0
     for sha in commits:
         files = _git(
