@@ -133,7 +133,12 @@ def main() -> int:
         short = sha[:8]
         names = names_by_sha.get(sha, [])
         if not names:
-            gaps.append(f"{short}: 取不到提交改动文件（提交不存在或为空）")
+            # 纯删除/重命名提交没有 AM 文件：提交存在就不算缺失；只有查不到提交才报错。
+            exists = git("cat-file", "-e", f"{sha}^{{commit}}")
+            if exists.returncode != 0:
+                gaps.append(f"{short}: 取不到提交改动文件（提交不存在或为空）")
+            else:
+                checked += 1
             continue
         checked += 1
         for path in names:

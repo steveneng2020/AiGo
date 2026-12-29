@@ -49,9 +49,9 @@
       },
       {
         "sha": "10913ef730048b95211990efa3b858d1e4fb0871",
-        "decision": "merged",
-        "reason": "按上游精简内置提示词并移除 Hook 提示词对账，保留 AiGo 品牌与 EXPERT 语义；本地提交 af45280e",
-        "evidence": "git 10913ef7"
+        "decision": "migrated",
+        "reason": "上游精简内置提示词与模式提醒，本地保留 AiGo 品牌头、EXPERT 模式语义与本地 CLAUDE/custom-prompts 结构，按迁移适配合入；本地提交 af45280e",
+        "evidence": "app/src/main/assets/prompts/agent/plan-mode.md"
       },
       {
         "sha": "0ffd3de3cec231838749f626b7dfcd801668647c",

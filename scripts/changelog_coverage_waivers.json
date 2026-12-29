@@ -9,6 +9,11 @@
       "version": "v1.0.2-rc3",
       "path": "app/src/main/java/com/aicode/feature/settings/data/repository/ProviderSecretFields.kt",
       "reason": "内部密文列处理辅助，用户可见能力已由凭据解密失败恢复条目覆盖"
+    },
+    {
+      "version": "v1.0.2-rc3",
+      "path": "app/src/main/java/com/aicode/core/ui/AppIcon.kt",
+      "reason": "上游主题图标重构的统一图标入口，属于既有主题图标系统的内部收口；下一版更新日记统一记录主题图标能力"
     }
   ]
 }

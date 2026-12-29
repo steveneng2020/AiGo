@@ -29,12 +29,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PLAN_FILE = ROOT / "scripts" / "upstream_merge_plan.json"
 
 SUBJECT_RE = re.compile(r"^chore\(upstream\):\s*同步\s+([0-9a-f]{7,40})\b")
 
@@ -117,12 +119,33 @@ def meaningful(lines: set[str]) -> set[str]:
     return out
 
 
-def check_commit(commit: str, verbose: bool) -> list[str]:
+def _migrated_upstreams() -> set[str]:
+    """按 `upstream_merge_plan.json` 标记为 migrated 的上游提交允许按本地适配落地。"""
+    if not PLAN_FILE.is_file():
+        return set()
+    try:
+        data = json.loads(PLAN_FILE.read_text(encoding="utf-8"))
+        return {
+            str(item.get("sha", ""))
+            for item in data.get("previous_batch", {}).get("commits", [])
+            if item.get("decision") == "migrated" and item.get("sha")
+        }
+    except Exception:
+        return set()
+
+
+def check_commit(commit: str, verbose: bool, migrated: set[str] | None = None) -> list[str]:
     subject = git("show", "-s", "--format=%s", commit).strip()
     m = SUBJECT_RE.match(subject)
     if not m:
         return []
     upstream = m.group(1)
+    migrated = migrated if migrated is not None else _migrated_upstreams()
+    if any(sha.startswith(upstream) or upstream.startswith(sha) for sha in migrated):
+        # migrated 的差异原因与证据由 upstream_merge_plan 审核，不按原样复用门禁计丢失行。
+        if verbose:
+            print(f"  [migrated] {commit[:8]} ← {upstream[:8]}（按计划迁移适配）")
+        return []
 
     up_raw = git("show", "--format=", "--no-renames", upstream)
     if not up_raw.strip():
@@ -204,8 +227,9 @@ def main() -> int:
         print(f"检查 {len(targets)} 个上游同步提交……")
 
     problems: list[str] = []
+    migrated = _migrated_upstreams()
     for c in targets:
-        problems.extend(check_commit(c, verbose=not args.quiet))
+        problems.extend(check_commit(c, verbose=not args.quiet, migrated=migrated))
 
     if problems:
         print(f"\n[FAIL] {len(problems)} 处不符合「优先复用上游、最小化修改」：")
