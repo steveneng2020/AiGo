@@ -116,17 +116,31 @@ def unregistered_gradle_invocations(now: float, window_hours: float = 24) -> lis
         if not r.get("_corrupt") and (r.get("supervise_task_id") or "").strip()
     ]
     pattern = re.compile(r"gradlew[^\n]*?(assemble\w*|compile\w*Kotlin|test\w*UnitTest)")
+    search_result_line = re.compile(r"^[^\s:]+:\d+:")
     bad: list[tuple[str, str]] = []
     for p in tool_output.glob("*.log"):
         m = re.match(r"(?:bash|term|terminal)-(\d{13})\.log$", p.name)
-        ts = int(m.group(1)) / 1000 if m else p.stat().st_mtime
+        if not m:
+            continue
+        ts = int(m.group(1)) / 1000
         if now - ts > window_hours * 3600 or ts < since:
             continue
         try:
             text = p.read_text(encoding="utf-8", errors="replace")
         except Exception:
             continue
-        if "gradlew" not in text or not pattern.search(text):
+        if "gradlew" not in text:
+            continue
+        invoked = False
+        for line in text.splitlines():
+            if not pattern.search(line):
+                continue
+            # 文档搜索/审计输出中的示例行不是 Shell 调用。
+            if search_result_line.match(line.strip()) or "`sh gradlew" in line or "`./gradlew" in line:
+                continue
+            invoked = True
+            break
+        if not invoked:
             continue
         if any(b - 120 <= ts <= e + 120 for b, e in spans):
             continue
