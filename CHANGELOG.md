@@ -53,6 +53,21 @@
 
 ---
 
+## v1.0.2-rc3 — 2026-12-29
+<!-- aigo-release-vc:2132 -->
+
+本轮更新：加强凭据失败恢复、插件仓库安装错误提示与 Git 工作树清理，并修复更新日记显示和手机控制自停问题。
+
+### 修复
+
+- **设备密钥变化后凭据解密失败处理**：提供商密钥无法解密时显示「密钥因设备密钥变化需重新填写」，空值保存不会误清空旧密文，凭据页提供备份后显式重置入口。 <!-- SelfDevProviderDecryptHints,SelfDevCredentialStoreErrorCard,CredentialStoreState -->
+- **旧 Git 凭据迁移写盘失败时保留旧表**：迁移先确认文件写入成功，失败时保留旧凭据表等待重试，避免丢失旧凭据。 <!-- mergeLegacy -->
+- **插件仓库安装错误提示细分**：区分 GitHub 限流（403 且额度耗尽）、404 未找到或无权访问、401/403/5xx 请求失败与普通网络异常，给出对应提示。 <!-- PluginRepositoryApiException -->
+- **Git 工作树删除后清理残留登记**：删除工作树目录后自动执行 worktree prune，清理 `.git/worktrees` 失效登记，并保留分支。 <!-- worktreePath -->
+- **关于页更新日记行内代码显示**：更新日记中的单反引号内容按等宽字体渲染，不再露出反引号。 <!-- markdownInline -->
+- **手机控制点击 AiGo 自身停止按钮时保护当前会话**：PhoneControl 命中当前会话的停止控件时返回 `SELF_STOP_BLOCKED`，避免自动化验收误中断正在运行的会话。 <!-- SelfDevGuiSelfProtection -->
+- **新手引导过期步骤事件校验**：引导推进携带来源步骤，过期步骤事件不会重复推进或改变当前步骤。 <!-- expectedStep -->
+
 ## v1.0.2-rc2 — 2026-12-28
 <!-- aigo-release-vc:2110 -->
 
