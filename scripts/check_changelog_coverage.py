@@ -42,7 +42,7 @@ BASELINE_FILE = ROOT / "scripts" / "changelog_coverage_baseline.json"
 WAIVER_FILE = ROOT / "scripts" / "changelog_coverage_waivers.json"
 SECTION_RE = re.compile(r"^###\s+(.+?)\s*$")
 TRAILER_RE = re.compile(
-    r"^Changelog:\s*(新增|改进|优化|修复|变更|无)(?:\s*[：:—-]\s*(.*?))?\s*$",
+    r"^Changelog:\s*(新增|改进|优化|修复|变更|取消|无)(?:\s*[：:—-]\s*(.*?))?\s*$",
     re.M,
 )
 REASON_RE = re.compile(r"^Changelog-Reason:\s*(\S.*?)\s*$", re.M)
@@ -158,7 +158,7 @@ def validate_commit_message(sha: str, subject: str, message: str) -> list[str]:
     if not matches:
         return [
             f"提交 {short}（{subject}）改动了 app/src/main，但缺少 "
-            "`Changelog: 新增|改进|优化|修复|变更|无` 尾注"
+            "`Changelog: 新增|改进|优化|修复|变更|取消|无` 尾注"
         ]
     if len(matches) > 1:
         return [f"提交 {short}（{subject}）出现多个 `Changelog:` 尾注，只能保留一个"]

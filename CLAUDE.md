@@ -278,3 +278,5 @@ Tag 驱动发版，平时 `main` 上的提交不影响发布包。
 **改插件宿主或 SDK 必跑 `check_plugin_contracts.py`**：进程侧方法表（`PluginHostApiDispatcher` ↔ `host.d.ts`）、页面桥（`PluginWebBridge` / `PluginOverlayBridge` ↔ 页面 SDK）、清单 schema 三处必须同步，否则运行期抛 `METHOD_UNKNOWN`，且不报编译错。
 
 新增门禁时改 `scripts/run_quality_gate.py` 的 `REQUIRED` 与 `checks` 两处；检查项以 `python3 scripts/run_quality_gate.py --list` 为单一来源，不在文档里手写逐项清单。
+
+**更新日记自动台账**：修改 `app/src/main` 后先 `git add`，提交前运行 `python3 scripts/changelog_record.py --staged --category <新增|改进|优化|修复|变更|取消|无> --summary <摘要> [--feature-id <稳定 ID>]`，并把 `scripts/changelog_ledger.jsonl` 一并提交；同一功能反复修改复用同一 `Feature-ID`，取消用 `Changelog: 取消` + 原 `Feature-ID`。遗漏时门禁 `check_changelog_ledger.py` 失败；提交后可用 `python3 scripts/changelog_record.py --commits` 补录，用 `--reconcile` 查看同功能归并摘要。

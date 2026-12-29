@@ -51,9 +51,13 @@ REQUIRED = [
     "scripts/check_changelog_ready.py",
     "scripts/check_changelog_claims.py",
     "scripts/check_changelog_coverage.py",
+    "scripts/check_changelog_ledger.py",
+    "scripts/changelog_record.py",
+    "scripts/changelog_ledger.jsonl",
     "scripts/changelog_coverage_baseline.json",
     "scripts/changelog_coverage_waivers.json",
     "scripts/test_check_changelog_coverage.py",
+    "scripts/test_changelog_ledger.py",
     "scripts/check_changelog_release_vcs.py",
     "scripts/check_release_metadata.py",
     "scripts/check_duplicate_mechanism.py",
@@ -166,6 +170,7 @@ def main() -> int:
         ("changelog format", [sys.executable, "scripts/check_changelog_ready.py", "--tree", tree]),
         ("changelog claims and provenance", [sys.executable, "scripts/check_changelog_claims.py", "--tree", tree]),
         ("changelog coverage and commit declarations", [sys.executable, "scripts/check_changelog_coverage.py", "--tree", tree]),
+        ("changelog ledger and feature reconciliation", [sys.executable, "scripts/check_changelog_ledger.py", "--tree", tree]),
         ("changelog release version codes", [sys.executable, "scripts/check_changelog_release_vcs.py", "--tree", tree]),
         # 传入归档目录，让 validate_archive 分支真正执行（2026-12-08 审计 D 的 P1-4）。
         # 不传时脚本会自己打印「未校验归档目录」，那一条永远 PASS，等于没查。
@@ -199,6 +204,7 @@ def main() -> int:
         ("default-arg wiring parser tests", [sys.executable, "scripts/test_check_default_arg_wiring.py"]),
         ("changelog release version-code tests", [sys.executable, "scripts/test_check_changelog_release_vcs.py"]),
         ("changelog coverage tests", [sys.executable, "scripts/test_check_changelog_coverage.py"]),
+        ("changelog ledger tests", [sys.executable, "scripts/test_changelog_ledger.py"]),
         # 字符串还在、引用没了 = 功能被回退（2026-12-12 插话三层排布被合并覆盖就是这样丢的）。
         ("lost string references", [sys.executable, "scripts/check_lost_string_refs.py"]),
         ("skills market registry", [sys.executable, "scripts/check_skills_registry.py"]),

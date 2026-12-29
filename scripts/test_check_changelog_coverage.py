@@ -81,6 +81,13 @@ class ChangelogCoverageTest(unittest.TestCase):
         )
         self.assertEqual([], valid_new)
 
+        valid_cancel = validate_commit_message(
+            "abcdef123456",
+            "revert: x",
+            "revert: x\n\nChangelog: 取消 — 取消未发布入口\nFeature-ID: feature-x\n",
+        )
+        self.assertEqual([], valid_cancel)
+
     def test_parse_entries_reads_sections_and_hidden_symbols(self) -> None:
         markdown = (
             "## v9.9.9-rc1 — 2026-12-29\n"
