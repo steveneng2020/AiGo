@@ -1,195 +1,63 @@
 {
   "schema_version": 1,
-  "reviewed_upstream": "04ee962498756cbd1fc68e9361f6da13580eeb9d",
+  "reviewed_upstream": "0ffd3de3cec231838749f626b7dfcd801668647c",
   "previous_batch": {
-    "base": "0b30c3bf9b0193c334af716911401bf5f8e8ffcf",
-    "target": "04ee962498756cbd1fc68e9361f6da13580eeb9d",
+    "base": "f843c0a519efd791a6979afc80f28eb7f1fb7d45",
+    "target": "0ffd3de3cec231838749f626b7dfcd801668647c",
     "commits": [
       {
-        "sha": "840b54b5b129afffac6519571f6ac21db4972085",
+        "sha": "51f0b5b3c59c16b9cfc252fd701d6eefb5a6e0fb",
+        "decision": "merged",
+        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 c818f4ba",
+        "evidence": "git 51f0b5b3"
+      },
+      {
+        "sha": "2460edd18dc0b7eb7b07d3b1432f9fb11c7ee9aa",
+        "decision": "merged",
+        "reason": "按上游合入消息导航与测试，测试文件保留本地 RobolectricEnvGuard 跳过逻辑；本地提交 e547e385",
+        "evidence": "git 2460edd1"
+      },
+      {
+        "sha": "d0e2a1b9e8d46a05c6fa64fda824533cc524da7c",
         "decision": "excluded",
-        "reason": "该提交已按 migrated 实际移植（PluginAddSheet/仓库解析/strings 均在）；其瞬态字符串 plugins_add_repository_choose 被后续 9ac7b0b5 改为 plugins_add_repository_choose_title，本树只保留后者；按 check_upstream_feature_gaps 提示重分类避免误报",
-        "evidence": "app/src/main/java/com/aicode/feature/plugin/data/index/PluginIndexClient.kt"
+        "reason": "与本地 AIChatPanel/ChatOverlays/ChatHistoryCoordinator 自研改动重叠，本轮暂缓；重新评估触发：启动检查点回退 UI 专轮或需改动 ChatHistoryCoordinator 时",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/history/ChatHistoryCoordinator.kt"
       },
       {
-        "sha": "27214d769cea5ec67d73ef3de6826a0d8fbc8c53",
+        "sha": "fef9645c9226d86531a66043a0defacd7dc6d284",
         "decision": "excluded",
-        "reason": "上游内部插件分支 merge 提交（含被早期排除的开发自动构建链文件）；基线侧 648a9a2a 已合，功能侧由 840b54b5/9ac7b0b5/58d83266/04ee9624 逐个迁移，不重复搬运开发链",
-        "evidence": "merge parents: 840b54b5,648a9a2a"
+        "reason": "主题图标图形级覆盖涉及 30+ 文件与本地 ThemeIcons 改动，需与 28836b2f 成对处理；重新评估触发：启动主题图标专轮时",
+        "evidence": "app/src/main/java/com/aicode/core/ui/AppIcon.kt"
       },
       {
-        "sha": "9ac7b0b58609188d010964b336d105f2c9ddf948",
-        "decision": "migrated",
-        "reason": "仓库安装确认流程与本地仓库确认交互/文档冲突，代码按上游保留本地批量入口并调整文档；已移植",
-        "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginInstallCoordinator.kt"
-      },
-      {
-        "sha": "334e03476aa446420c801bd85250494943b481f8",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 7e18b42b",
-        "evidence": "git 334e0347"
-      },
-      {
-        "sha": "58d83266d58b3c580c967f442d0fffa8f02fc779",
-        "decision": "migrated",
-        "reason": "本地把仓库统计收敛到 PluginRepoStatsRepository/Policy 且 preview 带 development 参数；按上游 token 暂存/解析代数/资产身份校验合并，测试两侧并存",
-        "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginInstallCoordinator.kt"
-      },
-      {
-        "sha": "b5d872c22b8f65a9f2712dfdd41c0d37117ef380",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 8be667a1",
-        "evidence": "git b5d872c2"
-      },
-      {
-        "sha": "af4bf56e8a0f93fb31d8c6082f92dba8b01b54dd",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 1a29e4d2",
-        "evidence": "git af4bf56e"
-      },
-      {
-        "sha": "6e6785ed739e00040b1e8f144373fd1883f93aec",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 597cc774",
-        "evidence": "git 6e6785ed"
-      },
-      {
-        "sha": "4132ca5153967973f3acc80c6e5cdf205999c764",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 18195562",
-        "evidence": "git 4132ca51"
-      },
-      {
-        "sha": "2172fb2b6c5b3c1da12b8333afb3e514568ee438",
-        "decision": "migrated",
-        "reason": "本地 OnboardingOverlayHost 已把 onNextStep 合并成 onboardingAdvance 单份实现，按上游在 when 中补 TERMINAL_INITIALIZATION/AUTO_MODE 分支，不恢复重复 when 块",
-        "evidence": "app/src/main/java/com/aicode/OnboardingOverlayHost.kt"
-      },
-      {
-        "sha": "9825a160cbc31324d78558bb09891be4ae1f3d65",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 d1d7299c",
-        "evidence": "git 9825a160"
-      },
-      {
-        "sha": "dadce088d27cddc5e9961b252d2d686885e9bdc3",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 2c3f8662",
-        "evidence": "git dadce088"
-      },
-      {
-        "sha": "4b03197443ad9c39dee3245d59063218658032b4",
-        "decision": "migrated",
-        "reason": "本地请求队列已收敛到 SelfDevInterjectionCoordinator，保留本地优先级插话并补 clearRequests/queueChanged/messageId/userMessageId 与插件 interject 分支",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt"
-      },
-      {
-        "sha": "ae245472a732cf35d1aeefad3982d48048c6a469",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 99d8799f",
-        "evidence": "git ae245472"
-      },
-      {
-        "sha": "1bcfb4bbb987cf8f316f959cfb1ff47430dcb30d",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 c293a2de",
-        "evidence": "git 1bcfb4bb"
-      },
-      {
-        "sha": "bc8b6f3cf6b2b32a3220d8177b82a329a6f1fafb",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 0f1e4bd3",
-        "evidence": "git bc8b6f3c"
-      },
-      {
-        "sha": "70b98bbd86bb756896c4e0574bd2911435cfbea5",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 fc9bd868",
-        "evidence": "git 70b98bbd"
-      },
-      {
-        "sha": "cb41b9147a96e59aa838c7c2e3151f455992d6dd",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 df4a0622",
-        "evidence": "git cb41b914"
-      },
-      {
-        "sha": "c457e631b0b4de6bc5d2bc4378cfbf70ad7e3039",
+        "sha": "28836b2f0674291146e45383d879e13152e30a63",
         "decision": "excluded",
-        "reason": "仅文档追加文件树挂载说明；本地 docs-site 已改写且由 docs facts 门禁约束，不采用上游文档措辞；重新评估触发：整册文档按上游结构重排时随 791856e2 整批处理",
-        "evidence": "docs-site/docs/guide/files.md"
+        "reason": "主题图标供应商/文件树注册与 fef9645c 耦合且本地 ThemeIcons 已改；重新评估触发：启动主题图标专轮时与 fef9645c 一起处理",
+        "evidence": "app/src/main/java/com/aicode/core/theme/ThemeIcons.kt"
       },
       {
-        "sha": "cf6d498a7b96d09ff0b2dbf65a61f22a7151e859",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 e98422d1",
-        "evidence": "git cf6d498a"
-      },
-      {
-        "sha": "ad533bd894d75a05204f27280fc95687d5d9f3ef",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 608c1b8e",
-        "evidence": "git ad533bd8"
-      },
-      {
-        "sha": "3594ee41cae86159343818418d47591c0edbc2fb",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 28e0f64d",
-        "evidence": "git 3594ee41"
-      },
-      {
-        "sha": "8134be7eef7a00a153e2c3b5e540afe03229e7a9",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 957834ed",
-        "evidence": "git 8134be7e"
-      },
-      {
-        "sha": "07334658b73ea6d293d64e40c906dc73a8692f54",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 2e6fb3b1",
-        "evidence": "git 07334658"
-      },
-      {
-        "sha": "089c0cff1a72ebc10ef0b9589a13c5f9eadf1a1a",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 830b674d",
-        "evidence": "git 089c0cff"
-      },
-      {
-        "sha": "fec7ea1b7bf337dbae97ca36c8a66fe9bf0d8c9b",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 2d8be2ec",
-        "evidence": "git fec7ea1b"
-      },
-      {
-        "sha": "6c1fb13440e2d76224ccc480de939b7f41e19f64",
-        "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 8f795327",
-        "evidence": "git 6c1fb134"
-      },
-      {
-        "sha": "791856e2cbe019ceb4eca1792e72f8298729095f",
+        "sha": "5789a6dbd85352c3c119487688d062284b9e976c",
         "decision": "excluded",
-        "reason": "上游 59 文件大范围文档重构，与本地已定制文档体系/版本提示冲突；合并会回退 AiGo 文档与门禁事实；重新评估触发：启动整册文档对齐上游结构（含侧栏配置）时单独专轮",
-        "evidence": "docs-site/docs/sidebars.ts"
+        "reason": "CLAUDE.md 精简与新增 check_all 脚本涉及本地规则/门禁差异；重新评估触发：启动文档与规则索引导出专轮时",
+        "evidence": "CLAUDE.md"
       },
       {
-        "sha": "81e1e7e471e14019b2540585e6fb3aee7191d8d0",
-        "decision": "migrated",
-        "reason": "本地工作区更多菜单有自研 showcase/organizeMenu 入口，保留并追加创建工作树入口；chat 文档保留本地版本并补工作树说明",
-        "evidence": "app/src/main/java/com/aicode/feature/workspace/presentation/component/WorkspaceActionSheets.kt"
+        "sha": "370e74273a8b79ac4858b78acaa95070a9f1de22",
+        "decision": "excluded",
+        "reason": "仅删除上游插件三轴架构设计文档，本地该文档未同步；重新评估触发：启动插件文档/架构专轮时一并处理",
+        "evidence": "docs/architecture/plugin-three-axis-architecture.md"
       },
       {
-        "sha": "fd59e044f7a87c4918973b430a1f95e2b5c328d0",
-        "decision": "migrated",
-        "reason": "插件 schema 保留 AiGo 品牌与严格校验说明；模板构建保留本地 vue 全局注入实现，仅把页面大小上限按上游对齐 2MB",
-        "evidence": "plugins/schema/plugin.schema.json"
+        "sha": "10913ef730048b95211990efa3b858d1e4fb0871",
+        "decision": "excluded",
+        "reason": "精简内置提示词并移除 Hook 提示词对账，本地 prompts 多文件已定制且含自研模块；重新评估触发：启动提示词体系/Hook 对账专轮时",
+        "evidence": "app/src/main/assets/prompts/60-tools-and-paths.md"
       },
       {
-        "sha": "04ee962498756cbd1fc68e9361f6da13580eeb9d",
+        "sha": "0ffd3de3cec231838749f626b7dfcd801668647c",
         "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 9f7eada4",
-        "evidence": "git 04ee9624"
+        "reason": "按上游原样 cherry-pick provision.sh PATH 修复并经复用门禁校验；本地提交 f843c0a5",
+        "evidence": "git 0ffd3de3"
       }
     ]
   },
