@@ -31,7 +31,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.aicode.core.ui.AdaptiveModalBottomSheet
@@ -89,6 +88,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import com.aicode.core.ui.AppTextField
 import com.aicode.core.ui.dialogTextFieldColors
 import kotlinx.coroutines.launch
+import com.aicode.core.ui.AppIcon
 
 @Composable
 internal fun LogTab(
@@ -160,12 +160,12 @@ internal fun LogTab(
                 onValueChange = { searchQuery = it },
                 label = stringResource(R.string.git_search_commits_hint),
                 leadingIcon = {
-                    Icon(FeatherIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                    AppIcon(FeatherIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
                 trailingIcon = if (searchQuery.isNotEmpty()) {
                     {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(FeatherIcons.X, contentDescription = null, modifier = Modifier.size(16.dp))
+                            AppIcon(FeatherIcons.X, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                     }
                 } else null,
@@ -327,7 +327,7 @@ private fun GraphCommitRow(
                     Spacer(Modifier.height(Spacing.xs))
                 }
                 Row(verticalAlignment = Alignment.Top) {
-                    Icon(
+                    AppIcon(
                         imageVector = FeatherIcons.ChevronRight,
                         contentDescription = stringResource(R.string.common_expand),
                         modifier = Modifier.size(16.dp),
@@ -557,7 +557,7 @@ private fun RefPills(refs: List<GitGraphRef>) {
                     modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
+                    AppIcon(
                         imageVector = if (ref.isRemote) FeatherIcons.Cloud else if (ref.isBranch) FeatherIcons.GitBranch else FeatherIcons.Tag,
                         contentDescription = null,
                         tint = fg,
@@ -909,7 +909,7 @@ private fun CommitDetailSheet(
                     shape = RoundedCornerShape(Radius.sm),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                 ) {
-                    Icon(FeatherIcons.GitBranch, contentDescription = null, modifier = Modifier.size(13.dp))
+                    AppIcon(FeatherIcons.GitBranch, contentDescription = null, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(Spacing.xs))
                     Text(stringResource(R.string.git_tab_branches), style = MaterialTheme.typography.labelSmall)
                 }
@@ -919,7 +919,7 @@ private fun CommitDetailSheet(
                     shape = RoundedCornerShape(Radius.sm),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                 ) {
-                    Icon(FeatherIcons.Tag, contentDescription = null, modifier = Modifier.size(13.dp))
+                    AppIcon(FeatherIcons.Tag, contentDescription = null, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(Spacing.xs))
                     Text(stringResource(R.string.git_tags), style = MaterialTheme.typography.labelSmall)
                 }
@@ -929,7 +929,7 @@ private fun CommitDetailSheet(
                     shape = RoundedCornerShape(Radius.sm),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                 ) {
-                    Icon(FeatherIcons.RotateCcw, contentDescription = null, modifier = Modifier.size(13.dp))
+                    AppIcon(FeatherIcons.RotateCcw, contentDescription = null, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(Spacing.xs))
                     Text("Reset", style = MaterialTheme.typography.labelSmall)
                 }

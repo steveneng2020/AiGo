@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +21,7 @@ internal fun QueueAttachmentCount(count: Int) {
     if (count == 0) return
     Spacer(Modifier.width(Spacing.xs))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
+        AppIcon(
             FeatherIcons.Image,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,7 +69,7 @@ internal fun SelfDevWebCards(text: String) {
                     modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
+                    AppIcon(
                         imageVector = FeatherIcons.Globe,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
@@ -102,7 +102,7 @@ internal fun SelfDevWebCards(text: String) {
                             )
                         }
                     }
-                    Icon(
+                    AppIcon(
                         imageVector = FeatherIcons.Link,
                         contentDescription = null,
                         tint = MaterialTheme.semanticColors.subtleText,

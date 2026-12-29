@@ -21,7 +21,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,7 +81,7 @@ internal fun SelfDevSkillPackageRow(
                 .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
+            AppIcon(
                 imageVector = if (packageUi.isPlugin) FeatherIcons.Book else FeatherIcons.Package,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -120,7 +120,7 @@ internal fun SelfDevSkillPackageRow(
                         onClick = { menuExpanded = true },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = FeatherIcons.MoreVertical,
                             contentDescription = stringResource(R.string.skill_package_uninstall_title),
                             tint = MaterialTheme.semanticColors.subtleText,
@@ -337,7 +337,7 @@ internal fun SelfDevSkillPackageDetailSection(
                                     }
                                 }
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = FeatherIcons.Trash2,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error,
@@ -520,7 +520,7 @@ private fun SelfDevSkillPackageChildRow(
                 .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
+            AppIcon(
                 imageVector = FeatherIcons.Book,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,

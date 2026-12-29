@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +55,7 @@ import compose.icons.feathericons.Github
 import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Server
+import com.aicode.core.ui.AppIcon
 
 @Composable
 internal fun PluginStoreDetailSection(
@@ -335,7 +335,7 @@ private fun StoreInstallBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
-                    Icon(
+                    AppIcon(
                         imageVector = FeatherIcons.AlertCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,

@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +56,7 @@ import compose.icons.feathericons.Folder
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Power
 import compose.icons.feathericons.Tag
+import com.aicode.core.ui.AppIcon
 
 /** 开发者侧载目录里的插件项目：列表版式与已安装一致，点击进入独立详情页。 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -212,7 +212,7 @@ private fun DevPluginRow(
 
         Spacer(modifier = Modifier.width(Spacing.xs))
 
-        Icon(
+        AppIcon(
             imageVector = FeatherIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.semanticColors.subtleText,

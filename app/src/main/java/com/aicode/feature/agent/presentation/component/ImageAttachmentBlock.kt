@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -123,7 +123,7 @@ internal fun ImageAttachmentBlock(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Icon(
+                    AppIcon(
                         FeatherIcons.Image,
                         contentDescription = null,
                         tint = Brand.IconGray,
@@ -218,7 +218,7 @@ private fun AttachmentAction(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-        Icon(
+        AppIcon(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

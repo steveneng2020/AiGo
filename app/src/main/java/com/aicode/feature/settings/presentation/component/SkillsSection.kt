@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +64,7 @@ import compose.icons.feathericons.Trash2
 import com.aicode.core.ui.CollapsibleGroupHeader
 import com.aicode.core.ui.LazyGroupItem
 import com.aicode.core.ui.SettingsGroup
+import com.aicode.core.ui.AppIcon
 import com.aicode.core.ui.ModelSearchField
 
 /**
@@ -155,7 +155,7 @@ internal fun SkillsSection(
                         .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(Radius.lg)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
+                    AppIcon(
                         FeatherIcons.Book,
                         contentDescription = null,
                         modifier = Modifier.size(28.dp),
@@ -390,7 +390,7 @@ private fun SkillSearchEmptyState() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            Icon(
+            AppIcon(
                 FeatherIcons.Search,
                 contentDescription = null,
                 modifier = Modifier.size(28.dp),
@@ -498,7 +498,7 @@ private fun SkillRow(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
+                AppIcon(
                     imageVector = FeatherIcons.Book,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -543,7 +543,7 @@ private fun SkillRow(
                                 onClick = { menuExpanded = true },
                                 modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = FeatherIcons.MoreVertical,
                                     contentDescription = stringResource(R.string.skill_row_uninstall),
                                     tint = MaterialTheme.semanticColors.subtleText,
@@ -588,6 +588,7 @@ private fun SkillRow(
                     )
                 }
             }
+
         }
     }
 }

@@ -28,7 +28,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.aicode.R
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
-import com.aicode.core.theme.ThemeIcon
+import com.aicode.core.ui.AppIcon
 import com.aicode.core.theme.ThemeIconRole
 import com.aicode.core.ui.BetaBuildBadge
 import com.aicode.core.ui.formatTokenCount
@@ -113,8 +112,8 @@ internal fun ChatHeader(
                         onClick = onOpenDrawer,
                         modifier = Modifier.onboardingTarget(OnboardingStep.OPEN_SIDEBAR)
                     ) {
-                        ThemeIcon(
-                            key = "chat.menu",
+                        AppIcon(
+                            themeKey = "chat.menu",
                             imageVector = FeatherIcons.Menu,
                             contentDescription = stringResource(R.string.chat_open_sidebar),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -153,8 +152,8 @@ internal fun ChatHeader(
                 }
                 SelfDevMemoryChip()
                 IconButton(onClick = onNewChat) {
-                    ThemeIcon(
-                        key = "chat.new",
+                    AppIcon(
+                        themeKey = "chat.new",
                         imageVector = FeatherIcons.Plus,
                         contentDescription = stringResource(R.string.chat_new_session),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -215,8 +214,8 @@ private fun WorkbenchMenuButton(
             onClick = { expanded = true },
             modifier = Modifier.onboardingTarget(OnboardingStep.TERMINAL_INITIALIZATION)
         ) {
-            ThemeIcon(
-                key = "chat.overflow",
+            AppIcon(
+                themeKey = "chat.overflow",
                 imageVector = FeatherIcons.MoreVertical,
                 contentDescription = stringResource(R.string.common_more),
                 tint = if (terminalActive || gitActive) {
@@ -249,7 +248,7 @@ private fun WorkbenchMenuButton(
                     DropdownMenuItem(
                         text = { Text(entry.title.resolve(pluginLanguageTag)) },
                         leadingIcon = {
-                            Icon(
+                            AppIcon(
                                 pluginPageIcon(entry.icon),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
@@ -266,6 +265,7 @@ private fun WorkbenchMenuButton(
         }
     }
 }
+
 
 @Composable
 private fun ConnectionIndicator(
@@ -410,7 +410,7 @@ internal fun WelcomeState(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                             ) {
-                                Icon(
+                                AppIcon(
                                     pluginPageIcon(entry.icon),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),

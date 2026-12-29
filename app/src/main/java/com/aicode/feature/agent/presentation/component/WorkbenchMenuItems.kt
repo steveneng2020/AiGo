@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -190,7 +190,7 @@ private fun WorkbenchMenuItem(
         },
         trailingIcon = if (active) {
             {
-                Icon(
+                AppIcon(
                     FeatherIcons.Check,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),

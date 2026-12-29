@@ -20,7 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.ArrowDown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import com.aicode.core.ui.AppIcon
 
 /** 悬浮层（横幅/面板/输入框）与最后一条消息的间距。 */
 internal val FLOATING_LAYER_GAP_DP = 8.dp
@@ -350,7 +352,7 @@ private fun ScrollToBottomButton(
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
+            AppIcon(
                 imageVector = FeatherIcons.ArrowDown,
                 contentDescription = stringResource(R.string.common_scroll_to_bottom),
                 tint = MaterialTheme.colorScheme.onSurface,

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,7 +73,7 @@ private fun OrganizeSheetRow(
                 .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
+            AppIcon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
             Spacer(Modifier.width(Spacing.lg))
             Column {
                 Text(text = label, style = MaterialTheme.typography.bodyLarge, color = tint)

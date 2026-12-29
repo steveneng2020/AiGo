@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,7 +88,7 @@ internal fun StandardsSection(viewModel: StandardsViewModel = hiltViewModel()) {
                 .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            AppIcon(
                 imageVector = FeatherIcons.Plus,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
@@ -192,7 +192,7 @@ private fun StandardRow(
             .padding(horizontal = Spacing.lg, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
+        AppIcon(
             imageVector = FeatherIcons.FileText,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -224,7 +224,7 @@ private fun StandardRow(
             }
         }
         // 删除按钮独立于整行点击：点行是编辑，点图标才是删。
-        Icon(
+        AppIcon(
             imageVector = FeatherIcons.Trash2,
             contentDescription = stringResource(R.string.standards_delete),
             tint = MaterialTheme.colorScheme.error,
@@ -235,7 +235,7 @@ private fun StandardRow(
         // 最右侧的向右箭头：与设置页其余可点行一致，暗示「点这行能进去」。
         // 没有它时，图标 + 文字看起来像一条静态说明，用户不会去点。
         Spacer(Modifier.width(Spacing.xs))
-        Icon(
+        AppIcon(
             imageVector = FeatherIcons.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,

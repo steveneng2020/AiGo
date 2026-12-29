@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,7 +47,7 @@ internal fun ClipboardImageHint(
             .padding(start = Spacing.sm, end = 2.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
+        AppIcon(
             imageVector = FeatherIcons.Image,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
@@ -68,7 +68,7 @@ internal fun ClipboardImageHint(
             onClick = onDismiss,
             modifier = Modifier.size(28.dp)
         ) {
-            Icon(
+            AppIcon(
                 imageVector = FeatherIcons.X,
                 contentDescription = stringResource(R.string.chat_clipboard_image_dismiss),
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),

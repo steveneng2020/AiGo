@@ -28,7 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -156,7 +156,7 @@ fun SelfDevArchivedSessionsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(
+                        AppIcon(
                             imageVector = FeatherIcons.ArrowLeft,
                             contentDescription = stringResource(R.string.common_cancel),
                             tint = MaterialTheme.colorScheme.onSurface
@@ -179,7 +179,7 @@ fun SelfDevArchivedSessionsScreen(
                     Box {
                         var sortMenuExpanded by remember { mutableStateOf(false) }
                         IconButton(onClick = { sortMenuExpanded = true }) {
-                            Icon(
+                            AppIcon(
                                 imageVector = FeatherIcons.Sliders,
                                 contentDescription = stringResource(R.string.session_archived_sort),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -200,7 +200,7 @@ fun SelfDevArchivedSessionsScreen(
                                     text = { Text(stringResource(labelRes)) },
                                     trailingIcon = if (archivedSortMode == mode) {
                                         {
-                                            Icon(
+                                            AppIcon(
                                                 imageVector = FeatherIcons.Check,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(16.dp)
@@ -223,7 +223,7 @@ fun SelfDevArchivedSessionsScreen(
                                     enabled = archivedSortMode != ArchivedSortMode.MANUAL,
                                     trailingIcon = if (archivedSortAscending == ascending) {
                                         {
-                                            Icon(
+                                            AppIcon(
                                                 imageVector = FeatherIcons.Check,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(16.dp)
@@ -248,7 +248,7 @@ fun SelfDevArchivedSessionsScreen(
                             showNewFolderDialog = true
                         }
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = FeatherIcons.FolderPlus,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
@@ -281,7 +281,7 @@ fun SelfDevArchivedSessionsScreen(
                             onClick = { selectedFolderId = folder.id },
                             label = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = {
-                                Icon(
+                                AppIcon(
                                     imageVector = FeatherIcons.Folder,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
@@ -297,7 +297,7 @@ fun SelfDevArchivedSessionsScreen(
                     trailing = if (query.isEmpty()) null else {
                         {
                             IconButton(onClick = { query = "" }, modifier = Modifier.size(24.dp)) {
-                                Icon(
+                                AppIcon(
                                     imageVector = FeatherIcons.X,
                                     contentDescription = stringResource(R.string.chat_search_clear),
                                     modifier = Modifier.size(16.dp),
@@ -397,7 +397,7 @@ fun SelfDevArchivedSessionsScreen(
                                 onClick = { batchMenuExpanded = true },
                                 modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(
+                                AppIcon(
                                     imageVector = FeatherIcons.MoreVertical,
                                     contentDescription = stringResource(R.string.session_archived_session_actions),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -409,7 +409,7 @@ fun SelfDevArchivedSessionsScreen(
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.session_restore)) },
-                                    leadingIcon = { Icon(FeatherIcons.RotateCcw, contentDescription = null) },
+                                    leadingIcon = { AppIcon(FeatherIcons.RotateCcw, contentDescription = null) },
                                     onClick = {
                                         batchMenuExpanded = false
                                         val ids = selection.selectedKeys.toSet()
@@ -555,7 +555,7 @@ private fun ArchivedSessionRow(
             Box {
                 var menuExpanded by remember { mutableStateOf(false) }
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
+                    AppIcon(
                         imageVector = FeatherIcons.MoreVertical,
                         contentDescription = stringResource(R.string.session_archived_session_actions),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -569,7 +569,7 @@ private fun ArchivedSessionRow(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.session_archived_move_up)) },
                         enabled = canMoveUp,
-                        leadingIcon = { Icon(FeatherIcons.ArrowUp, contentDescription = null) },
+                        leadingIcon = { AppIcon(FeatherIcons.ArrowUp, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onMoveUp()
@@ -578,7 +578,7 @@ private fun ArchivedSessionRow(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.session_archived_move_down)) },
                         enabled = canMoveDown,
-                        leadingIcon = { Icon(FeatherIcons.ArrowDown, contentDescription = null) },
+                        leadingIcon = { AppIcon(FeatherIcons.ArrowDown, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onMoveDown()
@@ -601,7 +601,7 @@ private fun ArchivedSessionRow(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.session_folder_move_to)) },
                         leadingIcon = {
-                            Icon(FeatherIcons.Folder, contentDescription = null)
+                            AppIcon(FeatherIcons.Folder, contentDescription = null)
                         },
                         onClick = {
                             menuExpanded = false
@@ -611,7 +611,7 @@ private fun ArchivedSessionRow(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.session_restore)) },
                         leadingIcon = {
-                            Icon(FeatherIcons.RotateCcw, contentDescription = null)
+                            AppIcon(FeatherIcons.RotateCcw, contentDescription = null)
                         },
                         onClick = {
                             menuExpanded = false

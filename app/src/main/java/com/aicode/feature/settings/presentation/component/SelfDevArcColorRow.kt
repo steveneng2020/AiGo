@@ -79,7 +79,7 @@ internal fun SelfDevArcColorRow(
                                     )
                                     if (option.id == colorId) {
                                         Spacer(Modifier.width(Spacing.xs))
-                                        androidx.compose.material3.Icon(
+                                        androidx.compose.material3.AppIcon(
                                             imageVector = FeatherIcons.Check,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,

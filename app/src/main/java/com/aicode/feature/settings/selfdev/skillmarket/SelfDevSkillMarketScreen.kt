@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -207,11 +207,11 @@ internal fun SelfDevSkillMarketScreen(
             value = query,
             onValueChange = viewModel::setQuery,
             placeholder = { Text("搜索精选；输入 2 字以上可搜索在线技能") },
-            leadingIcon = { Icon(FeatherIcons.Search, contentDescription = null) },
+            leadingIcon = { AppIcon(FeatherIcons.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotBlank()) {
                     IconButton(onClick = viewModel::searchOnlineNow) {
-                        Icon(FeatherIcons.Globe, contentDescription = "搜索在线技能")
+                        AppIcon(FeatherIcons.Globe, contentDescription = "搜索在线技能")
                     }
                 }
             },
@@ -623,7 +623,7 @@ private fun SkillEntryCard(
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = iconFor(entry),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,

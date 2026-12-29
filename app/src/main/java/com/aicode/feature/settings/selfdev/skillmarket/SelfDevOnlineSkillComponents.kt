@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -116,7 +116,7 @@ internal fun OnlineSkillCard(
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
+                        AppIcon(
                             imageVector = FeatherIcons.Globe,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
@@ -200,7 +200,7 @@ internal fun OnlineSkillCard(
                 OnlineDetailLine("许可证", candidate.license.ifBlank { "以来源仓库为准" })
                 Spacer(Modifier.height(Spacing.xs))
                 Row(verticalAlignment = Alignment.Top) {
-                    Icon(
+                    AppIcon(
                         imageVector = FeatherIcons.AlertCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,

@@ -11,7 +11,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Surface
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
+import com.aicode.core.ui.AppIcon
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -333,7 +333,7 @@ fun HandoffNoticeBanner(
                 .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
+            AppIcon(
                 imageVector = FeatherIcons.RefreshCw,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -362,7 +362,7 @@ fun HandoffNoticeBanner(
                 }
             }
             IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                Icon(
+                AppIcon(
                     imageVector = FeatherIcons.X,
                     contentDescription = stringResource(R.string.common_close),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
