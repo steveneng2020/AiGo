@@ -12,6 +12,7 @@ import com.aicode.feature.agent.data.repository.SubagentTierSettingsRepository
 import com.aicode.feature.agent.data.repository.TitleModelSettingsRepository
 import com.aicode.feature.agent.data.repository.VisionModelSettingsRepository
 import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.ProviderKey
 import com.aicode.feature.agent.domain.provider.model.DashboardContext
 import com.aicode.feature.agent.domain.provider.model.ModelMetadata
 import com.aicode.feature.agent.domain.provider.model.ModelTestResult
@@ -23,6 +24,8 @@ import com.aicode.feature.agent.domain.repository.ProviderModelEvents
 import com.aicode.feature.agent.domain.repository.ProviderSecretField
 import com.aicode.feature.settings.domain.service.ProviderDashboardRunner
 import com.aicode.feature.settings.presentation.FetchState
+import com.aicode.feature.settings.selfdev.SelfDevProviderKeyTestIdentity
+import com.aicode.feature.settings.selfdev.SelfDevProviderKeyTestUiState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +74,9 @@ class ProviderSettingsStateHolder @Inject constructor(
 
     private val _testing = MutableStateFlow<Set<String>>(emptySet())
     val testing: StateFlow<Set<String>> = _testing.asStateFlow()
+
+    private val _keyTestStates = MutableStateFlow<Map<String, SelfDevProviderKeyTestUiState>>(emptyMap())
+    val keyTestStates: StateFlow<Map<String, SelfDevProviderKeyTestUiState>> = _keyTestStates.asStateFlow()
 
     private val _dashboardTestState = MutableStateFlow<ProviderDashboardState>(ProviderDashboardState.Idle)
     val dashboardTestState: StateFlow<ProviderDashboardState> = _dashboardTestState.asStateFlow()
@@ -274,6 +280,58 @@ class ProviderSettingsStateHolder @Inject constructor(
     fun clearTestResults() {
         _testResults.value = emptyMap()
         _testing.value = emptySet()
+    }
+
+    /** 多 Key 管理页逐把测试：每把 Key 独立展示结果，不覆盖模型级测试状态。 */
+    fun testProviderKey(provider: AIProviderConfig, key: ProviderKey) {
+        val keyId = SelfDevProviderKeyTestIdentity.keyId(key)
+        viewModelScope.launch {
+            _keyTestStates.update {
+                it + (keyId to SelfDevProviderKeyTestUiState(testing = true, result = it[keyId]?.result))
+            }
+            val model = SelfDevProviderKeyTestIdentity.targetModel(provider)
+            val result = when {
+                key.value.isBlank() -> ModelTestResult(
+                    success = false,
+                    latencyMs = 0,
+                    message = context.getString(R.string.provider_key_test_empty)
+                )
+                model.isBlank() -> ModelTestResult(
+                    success = false,
+                    latencyMs = 0,
+                    message = context.getString(R.string.provider_key_test_no_model)
+                )
+                else -> {
+                    runCatching {
+                        requestConcurrencyLimiter.withPermit(provider.id, provider.maxConcurrentRequests) {
+                            modelApiService.testModel(
+                                provider.effectiveBaseUrl(key),
+                                key.value,
+                                provider.type,
+                                provider.useFullUrl,
+                                provider.useResponseApi,
+                                model,
+                                provider.customHeaders,
+                                modelMetadataService.modalityOf(model)
+                            )
+                        }
+                    }.getOrElse { error ->
+                        ModelTestResult(
+                            success = false,
+                            latencyMs = 0,
+                            message = error.message ?: context.getString(R.string.provider_key_test_failed)
+                        )
+                    }
+                }
+            }
+            _keyTestStates.update {
+                it + (keyId to SelfDevProviderKeyTestUiState(testing = false, result = result))
+            }
+        }
+    }
+
+    fun clearProviderKeyTests() {
+        _keyTestStates.value = emptyMap()
     }
 
     /**

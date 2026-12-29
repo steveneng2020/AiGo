@@ -15,6 +15,8 @@ import com.aicode.feature.agent.domain.mcp.McpToolDescriptor
 import com.aicode.feature.agent.domain.permission.PermissionRule
 import com.aicode.feature.agent.domain.permission.PermissionScope
 import com.aicode.feature.agent.domain.provider.model.AIProviderConfig
+import com.aicode.feature.agent.domain.provider.model.ProviderKey
+import com.aicode.feature.settings.selfdev.SelfDevProviderKeyTestUiState
 import com.aicode.feature.agent.domain.provider.model.DashboardContext
 import com.aicode.feature.agent.domain.provider.model.ModelMetadata
 import com.aicode.feature.agent.domain.provider.model.ModelTestResult
@@ -193,6 +195,7 @@ class SettingsViewModel @Inject constructor(
     val testResults: StateFlow<Map<String, ModelTestResult>> get() = providerHolder.testResults
     val modelMetadata: StateFlow<Map<String, ModelMetadata>> get() = providerHolder.modelMetadata
     val testing: StateFlow<Set<String>> get() = providerHolder.testing
+    val keyTestStates: StateFlow<Map<String, SelfDevProviderKeyTestUiState>> get() = providerHolder.keyTestStates
     val dashboardTestState: StateFlow<ProviderDashboardState> get() = providerHolder.dashboardTestState
     val dashboardScripts: StateFlow<List<String>> get() = providerHolder.dashboardScripts
     val providerDashboards: StateFlow<Map<String, ProviderDashboardState>> get() = providerHolder.providerDashboards
@@ -215,6 +218,8 @@ class SettingsViewModel @Inject constructor(
     suspend fun runModelTest(provider: AIProviderConfig, model: String): ModelTestResult =
         providerHolder.runModelTest(provider, model)
     fun clearTestResults() = providerHolder.clearTestResults()
+    fun testProviderKey(provider: AIProviderConfig, key: ProviderKey) = providerHolder.testProviderKey(provider, key)
+    fun clearProviderKeyTests() = providerHolder.clearProviderKeyTests()
     fun loadDashboardScripts() = providerHolder.loadDashboardScripts()
     fun testDashboardScript(provider: AIProviderConfig, scriptPath: String) =
         providerHolder.testDashboardScript(provider, scriptPath)

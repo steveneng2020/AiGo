@@ -8,6 +8,8 @@ import com.aicode.feature.agent.domain.tool.ToolCapability
 import com.aicode.feature.agent.domain.tool.ToolParameter
 import com.aicode.feature.agent.domain.tool.ToolPermissionPolicy
 import com.aicode.feature.agent.domain.tool.ToolResult
+import com.aicode.feature.agent.domain.mcp.selfdev.SelfDevMcpImageStore
+import com.aicode.feature.agent.domain.mcp.selfdev.SelfDevMcpResultBuilder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -29,7 +31,8 @@ import java.security.MessageDigest
  */
 class McpTool(
     private val client: McpClient,
-    private val descriptor: McpToolDescriptor
+    private val descriptor: McpToolDescriptor,
+    private val imageStore: SelfDevMcpImageStore? = null
 ) : AgentTool() {
 
     companion object {
@@ -93,7 +96,9 @@ class McpTool(
             if (call.isError) {
                 ToolResult.Error(call.text)
             } else {
-                ToolResult.Success(JsonPrimitive(call.text))
+                val stored = imageStore?.persist(serverName, call.images).orEmpty()
+                if (stored.isEmpty()) ToolResult.Success(JsonPrimitive(call.text))
+                else SelfDevMcpResultBuilder.success(call.text, stored)
             }
         } catch (e: McpException) {
             FileLogger.e(TAG, "MCP 工具调用失败: $name", e)

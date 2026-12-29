@@ -36,14 +36,19 @@ data class StorageUiState(
             CleanupKind.Caches to (entries[StorageCategory.Caches]?.bytes ?: 0L),
             CleanupKind.Logs to (entries[StorageCategory.Logs]?.bytes ?: 0L),
             CleanupKind.ToolOutput to aiConfigDetail(StorageDetailKey.TOOL_OUTPUT),
-            CleanupKind.VisionSessions to aiConfigDetail(StorageDetailKey.VISION_SESSIONS)
+            CleanupKind.VisionSessions to aiConfigDetail(StorageDetailKey.VISION_SESSIONS),
+            CleanupKind.UnreferencedImages to detailBytes(StorageCategory.ContainerImages, StorageDetailKey.UNREFERENCED_IMAGES),
+            CleanupKind.UnreferencedCheckpoints to detailBytes(StorageCategory.Checkpoints, StorageDetailKey.UNREFERENCED_CHECKPOINTS)
         )
 
     val selectedBytes: Long
         get() = cleanableSizes.filterKeys { it in selectedCleanup }.values.sum()
 
     private fun aiConfigDetail(key: String): Long =
-        entries[StorageCategory.AiConfig]?.details?.firstOrNull { it.key == key }?.bytes ?: 0L
+        detailBytes(StorageCategory.AiConfig, key)
+
+    private fun detailBytes(category: StorageCategory, key: String): Long =
+        entries[category]?.details?.firstOrNull { it.key == key }?.bytes ?: 0L
 }
 
 @HiltViewModel

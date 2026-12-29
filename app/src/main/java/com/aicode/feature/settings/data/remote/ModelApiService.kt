@@ -221,7 +221,7 @@ class ModelApiService @Inject constructor(
                 ProviderType.ANTHROPIC -> {
                     val u = if (useFullUrl) baseUrl else joinUrl(baseUrl, "v1/messages")
                     endpointLabel = "messages"
-                    val body = """{"model":${model.jsonStr()},"max_tokens":1,"messages":[{"role":"user","content":"hi"}]}"""
+                    val body = """{"model":${model.jsonStr()},"max_tokens":1,"stream":true,"messages":[{"role":"user","content":"hi"}]}"""
                     Triple(u, body.toRequestBody("application/json".toMediaType()), body)
                 }
                 ProviderType.GEMINI -> {
@@ -231,7 +231,7 @@ class ModelApiService @Inject constructor(
                     if (useResponseApi || effectiveModality == Modality.IMAGE) {
                         val u = if (useFullUrl) baseUrl else joinUrl(baseUrl, "v1beta/interactions")
                         endpointLabel = "interactions"
-                        val body = """{"model":${model.jsonStr()},"input":"hi","store":false}"""
+                        val body = """{"model":${model.jsonStr()},"input":"hi","store":false,"stream":true}"""
                         Triple(u, body.toRequestBody("application/json".toMediaType()), body)
                     } else {
                         val u = if (useFullUrl) {
@@ -290,9 +290,9 @@ class ModelApiService @Inject constructor(
                         val u = if (useFullUrl) baseUrl else joinUrl(baseUrl, path)
                         endpointLabel = if (useResponses) "responses" else "chat/completions"
                         val body = if (useResponses) {
-                            """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}]}"""
+                            """{"model":${model.jsonStr()},"input":[{"role":"user","content":"hi"}],"stream":true}"""
                         } else {
-                            """{"model":${model.jsonStr()},"max_completion_tokens":1,"messages":[{"role":"user","content":"hi"}]}"""
+                            """{"model":${model.jsonStr()},"max_completion_tokens":1,"stream":true,"messages":[{"role":"user","content":"hi"}]}"""
                         }
                         Triple(u, body.toRequestBody("application/json".toMediaType()), body)
                     }
@@ -336,10 +336,16 @@ class ModelApiService @Inject constructor(
                         responseBody = body
                     ))
                 } else {
+                    val retryAfter = response.header("Retry-After")?.takeIf { it.isNotBlank() }
+                    val rateLimitHint = if (response.code == 429) {
+                        if (retryAfter != null) " · 限流，Retry-After: $retryAfter" else " · 限流"
+                    } else {
+                        ""
+                    }
                     TestAttempt(ModelTestResult(
                         success = false,
                         latencyMs = latency,
-                        message = "HTTP ${response.code}: ${body.take(160)}".withEndpointTag(),
+                        message = ("HTTP ${response.code}: ${body.take(160)}" + rateLimitHint).withEndpointTag(),
                         requestUrl = url,
                         requestHeaders = reqHeadersMap,
                         requestBody = payload,

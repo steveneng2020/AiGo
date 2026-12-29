@@ -53,6 +53,8 @@ import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.feature.agent.domain.provider.model.KeyRotationStrategy
 import com.aicode.feature.agent.domain.provider.model.MAX_KEY_WEIGHT
+import com.aicode.feature.settings.selfdev.SelfDevProviderKeyTestIdentity
+import com.aicode.feature.settings.selfdev.SelfDevProviderKeyTestUiState
 import com.aicode.feature.agent.domain.provider.model.ProviderKey
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -97,7 +99,9 @@ internal fun ProviderKeysPage(
     onBack: () -> Unit,
     onSetStrategy: (KeyRotationStrategy) -> Unit,
     onSetCooldownMinutes: (Int) -> Unit,
-    onSetSwitchStatusCodes: (String) -> Unit
+    onSetSwitchStatusCodes: (String) -> Unit,
+    keyTestStates: Map<String, SelfDevProviderKeyTestUiState> = emptyMap(),
+    onTestKey: ((ProviderKey) -> Unit)? = null
 ) {
     // 行稳定 id：Key 值可被就地编辑，不能拿它当 LazyColumn 的 key，否则每敲一个字都换一次身份、输入框会失焦。
     val rowIds = remember { mutableStateListOf<Int>().apply { keys.indices.forEach { add(it) } } }
@@ -213,6 +217,8 @@ internal fun ProviderKeysPage(
                                     onWeightChange = { keys[index] = keys[index].copy(weight = it) },
                                     onBaseUrlChange = { keys[index] = keys[index].copy(baseUrl = it) },
                                     onNoteChange = { keys[index] = keys[index].copy(note = it) },
+                                    testState = keyTestStates[SelfDevProviderKeyTestIdentity.keyId(key)],
+                                    onTest = onTestKey?.let { test -> { test(key) } },
                                     dragModifier = Modifier.longPressDraggableHandle(
                                         onDragStarted = {
                                             hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -303,6 +309,8 @@ private fun ProviderKeyCard(
     onWeightChange: (Int) -> Unit,
     onBaseUrlChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
+    testState: SelfDevProviderKeyTestUiState?,
+    onTest: (() -> Unit)?,
     dragModifier: Modifier
 ) {
     var valueVisible by remember { mutableStateOf(false) }
@@ -401,6 +409,13 @@ private fun ProviderKeyCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md)
                 )
+                if (onTest != null) {
+                    SelfDevProviderKeyTestRow(
+                        state = testState,
+                        enabled = key.value.isNotBlank(),
+                        onTest = onTest
+                    )
+                }
             }
         }
     }

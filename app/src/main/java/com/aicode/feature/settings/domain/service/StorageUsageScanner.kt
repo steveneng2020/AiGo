@@ -1,15 +1,18 @@
 package com.aicode.feature.settings.domain.service
 
 import android.content.Context
+import android.net.Uri
 import com.aicode.R
 import com.aicode.core.util.AILogger
 import com.aicode.core.util.FileLogger
+import com.aicode.feature.agent.domain.repository.CheckpointRepository
 import com.aicode.feature.agent.domain.repository.MessageRepository
 import com.aicode.feature.agent.domain.tool.ToolOutputStore
 import com.aicode.feature.agent.domain.tool.file.VisionSessionStore
 import com.aicode.feature.execution.domain.ContainerInstaller
 import com.aicode.feature.execution.domain.ContainerProfile
 import com.aicode.feature.execution.domain.ContainerSettings
+import com.aicode.feature.execution.domain.RootfsSource
 import com.aicode.feature.settings.domain.model.CleanupKind
 import com.aicode.feature.settings.domain.model.DeviceSpace
 import com.aicode.feature.settings.domain.model.StorageCategory
@@ -17,6 +20,7 @@ import com.aicode.feature.settings.domain.model.StorageDetail
 import com.aicode.feature.settings.domain.model.StorageDetailKey
 import com.aicode.feature.settings.domain.model.StorageEntry
 import com.aicode.feature.settings.domain.model.formatStorageSize
+import com.aicode.feature.settings.selfdev.SelfDevStorageCleanup
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,7 +53,8 @@ class StorageUsageScanner @Inject constructor(
     private val containerSettingsRepository: ContainerSettings,
     private val toolOutputStore: ToolOutputStore,
     private val visionSessionStore: VisionSessionStore,
-    private val messageRepository: MessageRepository
+    private val messageRepository: MessageRepository,
+    private val checkpointRepository: CheckpointRepository
 ) {
 
     /**
@@ -66,7 +71,7 @@ class StorageUsageScanner @Inject constructor(
         emit(logsEntry())
         emit(apkEntry())
         emit(checkpointsEntry(cancelled))
-        emit(imagesEntry())
+        emit(imagesEntry(cancelled))
         emit(otherDataEntry(cancelled))
         emit(aiConfigEntry(cancelled))
         emit(workspacesEntry(cancelled))
@@ -88,6 +93,8 @@ class StorageUsageScanner @Inject constructor(
             CleanupKind.Logs -> FileLogger.clearLogs() + AILogger.clearLogs()
             CleanupKind.ToolOutput -> clearDirContents(toolOutputStore.outputDir)
             CleanupKind.VisionSessions -> clearDirContents(visionSessionStore.sessionDir)
+            CleanupKind.UnreferencedImages -> cleanUnreferencedImages()
+            CleanupKind.UnreferencedCheckpoints -> cleanUnreferencedCheckpoints()
         }
     }
 
@@ -153,14 +160,42 @@ class StorageUsageScanner @Inject constructor(
         return StorageEntry(StorageCategory.Container, total, details)
     }
 
-    /** 容器镜像包：已下载或导入的 rootfs 压缩包，逐个文件列出。 */
-    private fun imagesEntry(): StorageEntry {
+    /** 容器镜像包：已下载或导入的 rootfs 压缩包，逐个文件列出，并标出未被引用的可清项。 */
+    private suspend fun imagesEntry(cancelled: () -> Boolean): StorageEntry {
         val dir = File(context.filesDir, IMAGES_DIR)
         val files = dir.listFiles { f: File -> f.isFile }?.sortedByDescending { it.length() } ?: emptyList()
+        val referenced = referencedImageCanonicalPaths()
+        val unreferenced = SelfDevStorageCleanup.findUnreferencedImages(dir, referenced)
+        val unreferencedSet = unreferenced.map { it.canonicalPath }.toSet()
+        val details = buildList {
+            if (unreferenced.isNotEmpty()) {
+                add(
+                    StorageDetail(
+                        label = context.getString(R.string.storage_unreferenced_images_title, unreferenced.size),
+                        bytes = unreferenced.sumOf { it.length() },
+                        note = context.getString(R.string.storage_unreferenced_images_note),
+                        key = StorageDetailKey.UNREFERENCED_IMAGES
+                    )
+                )
+            }
+            files.forEach { file ->
+                add(
+                    StorageDetail(
+                        label = file.name,
+                        bytes = file.length(),
+                        note = if (file.canonicalPath in unreferencedSet) {
+                            context.getString(R.string.storage_unreferenced_image_item_note)
+                        } else {
+                            context.getString(R.string.storage_referenced_image_item_note)
+                        }
+                    )
+                )
+            }
+        }
         return StorageEntry(
             category = StorageCategory.ContainerImages,
             bytes = files.sumOf { it.length() },
-            details = files.map { StorageDetail(label = it.name, bytes = it.length()) }
+            details = details
         )
     }
 
@@ -203,8 +238,72 @@ class StorageUsageScanner @Inject constructor(
         return StorageEntry(StorageCategory.AiConfig, dirSize(root, cancelled), details)
     }
 
-    private fun checkpointsEntry(cancelled: () -> Boolean): StorageEntry =
-        StorageEntry(StorageCategory.Checkpoints, dirSize(File(context.filesDir, CHECKPOINTS_DIR), cancelled))
+    private suspend fun checkpointsEntry(cancelled: () -> Boolean): StorageEntry {
+        val dir = File(context.filesDir, CHECKPOINTS_DIR)
+        val knownBySession = checkpointIdsBySession(dir)
+        val unreferenced = SelfDevStorageCleanup.findUnreferencedCheckpoints(dir, knownBySession)
+        val details = if (unreferenced.isEmpty()) {
+            emptyList()
+        } else {
+            listOf(
+                StorageDetail(
+                    label = context.getString(R.string.storage_unreferenced_checkpoints_title, unreferenced.size),
+                    bytes = unreferenced.sumOf { dirSize(it, cancelled) },
+                    note = context.getString(R.string.storage_unreferenced_checkpoints_note),
+                    key = StorageDetailKey.UNREFERENCED_CHECKPOINTS
+                )
+            )
+        }
+        return StorageEntry(StorageCategory.Checkpoints, dirSize(dir, cancelled), details)
+    }
+
+    private suspend fun referencedImageCanonicalPaths(): Set<String> {
+        val profiles = runCatching { containerSettingsRepository.customProfilesFlow.first() }
+            .getOrDefault(emptyList())
+        val downloads = runCatching { containerSettingsRepository.downloadedImagesFlow.first() }
+            .getOrDefault(emptyList())
+        val uris = buildList {
+            profiles.mapNotNullTo(this) { (it.rootfsSource as? RootfsSource.LocalFile)?.uri }
+            downloads.mapTo(this) { it.fileUri }
+        }
+        return uris.mapNotNull { uri ->
+            val path = when {
+                uri.startsWith("file://") -> Uri.parse(uri).path
+                uri.startsWith("/") -> uri
+                else -> null
+            }
+            path?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+        }.toSet()
+    }
+
+    /** 只查询实际存在的会话目录；单个会话查询失败时跳过，避免把未知状态误判为未引用。 */
+    private suspend fun checkpointIdsBySession(dir: File): Map<String, Set<String>> {
+        if (!dir.isDirectory) return emptyMap()
+        val sessions = dir.listFiles { f: File -> f.isDirectory }?.map { it.name } ?: emptyList()
+        if (sessions.isEmpty()) return emptyMap()
+        val result = mutableMapOf<String, Set<String>>()
+        sessions.forEach { sessionId ->
+            runCatching { checkpointRepository.getCheckpointsForSession(sessionId) }
+                .onSuccess { list -> result[sessionId] = list.map { it.id }.toSet() }
+        }
+        return result
+    }
+
+    private suspend fun cleanUnreferencedImages(): Long {
+        val dir = File(context.filesDir, IMAGES_DIR)
+        val targets = SelfDevStorageCleanup.findUnreferencedImages(dir, referencedImageCanonicalPaths())
+        val bytes = targets.sumOf { it.length() }
+        SelfDevStorageCleanup.deleteWithin(dir, targets)
+        return bytes
+    }
+
+    private suspend fun cleanUnreferencedCheckpoints(): Long {
+        val dir = File(context.filesDir, CHECKPOINTS_DIR)
+        val targets = SelfDevStorageCleanup.findUnreferencedCheckpoints(dir, checkpointIdsBySession(dir))
+        val bytes = targets.sumOf { dirSize(it) }
+        SelfDevStorageCleanup.deleteWithin(dir, targets)
+        return bytes
+    }
 
     /**
      * 日志：直接问两个 logger 要文件清单，而不是猜目录——它们优先写外部私有目录，

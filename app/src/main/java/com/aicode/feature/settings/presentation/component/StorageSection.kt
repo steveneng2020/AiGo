@@ -134,6 +134,8 @@ internal fun StorageSection(
                             val detailCleanup = when (detail.key) {
                                 StorageDetailKey.TOOL_OUTPUT -> CleanupKind.ToolOutput
                                 StorageDetailKey.VISION_SESSIONS -> CleanupKind.VisionSessions
+                                StorageDetailKey.UNREFERENCED_IMAGES -> CleanupKind.UnreferencedImages
+                                StorageDetailKey.UNREFERENCED_CHECKPOINTS -> CleanupKind.UnreferencedCheckpoints
                                 else -> null
                             }
                             DetailRow(

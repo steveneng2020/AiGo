@@ -1,8 +1,9 @@
 package com.aicode.feature.agent.domain.mcp
 
 import com.aicode.core.util.FileLogger
+import com.aicode.feature.agent.domain.mcp.selfdev.SelfDevMcpContentParser
+import com.aicode.feature.agent.domain.mcp.selfdev.SelfDevMcpImageContent
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -90,29 +91,16 @@ class McpClient(
         val result = response.result ?: throw McpException(message = "[$serverName] tools/call 无 result")
 
         val isError = (result["isError"] as? JsonPrimitive)?.contentOrNull == "true"
-        val text = flattenContent(result["content"])
-        return McpCallResult(text, isError)
-    }
-
-    /** 把 content 数组里的块转成纯文本：text 块取 text；其它块给类型占位。 */
-    private fun flattenContent(content: kotlinx.serialization.json.JsonElement?): String {
-        val array = content as? JsonArray ?: return ""
-        val sb = StringBuilder()
-        for (block in array) {
-            val obj = block as? JsonObject ?: continue
-            when ((obj["type"] as? JsonPrimitive)?.contentOrNull) {
-                "text" -> sb.append((obj["text"] as? JsonPrimitive)?.contentOrNull.orEmpty())
-                "image" -> sb.append("[image content]")
-                "resource" -> sb.append("[resource content]")
-                else -> obj["text"]?.let { sb.append((it as? JsonPrimitive)?.contentOrNull.orEmpty()) }
-            }
-            sb.append("\n")
-        }
-        return sb.toString().trimEnd()
+        val parsed = SelfDevMcpContentParser.parse(result["content"])
+        return McpCallResult(parsed.text, isError, parsed.images)
     }
 
     fun close() = transport.close()
 }
 
-/** 一次 `tools/call` 的结果：扁平化文本 + 是否报错（源自 MCP 结果的 `isError` 字段）。 */
-data class McpCallResult(val text: String, val isError: Boolean)
+/** 一次 `tools/call` 的结果：文本 + 是否报错（源自 MCP 结果的 `isError` 字段）+ 图片 content。 */
+data class McpCallResult(
+    val text: String,
+    val isError: Boolean,
+    val images: List<SelfDevMcpImageContent> = emptyList()
+)

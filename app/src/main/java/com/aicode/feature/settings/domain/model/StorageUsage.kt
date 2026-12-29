@@ -46,6 +46,8 @@ data class StorageEntry(
 object StorageDetailKey {
     const val TOOL_OUTPUT = "toolOutput"
     const val VISION_SESSIONS = "visionSessions"
+    const val UNREFERENCED_IMAGES = "unreferencedImages"
+    const val UNREFERENCED_CHECKPOINTS = "unreferencedCheckpoints"
 }
 
 /** 可清理项：都是能自动重建或仅影响历史回看的临时数据，不含用户内容。 */
@@ -56,7 +58,9 @@ enum class CleanupKind(
     Caches(R.string.storage_clean_caches, R.string.storage_clean_caches_desc),
     Logs(R.string.storage_clean_logs, R.string.storage_clean_logs_desc),
     ToolOutput(R.string.storage_clean_tool_output, R.string.storage_clean_tool_output_desc),
-    VisionSessions(R.string.storage_clean_vision, R.string.storage_clean_vision_desc)
+    VisionSessions(R.string.storage_clean_vision, R.string.storage_clean_vision_desc),
+    UnreferencedImages(R.string.storage_clean_unreferenced_images, R.string.storage_clean_unreferenced_images_desc),
+    UnreferencedCheckpoints(R.string.storage_clean_unreferenced_checkpoints, R.string.storage_clean_unreferenced_checkpoints_desc)
 }
 
 /** 所在存储卷的容量信息（App 私有目录所在卷）。 */

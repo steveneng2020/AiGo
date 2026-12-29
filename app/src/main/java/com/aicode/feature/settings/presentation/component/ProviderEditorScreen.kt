@@ -172,6 +172,7 @@ fun ProviderEditorScreen(
     val fetchState by viewModel.fetchState.collectAsStateWithLifecycle()
     val autoRemoveStaleModels by viewModel.autoRemoveStaleModels.collectAsStateWithLifecycle()
     val testResults by viewModel.testResults.collectAsStateWithLifecycle()
+    val keyTestStates by viewModel.keyTestStates.collectAsStateWithLifecycle()
     val testing by viewModel.testing.collectAsStateWithLifecycle()
     val proxyTestState by viewModel.proxyTestState.collectAsStateWithLifecycle()
     val dashboardTestState by viewModel.dashboardTestState.collectAsStateWithLifecycle()
@@ -187,10 +188,12 @@ fun ProviderEditorScreen(
     DisposableEffect(Unit) {
         viewModel.resetFetchState()
         viewModel.clearTestResults()
+        viewModel.clearProviderKeyTests()
         viewModel.clearDashboardTestState()
         onDispose {
             viewModel.resetFetchState()
             viewModel.clearTestResults()
+            viewModel.clearProviderKeyTests()
             viewModel.clearDashboardTestState()
         }
     }
@@ -951,7 +954,9 @@ fun ProviderEditorScreen(
             onBack = { showKeysPage = false },
             onSetStrategy = { editorState.keyRotationStrategy = it },
             onSetCooldownMinutes = { editorState.keyCooldownMinutes = it },
-            onSetSwitchStatusCodes = { editorState.keySwitchStatusCodes = it }
+            onSetSwitchStatusCodes = { editorState.keySwitchStatusCodes = it },
+            keyTestStates = keyTestStates,
+            onTestKey = { key -> viewModel.testProviderKey(editorState.currentConfig(), key) }
         )
     }
 

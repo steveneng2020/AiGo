@@ -6,6 +6,7 @@ import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.execution.domain.LinuxContainerEngine
 import com.aicode.feature.agent.domain.mcp.auth.McpOAuthException
 import com.aicode.feature.agent.domain.mcp.auth.McpOAuthManager
+import com.aicode.feature.agent.domain.mcp.selfdev.SelfDevMcpImageStore
 import com.aicode.feature.agent.domain.tool.ToolRegistry
 import com.aicode.feature.execution.domain.ContainerSettings
 import com.aicode.feature.execution.domain.ExecutionModeHolder
@@ -50,7 +51,8 @@ class McpManager @Inject constructor(
     private val containerSettingsRepository: ContainerSettings,
     private val executionModeHolder: ExecutionModeHolder,
     private val oauthManager: McpOAuthManager,
-    private val pluginContributions: PluginMcpContributions
+    private val pluginContributions: PluginMcpContributions,
+    private val mcpImageStore: SelfDevMcpImageStore
 ) {
     private companion object {
         const val TAG = "McpManager"
@@ -226,7 +228,7 @@ class McpManager @Inject constructor(
             )
             client.connect()
 
-            val tools = client.tools.map { McpTool(client, it) }
+            val tools = client.tools.map { McpTool(client, it, mcpImageStore) }
             val enabledTools = tools.filter { it.remoteName !in cfg.disabledTools }
             synchronized(activeClients) {
                 activeClients[cfg.name] = client

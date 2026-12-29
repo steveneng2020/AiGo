@@ -337,7 +337,12 @@ class MessagePersistenceUseCase @Inject constructor(
                                 id = tcId,
                                 messageId = e.id,
                                 toolName = e.toolName ?: "unknown",
-                                result = e.content
+                                result = e.content,
+                                images = if (e.toolName?.startsWith("mcp__") == true) {
+                                    e.attachments.mapNotNull { it.toAgentImage() }
+                                } else {
+                                    emptyList()
+                                }
                             )
                         )
                     }

@@ -371,7 +371,11 @@ class ToolCallPipeline @Inject constructor(
                 val result = toolRecorder.measure(context.sessionId, name) {
                     tool.executeWithContext(toolCall.arguments, context)
                 }
-                val attachments = if (name == "sendFile" || name == "generateImage") extractAttachments(result) else emptyList()
+                val attachments = if (name == "sendFile" || name == "generateImage" || name.startsWith("mcp__")) {
+                    extractAttachments(result)
+                } else {
+                    emptyList()
+                }
                 val images = if (result is ToolResult.Success) result.images else emptyList()
                 val transportResult = if (attachments.isNotEmpty()) stripAttachments(result) else result
                 val processed = toolOutputStore.process(name, toolCall.id, transportResult)
