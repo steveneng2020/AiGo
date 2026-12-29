@@ -48,6 +48,7 @@ Release 标题  AiGo v1.0.0-rc1 — 2026-12-04
 - **发布 vc 防重门禁**：`scripts/release_version_codes.json` 保存已发布 Release 资产核实过的 versionCode 基线；`scripts/check_changelog_release_vcs.py` 强制检查所有历史章节存在唯一锚点、历史章节全部进入基线、锚点值与基线一致、不同提交不重复使用 vc；顶部未打 tag 的候选章节若带锚点必须等于当前 `git rev-list --count HEAD`，顶部已是带 tag 的已发布版本时锚点必须等于该 tag 提交数。同一提交上的 RC/正式 tag 可共用 vc。新增版本必须先计算最终提交数、写入锚点，再提交；不能先用旧 vc 出包后补锚点。
 - **打包过滤**：`syncChangelog` 只剥离条目行尾的普通证据注释，必须保留 `aigo-release-vc` 锚点（否则内置资产丢失发布状态，已发版章节会被当草稿展示）；`check_release_metadata.py` 已加静态校验。
 - **删旧重新发新**：同一版本名重发时更新该章节正文与 `aigo-release-vc` 为新 vc；旧安装包的更新日记是构建时内嵌快照，不受影响；新包内嵌新内容。更新检查同时比较 release 正文的 `<!-- aigo-versionCode:N -->`（Atom 兜底比较资产名 `-vcN-`），同版本号但更高 vc 仍会提示更新。
+- **更新日记反向覆盖与提交尾注门禁**：`scripts/check_changelog_coverage.py` 检查基线到当前版本新增的生产文件是否被条目证据符号覆盖，新增 `@Composable` 文件必须归入 `### 新增`（或在 `scripts/changelog_coverage_waivers.json` 按版本登记原因）；同时要求基线 `scripts/changelog_coverage_baseline.json` 之后触碰 `app/src/main` 的提交带 `Changelog: 新增|改进|优化|修复|变更|无` 尾注，`无` 必须附 `Changelog-Reason`。该检查已接入 `run_quality_gate.py`，不能只靠发版前回忆补条目。
 
 ### 技能市场自动目录（2026-12-20 起）
 
@@ -310,6 +311,7 @@ touch -d "2026-12-15 12:00:00" "AiGo-arm64-1.0.0-rc4-vc1668-20261215-聊天细�
 | 中英 strings 都有新文案 | 新增 `R.string.xxx` 时搜两份 `strings.xml` |
 | 更新检查地址指向本仓库 | `rg -n 'jieapi/AiCode' app/src/main/java/com/aicode/feature/settings/data/remote/UpdateCheckService.kt` 应只出现在注释里 |
 | CHANGELOG 有本版条目且条目带实现标识符 | `run_quality_gate.py` 的 `changelog claims` 项 |
+| 新增生产文件/UI 与提交声明未漏更新日记 | `run_quality_gate.py` 的 `changelog coverage` 项 |
 | NOTICE 修改声明已更新 | 新增显著改动时补一条 |
 
 ## 六、常见失败

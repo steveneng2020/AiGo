@@ -1,0 +1,4 @@
+{
+  "enforce_after": "e9693de7c8afe89b17c5b0aa2f06d1e2a6301118",
+  "reason": "机制落地前的已发布历史提交豁免；此提交之后触碰 app/src/main 的提交必须带 Changelog 尾注"
+}

@@ -1,0 +1,14 @@
+{
+  "waivers": [
+    {
+      "version": "v1.0.2-rc3",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/selfdev/SelfDevAgentPresentation.kt",
+      "reason": "内部状态接线拆出，无用户可见变化"
+    },
+    {
+      "version": "v1.0.2-rc3",
+      "path": "app/src/main/java/com/aicode/feature/settings/data/repository/ProviderSecretFields.kt",
+      "reason": "内部密文列处理辅助，用户可见能力已由凭据解密失败恢复条目覆盖"
+    }
+  ]
+}
