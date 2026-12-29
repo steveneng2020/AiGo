@@ -2,13 +2,71 @@
 """Regression tests for automatic CHANGELOG ledger and feature coordination."""
 from __future__ import annotations
 
+import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
+import changelog_record as changelog_record_module
 from changelog_record import match_feature, parse_diff_facts, reconcile_records
 from check_changelog_ledger import detect_feature_conflicts, validate_ledger_records
 
 
 class ChangelogLedgerTest(unittest.TestCase):
+    def test_record_commits_only_walks_first_parent_history(self) -> None:
+        def run(root: Path, *args: str) -> str:
+            return subprocess.run(
+                ["git", *args], cwd=root, check=True, capture_output=True, text=True
+            ).stdout.strip()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run(root, "init", "-q")
+            run(root, "config", "user.email", "test@example.com")
+            run(root, "config", "user.name", "Test")
+            main_dir = root / "app/src/main/java/com/aicode"
+            main_dir.mkdir(parents=True)
+            (root / "README.md").write_text("base\n", encoding="utf-8")
+            run(root, "add", ".")
+            run(root, "commit", "-q", "-m", "base")
+            base = run(root, "rev-parse", "HEAD")
+            main_branch = run(root, "symbolic-ref", "--short", "HEAD")
+
+            run(root, "checkout", "-q", "-b", "side")
+            (main_dir / "Side.kt").write_text("class Side\n", encoding="utf-8")
+            run(root, "add", ".")
+            run(root, "commit", "-q", "-m", "side change\n\nChangelog: 新增 — side")
+            side_commit = run(root, "rev-parse", "HEAD")
+
+            run(root, "checkout", "-q", main_branch)
+            main_dir.mkdir(parents=True, exist_ok=True)
+            (main_dir / "Main.kt").write_text("class Main\n", encoding="utf-8")
+            run(root, "add", ".")
+            run(root, "commit", "-q", "-m", "main change\n\nChangelog: 新增 — main")
+            main_commit = run(root, "rev-parse", "HEAD")
+            run(root, "merge", "-q", "--no-ff", "side", "-m", "merge side")
+
+            ledger = root / "ledger.jsonl"
+            baseline = root / "baseline.json"
+            baseline.write_text(json.dumps({"enforce_after": base}), encoding="utf-8")
+            with patch.object(changelog_record_module, "ROOT", root), patch.object(
+                changelog_record_module, "LEDGER_FILE", ledger
+            ), patch.object(changelog_record_module, "BASELINE_FILE", baseline):
+                code = changelog_record_module.record_commits(SimpleNamespace(since=None))
+
+            self.assertEqual(0, code)
+            records = [
+                json.loads(line)
+                for line in ledger.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(1, len(records))
+            self.assertEqual(main_commit, records[0]["commit"])
+            self.assertNotEqual(side_commit, records[0]["commit"])
+
     def test_parse_diff_facts_extracts_files_symbols_and_strings(self) -> None:
         diff = (
             "diff --git a/app/src/main/java/com/aicode/Foo.kt b/app/src/main/java/com/aicode/Foo.kt\n"

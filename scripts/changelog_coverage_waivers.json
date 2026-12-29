@@ -1,54 +1,9 @@
 {
   "waivers": [
     {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/feature/agent/presentation/selfdev/SelfDevAgentPresentation.kt",
-      "reason": "内部状态接线拆出，无用户可见变化"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/feature/settings/data/repository/ProviderSecretFields.kt",
-      "reason": "内部密文列处理辅助，用户可见能力已由凭据解密失败恢复条目覆盖"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/core/ui/AppIcon.kt",
-      "reason": "上游主题图标重构的统一图标入口，属于既有主题图标系统的内部收口；下一版更新日记统一记录主题图标能力"
-    },
-    {
       "version": "v1.0.2-rc4",
       "path": "app/src/main/java/com/aicode/core/ui/AppIcon.kt",
       "reason": "上游同步主题图标能力（fef9645c、28836b2f），用户可见能力已在「上游同步」条目记录；统一图标入口不重复写入自研条目"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/feature/agent/domain/mcp/selfdev/SelfDevMcpImageSupport.kt",
-      "reason": "自研 MCP 工具图片解析/落盘/结果构建辅助，用户可见能力随下一版更新日记统一记录"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/feature/agent/domain/mcp/selfdev/SelfDevMcpImageStore.kt",
-      "reason": "自研 MCP 图片落盘目录封装，配套 MCP 工具图片卡片"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/feature/settings/selfdev/SelfDevStorageCleanup.kt",
-      "reason": "自研未引用镜像/检查点清理纯逻辑，配套存储页清理项"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/feature/settings/selfdev/SelfDevProviderKeyTest.kt",
-      "reason": "自研多 Key 逐把测试状态与模型选择辅助，配套 Key 测试 UI"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SelfDevProviderKeyTestRow.kt",
-      "reason": "自研多 Key 逐把测试 UI 行，用户可见能力随下一版更新日记统一记录"
-    },
-    {
-      "version": "v1.0.2-rc3",
-      "path": "app/src/main/java/com/aicode/navigation/selfdev/SelfDevChatNavigation.kt",
-      "reason": "内部导航修复辅助（统一回到 chat 根页与状态 key），无独立用户可见能力，修复内容由更新日记条目覆盖"
     }
   ]
 }

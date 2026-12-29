@@ -329,7 +329,7 @@ def record_commits(args: argparse.Namespace) -> int:
     if _git("rev-parse", "--verify", "-q", f"{since}^{{commit}}").returncode:
         print(f"[FAIL] 基线提交不存在：{since}")
         return 1
-    revs = _git("rev-list", "--no-merges", f"{since}..HEAD").stdout.splitlines()
+    revs = _git("rev-list", "--first-parent", "--no-merges", f"{since}..HEAD").stdout.splitlines()
     if not revs:
         print("[OK] 基线后没有需要补录的提交")
         return 0
