@@ -32,6 +32,19 @@ class ChangelogLedgerTest(unittest.TestCase):
         self.assertEqual(["new_label"], facts["strings_added"])
         self.assertEqual(["old_label"], facts["strings_removed"])
 
+    def test_generic_local_symbols_are_ignored_as_evidence(self) -> None:
+        diff = (
+            "diff --git a/app/src/main/java/com/aicode/A.kt b/app/src/main/java/com/aicode/A.kt\n"
+            "--- a/app/src/main/java/com/aicode/A.kt\n"
+            "+++ b/app/src/main/java/com/aicode/A.kt\n"
+            "@@ -1 +1,2 @@\n"
+            "+    val result = compute()\n"
+            "+    val parent = File(file).parentFile\n"
+            "+fun stableEvidence() {}\n"
+        )
+        facts = parse_diff_facts(diff)
+        self.assertEqual(["stableEvidence"], facts["symbols"])
+
     def test_match_feature_uses_symbol_or_high_file_overlap(self) -> None:
         records = [{
             "feature_id": "credential-recovery",

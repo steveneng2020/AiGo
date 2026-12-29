@@ -47,6 +47,10 @@ DECL_RE = re.compile(
 )
 STRING_RE = re.compile(r'<string\b[^>]*\bname="([A-Za-z_][A-Za-z0-9_]*)"')
 SLUG_RE = re.compile(r"[^a-z0-9]+")
+# 局部变量/通用中间名不是稳定证据，跨功能共享会造成误归并或冲突误报。
+GENERIC_SYMBOLS = frozenset({
+    "result", "state", "step", "event", "now", "parent", "temp", "tmp", "cfg", "pid", "proc"
+})
 
 
 def _git(*args: str) -> subprocess.CompletedProcess[str]:
@@ -115,7 +119,7 @@ def parse_diff_facts(diff_text: str) -> dict[str, list[str]]:
                 continue
             for match in DECL_RE.finditer(line):
                 symbol = next((group for group in match.groups() if group), None)
-                if symbol:
+                if symbol and symbol not in GENERIC_SYMBOLS:
                     symbols.add(symbol)
         elif current.endswith(".xml"):
             names = STRING_RE.findall(line)
@@ -142,7 +146,9 @@ def _feature_index(records: list[dict]) -> dict[str, dict]:
             {"files": set(), "symbols": set(), "last_position": position},
         )
         item["files"].update(record.get("files") or [])
-        item["symbols"].update(record.get("symbols") or [])
+        item["symbols"].update(
+            symbol for symbol in record.get("symbols") or [] if symbol not in GENERIC_SYMBOLS
+        )
         item["symbols"].update(record.get("strings_added") or [])
         item["symbols"].update(record.get("strings_removed") or [])
         item["last_position"] = position
@@ -437,6 +443,7 @@ def reconcile_records(
                 + list(record.get("strings_added", []))
                 + list(record.get("strings_removed", []))
             )
+            if symbol not in GENERIC_SYMBOLS
         })
         summaries.append(
             {
