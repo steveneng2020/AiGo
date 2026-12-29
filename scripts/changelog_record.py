@@ -57,7 +57,8 @@ def _load_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def load_ledger(path: Path = LEDGER_FILE) -> list[dict]:
+def load_ledger(path: Path | None = None) -> list[dict]:
+    path = path or LEDGER_FILE
     if not path.is_file():
         return []
     records: list[dict] = []
@@ -74,8 +75,13 @@ def load_ledger(path: Path = LEDGER_FILE) -> list[dict]:
     return records
 
 
-def save_ledger(records: list[dict], path: Path = LEDGER_FILE) -> None:
+def save_ledger(records: list[dict], path: Path | None = None) -> None:
+    path = path or LEDGER_FILE
+    for record in records:
+        if not isinstance(record, dict):
+            raise ValueError("台账记录必须是对象")
     lines = [json.dumps(record, ensure_ascii=False, separators=(",", ":")) for record in records]
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
