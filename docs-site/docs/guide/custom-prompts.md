@@ -164,8 +164,8 @@ App 里的改动与手工放文件完全等价，两种方式可以混用。
 | `30-comments.md` | 代码注释规范 |
 | `40-approach.md` | 工作方式与流程 |
 | `50-safety.md` | 安全与可信边界 |
-| `60-tools-and-paths.md` | 工具说明与路径约定 |
-| `70-skills-and-mcp.md` | 技能与 MCP 说明 |
+| `60-tools-and-paths.md` | 跨工具协作约定与路径边界 |
+| `70-skills-and-mcp.md` | 技能、记忆、自定义提示词与插件/MCP 使用边界 |
 | `99-runtime-context.md` | 运行期上下文：技能、子代理、记忆、项目规则、工作区与当前时间（用变量承载） |
 | `agent/plan-mode.md` | PLAN 模式提醒（按需注入） |
 | `agent/auto-mode.md` | AUTO 模式提醒（按需注入） |
@@ -185,4 +185,4 @@ App 里的改动与手工放文件完全等价，两种方式可以混用。
 ## 注意
 
 - 模式与子代理相关片段放在 `prompts/agent/`（如 `plan-mode.md`、`auto-mode.md`、`subagent-base.md`），不带编号；对应的自定义覆盖请用 `prompts.custom/agent/plan-mode.md` 等路径。
-- `60-tools-and-paths.md` 这类片段会随工具变更而更新。如果你覆盖了它，App 升级后不会自动获得新版工具说明，AI 看到的工具定义可能和实际不一致。需要更新时手动同步，或删掉你的自定义版本让默认版本重新生效。
+- `60-tools-and-paths.md` 这类片段会随工具行为约定更新。如果你覆盖了它，App 升级后不会自动获得新版约定，AI 看到的工具约定可能和实际不一致。需要更新时手动同步，或删掉你的自定义版本让默认版本重新生效。
