@@ -5,79 +5,109 @@
 #   放 .git/hooks 里的钩子不同步、不可审查、换机器就丢，且谁都看不见它们存在。
 #   进 .githooks 后，钩子的改动同样走 commit / review，也能被 CI 校验是否还在。
 #
-# 【为什么 chmod +x 在这里不可靠】
-#   2026-12-07 审计发现：本机根文件系统是 erofs（ro 挂载），工作区在其之上，
-#   `chmod +x` 返回 0 但 mode 位完全不变，`install -m 755` 也一样。git 于是打印
-#   "hook was ignored because it's not set as executable" 并跳过全部钩子，
-#   而脚本原本用 `|| true` 把失败吞掉，还照样打印「已启用」——谎报成功。
-#   这里改为：chmod 后**实际校验**可执行位，校验不过就明确失败并给出原因，
-#   绝不谎报。
+# 【为什么本机不能直接执行 .githooks】
+#   工作区位于 Android FUSE 共享存储：文件固定 660、挂载带 noexec，chmod 返回 0
+#   但权限位不变，Git 会打印 "hook was ignored because it's not set as executable"
+#   并跳过全部钩子。脚本会实测可执行性；不可执行时自动在应用私有目录（支持 exec）
+#   生成 wrapper，wrapper 用 /bin/sh 读取仓库里的 .githooks 源脚本。
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
+SRC_DIR="$ROOT/.githooks"
+HOOK_NAMES="commit-msg pre-commit pre-push"
 
-git config core.hooksPath .githooks
+quote_double() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\$/\\$/g; s/`/\\`/g'
+}
 
-# 逐个尝试加可执行位，并逐个实测是否真的生效。
-# 注意：here-doc 里不能直接用反引号或 $(...)（会先被展开），所以下面用引号包裹的
-# heredoc 并在提示文字里避免行内命令替换。
-for hook in .githooks/*; do
+probe_exec() {
+    dir="$1"
+    [ -d "$dir" ] || return 1
+    probe="$dir/.exec-probe-$$"
+    printf '#!/bin/sh\nexit 0\n' > "$probe" 2>/dev/null || return 1
+    chmod 755 "$probe" 2>/dev/null || chmod +x "$probe" 2>/dev/null || true
+    if [ -x "$probe" ] && "$probe" >/dev/null 2>&1; then
+        rm -f "$probe" 2>/dev/null || true
+        return 0
+    fi
+    rm -f "$probe" 2>/dev/null || true
+    return 1
+}
+
+# 先尝试传统模式：给 .githooks/* 加执行位并实测执行。
+for hook in "$SRC_DIR"/*; do
     [ -f "$hook" ] || continue
-    # BusyBox chmod 不保证支持 "+x"，两种写法都试，任一成功即可
     chmod 755 "$hook" 2>/dev/null || chmod +x "$hook" 2>/dev/null || true
 done
 
-not_executable=""
-for hook in .githooks/*; do
-    [ -f "$hook" ] || continue
-    if [ ! -x "$hook" ]; then
-        not_executable="$not_executable
-  - $hook"
-    fi
+direct_ok=1
+for name in $HOOK_NAMES; do
+    [ -x "$SRC_DIR/$name" ] || direct_ok=0
 done
-
-if [ -n "$not_executable" ]; then
-    message="
-[失败] 以下钩子加不上可执行位，git 会直接忽略它们：
-$not_executable
-
-  实测 chmod 返回 0 但 mode 位不变。常见原因：
-    1. 工作区在只读文件系统上（本机根是 erofs ro 挂载）；
-    2. 容器 / Android 的 FUSE 或 9p 挂载层不传递权限位。
-
-  影响：git commit / git push 不会自动跑任何检查，门禁退化为「靠人记得手动跑」。
-
-  可选对策（任选其一）：
-    A. 把仓库放到支持权限位的文件系统（如 ext4 上的普通目录）重新检出；
-    B. 不依赖 git 钩子，改用 CI 或提交前手动执行：
-         python3 scripts/run_quality_gate.py
-    C. 若确认这是本机限制、且接受「门禁靠自觉」，设置
-         AIGO_ALLOW_NO_HOOKS=1 sh scripts/install-hooks.sh
-       跳过本检查（会打印一次警告，不再阻塞）。
-"
-    printf '%s\n' "$message" >&2
-    if [ "${AIGO_ALLOW_NO_HOOKS:-0}" = "1" ]; then
-        echo >&2 "[警告] 已按 AIGO_ALLOW_NO_HOOKS=1 跳过：钩子不可用，门禁必须手动执行。"
-    else
-        exit 1
-    fi
+if [ "$direct_ok" = 1 ] && probe_exec "$SRC_DIR"; then
+    git config core.hooksPath .githooks
+    echo "已启用 .githooks（直接执行模式）"
 else
-    echo "钩子可执行位校验通过。"
-fi
+    if [ -n "${AIGO_HOOK_WRAPPER_DIR:-}" ]; then
+        wrapper_base="$AIGO_HOOK_WRAPPER_DIR"
+    else
+        wrapper_base="${HOME:-/root}/.aicode/git-hooks"
+    fi
+    if command -v sha256sum >/dev/null 2>&1; then
+        repo_key=$(printf '%s' "$ROOT" | sha256sum | cut -c1-12)
+    elif command -v cksum >/dev/null 2>&1; then
+        repo_key=$(printf '%s' "$ROOT" | cksum | awk '{print $1}')
+    else
+        repo_key=$(basename "$ROOT")
+    fi
+    wrapper_dir="$wrapper_base/$repo_key"
 
-echo "已启用 .githooks（core.hooksPath=.githooks）"
-ls -1 .githooks | sed 's/^/  - /'
+    if mkdir -p "$wrapper_dir" 2>/dev/null && probe_exec "$wrapper_dir"; then
+        for name in $HOOK_NAMES; do
+            source="$SRC_DIR/$name"
+            wrapper="$wrapper_dir/$name"
+            escaped=$(quote_double "$source")
+            printf '#!/bin/sh\nexec /bin/sh "%s" "$@"\n' "$escaped" > "$wrapper"
+            chmod 755 "$wrapper" 2>/dev/null || chmod +x "$wrapper" 2>/dev/null || true
+            if [ ! -x "$wrapper" ]; then
+                echo "[FAIL] 无法让 wrapper 可执行: $wrapper" >&2
+                exit 1
+            fi
+        done
+        git config core.hooksPath "$wrapper_dir"
+        echo "FUSE/noexec 环境：已启用 wrapper 模式"
+        echo "  core.hooksPath=$wrapper_dir"
+        echo "  源钩子仍为 $SRC_DIR"
+        echo "  恢复直接模式：git config core.hooksPath .githooks"
+    else
+        message="
+[失败] .githooks 与私有 wrapper 目录都无法执行，git 会忽略全部钩子。
+  仓库: $SRC_DIR
+  wrapper 目标: $wrapper_dir
+  本机工作区可能在 FUSE/noexec 挂载上，chmod 不改权限位。
+  处理：换支持 exec 的文件系统重新检出，或改用 CI/手动门禁：
+    PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py
+"
+        printf '%s\n' "$message" >&2
+        if [ "${AIGO_ALLOW_NO_HOOKS:-0}" = "1" ]; then
+            echo >&2 "[警告] 已按 AIGO_ALLOW_NO_HOOKS=1 跳过：钩子不可用，门禁必须手动执行。"
+            git config core.hooksPath .githooks
+        else
+            exit 1
+        fi
+    fi
+fi
 
 echo
 echo "安装门禁 Python 依赖..."
 sh scripts/install-gate-deps.sh
 
 echo
-echo "复核钩子与 core.filemode 状态..."
+echo "复核钩子状态..."
 python3 scripts/check_git_hooks.py || {
     echo >&2
-    echo >&2 "[注意] 钩子仍不可用（见上方说明）。门禁必须手动执行：" >&2
+    echo >&2 "[注意] 钩子仍不可用。门禁必须手动执行："
     echo >&2 "       PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py" >&2
     exit 1
 }
