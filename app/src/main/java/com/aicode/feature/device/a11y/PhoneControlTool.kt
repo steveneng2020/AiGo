@@ -7,6 +7,7 @@ import android.util.Base64
 import com.aicode.R
 import com.aicode.core.permission.Capability
 import com.aicode.core.permission.CapabilityGate
+import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.a11y.A11yNodeLocator
 import com.aicode.feature.agent.domain.a11y.A11yOperationStack
 import com.aicode.feature.agent.domain.a11y.A11ySemanticAction
@@ -91,14 +92,17 @@ class PhoneControlTool @Inject constructor(
                 CapabilityGate.require(context, Capability.GUI_CONTROL)?.let {
                     return ToolResult.Error(it, "CAPABILITY_DENIED")
                 }
+                val activePackage = service.a11yActivePackageName() ?: AiGoAccessibilityService.foregroundPackage
+                val stopBounds = service.a11yStopControlBounds(context.getString(R.string.chat_stop))
                 if (SelfDevGuiSelfProtection.shouldBlockStopClick(
-                        foregroundPackage = AiGoAccessibilityService.foregroundPackage,
+                        foregroundPackage = activePackage,
                         ownPackage = context.packageName,
                         x = x,
                         y = y,
-                        stopBounds = service.a11yStopControlBounds(context.getString(R.string.chat_stop)),
+                        stopBounds = stopBounds,
                     )
                 ) {
+                    FileLogger.i("PhoneControlTool", "拦截自身停止按钮点击 ($x,$y) bounds=$stopBounds")
                     return ToolResult.Error("已拒绝点击 AiGo 自身的停止按钮，避免中断当前会话", "SELF_STOP_BLOCKED")
                 }
                 SelfDevGuiOverlay.showTap(context, x, y)
@@ -148,8 +152,9 @@ class PhoneControlTool @Inject constructor(
             "nodeClick" -> {
                 val locator = buildLocator(args)
                     ?: return ToolResult.Error("nodeClick 需要 id 或 text 定位", "INVALID_ARGS")
+                val activePackage = service.a11yActivePackageName() ?: AiGoAccessibilityService.foregroundPackage
                 if (SelfDevGuiSelfProtection.shouldBlockStopNodeClick(
-                        foregroundPackage = AiGoAccessibilityService.foregroundPackage,
+                        foregroundPackage = activePackage,
                         ownPackage = context.packageName,
                         locatorText = locator.text,
                         stopLabel = context.getString(R.string.chat_stop),
