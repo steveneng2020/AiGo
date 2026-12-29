@@ -770,6 +770,7 @@ class AgentRunManagerSlashCommandTest {
         firstGate.complete(Unit)
 
         coVerify(timeout = 3000) { agentWorkflow.executeEvents("after-stop", any(), any()) }
+        waitFor("等待第二轮启动") { started.get() >= 2 }
         waitFor("等待队列清空") { manager.queuedRequests.value[sessionId].orEmpty().isEmpty() }
         assertEquals(2, started.get())
         assertEquals(1, maxRunning.get())
