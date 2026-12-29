@@ -30,7 +30,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="版本名，不含 v，如 1.0.1-rc2")
     parser.add_argument("--summary", required=True, help="归档文件名里的主要更新摘要")
-    parser.add_argument("--archive-root", default=str(ROOT.parent), help="安装包与 build-output 的父目录")
+    parser.add_argument("--archive-root", default=str(ROOT.parent / "安装包"), help="统一 APK 归档目录；宿主映射为 /storage/emulated/0/Download/AiGo/AiGo开发/安装包")
     args = parser.parse_args()
 
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", args.version):
@@ -91,7 +91,7 @@ def main() -> int:
         return 1
     digest = _sha256(APK)
     archive_root = Path(args.archive_root)
-    destinations = [archive_root / "安装包" / name, archive_root / "build-output" / name]
+    destinations = [archive_root / name]
     for destination in destinations:
         destination.parent.mkdir(parents=True, exist_ok=True)
         if destination.exists():

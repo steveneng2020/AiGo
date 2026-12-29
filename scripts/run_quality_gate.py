@@ -111,7 +111,7 @@ def main() -> int:
         "--defer-build-freshness", action="store_true",
         help="跳过构建产物新鲜度检查，由 release_pipeline 在打包后单独复核",
     )
-    parser.add_argument("--archive", help="APK 归档目录，默认 ~/workspace/build-output")
+    parser.add_argument("--archive", help="APK 归档目录，默认 ~/workspace/安装包（宿主映射为 /storage/emulated/0/Download/AiGo/AiGo开发/安装包）")
     parser.add_argument(
         "--list", action="store_true",
         help="列出全部门禁检查项（Markdown 表格）后退出。文档应引用本开关而非手写清单，"
@@ -232,7 +232,7 @@ def main() -> int:
                 sys.executable,
                 "scripts/check_pushed_apk.py",
                 "--tree", tree,
-                "--archive", args.archive or str(Path.home() / "workspace" / "build-output"),
+                "--archive", args.archive or str(Path.home() / "workspace" / "安装包"),
             ],
         ))
     if args.defer_build_freshness:

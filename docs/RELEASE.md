@@ -160,7 +160,7 @@ npm run preview                  # 本地预览
 仅适用于已配置 AiGo 正式签名的 Android PRoot 本机，需 Python 3.11+、JDK 17、Android SDK 36、Build Tools 35.0.0、完整 Git 历史及离线依赖。按长任务规范先派监督者、登记任务，结束时按结果闭环。
 
 ```bash
-# 端到端：并行静态门禁 + fast_release + 构建后新鲜度复核 + 自动归档（安装包/ 与 build-output/）
+# 端到端：并行静态门禁 + fast_release + 构建后新鲜度复核 + 自动归档（统一安装包目录）
 python3 scripts/release_pipeline.py 1.0.0-rcX --summary "主要更新摘要"
 # 仅构建与验包（不归档、不跑门禁），传入不带 v 的目标版本名
 python3 scripts/fast_release.py 1.0.0-rcX
@@ -172,7 +172,7 @@ python3 scripts/fast_release.py 1.0.0-rcX --benchmark
 - 仅本入口启用 Kotlin Build Tools API。保留 `app/build`、`.gradle`，不要在迭代间 `clean`；切回普通 Gradle 入口即回退，之后可能要重建增量历史。不要与其他 Gradle 构建并发，锁只在本脚本实例间有效。
 - 静态门禁 32 项由 `run_quality_gate.py` 4 路并行执行（实测约 47 秒，原串行约 120 秒）；`release_pipeline.py` 让静态门禁与 Release 构建并行，构建结束再单独复核 `check_stale_build_artifacts.py` 并归档。不要为出包额外编译 Debug 变体：新鲜度检查只查最近构建的变体，多编译一个变体会白耗 1–3 分钟。
 - 按当前 Kotlin 2.2.21 验证。KSP/Hilt 聚合可能扩大重编范围，R8 仍处理整个应用。变更公共 API、注解、插件版本或大量资源时，应重新看任务报告，不能按局部改码耗时外推。增量编译与全量编译的 Compose 字节码可能不同；发布前仍需执行完整门禁和功能验收，不以包名、版本号相同替代验收。
-- 脚本检查签名有效性及正式证书指纹、包名和版本、两套容器镜像及原生库、R8 mapping 标识、构建前后 HEAD 和工作树快照。输出 APK 路径和 SHA-256；`release_pipeline.py` 按 `AiGo-universal-<版本>-vc<编号>-<日期>-<摘要>.apk` 同步复制到 `安装包/` 与 `build-output/`，已存在同内容目标则复用、内容不同则拒绝覆盖。正式证书若轮换，须独立核实并更新脚本内的公开指纹。
+- 脚本检查签名有效性及正式证书指纹、包名和版本、两套容器镜像及原生库、R8 mapping 标识、构建前后 HEAD 和工作树快照。输出 APK 路径和 SHA-256；`release_pipeline.py` 按 `AiGo-universal-<版本>-vc<编号>-<日期>-<摘要>.apk` 统一复制到 `/storage/emulated/0/Download/AiGo/AiGo开发/安装包`（容器内对应 `~/workspace/安装包`），已存在同内容目标则复用、内容不同则拒绝覆盖。`build-output/` 不作为 APK 归档目录。正式证书若轮换，须独立核实并更新脚本内的公开指纹。
 - 30 分钟是 `fast_release.py`：**已有增量历史、局部改码**的上限，不是冷启动保证；本机端到端目标 **10 分钟以内**（热增量缓存下，静态门禁并行于构建，R8 仍为最慢单任务约 5–6 分钟）。达到 1800 秒仍完成验包，但报告超时并返回 2。`--benchmark` 禁用 Gradle 任务输出缓存，不清除 Kotlin 增量历史；主编译、R8、打包任一未实跑就拒绝该样本。结合实际源码差异和 `build/reports/profile/`、`build/reports/kotlin-build/` 复核，不能把无改动构建当作成绩。
 
 ### 为什么要手动触发而不是 push tag
@@ -269,7 +269,7 @@ App 的 Git 页刷新时也会自动拉「远端有、本地没有」的标签�
 
 ## 四、发版后归档
 
-下载 arm64 包到 `~/workspace/build-output/`，并按以下名字保存到 `安装包/`：
+下载 arm64 包到 `~/workspace/安装包/`（宿主路径 `/storage/emulated/0/Download/AiGo/AiGo开发/安装包`），并按以下名字保存：
 
 ```
 AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>-<主要更新>.apk
@@ -278,7 +278,7 @@ AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>-<主要更新>.apk
 
 主要更新取 `CHANGELOG.md` 该版本首条要点的短标题，去掉空格以便文件名可读；`<abi>` 用 `arm64` / `x86_64` / `universal`。
 
-**命名约定的唯一真源是 `安装包/` 的实际文件名**——`check_pushed_apk.py` 与 CI 的
+**命名约定的唯一真源是 `/storage/emulated/0/Download/AiGo/AiGo开发/安装包` 的实际文件名**（容器内为 `~/workspace/安装包/`）——`check_pushed_apk.py` 与 CI 的
 APK 身份核对都读 APK 内建字段（`aapt2 dump badging`），不依赖文件名。
 文件名只为人读方便，不参与校验。
 

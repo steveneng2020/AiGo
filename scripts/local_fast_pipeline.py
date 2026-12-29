@@ -6,9 +6,9 @@
   - 单 Gradle 串行跑 :app:testUniversalDebugUnitTest + :app:assembleArmsoloRelease
     （单测 2 fork×1g、workers.max=4，见 gradle.properties / app/build.gradle.kts）；
   - 静态门禁 python 并行（~65s，不在关键路径）；
-  - 归档**仅 arm64** 到 安装包/（用户约定：不写 build-output）。
+  - 归档**仅 arm64** 到统一安装包目录 `~/workspace/安装包/`（宿主映射为 `/storage/emulated/0/Download/AiGo/AiGo开发/安装包`）。
 
-与 release_pipeline.py 的区别：后者出 universal 且写 build-output，不符合本机归档约定。
+与 release_pipeline.py 的区别：后者出 universal；两者都只写统一安装包目录。
 """
 from __future__ import annotations
 
