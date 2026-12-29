@@ -676,6 +676,7 @@ class AgentRunManagerSlashCommandTest {
         workers.forEach { it.join() }
 
         coVerify(timeout = 2000) { agentWorkflow.executeEvents(any(), any(), any()) }
+        waitFor("等待首轮启动") { started.get() >= 1 }
         Thread.sleep(300)
         assertEquals(1, started.get())
         assertEquals(1, maxRunning.get())
@@ -719,7 +720,7 @@ class AgentRunManagerSlashCommandTest {
 
         firstGate.complete(Unit)
         coVerify(timeout = 2000) { agentWorkflow.executeEvents(any(), any(), any()) }
-        Thread.sleep(500)
+        waitFor("等待第二轮启动") { started.get() >= 2 }
 
         assertEquals(2, started.get())
         assertEquals(1, maxRunning.get())

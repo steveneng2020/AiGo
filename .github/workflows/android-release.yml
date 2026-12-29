@@ -193,6 +193,17 @@ jobs:
           -Pkotlin.compiler.runViaBuildToolsApi=true
           -Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseParallelGC"
 
+      - name: Upload unit test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-unit-test-reports
+          path: |
+            app/build/test-results/testUniversalDebugUnitTest/**
+            app/build/reports/tests/testUniversalDebugUnitTest/**
+          if-no-files-found: ignore
+          retention-days: 7
+
   # ── 2. 构建：按选择的架构并行 ──
   # 用 prepare 生成 matrix 而不是静态 include：job 级的 if 不能引用 matrix.*
   # （报 Unrecognized named-value: 'matrix'），静态 matrix 无法按输入跳过 flavor。
