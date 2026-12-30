@@ -4,6 +4,8 @@ import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.domain.repository.ChatSessionRepository
 import com.aicode.feature.agent.presentation.AgentUIState
 import com.aicode.feature.agent.presentation.run.AgentRunManager
+import java.text.Collator
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +36,9 @@ internal fun applyArchivedSort(
         ArchivedSortMode.MANUAL ->
             compareBy<ChatSession> { it.archivedOrder }.thenByDescending { it.archivedAt }
         ArchivedSortMode.NAME -> {
-            val asc = compareBy<ChatSession> { it.title.lowercase() }.thenBy { it.id }
+            val collator = Collator.getInstance(Locale.CHINA)
+            val asc = Comparator<ChatSession> { a, b -> collator.compare(a.title, b.title) }
+                .thenBy { it.id }
             if (ascending) asc else asc.reversed()
         }
         ArchivedSortMode.ARCHIVED_TIME -> {

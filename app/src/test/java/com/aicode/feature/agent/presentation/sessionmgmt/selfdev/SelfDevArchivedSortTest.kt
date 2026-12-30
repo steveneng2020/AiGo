@@ -63,6 +63,23 @@ class SelfDevArchivedSortTest {
     }
 
     @Test
+    fun nameSortUsesChineseCollation() {
+        val list = listOf(
+            session("z", "张三", 100),
+            session("l", "李四", 200),
+            session("w", "王五", 300)
+        )
+        assertEquals(
+            listOf("l", "w", "z"),
+            applyArchivedSort(list, ArchivedSortMode.NAME, ascending = true).map { it.id }
+        )
+        assertEquals(
+            listOf("z", "w", "l"),
+            applyArchivedSort(list, ArchivedSortMode.NAME, ascending = false).map { it.id }
+        )
+    }
+
+    @Test
     fun manualModeUsesArchivedOrderAndIgnoresDirection() {
         val list = listOf(
             session("a", "A", 100, archivedOrder = 2),
