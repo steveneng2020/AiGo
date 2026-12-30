@@ -63,6 +63,12 @@ enum class CleanupKind(
     UnreferencedCheckpoints(R.string.storage_clean_unreferenced_checkpoints, R.string.storage_clean_unreferenced_checkpoints_desc)
 }
 
+/** 单次清理结果：释放字节数以及是否存在未能删除的目标。 */
+data class StorageCleanupResult(
+    val freedBytes: Long,
+    val failed: Boolean = false
+)
+
 /** 所在存储卷的容量信息（App 私有目录所在卷）。 */
 data class DeviceSpace(
     val totalBytes: Long,

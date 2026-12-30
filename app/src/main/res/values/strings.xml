@@ -297,6 +297,8 @@
     <string name="storage_section_breakdown">占用明细</string>
     <string name="storage_breakdown_note">点击带箭头的分类可展开明细。删会话可减小聊天记录，容器与工作区请在各自的页面重置或删除；外部目录工作区位于设备存储，未计入。</string>
     <string name="storage_freed">已释放 %1$s</string>
+    <string name="storage_clean_failed">部分项目清理失败（%1$d 项）：%2$s</string>
+    <string name="storage_clean_retry_failed">重试失败项</string>
     <string name="storage_clean">清理</string>
     <string name="storage_clean_selected">清理选中项 · %1$s</string>
     <string name="storage_clean_confirm_title">确认清理</string>

@@ -16,6 +16,7 @@ import com.aicode.feature.execution.domain.RootfsSource
 import com.aicode.feature.settings.domain.model.CleanupKind
 import com.aicode.feature.settings.domain.model.DeviceSpace
 import com.aicode.feature.settings.domain.model.StorageCategory
+import com.aicode.feature.settings.domain.model.StorageCleanupResult
 import com.aicode.feature.settings.domain.model.StorageDetail
 import com.aicode.feature.settings.domain.model.StorageDetailKey
 import com.aicode.feature.settings.domain.model.StorageEntry
@@ -86,16 +87,18 @@ class StorageUsageScanner @Inject constructor(
         )
     }.getOrDefault(DeviceSpace(0, 0))
 
-    /** 执行一项清理，返回释放的字节数。 */
-    suspend fun clean(kind: CleanupKind): Long = withContext(Dispatchers.IO) {
-        when (kind) {
-            CleanupKind.Caches -> clearDirContents(context.cacheDir) + clearDirContents(context.codeCacheDir)
-            CleanupKind.Logs -> FileLogger.clearLogs() + AILogger.clearLogs()
-            CleanupKind.ToolOutput -> clearDirContents(toolOutputStore.outputDir)
-            CleanupKind.VisionSessions -> clearDirContents(visionSessionStore.sessionDir)
-            CleanupKind.UnreferencedImages -> cleanUnreferencedImages()
-            CleanupKind.UnreferencedCheckpoints -> cleanUnreferencedCheckpoints()
-        }
+    /** 执行一项清理，返回释放字节数与是否有目标清理失败。 */
+    suspend fun clean(kind: CleanupKind): StorageCleanupResult = withContext(Dispatchers.IO) {
+        runCatching {
+            when (kind) {
+                CleanupKind.Caches -> clearDirContents(context.cacheDir) + clearDirContents(context.codeCacheDir)
+                CleanupKind.Logs -> StorageCleanupResult(FileLogger.clearLogs() + AILogger.clearLogs())
+                CleanupKind.ToolOutput -> clearDirContents(toolOutputStore.outputDir)
+                CleanupKind.VisionSessions -> clearDirContents(visionSessionStore.sessionDir)
+                CleanupKind.UnreferencedImages -> cleanUnreferencedImages()
+                CleanupKind.UnreferencedCheckpoints -> cleanUnreferencedCheckpoints()
+            }
+        }.getOrElse { StorageCleanupResult(freedBytes = 0, failed = true) }
     }
 
     // ── 各分类 ──────────────────────────────────────────────────────────────
@@ -289,20 +292,28 @@ class StorageUsageScanner @Inject constructor(
         return result
     }
 
-    private suspend fun cleanUnreferencedImages(): Long {
+    private suspend fun cleanUnreferencedImages(): StorageCleanupResult {
         val dir = File(context.filesDir, IMAGES_DIR)
         val targets = SelfDevStorageCleanup.findUnreferencedImages(dir, referencedImageCanonicalPaths())
-        val bytes = targets.sumOf { it.length() }
-        SelfDevStorageCleanup.deleteWithin(dir, targets)
-        return bytes
+        val before = targets.sumOf { it.length() }
+        val deleted = SelfDevStorageCleanup.deleteWithinResult(dir, targets)
+        val remaining = targets.filter { it.exists() }.sumOf { it.length() }
+        return StorageCleanupResult(
+            freedBytes = (before - remaining).coerceAtLeast(0),
+            failed = deleted.failed > 0 || remaining > 0
+        )
     }
 
-    private suspend fun cleanUnreferencedCheckpoints(): Long {
+    private suspend fun cleanUnreferencedCheckpoints(): StorageCleanupResult {
         val dir = File(context.filesDir, CHECKPOINTS_DIR)
         val targets = SelfDevStorageCleanup.findUnreferencedCheckpoints(dir, checkpointIdsBySession(dir))
-        val bytes = targets.sumOf { dirSize(it) }
-        SelfDevStorageCleanup.deleteWithin(dir, targets)
-        return bytes
+        val before = targets.sumOf { dirSize(it) }
+        val deleted = SelfDevStorageCleanup.deleteWithinResult(dir, targets)
+        val remaining = targets.filter { it.exists() }.sumOf { dirSize(it) }
+        return StorageCleanupResult(
+            freedBytes = (before - remaining).coerceAtLeast(0),
+            failed = deleted.failed > 0 || remaining > 0
+        )
     }
 
     /**
@@ -345,16 +356,25 @@ class StorageUsageScanner @Inject constructor(
 
     // ── 工具 ────────────────────────────────────────────────────────────────
 
-    /** 删除目录下所有内容但保留目录本身，返回释放字节数。 */
-    private fun clearDirContents(dir: File): Long {
-        if (!dir.isDirectory) return 0L
+    /** 删除目录下所有内容但保留目录本身，返回释放字节数与是否有子项删除失败。 */
+    private fun clearDirContents(dir: File): StorageCleanupResult {
+        if (!dir.isDirectory) return StorageCleanupResult(0)
+        val children = dir.listFiles() ?: return StorageCleanupResult(0, failed = true)
         var freed = 0L
-        dir.listFiles()?.forEach { child ->
+        var failed = false
+        children.forEach { child ->
             val size = dirSize(child)
-            if (runCatching { child.deleteRecursively() }.getOrDefault(false)) freed += size
+            if (runCatching { child.deleteRecursively() }.getOrDefault(false)) {
+                freed += size
+            } else {
+                failed = true
+            }
         }
-        return freed
+        return StorageCleanupResult(freed, failed)
     }
+
+    private operator fun StorageCleanupResult.plus(other: StorageCleanupResult): StorageCleanupResult =
+        StorageCleanupResult(freedBytes + other.freedBytes, failed || other.failed)
 
     companion object {
         private const val TAG = "StorageUsageScanner"

@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import com.aicode.core.ui.ChevronRotationStyle
 import com.aicode.core.ui.ExpandableChevronIcon
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -153,6 +154,19 @@ internal fun StorageSection(
 
             state.freedBytes?.let { freed ->
                 FootNote(stringResource(R.string.storage_freed, formatStorageSize(freed)))
+            }
+            if (state.cleanupFailed.isNotEmpty()) {
+                val context = LocalContext.current
+                val names = state.cleanupFailed.joinToString("、") { context.getString(it.labelRes) }
+                FootNote(
+                    stringResource(R.string.storage_clean_failed, state.cleanupFailed.size, names)
+                )
+                TextButton(
+                    onClick = { onClean(state.cleanupFailed.toList()) },
+                    enabled = !state.cleaning
+                ) {
+                    Text(stringResource(R.string.storage_clean_retry_failed))
+                }
             }
         }
 

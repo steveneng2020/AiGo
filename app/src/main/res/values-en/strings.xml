@@ -273,6 +273,8 @@
     <string name="storage_section_breakdown">Breakdown</string>
     <string name="storage_breakdown_note">Tap a category with an arrow to expand details. Delete sessions to shrink chat history; reset or remove containers and workspaces from their own pages. External folder workspaces live on device storage and are not counted.</string>
     <string name="storage_freed">Freed %1$s</string>
+    <string name="storage_clean_failed">Some items failed to clean (%1$d): %2$s</string>
+    <string name="storage_clean_retry_failed">Retry failed items</string>
     <string name="storage_clean">Clean</string>
     <string name="storage_clean_selected">Clean selected · %1$s</string>
     <string name="storage_clean_confirm_title">Confirm cleanup</string>

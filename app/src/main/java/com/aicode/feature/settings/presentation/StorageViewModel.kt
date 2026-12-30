@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.aicode.feature.settings.domain.model.CleanupKind
 import com.aicode.feature.settings.domain.model.DeviceSpace
 import com.aicode.feature.settings.domain.model.StorageCategory
+import com.aicode.feature.settings.domain.model.StorageCleanupResult
 import com.aicode.feature.settings.domain.model.StorageDetailKey
 import com.aicode.feature.settings.domain.model.StorageEntry
 import com.aicode.feature.settings.domain.service.StorageUsageScanner
@@ -26,7 +27,9 @@ data class StorageUiState(
     val cleaning: Boolean = false,
     val selectedCleanup: Set<CleanupKind> = setOf(CleanupKind.Caches, CleanupKind.Logs),
     /** 上一次清理释放的字节数，非空时界面给出提示。 */
-    val freedBytes: Long? = null
+    val freedBytes: Long? = null,
+    /** 上一次清理中失败的任务，界面给出失败项并提供重试。 */
+    val cleanupFailed: Set<CleanupKind> = emptySet()
 ) {
     val totalBytes: Long get() = entries.values.sumOf { it.bytes }
 
@@ -73,7 +76,8 @@ class StorageViewModel @Inject constructor(
                 entries = emptyMap(),
                 scanning = true,
                 deviceSpace = scanner.deviceSpace(),
-                freedBytes = if (clearMessage) null else it.freedBytes
+                freedBytes = if (clearMessage) null else it.freedBytes,
+                cleanupFailed = if (clearMessage) emptySet() else it.cleanupFailed
             )
         }
         scanJob = viewModelScope.launch {
@@ -103,9 +107,16 @@ class StorageViewModel @Inject constructor(
         if (_state.value.cleaning || kinds.isEmpty()) return
         val targets = kinds.distinct()
         viewModelScope.launch {
-            _state.update { it.copy(cleaning = true) }
-            val freed = targets.sumOf { scanner.clean(it) }
-            _state.update { it.copy(cleaning = false, freedBytes = freed) }
+            _state.update { it.copy(cleaning = true, cleanupFailed = emptySet()) }
+            var freed = 0L
+            val failed = mutableSetOf<CleanupKind>()
+            targets.forEach { kind ->
+                val result = runCatching { scanner.clean(kind) }
+                    .getOrDefault(StorageCleanupResult(freedBytes = 0, failed = true))
+                freed += result.freedBytes
+                if (result.failed) failed += kind
+            }
+            _state.update { it.copy(cleaning = false, freedBytes = freed, cleanupFailed = failed) }
             refresh(clearMessage = false)
         }
     }

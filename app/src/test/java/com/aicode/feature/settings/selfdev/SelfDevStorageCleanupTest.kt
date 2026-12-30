@@ -58,4 +58,16 @@ class SelfDevStorageCleanupTest {
         assertFalse(inside.exists())
         assertTrue(outside.exists())
     }
+
+    @Test
+    fun deleteWithinResultCountsDeletedAndFailedTargets() {
+        val root = temp.newFolder("root")
+        val inside = file(root, "orphan.bin")
+        val outside = file(temp.root, "keep.bin")
+        val result = SelfDevStorageCleanup.deleteWithinResult(root, listOf(inside, outside))
+        assertEquals(1, result.deleted)
+        assertEquals(1, result.failed)
+        assertFalse(inside.exists())
+        assertTrue(outside.exists())
+    }
 }
