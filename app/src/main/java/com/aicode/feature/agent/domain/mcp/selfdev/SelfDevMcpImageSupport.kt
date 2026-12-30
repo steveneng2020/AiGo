@@ -1,8 +1,10 @@
 package com.aicode.feature.agent.domain.mcp.selfdev
 
+import android.content.Context
 import com.aicode.feature.agent.domain.model.AgentAttachment
 import com.aicode.feature.agent.domain.model.AgentImage
 import com.aicode.feature.agent.domain.tool.ToolResult
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -11,6 +13,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.File
 import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** MCP 工具结果里的一张图片；保留 MCP 协议返回的 MIME 与 base64 原文。 */
 data class SelfDevMcpImageContent(
@@ -177,4 +181,15 @@ object SelfDevMcpResultBuilder {
         )
         return ToolResult.Success(JsonObject(data), images = stored.map { it.agentImage })
     }
+}
+
+@Singleton
+class SelfDevMcpImageStore @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) {
+    private val outputDir: File
+        get() = File(File(context.filesDir, "aicode"), "mcp-images")
+
+    fun persist(serverName: String, images: List<SelfDevMcpImageContent>): List<SelfDevStoredMcpImage> =
+        SelfDevMcpImageCodec.persist(images, outputDir, serverName)
 }

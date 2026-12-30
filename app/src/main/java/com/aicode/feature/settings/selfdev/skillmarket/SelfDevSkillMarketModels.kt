@@ -118,3 +118,22 @@ object SelfDevSkillMarketBundles {
         )
     )
 }
+
+/** 技能市场卡片展示格式：未知/小体积不再显示为 0 KB。 */
+internal object SelfDevSkillMarketDisplay {
+    fun formatSize(bytes: Long): String? = when {
+        bytes <= 0L -> null
+        bytes < 1024L -> "$bytes B"
+        bytes < 1024L * 1024L -> String.format(java.util.Locale.ROOT, "%.1f KB", bytes / 1024.0)
+        else -> String.format(java.util.Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0))
+    }
+}
+
+/** 对话内试用技能（自研）：把技能条目转成聊天输入区的快捷提示词。 */
+internal object SelfDevSkillTrial {
+    fun prompt(entry: SelfDevSkillMarketEntry): String {
+        val skills = entry.skills.ifEmpty { listOf(entry.name) }
+        return "我想试用技能「${entry.name}」（包含：${skills.joinToString("、")}）。" +
+            "请说明它适合什么场景、如何触发，并给一个能马上开始的具体例子。"
+    }
+}
