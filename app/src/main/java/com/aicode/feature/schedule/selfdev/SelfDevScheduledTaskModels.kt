@@ -1,6 +1,12 @@
 package com.aicode.feature.schedule.selfdev
 
+import com.aicode.feature.agent.domain.model.TodoItem
+import com.aicode.feature.agent.domain.model.TodoStatus
+import com.aicode.feature.agent.domain.tool.AgentTool
+import com.aicode.feature.agent.domain.tool.ToolCapability
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlin.math.roundToInt
 
 /** 一次定时任务执行记录。 */
 @Serializable
@@ -60,4 +66,135 @@ data class SelfDevScheduledTask(
             else -> "按计划"
         }
     }
+}
+
+/** 定时任务与待办的联动（自研）：把未完成待办拼成指令附加上下文，由 AI 用 todo 工具继续维护。 */
+internal object SelfDevScheduledTaskLinkage {
+    private const val MAX_TODOS = 12
+    private const val MAX_DESCRIPTION = 120
+
+    fun appendTodoContext(prompt: String, todos: List<TodoItem>): String {
+        val open = todos.filter { it.status != TodoStatus.COMPLETED }.take(MAX_TODOS)
+        if (open.isEmpty()) return prompt
+        return buildString {
+            appendLine(prompt.trim())
+            appendLine()
+            appendLine("【当前会话待办（${open.size} 条未完成；触发后请继续处理并用 todo 工具更新状态）】")
+            open.forEachIndexed { index, item ->
+                val mark = if (item.status == TodoStatus.IN_PROGRESS) "[进行中]" else "[待办]"
+                val desc = item.description.trim().take(MAX_DESCRIPTION)
+                appendLine("${index + 1}. $mark ${item.subject}${if (desc.isNotEmpty()) " — $desc" else ""}")
+            }
+        }.trimEnd()
+    }
+}
+
+/**
+ * 定时任务预填工具的能力约束。
+ *
+ * 任务字段文案承诺“只读工具”，但工具注册表里同时存在写文件、执行命令和插件工具；
+ * 触发前直接执行任意工具会绕过聊天里的权限确认，因此这里用能力集合做硬白名单，
+ * 只放行不会改变工作区、配置、容器或会话状态的工具。
+ */
+internal object SelfDevPrefillPolicy {
+    private val READ_ONLY_CAPABILITIES = setOf(
+        ToolCapability.READ_WORKSPACE,
+        ToolCapability.READ_AGENT_CONFIG,
+        ToolCapability.NETWORK_READ
+    )
+
+    fun isReadOnly(tool: AgentTool, args: Map<String, JsonElement>): Boolean {
+        val capabilities = tool.effectiveCapabilities(args)
+        return capabilities.isNotEmpty() && capabilities.all { it in READ_ONLY_CAPABILITIES }
+    }
+}
+
+/**
+ * completion 任务源任务的静态约束。
+ *
+ * 源任务必须真实存在且与当前任务属于同一会话：跨会话引用会让 A 会话的完成事件
+ * 自动执行 B 会话的指令，既难排查也会把结果写进错误上下文。环路同样必须拒绝，
+ * 否则完成事件会在两个任务之间递归触发（Runner 的深度限制只是最后一道兜底）。
+ */
+internal object SelfDevCompletionSourceValidator {
+    fun validate(
+        tasks: List<SelfDevScheduledTask>,
+        sourceId: String,
+        sessionId: String,
+        selfId: String? = null
+    ): String? {
+        if (sourceId.isBlank()) return "完成触发任务必须指定源任务"
+        val source = tasks.firstOrNull { it.id == sourceId } ?: return "源任务不存在：$sourceId"
+        if (selfId != null && source.id == selfId) return "源任务不能是自身"
+        if (source.sessionId != sessionId) return "源任务必须与当前任务属于同一会话"
+
+        val visited = mutableSetOf(source.id)
+        var cursor = source.completionSourceTaskId.takeIf { it.isNotBlank() }
+        while (cursor != null) {
+            if (selfId != null && cursor == selfId) return "源任务存在循环依赖"
+            if (!visited.add(cursor)) return "源任务存在循环依赖"
+            val next = tasks.firstOrNull { it.id == cursor } ?: break
+            cursor = next.completionSourceTaskId.takeIf { it.isNotBlank() }
+        }
+        return null
+    }
+}
+
+/**
+ * 定时任务启停的统一规则。
+ *
+ * completion 任务没有日历计划，启用时不能走 `nextRunAt(schedule)`：否则空计划会永远
+ * 无法启用，残留的旧计划还会被误排成闹钟。schedule 任务才计算下一次时间。
+ */
+internal object SelfDevScheduledTaskTogglePolicy {
+    sealed interface Result {
+        data class Updated(val task: SelfDevScheduledTask) : Result
+        data class Error(val message: String) : Result
+    }
+
+    fun apply(task: SelfDevScheduledTask, enabled: Boolean, now: Long): Result {
+        if (task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) {
+            return Result.Updated(task.copy(enabled = enabled, nextRunAt = 0L))
+        }
+        val next = if (enabled) SelfDevScheduleParser.nextRunAt(task.schedule, now) else task.nextRunAt
+        if (enabled && next == null) {
+            return Result.Error("计划已过期或无法解析，无法启用：${task.schedule}")
+        }
+        return Result.Updated(task.copy(enabled = enabled, nextRunAt = next ?: 0L))
+    }
+
+    fun shouldSchedule(task: SelfDevScheduledTask, enabled: Boolean): Boolean =
+        enabled && task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE
+}
+
+data class SelfDevScheduledRunReport(
+    val total: Int,
+    val success: Int,
+    val failed: Int,
+    val lastSuccessAt: Long?,
+    val lastFailureAt: Long?,
+    val successRatePercent: Int
+)
+
+fun SelfDevScheduledTask.runReport(): SelfDevScheduledRunReport {
+    if (history.isEmpty()) {
+        return SelfDevScheduledRunReport(
+            total = 0,
+            success = 0,
+            failed = 0,
+            lastSuccessAt = null,
+            lastFailureAt = null,
+            successRatePercent = 0
+        )
+    }
+    val successRuns = history.filter { it.status == "success" }
+    val failureRuns = history.filter { it.status != "success" }
+    return SelfDevScheduledRunReport(
+        total = history.size,
+        success = successRuns.size,
+        failed = failureRuns.size,
+        lastSuccessAt = successRuns.maxOfOrNull { it.at },
+        lastFailureAt = failureRuns.maxOfOrNull { it.at },
+        successRatePercent = (successRuns.size * 100.0 / history.size).roundToInt()
+    )
 }
