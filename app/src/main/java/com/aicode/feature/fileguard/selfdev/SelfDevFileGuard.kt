@@ -25,11 +25,14 @@ object SelfDevFileGuardRules {
         val path = displayPath.replace('\\', '/').trim()
         if (path.isEmpty()) return false
         val markers = listOf(
-            "~/.aicode", "/root/.aicode", ".aicode/"
+            "~/.aicode", "/root/.aicode", ".aicode/",
+            "~/workspace/.aicode", "~/workspace/.agents"
         )
         return path == "~/.aicode" || path == "/root/.aicode" ||
             path.startsWith("~/.aicode/") || path.startsWith("/root/.aicode/") ||
-            path.contains("/.aicode/") || path.endsWith("/.aicode")
+            path.contains("/.aicode/") || path.endsWith("/.aicode") ||
+            path.startsWith("~/workspace/.agents/") || path == "~/workspace/.agents" ||
+            markers.any { it.endsWith("/") && path.startsWith(it) }
     }
 
     fun category(displayPath: String): String {
@@ -37,14 +40,28 @@ object SelfDevFileGuardRules {
         return when {
             path.contains("/memory") || path.endsWith("/memory") -> "记忆目录"
             path.contains("/skills") -> "技能目录"
-            path.contains("/agents") -> "子代理目录"
+            path.contains("/agents") || path.contains("/.agents") -> "子代理目录"
             path.contains("/plugins") -> "插件目录"
+            path.contains("mcp") -> "MCP 配置"
             else -> "配置目录"
         }
     }
 
+    /** 受保护路径在确认框中的额外说明；非保护路径返回 null。 */
+    fun protectedNotice(displayPath: String, operation: String): String? {
+        if (!isProtected(displayPath)) return null
+        val category = category(displayPath)
+        return "受保护目录（${category}）：${operation}前会先备份旧内容到废纸篓，可从 设置→存储→废纸篓 恢复。"
+    }
+
     internal fun allowTrashSize(size: Int): Boolean = size in 0..TRASH_MAX_BYTES
     internal const val MAX_ENTRIES = TRASH_MAX_ENTRIES
+}
+
+enum class SelfDevTrashRestoreResult {
+    RESTORED,
+    CONFLICT,
+    FAILED
 }
 
 @Serializable
@@ -93,17 +110,27 @@ class SelfDevTrashStore @Inject constructor(
         mutex.withLock { readLocked() }
     }
 
-    suspend fun restore(id: String, fileAccess: FileAccessProvider): Boolean = withContext(Dispatchers.IO) {
-        val entry = mutex.withLock { readLocked().firstOrNull { it.id == id } } ?: return@withContext false
-        runCatching { fileAccess.writeFile(entry.originalPath, entry.content, overwrite = true) }
+    suspend fun restore(
+        id: String,
+        fileAccess: FileAccessProvider,
+        overwriteExisting: Boolean = false
+    ): SelfDevTrashRestoreResult = withContext(Dispatchers.IO) {
+        val entry = mutex.withLock { readLocked().firstOrNull { it.id == id } }
+            ?: return@withContext SelfDevTrashRestoreResult.FAILED
+        if (!overwriteExisting && fileAccess.exists(entry.originalPath)) {
+            return@withContext SelfDevTrashRestoreResult.CONFLICT
+        }
+        val ok = runCatching { fileAccess.writeFile(entry.originalPath, entry.content, overwrite = true) }
             .onFailure { FileLogger.w(TAG, "恢复废纸篓文件失败: ${entry.displayPath}", it) }
-            .isSuccess.also { ok ->
-                if (ok) {
-                    mutex.withLock {
-                        writeLocked(readLocked().filterNot { it.id == id })
-                    }
-                }
+            .isSuccess
+        if (ok) {
+            mutex.withLock {
+                writeLocked(readLocked().filterNot { it.id == id })
             }
+            SelfDevTrashRestoreResult.RESTORED
+        } else {
+            SelfDevTrashRestoreResult.FAILED
+        }
     }
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {

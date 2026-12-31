@@ -13,6 +13,7 @@ import com.aicode.feature.agent.domain.tool.ToolResult
 import com.aicode.feature.agent.domain.tool.WorkspaceFileLock
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentWriteLease
 import com.aicode.feature.agent.domain.tool.staleFileMessage
+import com.aicode.feature.fileguard.selfdev.SelfDevFileGuardRules
 import com.aicode.feature.fileguard.selfdev.SelfDevTrashStore
 import com.aicode.core.util.FileLogger
 import com.aicode.core.util.LineDiff
@@ -116,12 +117,16 @@ class EditFileTool @Inject constructor(
     ): PendingToolPermission {
         val path = args["path"]?.jsonPrimitive?.contentOrNull ?: "未知文件"
         val editCount = (args["edits"] as? JsonArray)?.size ?: 1
+        val protectedNotice = SelfDevFileGuardRules.protectedNotice(fileAccess.toDisplayPath(path), "编辑")
         return PendingToolPermission(
             id = callId,
             toolName = name,
-            title = "确认修改文件",
+            title = if (protectedNotice != null) "确认修改受保护文件" else "确认修改文件",
             summary = "AI 请求修改 $path",
-            details = "编辑数量：$editCount\n工具会先完整匹配，任一编辑失败则不会写入。",
+            details = buildString {
+                append("编辑数量：$editCount\n工具会先完整匹配，任一编辑失败则不会写入。")
+                if (protectedNotice != null) append("\n$protectedNotice")
+            },
             argsPreview = argsPreview
         )
     }

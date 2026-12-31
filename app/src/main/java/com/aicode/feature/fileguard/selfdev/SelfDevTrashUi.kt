@@ -45,14 +45,28 @@ class SelfDevTrashViewModel @Inject constructor(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _conflictId = MutableStateFlow<String?>(null)
+    val conflictId: StateFlow<String?> = _conflictId.asStateFlow()
+
     fun refresh() {
         viewModelScope.launch { _entries.value = trashStore.list() }
     }
 
-    fun restore(id: String) {
+    fun restore(id: String, overwriteExisting: Boolean = false) {
         viewModelScope.launch {
-            val ok = trashStore.restore(id, fileAccess)
-            _message.value = if (ok) "已恢复文件" else "恢复失败"
+            when (trashStore.restore(id, fileAccess, overwriteExisting)) {
+                SelfDevTrashRestoreResult.RESTORED -> {
+                    _conflictId.value = null
+                    _message.value = "已恢复文件"
+                }
+                SelfDevTrashRestoreResult.CONFLICT -> {
+                    _conflictId.value = id
+                    _message.value = "原路径已有文件；请确认是否覆盖恢复"
+                }
+                SelfDevTrashRestoreResult.FAILED -> {
+                    _message.value = "恢复失败"
+                }
+            }
             _entries.value = trashStore.list()
         }
     }
@@ -60,6 +74,7 @@ class SelfDevTrashViewModel @Inject constructor(
     fun delete(id: String) {
         viewModelScope.launch {
             trashStore.delete(id)
+            if (_conflictId.value == id) _conflictId.value = null
             _message.value = "已从废纸篓删除"
             _entries.value = trashStore.list()
         }
@@ -74,6 +89,7 @@ internal fun SelfDevTrashSection() {
     val vm: SelfDevTrashViewModel = hiltViewModel()
     val entries by vm.entries.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val conflictId by vm.conflictId.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refresh() }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -106,6 +122,9 @@ internal fun SelfDevTrashSection() {
                                 )
                             }
                             TextButton(onClick = { vm.restore(entry.id) }) { Text("恢复") }
+                            if (conflictId == entry.id) {
+                                TextButton(onClick = { vm.restore(entry.id, overwriteExisting = true) }) { Text("覆盖恢复") }
+                            }
                             TextButton(onClick = { vm.delete(entry.id) }) { Text("删除") }
                         }
                     }

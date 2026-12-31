@@ -13,6 +13,7 @@ import com.aicode.feature.agent.domain.tool.ToolResult
 import com.aicode.feature.agent.domain.tool.WorkspaceFileLock
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentWriteLease
 import com.aicode.feature.agent.domain.tool.staleFileMessage
+import com.aicode.feature.fileguard.selfdev.SelfDevFileGuardRules
 import com.aicode.feature.fileguard.selfdev.SelfDevTrashStore
 import com.aicode.core.util.FileLogger
 import com.aicode.core.util.LineDiff
@@ -200,12 +201,16 @@ class WriteFileTool @Inject constructor(
         val path = args["path"]?.jsonPrimitive?.contentOrNull ?: "未知文件"
         val content = args["content"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val overwrite = args["overwrite"]?.jsonPrimitive?.booleanOrNull ?: true
+        val protectedNotice = SelfDevFileGuardRules.protectedNotice(fileAccess.toDisplayPath(path), "覆盖写入")
         return PendingToolPermission(
             id = callId,
             toolName = name,
-            title = "确认写入文件",
+            title = if (protectedNotice != null) "确认覆盖受保护文件" else "确认写入文件",
             summary = "AI 请求写入 $path",
-            details = "字符数：${content.length}\n行数：${content.lines().size}\n允许覆盖：${if (overwrite) "是" else "否"}",
+            details = buildString {
+                append("字符数：${content.length}\n行数：${content.lines().size}\n允许覆盖：${if (overwrite) "是" else "否"}")
+                if (protectedNotice != null) append("\n$protectedNotice")
+            },
             argsPreview = argsPreview
         )
     }

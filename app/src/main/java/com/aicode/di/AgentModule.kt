@@ -33,6 +33,7 @@ import com.aicode.feature.agent.domain.tool.file.SendFileTool
 import com.aicode.feature.agent.domain.tool.file.GenerateImageTool
 import com.aicode.feature.agent.domain.tool.file.ViewImageTool
 import com.aicode.feature.agent.domain.tool.file.WriteFileTool
+import com.aicode.feature.fileguard.selfdev.SelfDevDeleteFileTool
 import com.aicode.feature.agent.domain.tool.editor.EditFileTool
 import com.aicode.feature.agent.domain.tool.container.ExecuteCommandTool
 import com.aicode.feature.agent.domain.tool.container.TerminalSessionTool
@@ -380,6 +381,7 @@ object AgentModule {
         sendFileTool: SendFileTool,
         viewImageTool: ViewImageTool,
         writeFileTool: WriteFileTool,
+        deleteFileTool: SelfDevDeleteFileTool,
         editFileTool: EditFileTool,
         generateImageTool: GenerateImageTool,
         executeCommandTool: ExecuteCommandTool,
@@ -411,6 +413,7 @@ object AgentModule {
             register("sendFile", sendFileTool)
             register("viewImage", viewImageTool)
             register("writeFile", writeFileTool)
+            register("deleteFile", deleteFileTool)
             register("editFile", editFileTool)
             register("generateImage", generateImageTool)
             register("Bash", executeCommandTool)
