@@ -44,6 +44,65 @@ data class SelfDevLocalMcpServerState(
     val endpoint: String get() = "http://127.0.0.1:$port/mcp"
 }
 
+/** 进程级单例运行态：Hilt 重建服务器实例时也必须共享同一个监听 socket，避免孤儿端口和状态漂移。 */
+private object LocalMcpRuntime {
+    private val lock = Any()
+    private val clients = Executors.newCachedThreadPool()
+    private val _state = MutableStateFlow(SelfDevLocalMcpServerState())
+    val state: StateFlow<SelfDevLocalMcpServerState> = _state.asStateFlow()
+    private var serverSocket: ServerSocket? = null
+    private var acceptThread: Thread? = null
+
+    fun start(token: String, onClient: (Socket) -> Unit) {
+        synchronized(lock) {
+            if (_state.value.running && serverSocket?.isClosed == false) return
+            closeLocked()
+            val socket = try {
+                ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(running = false, error = e.message ?: "启动失败")
+                return
+            }
+            serverSocket = socket
+            _state.value = SelfDevLocalMcpServerState(running = true, port = socket.localPort, token = token)
+            acceptThread = Thread({
+                while (!socket.isClosed) {
+                    val client = try {
+                        socket.accept()
+                    } catch (e: Exception) {
+                        synchronized(lock) {
+                            if (serverSocket === socket) {
+                                serverSocket = null
+                                acceptThread = null
+                                _state.value = _state.value.copy(
+                                    running = false,
+                                    error = if (socket.isClosed) null else e.message ?: "监听已停止"
+                                )
+                            }
+                        }
+                        break
+                    }
+                    clients.execute { runCatching { onClient(client) } }
+                }
+            }, "selfdev-local-mcp").apply { isDaemon = true; start() }
+        }
+    }
+
+    fun stop() {
+        synchronized(lock) {
+            closeLocked()
+            _state.value = _state.value.copy(running = false, error = null)
+        }
+    }
+
+    private fun closeLocked() {
+        runCatching { serverSocket?.close() }
+        serverSocket = null
+        acceptThread?.interrupt()
+        acceptThread = null
+    }
+}
+
 /** 本地 HTTP MCP 服务：仅监听 127.0.0.1，Token 鉴权，只暴露显式白名单中的只读工具。 */
 @Singleton
 class SelfDevLocalMcpServer @Inject constructor(
@@ -53,11 +112,7 @@ class SelfDevLocalMcpServer @Inject constructor(
 ) {
     private val prefs = context.getSharedPreferences("selfdev_local_mcp", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
-    private val _state = MutableStateFlow(SelfDevLocalMcpServerState(token = ensureToken()))
-    val state: StateFlow<SelfDevLocalMcpServerState> = _state.asStateFlow()
-    private var serverSocket: ServerSocket? = null
-    private var acceptThread: Thread? = null
-    private val clients = Executors.newCachedThreadPool()
+    val state: StateFlow<SelfDevLocalMcpServerState> = LocalMcpRuntime.state
 
     private fun ensureToken(): String {
         val existing = prefs.getString("token", "").orEmpty()
@@ -68,37 +123,12 @@ class SelfDevLocalMcpServer @Inject constructor(
     }
 
     fun setEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("enabled", enabled).apply()
         if (enabled) start() else stop()
     }
 
-    @Synchronized
-    fun start() {
-        if (_state.value.running) return
-        val token = ensureToken()
-        try {
-            val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
-            serverSocket = socket
-            _state.value = SelfDevLocalMcpServerState(running = true, port = socket.localPort, token = token)
-            acceptThread = Thread({
-                while (!socket.isClosed) {
-                    val client = runCatching { socket.accept() }.getOrNull() ?: break
-                    clients.execute { handle(client) }
-                }
-            }, "selfdev-local-mcp").apply { isDaemon = true; start() }
-        } catch (e: Exception) {
-            _state.value = _state.value.copy(running = false, error = e.message ?: "启动失败")
-        }
-    }
+    fun start() = LocalMcpRuntime.start(ensureToken(), ::handle)
 
-    @Synchronized
-    fun stop() {
-        runCatching { serverSocket?.close() }
-        serverSocket = null
-        acceptThread?.interrupt()
-        acceptThread = null
-        _state.value = _state.value.copy(running = false, error = null)
-    }
+    fun stop() = LocalMcpRuntime.stop()
 
     private fun handle(client: Socket) {
         client.use { socket ->
@@ -125,7 +155,7 @@ class SelfDevLocalMcpServer @Inject constructor(
                     String(chars, 0, read)
                 } else ""
                 val auth = headers["authorization"].orEmpty()
-                val expected = "Bearer ${_state.value.token}"
+                val expected = "Bearer ${state.value.token}"
                 val response = when {
                     !requestLine.startsWith("POST ") -> HttpResult(405, """{"error":"method not allowed"}""")
                     !requestLine.contains(" /mcp") -> HttpResult(404, """{"error":"not found"}""")
