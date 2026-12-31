@@ -5,6 +5,7 @@ These dates are the version's first public release/build calendar date. They are
 commit dates, current build dates, GitHub edited_at values, or later re-release dates.
 """
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -58,9 +59,30 @@ def main() -> int:
     for (tag, release_day), (older_tag, older_day) in zip(versions, versions[1:]):
         if release_day < older_day:
             problems.append(f"版本顺序错误：{tag} 日期 {release_day} 早于旧版本 {older_tag} 日期 {older_day}")
-    for tag, release_day in versions:
+    scheduled = None
+    raw_scheduled = os.environ.get("AIGO_SCHEDULED_PUBLISH_AT", "").strip()
+    if raw_scheduled:
+        try:
+            parsed = datetime.fromisoformat(raw_scheduled.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise ValueError("必须带时区")
+            scheduled = parsed.astimezone(ZoneInfo("Asia/Shanghai"))
+        except ValueError as exc:
+            problems.append(f"AIGO_SCHEDULED_PUBLISH_AT 无效（需带时区的 ISO-8601）：{exc}")
+
+    for index, (tag, release_day) in enumerate(versions):
         if release_day > today:
-            problems.append(f"{tag} 发布日 {release_day} 晚于今天 {today}")
+            if index == 0 and scheduled is not None:
+                now_cn = datetime.now(ZoneInfo("Asia/Shanghai"))
+                delta = (scheduled - now_cn).total_seconds()
+                if release_day == scheduled.date() and 0 < delta <= 24 * 3600:
+                    continue
+                problems.append(
+                    f"{tag} 计划发布日期与 AIGO_SCHEDULED_PUBLISH_AT 不匹配或不在 24 小时窗口内："
+                    f"release={release_day}, scheduled={scheduled.isoformat()}"
+                )
+            else:
+                problems.append(f"{tag} 发布日 {release_day} 晚于今天 {today}")
 
     if problems:
         print("[FAIL] 版本标题日期不是合法的首次发布日期：")
@@ -70,7 +92,8 @@ def main() -> int:
         return 1
 
     if not args.quiet:
-        print(f"[PASS] {len(versions)} 个版本日期合法且按版本倒序排列；最新 {versions[0][0]}={versions[0][1]}")
+        suffix = f"；计划发布 {scheduled.isoformat()}" if scheduled is not None else ""
+        print(f"[PASS] {len(versions)} 个版本日期合法且按版本倒序排列；最新 {versions[0][0]}={versions[0][1]}{suffix}")
     return 0
 
 

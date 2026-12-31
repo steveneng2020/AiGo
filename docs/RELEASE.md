@@ -247,6 +247,33 @@ curl -s -o /dev/null -w "HTTP %{http_code}\n" -X POST \
 | `prerelease` | `true` | RC 用 true；正式版 false（带 `-rc1` 后缀时也会自动判定） |
 | `flavors` | `all` | 三包全出；只出真机包用 `arm64` |
 | `replace_existing` | `false` | 重发同版本时才设 true |
+| `publish_at` | 空 / `2027-01-01T00:00:00+08:00` | 可选定时发布：verify/build 照常先跑，release job 等到该时间再建 tag 与 Release；必须带时区，距触发不能超过 4 小时 |
+
+### 定点发布（如 2027-01-01 00:00:00）
+
+`publish_at` 用于「日期必须落在 00:00」的发布：提前触发 workflow，让它先完成 verify/build，release job 在最后一步等待到目标时间再创建 tag 与 Release。
+
+- `publish_at` 示例：`2027-01-01T00:00:00+08:00`（必须带时区；`Z` 也可）
+- 触发时机：建议目标时间前 15～25 分钟触发；workflow 会立即跑 verify 与三架构构建，release job 等目标时间后再执行发布步骤
+- CHANGELOG 顶部正式版的日期可以为**目标发布日**（门禁仅在 `AIGO_SCHEDULED_PUBLISH_AT` 与顶部日期一致且在 24 小时窗口内时允许）
+- 限制：release job 若在目标时间后超过 15 分钟才开始会拒绝继续；GitHub runner 调度与 `softprops/action-gh-release` 本身仍有数秒抖动，因此只能保证「不早于目标时间、尽量贴近 00:00:00」，不能承诺精确到毫秒级
+
+触发示例（正式版）：
+
+```bash
+curl -s -o /dev/null -w "HTTP %{http_code}\n" -X POST \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.github+json" \
+  -H "X-GitHub-Api-Version: 2022-11-28" \
+  https://api.github.com/repos/steveneng2020/AiGo/actions/workflows/android-release.yml/dispatches \
+  -d '{"ref":"main","inputs":{"release_tag":"v1.0.2","prerelease":"false","flavors":"all","publish_at":"2027-01-01T00:00:00+08:00"}}'
+```
+
+本地推送带 `2027-01-01` 日期的发布材料时需设置同一环境变量：
+
+```bash
+AIGO_SCHEDULED_PUBLISH_AT='2027-01-01T00:00:00+08:00' AIGO_GATE_FAST=1 git push origin main
+```
 
 ### 流水线结构
 

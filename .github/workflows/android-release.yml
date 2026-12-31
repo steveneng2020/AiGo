@@ -53,6 +53,10 @@ on:
           - arm64
           - x86_64
         default: all
+      publish_at:
+        description: '可选：定时发布时间（带时区 ISO-8601，如 2027-01-01T00:00:00+08:00）；先完成 verify/build，release job 等到该时间再建 tag 与 Release'
+        required: false
+        type: string
 
 concurrency:
   group: release-${{ github.ref }}-${{ inputs.release_tag }}
@@ -159,6 +163,8 @@ jobs:
         run: sh scripts/install-gate-deps.sh
 
       - name: Run unified fail-closed quality gate
+        env:
+          AIGO_SCHEDULED_PUBLISH_AT: ${{ inputs.publish_at }}
         run: |
           set -euo pipefail
           PYTHONPATH=.venv-gate/lib python3 scripts/run_quality_gate.py --tree HEAD
@@ -585,6 +591,39 @@ jobs:
           echo "body<<${delimiter}" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$notes" >> "$GITHUB_OUTPUT"
           echo "${delimiter}" >> "$GITHUB_OUTPUT"
+
+      - name: Wait until scheduled publish time
+        if: ${{ inputs.publish_at != '' }}
+        env:
+          PUBLISH_AT: ${{ inputs.publish_at }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from datetime import datetime, timezone
+          import os, sys, time
+          raw = os.environ.get("PUBLISH_AT", "").strip()
+          if not raw:
+              sys.exit(0)
+          try:
+              target = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+          except ValueError as exc:
+              print(f"::error::publish_at 不是合法 ISO-8601：{raw} ({exc})")
+              sys.exit(1)
+          if target.tzinfo is None:
+              print("::error::publish_at 必须带时区（如 +08:00 或 Z）")
+              sys.exit(1)
+          delay = (target - datetime.now(timezone.utc)).total_seconds()
+          if delay > 4 * 3600:
+              print(f"::error::publish_at 距现在超过 4 小时，拒绝占用 runner 长等待")
+              sys.exit(1)
+          if delay > 0:
+              print(f"等待 {delay:.1f}s 直到 {target.isoformat()} 再创建 tag/Release")
+              time.sleep(delay)
+          elif delay < -900:
+              print(f"::error::publish_at 已过去 {-delay:.0f}s（超过 15 分钟容差），拒绝补发")
+              sys.exit(1)
+          print("到达计划发布时间，继续创建 tag 与 Release")
+          PY
 
       - name: Remove existing release and tag for explicit replacement
         if: ${{ inputs.replace_existing }}
