@@ -18,14 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.aicode.core.ui.AdaptiveModalBottomSheet
 import androidx.compose.material3.Surface
 import com.aicode.core.ui.AppSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +48,9 @@ import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.UpdateChannel
 import com.aicode.feature.settings.domain.changelog.ChangelogRelease
 import com.aicode.feature.settings.domain.changelog.ChangelogRepository
-import com.aicode.feature.settings.domain.changelog.SelfDevChangelogInternal
+import com.aicode.feature.settings.selfdev.SelfDevInternalChangelog
+import com.aicode.feature.settings.selfdev.SelfDevInternalChangelogDialog
+import com.aicode.feature.settings.selfdev.SelfDevInternalChangelogTitle
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.Book
@@ -111,7 +111,7 @@ internal fun AboutSection(
 
     // 更新日记：数据来自 APK 内置的 CHANGELOG.md（构建期从仓库根复制）。
     // 异步读，避免在首选帧里做磁盘 IO + 文本解析；没有数据时整块不渲染。
-    var showInternalChangelog by remember { mutableStateOf(SelfDevChangelogInternal.isEnabled(context)) }
+    var showInternalChangelog by remember { mutableStateOf(SelfDevInternalChangelog.isEnabled(context)) }
     var showInternalChangelogDialog by remember { mutableStateOf(false) }
     val changelog by produceState<List<ChangelogRelease>>(
         initialValue = emptyList(),
@@ -249,43 +249,13 @@ internal fun AboutSection(
     }
 
     if (showInternalChangelogDialog) {
-        val willEnable = !showInternalChangelog
-        AlertDialog(
-            onDismissRequest = { showInternalChangelogDialog = false },
-            title = {
-                Text(
-                    stringResource(
-                        if (willEnable) R.string.about_internal_changelog_prompt_title
-                        else R.string.about_internal_changelog_prompt_off_title
-                    )
-                )
-            },
-            text = {
-                Text(
-                    stringResource(
-                        if (willEnable) R.string.about_internal_changelog_prompt_body
-                        else R.string.about_internal_changelog_prompt_body_off
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    SelfDevChangelogInternal.setEnabled(context, willEnable)
-                    showInternalChangelog = willEnable
-                    showInternalChangelogDialog = false
-                }) {
-                    Text(
-                        stringResource(
-                            if (willEnable) R.string.about_internal_changelog_open
-                            else R.string.about_internal_changelog_close
-                        )
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showInternalChangelogDialog = false }) {
-                    Text(stringResource(R.string.about_internal_changelog_cancel))
-                }
+        SelfDevInternalChangelogDialog(
+            enabled = showInternalChangelog,
+            onDismiss = { showInternalChangelogDialog = false },
+            onConfirm = { next ->
+                SelfDevInternalChangelog.setEnabled(context, next)
+                showInternalChangelog = next
+                showInternalChangelogDialog = false
             }
         )
     }
@@ -336,7 +306,7 @@ private fun AboutHeaderCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                SelfDevAppTitle(text = appName, onSecretTap = onSecretTap)
+                SelfDevInternalChangelogTitle(text = appName, onSecretTap = onSecretTap)
                 Text(
                     text = stringResource(R.string.about_description),
                     style = MaterialTheme.typography.bodySmall,

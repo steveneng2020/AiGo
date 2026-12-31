@@ -43,6 +43,7 @@ import com.aicode.core.ui.ExpandableChevronIcon
 import com.aicode.feature.settings.domain.changelog.ChangelogRelease
 import com.aicode.feature.settings.domain.changelog.ChangelogSection
 import com.aicode.feature.settings.domain.changelog.ChangelogWindowPolicy
+import com.aicode.feature.settings.selfdev.SelfDevInternalChangelogBadge
 import com.aicode.core.ui.SettingsGroup
 
 
@@ -273,7 +274,7 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
-                                    if (entry.internal) SelfDevInternalBadge(modifier = Modifier)
+                                    if (entry.internal) SelfDevInternalChangelogBadge(modifier = Modifier)
                                 }
                             }
                             if (entry.detail.isNotBlank()) {

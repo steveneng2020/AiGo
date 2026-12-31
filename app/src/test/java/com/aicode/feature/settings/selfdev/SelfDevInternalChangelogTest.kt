@@ -1,9 +1,10 @@
-package com.aicode.feature.settings.presentation.component
+package com.aicode.feature.settings.selfdev
+
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SelfDevSecretTapCounterTest {
+class SelfDevInternalChangelogTest {
     @Test
     fun `six quick taps trigger once and reset`() {
         val counter = SelfDevSecretTapCounter(requiredTaps = 6, maxGapMs = 2_000L)

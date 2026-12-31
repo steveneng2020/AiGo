@@ -1,5 +1,7 @@
 package com.aicode.feature.settings.domain.changelog
 
+import com.aicode.feature.settings.selfdev.SelfDevInternalChangelog
+
 /** 更新日记里的一小节，如「新增」「优化」「修复」「上游同步」。 */
 data class ChangelogSection(
     val title: String,
@@ -69,7 +71,6 @@ object ChangelogParser {
     // 更新日记是给用户看的，实现标识符写在标题里会把每条都变成半句技术参数；
     // 改成 HTML 注释后渲染时不显示，而门禁仍能拿到「这条声明对应哪段源码」的证据。
     private val HIDDEN_EVIDENCE = Regex("\\s*<!--.*?-->\\s*")
-    private val INTERNAL_MARKER = Regex("<!--\\s*aigo-internal\\s*-->")
     // 版本之间的 Markdown 分隔线（`---`）：不参与内容，不能拼到上一条正文后面。
     private val HORIZONTAL_RULE = Regex("^(?:-{3,}|\\*{3,}|_{3,})$")
     // 版本发布锚点：只有已发布版本才写，草稿（尚未发版）不写，用于按 versionCode 定位更新日记。
@@ -105,8 +106,8 @@ object ChangelogParser {
         }
 
         markdown.lineSequence().forEach { rawLine ->
-            val isInternal = INTERNAL_MARKER.containsMatchIn(rawLine)
-            val line = INTERNAL_MARKER.replace(rawLine, "").trimEnd()
+            val isInternal = SelfDevInternalChangelog.isInternal(rawLine)
+            val line = SelfDevInternalChangelog.stripMarker(rawLine).trimEnd()
             if (line.trimStart().startsWith("```")) {
                 inFence = !inFence
                 return@forEach
@@ -325,7 +326,7 @@ object ChangelogParser {
 
     private fun toEntry(body: String, internal: Boolean): ChangelogEntry {
         // 先把隐藏证据注释去掉，否则它会跟着正文一起显示出来。
-        val cleaned = body.replace(HIDDEN_EVIDENCE, "").replace(INTERNAL_MARKER, "").trim()
+        val cleaned = body.replace(HIDDEN_EVIDENCE, "").trim()
         BOLD_LEAD.matchEntire(cleaned)?.let {
             return ChangelogEntry(it.groupValues[1].trim(), it.groupValues[2].trim(), internal)
         }
