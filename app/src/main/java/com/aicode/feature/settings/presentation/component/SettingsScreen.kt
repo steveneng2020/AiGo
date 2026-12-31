@@ -42,6 +42,7 @@ import com.aicode.core.ui.pageExit
 import com.aicode.R
 import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.plugin.presentation.PluginsViewModel
+import com.aicode.core.plugin.PluginPage
 import com.aicode.core.plugin.PluginUiEntry
 import com.aicode.core.plugin.PluginUiSlots
 import compose.icons.FeatherIcons
@@ -430,42 +431,63 @@ fun SettingsScreen(
     // 用 SaveableStateHolder 按分区名接住这些 rememberSaveable 状态；编辑类页面不走这一步
     // （它们在 AnimatedContent 里是独立分支），否则每次进编辑器会把上次的输入恢复出来。
     val sectionStateHolder = rememberSaveableStateHolder()
+    val openSection: (SettingsSection) -> Unit = open@{ target ->
+        if (ui.appearanceBusy) return@open
+        if (target == SettingsSection.Log) {
+            ui.logReturnSection = SettingsSection.Menu
+            logViewer.refreshLogs(sourceFilter = null)
+        }
+        ui.section = target
+    }
+    val openPluginPage: (PluginPage) -> Unit = { page ->
+        if (!ui.appearanceBusy) {
+            ui.activePluginPage = page
+            ui.section = SettingsSection.PluginPage
+        }
+    }
+    val openManual: () -> Unit = {
+        if (!ui.appearanceBusy) context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(USER_GUIDE_DOCS_URL)))
+    }
     val menuBody: @Composable () -> Unit = {
-        SettingsMenu(
-            scrollState = menuScrollState,
-            themeMode = themeMode,
-            themePresetId = themePresetId,
-            appThemePackName = appThemePackName,
-            dynamicColorEnabled = dynamicColorEnabled,
-            terminalSettings = terminalSettings,
-            currentLanguageDisplayName = currentLanguageDisplayName,
-            backgroundImagePath = backgroundImagePath,
-            backgroundAlpha = backgroundAlpha,
-            onOpenTerminalSettingsSheet = { if (!ui.appearanceBusy) ui.showTerminalSettingsSheet = true },
-            onOpenChatBubbleSheet = { ui.showChatBubbleSheet = true },
-            chatBubbleStyle = chatBubbleStyle,
-            onOpenBackgroundSheet = { if (!ui.appearanceBusy) ui.showBackgroundSheet = true },
-            onOpenLanguageSheet = { if (!ui.appearanceBusy) ui.showLanguageSheet = true },
-            onOpenManual = {
-                if (!ui.appearanceBusy) context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(USER_GUIDE_DOCS_URL)))
-            },
-            onRerunOnboarding = { if (!ui.appearanceBusy) onRerunOnboarding() },
+        SelfDevSettingsSearchHost(
             pluginPages = pluginPages,
-            onOpenPluginPage = { page ->
-                if (!ui.appearanceBusy) {
-                    ui.activePluginPage = page
-                    ui.section = SettingsSection.PluginPage
+            pluginLanguageTag = pluginLanguageTag,
+            onOpenTarget = { target ->
+                if (ui.appearanceBusy) return@SelfDevSettingsSearchHost
+                when (target) {
+                    is SelfDevSettingsSearchTarget.Section -> openSection(target.section)
+                    is SelfDevSettingsSearchTarget.PluginPageTarget -> openPluginPage(target.page)
+                    SelfDevSettingsSearchTarget.TerminalSheet -> ui.showTerminalSettingsSheet = true
+                    SelfDevSettingsSearchTarget.ChatBubbleSheet -> ui.showChatBubbleSheet = true
+                    SelfDevSettingsSearchTarget.BackgroundSheet -> ui.showBackgroundSheet = true
+                    SelfDevSettingsSearchTarget.LanguageSheet -> ui.showLanguageSheet = true
+                    SelfDevSettingsSearchTarget.Manual -> openManual()
+                    SelfDevSettingsSearchTarget.RerunOnboarding -> onRerunOnboarding()
                 }
-            },
-            onOpen = open@{
-                if (ui.appearanceBusy) return@open
-                if (it == SettingsSection.Log) {
-                    ui.logReturnSection = SettingsSection.Menu
-                    logViewer.refreshLogs(sourceFilter = null)
-                }
-                ui.section = it
             }
-        )
+        ) {
+            SettingsMenu(
+                scrollState = menuScrollState,
+                themeMode = themeMode,
+                themePresetId = themePresetId,
+                appThemePackName = appThemePackName,
+                dynamicColorEnabled = dynamicColorEnabled,
+                terminalSettings = terminalSettings,
+                currentLanguageDisplayName = currentLanguageDisplayName,
+                backgroundImagePath = backgroundImagePath,
+                backgroundAlpha = backgroundAlpha,
+                onOpenTerminalSettingsSheet = { if (!ui.appearanceBusy) ui.showTerminalSettingsSheet = true },
+                onOpenChatBubbleSheet = { ui.showChatBubbleSheet = true },
+                chatBubbleStyle = chatBubbleStyle,
+                onOpenBackgroundSheet = { if (!ui.appearanceBusy) ui.showBackgroundSheet = true },
+                onOpenLanguageSheet = { if (!ui.appearanceBusy) ui.showLanguageSheet = true },
+                onOpenManual = openManual,
+                onRerunOnboarding = { if (!ui.appearanceBusy) onRerunOnboarding() },
+                pluginPages = pluginPages,
+                onOpenPluginPage = openPluginPage,
+                onOpen = openSection
+            )
+        }
     }
     val routerState = SettingsRouterState(
         viewModel = viewModel,
