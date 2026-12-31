@@ -14,6 +14,7 @@ import com.aicode.feature.backup.domain.TodoItemDto
 import com.aicode.feature.backup.domain.WorkspaceBackupMeta
 import com.aicode.feature.backup.domain.toMetadata
 import com.aicode.feature.backup.selfdev.SelfDevImportPreviewScanner
+import com.aicode.feature.backup.selfdev.SelfDevBackupPreflight
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
 import com.aicode.feature.workspace.domain.uniqueName
 import com.aicode.core.workspace.model.Workspace
@@ -228,9 +229,7 @@ internal suspend fun <T> BackupManagerImpl.restoreJsonl(tar: TarArchiveInputStre
 }
 
 internal fun BackupManagerImpl.checkVersion(schemaVersion: Int) {
-    if (schemaVersion > currentSchemaVersion()) {
-        error("备份的数据库版本 v$schemaVersion 高于本应用 v${currentSchemaVersion()}，请升级应用")
-    }
+    SelfDevBackupPreflight.validateBackupSchema(schemaVersion, currentSchemaVersion())
 }
 
 /** 旧格式（单文件 snapshot.json 完整快照）还原。已有会话跳过不覆盖。 */

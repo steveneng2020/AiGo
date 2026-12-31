@@ -99,6 +99,12 @@
     <string name="agent_request_too_large">请求内容超过 %1$s，请减少附件或压缩上下文后重试。</string>
 
     <!-- 设置页菜单标题 -->
+    <string name="settings_local_mcp_title">本机 MCP 服务</string>
+    <string name="settings_local_mcp_toggle">启用本地 HTTP MCP Server</string>
+    <string name="settings_local_mcp_running">运行中 · %1$s</string>
+    <string name="settings_local_mcp_stopped">已关闭（仅监听 127.0.0.1）</string>
+    <string name="settings_local_mcp_token">Token: %1$s</string>
+    <string name="settings_local_mcp_hint">仅本机访问，Bearer 鉴权；只开放只读文件/搜索工具与 device_status</string>
     <string name="settings_title">设置</string>
     <string name="settings_search_placeholder">搜索设置和功能</string>
     <string name="settings_search_clear">清除搜索</string>

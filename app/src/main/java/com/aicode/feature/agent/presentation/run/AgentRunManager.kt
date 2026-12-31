@@ -9,6 +9,7 @@ import com.aicode.feature.handoff.domain.HandoffSettingsRepository
 import com.aicode.feature.handoff.domain.HandoffTrigger
 import com.aicode.feature.selfdev.resume.SelfDevProviderReadiness
 import com.aicode.core.util.FileLogger
+import com.aicode.core.util.selfdev.runSelfDevCancellationSafeTail
 import com.aicode.core.util.toUserMessage
 import com.aicode.core.workspace.model.WorkspaceRef
 import com.aicode.feature.agent.domain.command.SlashCommandContext
@@ -1166,7 +1167,7 @@ class AgentRunManager @Inject constructor(
                 stream.unmarkCompleted(sessionId)
             }
             if (goalActiveAtTurn) {
-                withContext(NonCancellable) {
+                runSelfDevCancellationSafeTail {
                     runCatching { sessionUseCase.updateGoalStatus(sessionId, GoalStatus.PAUSED) }
                 }
             }
@@ -1371,7 +1372,7 @@ class AgentRunManager @Inject constructor(
                     if (activeSessionIds().isEmpty()) {
                         runKeepalive.release()
                     }
-                    withContext(NonCancellable) {
+                    runSelfDevCancellationSafeTail {
                         runCatching { onFinished(turnSucceeded) }
                             .onFailure {
                                 FileLogger.w(TAG, "launchExternalTurn onFinished 回调失败: sid=$externalSessionId", it)

@@ -2,6 +2,7 @@ package com.aicode.feature.backup.data
 
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.backup.domain.BackupCrypto
+import com.aicode.feature.backup.selfdev.SelfDevBackupPreflight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
@@ -16,6 +17,7 @@ import java.io.InputStream
 import com.aicode.feature.backup.data.BackupManagerImpl.Companion.TAG
 
 internal suspend fun BackupManagerImpl.prepareImportFile(input: InputStream, password: CharArray?): File = withContext(Dispatchers.IO) {
+    SelfDevBackupPreflight.requireUsableSpace(context.cacheDir)
     val temp = createTempFile()
     try {
         FileOutputStream(temp).buffered().use { output ->

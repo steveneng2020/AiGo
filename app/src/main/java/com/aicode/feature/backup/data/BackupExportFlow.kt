@@ -3,6 +3,7 @@ package com.aicode.feature.backup.data
 import com.aicode.core.util.GitIgnoreMatcher
 import com.aicode.feature.backup.domain.AgentMessageDto
 import com.aicode.feature.backup.domain.BackupCrypto
+import com.aicode.feature.backup.selfdev.SelfDevBackupPreflight
 import com.aicode.feature.backup.domain.BackupMetadata
 import com.aicode.feature.backup.domain.BackupOptions
 import com.aicode.feature.backup.domain.ChatSessionDto
@@ -43,6 +44,7 @@ internal suspend fun BackupManagerImpl.exportToOutput(
                 writeTarGz(output, options, sections)
                 return@withContext
             }
+            SelfDevBackupPreflight.requireUsableSpace(context.cacheDir)
             val temp = createTempFile()
             try {
                 FileOutputStream(temp).buffered().use { writeTarGz(it, options, sections) }
@@ -61,6 +63,7 @@ internal suspend fun BackupManagerImpl.exportToOutput(
 internal suspend fun BackupManagerImpl.exportSessionToOutput(sessionId: String, output: OutputStream) {
     withContext(Dispatchers.IO) {
         val session = chatSessionDao.getById(sessionId) ?: error("Session not found: $sessionId")
+        SelfDevBackupPreflight.requireUsableSpace(context.cacheDir)
         val temp = createTempFile()
         try {
             FileOutputStream(temp).use { fos ->

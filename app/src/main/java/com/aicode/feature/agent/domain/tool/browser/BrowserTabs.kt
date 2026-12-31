@@ -15,12 +15,14 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import com.aicode.R
 import com.aicode.core.util.FileLogger
 import com.aicode.core.workspace.model.BrowserWorkspaceToken
+import com.aicode.feature.agent.domain.tool.browser.selfdev.SelfDevBrowserNetworkTrace
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,6 +55,7 @@ internal class TabHolder(
     var errorIsSsl: Boolean = false,
     var devToolsOpen: Boolean = false,
     val consoleLogs: ArrayDeque<BrowserConsoleEntry> = ArrayDeque(),
+    val networkLogs: ArrayDeque<BrowserNetworkEntry> = ArrayDeque(),
     var pendingDialog: BrowserDialog? = null,
     var pendingDialogResult: JsResult? = null,
     var dialogTimeout: Runnable? = null,
@@ -214,6 +217,31 @@ private fun BrowserManager.configureWebView(tab: TabHolder) {
                     finish()
                 }
             }
+        }
+
+        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+            val tab = tabHolderRef()
+            if (tab != null && request != null) {
+                SelfDevBrowserNetworkTrace.append(
+                    tab.networkLogs,
+                    BrowserNetworkEntry(
+                        method = request.method ?: "GET",
+                        url = request.url?.toString().orEmpty(),
+                        mainFrame = request.isForMainFrame,
+                        status = 0
+                    )
+                )
+            }
+            return null
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView?, request: WebResourceRequest?, errorResponse: android.webkit.WebResourceResponse?
+        ) {
+            val tab = tabHolderRef() ?: return
+            val url = request?.url?.toString().orEmpty()
+            val code = errorResponse?.statusCode ?: 0
+            if (url.isNotEmpty()) SelfDevBrowserNetworkTrace.markStatus(tab.networkLogs, url, code)
         }
 
         override fun onReceivedError(
@@ -692,6 +720,7 @@ private fun BrowserManager.destroyTab(tab: TabHolder) {
     tab.dialogTimeout?.let(mainHandler::removeCallbacks)
     runCatching { tab.pendingDialogResult?.cancel() }
     tab.consoleLogs.clear()
+    tab.networkLogs.clear()
     destroyWebView(tab.webView)
 }
 

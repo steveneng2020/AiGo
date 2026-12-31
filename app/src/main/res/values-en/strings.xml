@@ -75,6 +75,12 @@
     <string name="agent_request_too_large">The request exceeds %1$s. Reduce attachments or compact the context, then try again.</string>
 
     <!-- Settings menu titles -->
+    <string name="settings_local_mcp_title">Local MCP Server</string>
+    <string name="settings_local_mcp_toggle">Enable local HTTP MCP Server</string>
+    <string name="settings_local_mcp_running">Running · %1$s</string>
+    <string name="settings_local_mcp_stopped">Off (localhost only)</string>
+    <string name="settings_local_mcp_token">Token: %1$s</string>
+    <string name="settings_local_mcp_hint">Localhost only, Bearer auth; exposes read-only file/search tools and device_status</string>
     <string name="settings_title">Settings</string>
     <string name="settings_search_placeholder">Search settings and features</string>
     <string name="settings_search_clear">Clear search</string>

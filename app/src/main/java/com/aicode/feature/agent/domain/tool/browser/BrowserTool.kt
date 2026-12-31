@@ -38,7 +38,7 @@ class BrowserTool @Inject constructor(
         const val DEFAULT_WAIT_TIMEOUT_MS = 10_000L
         const val DEFAULT_BACKBONE_DEPTH = 15
         const val DEFAULT_SCREENSHOT_DIR = "~/workspace/.aicode/browser-screenshots"
-        val READ_ONLY_ACTIONS = setOf("getText", "getHtml", "getBackbone", "screenshot", "console", "wait", "listTabs")
+        val READ_ONLY_ACTIONS = setOf("getText", "getHtml", "getBackbone", "screenshot", "console", "network", "wait", "listTabs")
     }
 
     override val name = "browser"
@@ -48,7 +48,7 @@ class BrowserTool @Inject constructor(
 
     private val actionEnum = listOf(
         "navigate", "evaluate", "click", "fill", "select", "hover", "press",
-        "getText", "getHtml", "getBackbone", "screenshot", "console",
+        "getText", "getHtml", "getBackbone", "screenshot", "console", "network",
         "wait", "scroll", "dialog", "back", "forward", "reload",
         "newTab", "closeTab", "selectTab", "listTabs"
     )
@@ -56,7 +56,7 @@ class BrowserTool @Inject constructor(
     private val actionSchema: Map<String, Any> = mapOf(
         "type" to "string",
         "enum" to actionEnum,
-        "description" to "操作类型。navigate=导航 URL; evaluate=执行 JS; click/fill/hover/press=交互(兼容 React); select=下拉选择; getText/getHtml=提取内容; getBackbone=无障碍树(role/name/ref); screenshot=截图; console=控制台日志; wait=等待条件; scroll=滚动; dialog=处理网页 confirm/prompt（仅面板不可见时使用，面板可见时由用户处理）; back/forward/reload=导航控制; newTab/closeTab/selectTab/listTabs=标签页管理"
+        "description" to "操作类型。navigate=导航 URL; evaluate=执行 JS; click/fill/hover/press=交互(兼容 React); select=下拉选择; getText/getHtml=提取内容; getBackbone=无障碍树(role/name/ref); screenshot=截图; console=控制台日志; network=网络请求轨迹; wait=等待条件; scroll=滚动; dialog=处理网页 confirm/prompt（仅面板不可见时使用，面板可见时由用户处理）; back/forward/reload=导航控制; newTab/closeTab/selectTab/listTabs=标签页管理"
     )
 
     override val parameters = mapOf(
@@ -360,6 +360,13 @@ class BrowserTool @Inject constructor(
                 FileLogger.i(TAG, "console: level=$level, clear=$clear (tabId=$tabId)")
                 val json = browserManager.getConsoleLogs(level, clear, tabId)
                 buildOk(action, mapOf("logs" to browserManager.parseEvalResult(json)), tabId = tabId)
+            }
+
+            "network" -> {
+                val clear = args["clear"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
+                FileLogger.i(TAG, "network: clear=$clear (tabId=$tabId)")
+                val json = browserManager.getNetworkLogs(clear, tabId)
+                buildOk(action, mapOf("trace" to browserManager.parseEvalResult(json)), tabId = tabId)
             }
 
             "scroll" -> {

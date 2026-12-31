@@ -135,6 +135,9 @@ internal fun McpSection(
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
+            item(key = "selfdev-local-mcp", contentType = "local-mcp") {
+                SelfDevLocalMcpServerSection()
+            }
             if (entries.size >= 3) {
                 item(key = "search", contentType = "search") {
                     ModelSearchField(

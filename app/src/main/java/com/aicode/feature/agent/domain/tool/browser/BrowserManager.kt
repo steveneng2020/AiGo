@@ -103,6 +103,14 @@ data class BrowserConsoleEntry(
     val source: String
 )
 
+data class BrowserNetworkEntry(
+    val method: String,
+    val url: String,
+    val mainFrame: Boolean,
+    val status: Int,
+    val error: String? = null
+)
+
 @Singleton
 class BrowserManager @Inject constructor(
     @param:ApplicationContext internal val appContext: Context,
@@ -537,6 +545,22 @@ class BrowserManager @Inject constructor(
         }
         publishState()
         """{"handled":true,"type":"${dialog.type}","accepted":$accept}"""
+    }
+
+    suspend fun getNetworkLogs(clear: Boolean, tabId: String? = null): String = withContext(Dispatchers.Main) {
+        val tab = resolveTab(tabId)
+        val logs = tab.networkLogs.toList()
+        if (clear) tab.networkLogs.clear()
+        val items = logs.joinToString(",") { e ->
+            JsonObject(mapOf(
+                "method" to JsonPrimitive(e.method),
+                "url" to JsonPrimitive(e.url),
+                "mainFrame" to JsonPrimitive(e.mainFrame),
+                "status" to JsonPrimitive(e.status),
+                "error" to (e.error?.let { JsonPrimitive(it) } ?: JsonNull)
+            )).toString()
+        }
+        """{"count":${logs.size},"requests":[$items]}"""
     }
 
     suspend fun getConsoleLogs(level: String?, clear: Boolean, tabId: String? = null): String = withContext(Dispatchers.Main) {

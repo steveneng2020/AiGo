@@ -9,6 +9,41 @@
       "version": "v1.0.2-rc5",
       "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SelfDevSettingsSearch.kt",
       "reason": "rc5 已发布后的未发布设置搜索功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/mcp/selfdev/SelfDevLocalMcpServer.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SelfDevLocalMcpServerSection.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/core/util/selfdev/SelfDevCancellationSafeTail.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/tool/browser/selfdev/SelfDevBrowserNetworkTrace.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/backup/selfdev/SelfDevBackupPreflight.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/plugin/selfdev/SelfDevPluginStoreDedupe.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskClaimPolicy.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
     }
   ]
 }

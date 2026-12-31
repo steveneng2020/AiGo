@@ -27,6 +27,7 @@ import com.aicode.feature.plugin.domain.PluginManager
 import com.aicode.feature.plugin.domain.PluginPreview
 import com.aicode.feature.plugin.domain.PluginPreviewResult
 import com.aicode.feature.plugin.domain.SemVer
+import com.aicode.feature.plugin.selfdev.SelfDevPluginStoreDedupe
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -95,7 +96,7 @@ private fun PluginStoreItem.matchesStoreRanking(ranking: PluginStoreRanking): Bo
 internal fun rankedStoreCatalog(
     items: List<PluginStoreItem>,
     rankings: Map<String, PluginStoreRanking>
-): List<PluginStoreItem> = items.distinctBy { it.plugin.id }.filter { item ->
+): List<PluginStoreItem> = SelfDevPluginStoreDedupe.dedupe(items).filter { item ->
     rankings[item.source.id]?.let(item::matchesStoreRanking) == true
 }
 
@@ -362,9 +363,10 @@ class PluginStoreViewModel @Inject constructor(
             }
             currentCoroutineContext().ensureActive()
             rankingsBySource = cachedRankings
-            val cachedTrendingEntries = computeTrendingEntries(cachedItems, cachedRankings, System.currentTimeMillis())
-            publishStoreItems(cachedItems) {
-                it.copy(refreshing = cachedItems.isNotEmpty(), trendingEntries = cachedTrendingEntries)
+            val dedupedCached = SelfDevPluginStoreDedupe.dedupe(cachedItems)
+            val cachedTrendingEntries = computeTrendingEntries(dedupedCached, cachedRankings, System.currentTimeMillis())
+            publishStoreItems(dedupedCached) {
+                it.copy(refreshing = dedupedCached.isNotEmpty(), trendingEntries = cachedTrendingEntries)
             }
             val cachedItemsBySource = cachedItems.groupBy { it.source.id }
             val rankingsRequest = async { fetchStoreRankings(sources, force) }
@@ -406,8 +408,9 @@ class PluginStoreViewModel @Inject constructor(
             val firstRankings = if (rankingsReady) rankingsRequest.await() else cachedRankings
             currentCoroutineContext().ensureActive()
             rankingsBySource = firstRankings
-            val firstTrendingEntries = computeTrendingEntries(items, firstRankings, System.currentTimeMillis())
-            publishStoreItems(items) {
+            val dedupedItems = SelfDevPluginStoreDedupe.dedupe(items)
+            val firstTrendingEntries = computeTrendingEntries(dedupedItems, firstRankings, System.currentTimeMillis())
+            publishStoreItems(dedupedItems) {
                 it.copy(
                     loading = false,
                     refreshing = false,
@@ -424,7 +427,7 @@ class PluginStoreViewModel @Inject constructor(
             if (!rankingsReady) {
                 currentCoroutineContext().ensureActive()
                 rankingsBySource = rankings
-                val trendingEntries = computeTrendingEntries(items, rankings, System.currentTimeMillis())
+                val trendingEntries = computeTrendingEntries(SelfDevPluginStoreDedupe.dedupe(items), rankings, System.currentTimeMillis())
                 _state.update { it.copy(trendingEntries = trendingEntries, trendingLoading = false) }
             }
         }

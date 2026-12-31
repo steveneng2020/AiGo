@@ -46,6 +46,10 @@ class SelfDevScheduledTaskRunner @Inject constructor(
 
     private suspend fun executeTask(task: SelfDevScheduledTask, depth: Int, promptOverride: String?): String {
         val startedAt = System.currentTimeMillis()
+        val claimedNext = SelfDevScheduledTaskClaimPolicy.claimedNextRunAt(task, startedAt)
+        if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE && claimedNext != task.nextRunAt) {
+            repository.updateExisting(task.id) { it.copy(nextRunAt = claimedNext) }
+        }
         val session = sessionUseCase.getSessionById(task.sessionId)
         if (session == null) {
             return finish(task, "failed", "绑定的会话不存在，任务已停止", depth)
