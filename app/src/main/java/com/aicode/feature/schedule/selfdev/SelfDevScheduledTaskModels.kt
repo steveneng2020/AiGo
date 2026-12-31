@@ -44,6 +44,12 @@ data class SelfDevScheduledTask(
     val useTodoContext: Boolean = false,
     /** 任务结束后触发一次自动交接候选检查。 */
     val triggerHandoffCheck: Boolean = false,
+    /** 失败后本次执行自动重试的最大次数；0=不重试，旧任务 JSON 缺省为 0。 */
+    val retryLimit: Int = 0,
+    /** 两次失败重试之间的间隔（秒）。 */
+    val retryDelaySeconds: Int = 60,
+    /** 当前这一轮已安排的重试次数；成功后清零，耗尽后回到正常计划。 */
+    val retryAttempt: Int = 0,
     val failureCount: Int = 0,
     val consecutiveFailures: Int = 0,
     val history: List<SelfDevScheduledRun> = emptyList()
@@ -154,17 +160,55 @@ internal object SelfDevScheduledTaskTogglePolicy {
 
     fun apply(task: SelfDevScheduledTask, enabled: Boolean, now: Long): Result {
         if (task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) {
-            return Result.Updated(task.copy(enabled = enabled, nextRunAt = 0L))
+            return Result.Updated(task.copy(enabled = enabled, nextRunAt = 0L, retryAttempt = 0))
         }
         val next = if (enabled) SelfDevScheduleParser.nextRunAt(task.schedule, now) else task.nextRunAt
         if (enabled && next == null) {
             return Result.Error("计划已过期或无法解析，无法启用：${task.schedule}")
         }
-        return Result.Updated(task.copy(enabled = enabled, nextRunAt = next ?: 0L))
+        return Result.Updated(task.copy(enabled = enabled, nextRunAt = next ?: 0L, retryAttempt = 0))
     }
 
     fun shouldSchedule(task: SelfDevScheduledTask, enabled: Boolean): Boolean =
         enabled && task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE
+}
+
+/**
+ * 定时任务失败重试策略：纯计算，不直接改库。
+ * - 只有开启且失败的“本轮执行”才安排重试；
+ * - retryLimit 限制最多重试次数，间隔按 retryDelaySeconds 并夹到安全范围；
+ * - 普通计划任务重试耗尽后回到下一次 cron；一次性/完成触发任务耗尽后关闭。
+ */
+internal object SelfDevScheduledTaskRetryPolicy {
+    const val MAX_RETRY_LIMIT = 5
+    const val MIN_DELAY_SECONDS = 5
+    const val MAX_DELAY_SECONDS = 3600
+    const val DEFAULT_DELAY_SECONDS = 60
+
+    fun normalizeLimit(value: Int): Int = value.coerceIn(0, MAX_RETRY_LIMIT)
+
+    fun normalizeDelay(value: Int): Int =
+        if (value <= 0) DEFAULT_DELAY_SECONDS else value.coerceIn(MIN_DELAY_SECONDS, MAX_DELAY_SECONDS)
+
+    /** 是否需要为当前失败安排一次重试；返回下一次触发时间戳。 */
+    fun nextRetryAt(task: SelfDevScheduledTask, status: String, now: Long): Long? {
+        if (status == "success") return null
+        if (!task.enabled) return null
+        val limit = normalizeLimit(task.retryLimit)
+        if (limit <= 0 || task.retryAttempt >= limit) return null
+        val delay = normalizeDelay(task.retryDelaySeconds)
+        return now + delay * 1000L
+    }
+
+    /** 本次失败后是否已经用完重试次数。 */
+    fun exhausted(task: SelfDevScheduledTask, status: String): Boolean =
+        status != "success" && normalizeLimit(task.retryLimit) > 0 &&
+            task.retryAttempt >= normalizeLimit(task.retryLimit)
+
+    fun describe(limit: Int, delaySeconds: Int): String {
+        if (limit <= 0) return "不重试"
+        return "最多重试 ${normalizeLimit(limit)} 次 · 间隔 ${normalizeDelay(delaySeconds)} 秒"
+    }
 }
 
 data class SelfDevScheduledRunReport(

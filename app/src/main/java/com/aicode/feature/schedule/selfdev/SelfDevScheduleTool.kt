@@ -15,6 +15,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import javax.inject.Inject
 
@@ -29,7 +30,7 @@ class SelfDevScheduleTool @Inject constructor(
 ) : AbstractContextualTool() {
 
     override val name = "schedule"
-    override val description = "管理定时任务：支持 5 字段 cron、in 30m / at yyyy-MM-dd HH:mm / tomorrow HH:mm，以及中文计划（每天 08:00 / 每周一 09:30 / 工作日 09:00 / 每 30 分钟 / 30 分钟后 / 每月 1 号 08:00）。任务绑定当前会话，到点触发后结果落到该会话；支持通知策略（always/on_change/silent）、执行历史与失败计数。进阶编排：triggerKind=completion 等指定任务完成后触发（completionSourceTaskId 指定源任务，prompt 中的 {{result}} 会被替换为源任务结果）；keepSessionActive 保持绑定会话；prefillToolName/prefillToolArgs 在触发前先执行指定只读工具并把结果交给模型。action=create 创建、update 编辑、list 查看、toggle 开关、delete 删除、run_now 立即执行。"
+    override val description = "管理定时任务：支持 5 字段 cron、in 30m / at yyyy-MM-dd HH:mm / tomorrow HH:mm，以及中文计划（每天 08:00 / 每周一 09:30 / 工作日 09:00 / 每 30 分钟 / 30 分钟后 / 每月 1 号 08:00）。任务绑定当前会话，到点触发后结果落到该会话；支持通知策略（always/on_change/silent）、执行历史与失败计数。进阶编排：triggerKind=completion 等指定任务完成后触发（completionSourceTaskId 指定源任务，prompt 中的 {{result}} 会被替换为源任务结果）；keepSessionActive 保持绑定会话；prefillToolName/prefillToolArgs 在触发前先执行指定只读工具并把结果交给模型；retryLimit/retryDelaySeconds 配置失败自动重试次数与间隔。action=create 创建、update 编辑、list 查看、toggle 开关、delete 删除、run_now 立即执行。"
     override val permissionPolicy = ToolPermissionPolicy.ASK
     override val capabilities = setOf(ToolCapability.MODIFY_SESSION_STATE)
 
@@ -128,6 +129,18 @@ class SelfDevScheduleTool @Inject constructor(
             type = ParameterType.BOOLEAN,
             description = "任务结束后是否触发自动交接候选检查（默认 false）",
             required = false
+        ),
+        "retryLimit" to ToolParameter(
+            name = "retryLimit",
+            type = ParameterType.INTEGER,
+            description = "失败后本次执行自动重试的最大次数（0=不重试，最大 5；默认 0）",
+            required = false
+        ),
+        "retryDelaySeconds" to ToolParameter(
+            name = "retryDelaySeconds",
+            type = ParameterType.INTEGER,
+            description = "失败重试间隔（秒，5~3600，默认 60）",
+            required = false
         )
     )
 
@@ -174,6 +187,10 @@ class SelfDevScheduleTool @Inject constructor(
         val prefillToolArgs = (args["prefillToolArgs"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
         val useTodoContext = (args["useTodoContext"] as? JsonPrimitive)?.booleanOrNull ?: false
         val triggerHandoffCheck = (args["triggerHandoffCheck"] as? JsonPrimitive)?.booleanOrNull ?: false
+        val retryLimit = (args["retryLimit"] as? JsonPrimitive)?.intOrNull
+            ?: SelfDevScheduledTaskRetryPolicy.normalizeLimit(0)
+        val retryDelaySeconds = (args["retryDelaySeconds"] as? JsonPrimitive)?.intOrNull
+            ?: SelfDevScheduledTaskRetryPolicy.DEFAULT_DELAY_SECONDS
         val task = repository.create(
             title, prompt, sessionId, schedule, notifyMode,
             triggerKind = normalizedTrigger,
@@ -182,7 +199,9 @@ class SelfDevScheduleTool @Inject constructor(
             prefillToolName = prefillToolName,
             prefillToolArgs = prefillToolArgs,
             useTodoContext = useTodoContext,
-            triggerHandoffCheck = triggerHandoffCheck
+            triggerHandoffCheck = triggerHandoffCheck,
+            retryLimit = retryLimit,
+            retryDelaySeconds = retryDelaySeconds
         ) ?: return ToolResult.Error(repository.lastError ?: "无法创建定时任务", "STORE_FAILED")
         if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE) scheduler.schedule(task)
         return ToolResult.Success(
@@ -197,6 +216,8 @@ class SelfDevScheduleTool @Inject constructor(
                 put("prefillToolName", task.prefillToolName)
                 put("useTodoContext", task.useTodoContext)
                 put("triggerHandoffCheck", task.triggerHandoffCheck)
+                put("retryLimit", task.retryLimit)
+                put("retryDelaySeconds", task.retryDelaySeconds)
                 put("nextRunAt", task.nextRunAt)
                 put("enabled", task.enabled)
                 put("message", if (task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) "完成触发任务已创建" else "定时任务已创建，下次触发时间戳 ${task.nextRunAt}")
@@ -219,6 +240,8 @@ class SelfDevScheduleTool @Inject constructor(
         val prefillToolArgs = optionalString(args, "prefillToolArgs") ?: task.prefillToolArgs
         val useTodoContext = optionalBoolean(args, "useTodoContext") ?: task.useTodoContext
         val triggerHandoffCheck = optionalBoolean(args, "triggerHandoffCheck") ?: task.triggerHandoffCheck
+        val retryLimit = optionalInt(args, "retryLimit") ?: task.retryLimit
+        val retryDelaySeconds = optionalInt(args, "retryDelaySeconds") ?: task.retryDelaySeconds
         val now = System.currentTimeMillis()
         val nextRunAt = if (triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) {
             if (completionSourceTaskId.isBlank()) {
@@ -243,6 +266,9 @@ class SelfDevScheduleTool @Inject constructor(
             prefillToolArgs = prefillToolArgs,
             useTodoContext = useTodoContext,
             triggerHandoffCheck = triggerHandoffCheck,
+            retryLimit = SelfDevScheduledTaskRetryPolicy.normalizeLimit(retryLimit),
+            retryDelaySeconds = SelfDevScheduledTaskRetryPolicy.normalizeDelay(retryDelaySeconds),
+            retryAttempt = 0,
             nextRunAt = nextRunAt
         )
         if (!repository.save(updated)) {
@@ -262,6 +288,8 @@ class SelfDevScheduleTool @Inject constructor(
                 put("prefillToolArgs", updated.prefillToolArgs)
                 put("useTodoContext", updated.useTodoContext)
                 put("triggerHandoffCheck", updated.triggerHandoffCheck)
+                put("retryLimit", updated.retryLimit)
+                put("retryDelaySeconds", updated.retryDelaySeconds)
                 put("nextRunAt", updated.nextRunAt)
             }
         )
@@ -291,6 +319,9 @@ class SelfDevScheduleTool @Inject constructor(
                             put("prefillToolName", task.prefillToolName)
                             put("useTodoContext", task.useTodoContext)
                             put("triggerHandoffCheck", task.triggerHandoffCheck)
+                            put("retryLimit", task.retryLimit)
+                            put("retryDelaySeconds", task.retryDelaySeconds)
+                            put("retryAttempt", task.retryAttempt)
                             put("failureCount", task.failureCount)
                             put("consecutiveFailures", task.consecutiveFailures)
                             put("history", buildJsonArray {
@@ -372,6 +403,9 @@ class SelfDevScheduleTool @Inject constructor(
 
     private fun optionalBoolean(args: Map<String, JsonElement>, key: String): Boolean? =
         (args[key] as? JsonPrimitive)?.booleanOrNull
+
+    private fun optionalInt(args: Map<String, JsonElement>, key: String): Int? =
+        (args[key] as? JsonPrimitive)?.intOrNull
 
     companion object {
         private const val TAG = "SelfDevScheduleTool"

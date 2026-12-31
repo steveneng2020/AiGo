@@ -57,7 +57,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         prefillToolArgs: String = "",
         useTodoContext: Boolean = false,
         triggerHandoffCheck: Boolean = false,
-        sessionId: String? = null
+        sessionId: String? = null,
+        retryLimit: Int = 0,
+        retryDelaySeconds: Int = SelfDevScheduledTaskRetryPolicy.DEFAULT_DELAY_SECONDS
     ) {
         viewModelScope.launch {
             val p = prompt.trim()
@@ -99,7 +101,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 prefillToolName = prefillToolName,
                 prefillToolArgs = prefillToolArgs,
                 useTodoContext = useTodoContext,
-                triggerHandoffCheck = triggerHandoffCheck
+                triggerHandoffCheck = triggerHandoffCheck,
+                retryLimit = SelfDevScheduledTaskRetryPolicy.normalizeLimit(retryLimit),
+                retryDelaySeconds = SelfDevScheduledTaskRetryPolicy.normalizeDelay(retryDelaySeconds)
             )
             if (task == null) {
                 _message.value = repository.lastError ?: "无法计算下一次触发时间"
@@ -122,7 +126,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
         prefillToolName: String = "",
         prefillToolArgs: String = "",
         useTodoContext: Boolean = false,
-        triggerHandoffCheck: Boolean = false
+        triggerHandoffCheck: Boolean = false,
+        retryLimit: Int = 0,
+        retryDelaySeconds: Int = SelfDevScheduledTaskRetryPolicy.DEFAULT_DELAY_SECONDS
     ) {
         viewModelScope.launch {
             val task = repository.get(id) ?: return@launch
@@ -153,6 +159,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 prefillToolArgs = prefillToolArgs.trim(),
                 useTodoContext = useTodoContext,
                 triggerHandoffCheck = triggerHandoffCheck,
+                retryLimit = SelfDevScheduledTaskRetryPolicy.normalizeLimit(retryLimit),
+                retryDelaySeconds = SelfDevScheduledTaskRetryPolicy.normalizeDelay(retryDelaySeconds),
+                retryAttempt = 0,
                 nextRunAt = if (task.enabled) next ?: 0L else task.nextRunAt
             )
             if (!repository.save(updated)) {

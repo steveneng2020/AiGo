@@ -69,6 +69,8 @@ class SelfDevScheduledTaskRepository @Inject constructor(
         prefillToolArgs: String = "",
         useTodoContext: Boolean = false,
         triggerHandoffCheck: Boolean = false,
+        retryLimit: Int = 0,
+        retryDelaySeconds: Int = SelfDevScheduledTaskRetryPolicy.DEFAULT_DELAY_SECONDS,
         now: Long = System.currentTimeMillis()
     ): SelfDevScheduledTask? = mutex.withLock {
         if (!loadLocked()) return@withLock null
@@ -102,7 +104,9 @@ class SelfDevScheduledTaskRepository @Inject constructor(
             prefillToolName = prefillToolName.trim(),
             prefillToolArgs = prefillToolArgs.trim(),
             useTodoContext = useTodoContext,
-            triggerHandoffCheck = triggerHandoffCheck
+            triggerHandoffCheck = triggerHandoffCheck,
+            retryLimit = SelfDevScheduledTaskRetryPolicy.normalizeLimit(retryLimit),
+            retryDelaySeconds = SelfDevScheduledTaskRetryPolicy.normalizeDelay(retryDelaySeconds)
         )
         val updated = _tasks.value + task
         if (!persistLocked(updated)) return@withLock null

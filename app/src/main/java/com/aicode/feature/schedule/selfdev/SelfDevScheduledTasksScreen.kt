@@ -1,6 +1,8 @@
 package com.aicode.feature.schedule.selfdev
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -158,11 +160,13 @@ internal fun SelfDevScheduledTasksScreen(
                 showAdd = false
                 boundSessionId = null
             },
-            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck ->
+            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck, retryLimit, retryDelaySeconds ->
                 viewModel.create(
                     title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive,
                     prefillName, prefillArgs, useTodo, handoffCheck,
-                    sessionId = boundSessionId
+                    sessionId = boundSessionId,
+                    retryLimit = retryLimit,
+                    retryDelaySeconds = retryDelaySeconds
                 )
                 showAdd = false
                 boundSessionId = null
@@ -174,8 +178,8 @@ internal fun SelfDevScheduledTasksScreen(
             initial = task,
             boundSessionId = null,
             onDismiss = { editingTask = null },
-            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck ->
-                viewModel.update(task.id, title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck)
+            onSave = { title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck, retryLimit, retryDelaySeconds ->
+                viewModel.update(task.id, title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck, retryLimit, retryDelaySeconds)
                 editingTask = null
             }
         )
@@ -274,6 +278,11 @@ private fun ScheduledTaskCard(
                 Spacer(Modifier.height(Spacing.xs))
                 DetailLine("计划原文", task.schedule)
                 DetailLine("通知策略", SelfDevScheduledTask.notifyLabel(task.notifyMode))
+                DetailLine(
+                    "失败重试",
+                    SelfDevScheduledTaskRetryPolicy.describe(task.retryLimit, task.retryDelaySeconds) +
+                        if (task.retryAttempt > 0) " · 本次第 ${task.retryAttempt}/${task.retryLimit} 次重试" else ""
+                )
                 DetailLine("失败统计", "累计 ${task.failureCount} 次，连续 ${task.consecutiveFailures} 次")
                 val runReport = task.runReport()
                 DetailLine(
@@ -309,7 +318,7 @@ private fun ScheduledTaskDialog(
     initial: SelfDevScheduledTask?,
     boundSessionId: String?,
     onDismiss: () -> Unit,
-    onSave: (title: String, prompt: String, schedule: String, notifyMode: String, triggerKind: String, completionSourceTaskId: String, keepSessionActive: Boolean, prefillToolName: String, prefillToolArgs: String, useTodoContext: Boolean, triggerHandoffCheck: Boolean) -> Unit
+    onSave: (title: String, prompt: String, schedule: String, notifyMode: String, triggerKind: String, completionSourceTaskId: String, keepSessionActive: Boolean, prefillToolName: String, prefillToolArgs: String, useTodoContext: Boolean, triggerHandoffCheck: Boolean, retryLimit: Int, retryDelaySeconds: Int) -> Unit
 ) {
     var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
     var prompt by remember(initial?.id) { mutableStateOf(initial?.prompt.orEmpty()) }
@@ -322,12 +331,19 @@ private fun ScheduledTaskDialog(
     var prefillArgs by remember(initial?.id) { mutableStateOf(initial?.prefillToolArgs.orEmpty()) }
     var useTodo by remember(initial?.id) { mutableStateOf(initial?.useTodoContext ?: false) }
     var handoffCheck by remember(initial?.id) { mutableStateOf(initial?.triggerHandoffCheck ?: false) }
+    var retryLimitText by remember(initial?.id) { mutableStateOf((initial?.retryLimit ?: 0).toString()) }
+    var retryDelayText by remember(initial?.id) {
+        mutableStateOf((initial?.retryDelaySeconds ?: SelfDevScheduledTaskRetryPolicy.DEFAULT_DELAY_SECONDS).toString())
+    }
     val modeIndex = NOTIFY_MODES.indexOf(notifyMode).coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "新建定时任务" else "编辑定时任务") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
                 if (boundSessionId != null) {
                     Text(
                         text = "将绑定到所选的会话",
@@ -426,11 +442,44 @@ private fun ScheduledTaskDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    text = "失败自动重试",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    OutlinedTextField(
+                        value = retryLimitText,
+                        onValueChange = { retryLimitText = it },
+                        label = { Text("重试次数（0=不重试）") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = retryDelayText,
+                        onValueChange = { retryDelayText = it },
+                        label = { Text("间隔（秒）") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text(
+                    text = "失败后按间隔自动重试（最多 5 次），成功或次数耗尽后恢复原计划 / 关闭一次性任务",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText
+                )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive, prefillName, prefillArgs, useTodo, handoffCheck) },
+                onClick = {
+                    onSave(
+                        title, prompt, schedule, notifyMode, triggerKind, sourceId, keepActive,
+                        prefillName, prefillArgs, useTodo, handoffCheck,
+                        retryLimitText.trim().toIntOrNull() ?: 0,
+                        retryDelayText.trim().toIntOrNull() ?: SelfDevScheduledTaskRetryPolicy.DEFAULT_DELAY_SECONDS
+                    )
+                },
                 enabled = prompt.isNotBlank() &&
                     (if (triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) sourceId.isNotBlank() else schedule.isNotBlank())
             ) { Text(if (initial == null) "创建" else "保存") }

@@ -29,8 +29,10 @@ class SelfDevScheduledTaskScheduler @Inject constructor(
 
     fun reconcile(taskId: String) = synchronized(dispatchLock) {
         val current = repository.tasks.value.firstOrNull { it.id == taskId }
+        val completionRetry = current?.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION &&
+            current.retryAttempt > 0 && current.nextRunAt > 0L
         if (current == null || !current.enabled || current.nextRunAt <= 0L ||
-            current.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION
+            (current.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION && !completionRetry)
         ) {
             cancelLocked(taskId)
         } else {

@@ -127,7 +127,12 @@ class SelfDevScheduledTaskRunner @Inject constructor(
         val updated = repository.updateExisting(task.id) { latest ->
             val isCompletion = latest.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION
             val oneShot = isCompletion || SelfDevScheduleParser.isOneShot(latest.schedule)
-            val next = if (oneShot) null else SelfDevScheduleParser.nextRunAt(latest.schedule, now)
+            val retryAt = SelfDevScheduledTaskRetryPolicy.nextRetryAt(latest, status, now)
+            val next = when {
+                retryAt != null -> retryAt
+                oneShot -> null
+                else -> SelfDevScheduleParser.nextRunAt(latest.schedule, now)
+            }
             val failed = status != "success"
             val changed = result.trim() != latest.lastResult.trim()
             shouldNotify = when (latest.notifyMode) {
@@ -141,7 +146,8 @@ class SelfDevScheduledTaskRunner @Inject constructor(
                 lastStatus = status,
                 lastResult = result.take(600),
                 nextRunAt = next ?: 0L,
-                enabled = latest.enabled && !oneShot && next != null,
+                enabled = if (retryAt != null) true else latest.enabled && !oneShot && next != null,
+                retryAttempt = if (retryAt != null) latest.retryAttempt + 1 else 0,
                 failureCount = latest.failureCount + if (failed) 1 else 0,
                 consecutiveFailures = if (failed) latest.consecutiveFailures + 1 else 0,
                 history = history

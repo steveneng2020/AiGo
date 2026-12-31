@@ -20,7 +20,9 @@ class SelfDevScheduledTaskWorker @AssistedInject constructor(
         val taskId = inputData.getString(KEY_TASK_ID) ?: return Result.success()
         val task = repository.get(taskId) ?: return Result.success()
         if (!task.enabled) return Result.success()
-        if (task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION) return Result.success()
+        if (task.triggerKind == SelfDevScheduledTask.TRIGGER_COMPLETION &&
+            !(task.retryAttempt > 0 && task.nextRunAt > 0L)
+        ) return Result.success()
         val now = System.currentTimeMillis()
         if (task.nextRunAt > now + 60_000L) {
             // WorkManager 提前触发（系统调度抖动）：重新排到真正的下一次时间。
