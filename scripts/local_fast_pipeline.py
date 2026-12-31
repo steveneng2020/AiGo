@@ -53,6 +53,9 @@ def main() -> int:
         subprocess.run(["sh", "gradlew", "--stop"], cwd=ROOT, env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "check_release_preflight.py")],
+                   cwd=ROOT, env=env, check=True)
+
     gate_lines: list[str] = []
     gate = subprocess.Popen(
         [sys.executable, str(ROOT / "scripts/run_quality_gate.py"), "--defer-build-freshness"],

@@ -209,6 +209,21 @@ PYTHONPATH=.venv-gate/lib python3 scripts/parse-changelog.py --markdown-for v1.0
 git push origin main
 ```
 
+### 本地装机暂存
+
+容器不能直接写入宿主安装路径，统一用脚本验证并暂存，再由 Root 复制到 `/data/local/tmp`：
+
+```bash
+python3 scripts/stage_apk.py app/build/outputs/apk/armsolo/release/app-armsolo-release.apk \
+  --expected-version-code "$(git rev-list --count HEAD)"
+# 脚本会校验包名、versionCode/versionName、大小、SHA-256、签名证书，
+# 拒绝 FUSE 媒体路径，写入 ~/.aicode/apk-staging 和同名 .json manifest，
+# 并打印下一步 Root：cp <stagedApk> /data/local/tmp/<name>
+```
+
+本地出包入口（`fast_release.py` / `local_fast_pipeline.py`）会先执行
+`scripts/check_release_preflight.py`，确认仓库根目录、完整 HEAD、非浅克隆、空白错误与 upstream 祖先关系。
+
 ### 触发发版
 
 容器内没有 `gh` CLI，用 API：

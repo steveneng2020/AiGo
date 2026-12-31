@@ -146,6 +146,7 @@ def main() -> int:
     for path in [ROOT / 'app/keystore.properties', tools / 'aapt2', tools / 'apksigner']:
         if not path.is_file():
             parser.error(f'本机缺少 {path}')
+    subprocess.run([sys.executable, str(ROOT / 'scripts' / 'check_release_preflight.py')], cwd=ROOT, check=True)
     lock = ROOT / '.gradle/fast-release.lock'
     lock.parent.mkdir(exist_ok=True)
     with lock.open('a') as handle:
