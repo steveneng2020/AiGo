@@ -104,7 +104,7 @@
     <string name="settings_local_mcp_running">运行中 · %1$s</string>
     <string name="settings_local_mcp_stopped">已关闭（仅监听 127.0.0.1）</string>
     <string name="settings_local_mcp_token">Token: %1$s</string>
-    <string name="settings_local_mcp_hint">仅本机访问，Bearer 鉴权；只开放只读文件/搜索工具与 device_status</string>
+    <string name="settings_local_mcp_hint">仅本机访问，Bearer 鉴权；只开放只读文件/搜索工具，以及只读设备上下文 device_status、device_battery、device_network</string>
     <string name="settings_title">设置</string>
     <string name="settings_search_placeholder">搜索设置和功能</string>
     <string name="settings_search_clear">清除搜索</string>
@@ -3436,4 +3436,8 @@
     <string name="credential_toast_save_decrypt_failed">凭据文件无法解密，请重置后重新添加</string>
     <string name="credential_toast_delete_failed">删除失败：%1$s</string>
     <string name="credential_store_unreadable_title">凭据文件无法读取</string>
+    <string name="selfdev_welcome_prompt_explain">解释这段代码的作用</string>
+    <string name="selfdev_welcome_prompt_fix">帮我找出并修复这个报错</string>
+    <string name="selfdev_welcome_prompt_review">审查当前改动的潜在问题</string>
+    <string name="selfdev_welcome_prompt_test">为这个功能补充单元测试</string>
 </resources>

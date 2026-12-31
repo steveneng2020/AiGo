@@ -10,6 +10,7 @@ import com.aicode.feature.backup.domain.AgentMessageDto
 import com.aicode.feature.backup.domain.BackupMetadata
 import com.aicode.feature.backup.domain.ChatSessionDto
 import com.aicode.feature.backup.domain.TodoItemDto
+import android.content.Context
 import com.aicode.feature.plugin.runtime.PluginBackupArchiveService
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
 import io.mockk.coEvery
@@ -24,27 +25,33 @@ import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 class BackupImportSkipExistingTest {
 
+    @get:Rule val temp = TemporaryFolder()
+
     private val chatSessionDao = mockk<ChatSessionDao>()
     private val agentMessageDao = mockk<AgentMessageDao>()
     private val todoItemDao = mockk<TodoItemDao>()
     private val pluginArchive = mockk<PluginBackupArchiveService>(relaxed = true)
     private val workspaceRepository = mockk<WorkspaceRepository>()
+    private val context = mockk<Context>()
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     init {
+        every { context.cacheDir } answers { temp.root }
         every { workspaceRepository.workspaces } returns MutableStateFlow(emptyList())
         every { workspaceRepository.activeWorkspace() } returns null
     }
 
     private val manager = BackupManagerImpl(
-        context = mockk(),
+        context = context,
         aiProviderDao = mockk(relaxed = true),
         remoteConnectionDao = mockk(relaxed = true),
         chatSessionDao = chatSessionDao,

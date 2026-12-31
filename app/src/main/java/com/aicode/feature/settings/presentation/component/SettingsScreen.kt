@@ -42,6 +42,7 @@ import com.aicode.core.ui.pageExit
 import com.aicode.R
 import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.plugin.presentation.PluginsViewModel
+import com.aicode.feature.plugin.selfdev.SelfDevPluginImportRequests
 import com.aicode.core.plugin.PluginPage
 import com.aicode.core.plugin.PluginUiEntry
 import com.aicode.core.plugin.PluginUiSlots
@@ -282,6 +283,7 @@ fun SettingsScreen(
     // 插件的导入流程状态都在插件侧；这里只记当前打开详情的插件。
     val pluginController = viewModel.pluginSettings.rememberController()
     val pluginsViewModel: PluginsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val pendingPluginImport by SelfDevPluginImportRequests.pending.collectAsStateWithLifecycle()
     val plugins by pluginController.plugins.collectAsStateWithLifecycle()
     val pluginsLoaded by pluginController.loaded.collectAsStateWithLifecycle()
     val backupGrantedPluginIds by pluginController.backupGrantedPluginIds.collectAsStateWithLifecycle()
@@ -315,6 +317,12 @@ fun SettingsScreen(
             pluginZipLauncher.launch(PluginPackageMimeTypes)
             onAutoPickPluginConsumed()
         }
+    }
+    LaunchedEffect(pendingPluginImport?.id) {
+        val request = pendingPluginImport ?: return@LaunchedEffect
+        ui.section = SettingsSection.Plugins
+        val consumed = SelfDevPluginImportRequests.consume(request.id) ?: return@LaunchedEffect
+        pluginsViewModel.importBatch(listOf(consumed.value))
     }
     pluginController.PrewarmLastPage(loaded = pluginsLoaded, pages = pluginPages)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

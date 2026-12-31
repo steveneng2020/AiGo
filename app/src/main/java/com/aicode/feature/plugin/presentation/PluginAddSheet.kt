@@ -51,6 +51,7 @@ import com.aicode.core.ui.dialogTextFieldColors
 import com.aicode.feature.plugin.data.index.PluginOfficialRepositories
 import com.aicode.feature.plugin.data.index.PluginReleaseAsset
 import com.aicode.feature.plugin.data.index.parseGitHubRepository
+import com.aicode.feature.plugin.selfdev.SelfDevPluginConfirmTracker
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.Github
@@ -320,10 +321,33 @@ private fun RepositoryPluginSelectionSheet(
                 }
                 Button(
                     onClick = {
+                        val asset = selectedAsset
                         when {
-                            selectedAsset == null -> Unit
-                            unofficial && !confirmingRisk -> confirmingRisk = true
-                            else -> onInstall(selectedAsset)
+                            asset == null -> Unit
+                            unofficial && !confirmingRisk -> {
+                                val key = SelfDevPluginConfirmTracker.key(
+                                    asset.pluginId,
+                                    asset.version,
+                                    repository
+                                )
+                                if (SelfDevPluginConfirmTracker.shared.shouldSkipConfirmation(key)) {
+                                    onInstall(asset)
+                                } else {
+                                    confirmingRisk = true
+                                }
+                            }
+                            else -> {
+                                if (unofficial) {
+                                    SelfDevPluginConfirmTracker.shared.recordConfirmed(
+                                        SelfDevPluginConfirmTracker.key(
+                                            asset.pluginId,
+                                            asset.version,
+                                            repository
+                                        )
+                                    )
+                                }
+                                onInstall(asset)
+                            }
                         }
                     },
                     enabled = selectedAsset != null,

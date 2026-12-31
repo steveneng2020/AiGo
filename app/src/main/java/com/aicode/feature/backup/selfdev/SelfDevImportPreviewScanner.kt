@@ -2,7 +2,6 @@ package com.aicode.feature.backup.selfdev
 
 import com.aicode.feature.backup.domain.AgentMessageDto
 import com.aicode.feature.backup.domain.BackupMetadata
-import com.aicode.feature.backup.domain.BackupSnapshot
 import com.aicode.feature.backup.domain.ChatSessionDto
 import com.aicode.feature.backup.domain.ImportPreview
 import com.aicode.feature.backup.domain.TodoItemDto
@@ -10,7 +9,6 @@ import com.aicode.feature.backup.domain.toMetadata
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import java.io.ByteArrayOutputStream
 
 /**
  * 备份导入预览扫描（自研）：遍历 tar 归档，按本机已有会话区分「将新增」与「将跳过」，
@@ -45,9 +43,7 @@ object SelfDevImportPreviewScanner {
         while (entry != null) {
             when {
                 entry.name == FILE_LEGACY_SNAPSHOT -> {
-                    val plain = tar.readBytes()
-                    val snapshot = json.decodeFromString(BackupSnapshot.serializer(), String(plain, Charsets.UTF_8))
-                    checkVersion(snapshot.schemaVersion)
+                    val snapshot = SelfDevBackupArchiveValidator.readLegacySnapshot(tar, json, checkVersion)
                     val meta = snapshot.toMetadata()
                     val skippedIds = snapshot.chatSessions.filter { it.id in existingSessionIds }.map { it.id }.toSet()
                     return ImportPreview(
@@ -62,13 +58,10 @@ object SelfDevImportPreviewScanner {
                     )
                 }
                 entry.name == FILE_METADATA -> {
-                    val plain = tar.readBytes()
-                    val parsed = json.decodeFromString(BackupMetadata.serializer(), String(plain, Charsets.UTF_8))
-                    checkVersion(parsed.schemaVersion)
-                    metadata = parsed
+                    metadata = SelfDevBackupArchiveValidator.readMetadata(tar, json, checkVersion)
                 }
                 entry.name == FILE_SESSIONS -> {
-                    sessions += scanJsonl(tar, json, ChatSessionDto.serializer()) { dto ->
+                    sessions += scanJsonl(tar, json, ChatSessionDto.serializer(), FILE_SESSIONS) { dto ->
                         if (dto.id in existingSessionIds) {
                             existingSessions++
                             conflictSessionIds += dto.id
@@ -76,12 +69,12 @@ object SelfDevImportPreviewScanner {
                     }
                 }
                 entry.name == FILE_MESSAGES -> {
-                    scanJsonl(tar, json, AgentMessageDto.serializer()) { dto ->
+                    scanJsonl(tar, json, AgentMessageDto.serializer(), FILE_MESSAGES) { dto ->
                         if (dto.sessionId !in conflictSessionIds) messages++
                     }
                 }
                 entry.name == FILE_TODOS -> {
-                    scanJsonl(tar, json, TodoItemDto.serializer()) { dto ->
+                    scanJsonl(tar, json, TodoItemDto.serializer(), FILE_TODOS) { dto ->
                         if (dto.sessionId !in conflictSessionIds) todos++
                     }
                 }
@@ -92,9 +85,9 @@ object SelfDevImportPreviewScanner {
             }
             entry = tar.nextEntry
         }
-        val meta = metadata
+        val meta = metadata ?: error("不是有效的 AiGo 备份文件：缺少 metadata.json")
         return ImportPreview(
-            workspaces = meta?.workspaces.orEmpty(),
+            workspaces = meta.workspaces,
             chatSessions = sessions,
             existingChatSessions = existingSessions,
             agentMessages = messages,
@@ -102,9 +95,9 @@ object SelfDevImportPreviewScanner {
             memories = memories,
             skills = skills,
             pluginFiles = pluginFiles,
-            providers = meta?.providers?.size ?: 0,
-            mcpServers = meta?.mcpServers?.size ?: 0,
-            permissionRules = meta?.globalPermissionRules?.size ?: 0
+            providers = meta.providers.size,
+            mcpServers = meta.mcpServers.size,
+            permissionRules = meta.globalPermissionRules.size
         )
     }
 
@@ -113,32 +106,12 @@ object SelfDevImportPreviewScanner {
         tar: TarArchiveInputStream,
         json: Json,
         serializer: KSerializer<T>,
+        entryName: String = "JSONL",
         onItem: (T) -> Unit
     ): Int {
-        val buffer = ByteArray(64 * 1024)
-        val line = ByteArrayOutputStream(16 * 1024)
         var count = 0
-        while (true) {
-            val n = tar.read(buffer)
-            if (n < 0) break
-            var start = 0
-            for (i in 0 until n) {
-                if (buffer[i] == '\n'.code.toByte()) {
-                    line.write(buffer, start, i - start)
-                    start = i + 1
-                    if (line.size() > 0) {
-                        onItem(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
-                        line.reset()
-                        count++
-                    } else {
-                        line.reset()
-                    }
-                }
-            }
-            line.write(buffer, start, n - start)
-        }
-        if (line.size() > 0) {
-            onItem(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
+        for (line in SelfDevBackupLimits.jsonlLines(tar, SelfDevBackupLimits.MAX_JSONL_LINE_BYTES, entryName)) {
+            onItem(json.decodeFromString(serializer, line))
             count++
         }
         return count

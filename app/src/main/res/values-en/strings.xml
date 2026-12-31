@@ -80,7 +80,7 @@
     <string name="settings_local_mcp_running">Running · %1$s</string>
     <string name="settings_local_mcp_stopped">Off (localhost only)</string>
     <string name="settings_local_mcp_token">Token: %1$s</string>
-    <string name="settings_local_mcp_hint">Localhost only, Bearer auth; exposes read-only file/search tools and device_status</string>
+    <string name="settings_local_mcp_hint">Localhost only, Bearer auth; exposes read-only file/search tools plus read-only device context: device_status, device_battery, device_network</string>
     <string name="settings_title">Settings</string>
     <string name="settings_search_placeholder">Search settings and features</string>
     <string name="settings_search_clear">Clear search</string>
@@ -3414,4 +3414,8 @@
     <string name="credential_toast_save_decrypt_failed">The credential file cannot be decrypted; reset it and add credentials again</string>
     <string name="credential_toast_delete_failed">Delete failed: %1$s</string>
     <string name="credential_store_unreadable_title">Credential file cannot be read</string>
+    <string name="selfdev_welcome_prompt_explain">Explain what this code does</string>
+    <string name="selfdev_welcome_prompt_fix">Help me find and fix this error</string>
+    <string name="selfdev_welcome_prompt_review">Review current changes for potential issues</string>
+    <string name="selfdev_welcome_prompt_test">Add unit tests for this feature</string>
 </resources>

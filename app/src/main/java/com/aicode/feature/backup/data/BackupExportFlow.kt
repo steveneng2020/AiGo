@@ -72,6 +72,7 @@ internal suspend fun BackupManagerImpl.exportSessionToOutput(sessionId: String, 
                         tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_GNU)
                         writeMetadataEntry(tar, BackupMetadata(
                             schemaVersion = currentSchemaVersion(),
+                            formatVersion = SelfDevBackupPreflight.CURRENT_FORMAT_VERSION,
                             appVersion = appVersionName(),
                             createdAt = System.currentTimeMillis()
                         ))
@@ -180,6 +181,7 @@ internal suspend fun BackupManagerImpl.writeTarGz(
 
 internal suspend fun BackupManagerImpl.buildMetadata(options: BackupOptions): BackupMetadata = BackupMetadata(
     schemaVersion = currentSchemaVersion(),
+    formatVersion = SelfDevBackupPreflight.CURRENT_FORMAT_VERSION,
     appVersion = appVersionName(),
     createdAt = System.currentTimeMillis(),
     providers = if (options.providers) aiProviderDao.getAllProvidersOnce().map { it.toDto() } else emptyList(),

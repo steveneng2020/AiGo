@@ -60,6 +60,8 @@ data class BackupSnapshot(
 @Serializable
 data class BackupMetadata(
     val schemaVersion: Int,
+    /** 归档格式版本；旧备份缺省按 1 兼容。 */
+    val formatVersion: Int = 1,
     val appVersion: String = "",
     val createdAt: Long,
     val providers: List<ProviderDto> = emptyList(),

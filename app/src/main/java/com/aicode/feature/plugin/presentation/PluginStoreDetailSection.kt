@@ -56,6 +56,7 @@ import compose.icons.feathericons.Globe
 import compose.icons.feathericons.Package
 import compose.icons.feathericons.Server
 import com.aicode.core.ui.AppIcon
+import com.aicode.feature.plugin.selfdev.SelfDevPluginConfirmTracker
 
 @Composable
 internal fun PluginStoreDetailSection(
@@ -161,8 +162,20 @@ internal fun PluginStoreDetailSection(
             progress = state.downloadProgress,
             error = installError,
             onInstall = {
-                if (latest.official) viewModel.install(latest)
-                else confirmingUnofficialInstall = true
+                if (latest.official) {
+                    viewModel.install(latest)
+                } else {
+                    val key = SelfDevPluginConfirmTracker.key(
+                        latest.plugin.id,
+                        latest.plugin.version,
+                        latest.plugin.repository
+                    )
+                    if (SelfDevPluginConfirmTracker.shared.shouldSkipConfirmation(key)) {
+                        viewModel.install(latest, confirmedUnofficial = true)
+                    } else {
+                        confirmingUnofficialInstall = true
+                    }
+                }
             },
             onCancel = viewModel::cancelInstall,
             onDownloadPackage = { viewModel.downloadPackage(latest) },
@@ -177,6 +190,13 @@ internal fun PluginStoreDetailSection(
             refreshVersion = state.logoRefreshVersion,
             onInstall = {
                 confirmingUnofficialInstall = false
+                SelfDevPluginConfirmTracker.shared.recordConfirmed(
+                    SelfDevPluginConfirmTracker.key(
+                        latest.plugin.id,
+                        latest.plugin.version,
+                        latest.plugin.repository
+                    )
+                )
                 viewModel.install(latest, confirmedUnofficial = true)
             },
             onDismiss = { confirmingUnofficialInstall = false }

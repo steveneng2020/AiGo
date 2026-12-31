@@ -13,6 +13,8 @@ import com.aicode.feature.backup.domain.RestoreStats
 import com.aicode.feature.backup.domain.TodoItemDto
 import com.aicode.feature.backup.domain.WorkspaceBackupMeta
 import com.aicode.feature.backup.domain.toMetadata
+import com.aicode.feature.backup.selfdev.SelfDevBackupArchiveValidator
+import com.aicode.feature.backup.selfdev.SelfDevBackupLimits
 import com.aicode.feature.backup.selfdev.SelfDevImportPreviewScanner
 import com.aicode.feature.backup.selfdev.SelfDevBackupPreflight
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
@@ -24,8 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import com.aicode.feature.backup.data.BackupManagerImpl.Companion.FILE_LEGACY_SNAPSHOT
@@ -47,13 +49,48 @@ internal suspend fun BackupManagerImpl.importFromStream(
     return withContext(Dispatchers.IO) {
         FileLogger.i(TAG, "导入备份开始（${if (pw != null) "加密" else "明文"}${if (selectedWorkspaces != null) "，勾选工作区=${selectedWorkspaces.size}个" else "，全量"}）")
         runCatching {
-            openTar(input, pw).use { source ->
-                restoreFromTar(source.tar, selectedWorkspaces)
+            val prepared = prepareImportFile(input, pw)
+            try {
+                importFromPreparedFile(prepared, selectedWorkspaces)
+            } finally {
+                prepared.delete()
             }
         }
         .onSuccess { FileLogger.i(TAG, "导入备份完成：$it") }
         .onFailure { FileLogger.e(TAG, "导入备份失败", it) }
         .recoverCatching { e -> mapImportError(e, pw) }
+    }
+}
+
+internal suspend fun BackupManagerImpl.importFromPrepared(
+    file: File,
+    selectedWorkspaces: Set<String>?
+): Result<RestoreStats> = withContext(Dispatchers.IO) {
+    FileLogger.i(TAG, "从已解密备份导入开始（${if (selectedWorkspaces != null) "勾选工作区=${selectedWorkspaces.size}个" else "全量"}）")
+    runCatching {
+        importFromPreparedFile(file, selectedWorkspaces)
+    }
+    .onSuccess { FileLogger.i(TAG, "导入备份完成：$it") }
+    .onFailure { FileLogger.e(TAG, "导入备份失败", it) }
+    .recoverCatching { e -> mapImportError(e, null) }
+}
+
+internal suspend fun BackupManagerImpl.importFromPreparedFile(
+    file: File,
+    selectedWorkspaces: Set<String>?
+): RestoreStats {
+    val preValidatedMetadata = FileInputStream(file).use { fis ->
+        openTar(fis, null).use { source ->
+            when (val header = SelfDevBackupArchiveValidator.validateHeader(source.tar, json, ::checkVersion)) {
+                is SelfDevBackupArchiveValidator.Header.Streaming -> header.metadata
+                SelfDevBackupArchiveValidator.Header.Legacy -> null
+            }
+        }
+    }
+    return FileInputStream(file).use { fis ->
+        openTar(fis, null).use { source ->
+            restoreFromTar(source.tar, selectedWorkspaces, preValidatedMetadata)
+        }
     }
 }
 
@@ -97,33 +134,36 @@ internal fun BackupManagerImpl.mapImportError(e: Throwable, pw: CharArray?): Not
 
 // ── 导入辅助 ──────────────────────────────────────────────
 
-internal suspend fun BackupManagerImpl.restoreFromTar(tar: TarArchiveInputStream, selectedWorkspaces: Set<String>?): RestoreStats {
+internal suspend fun BackupManagerImpl.restoreFromTar(
+    tar: TarArchiveInputStream,
+    selectedWorkspaces: Set<String>?,
+    preValidatedMetadata: BackupMetadata? = null
+): RestoreStats {
     val restoreMapping = mutableMapOf<String, Workspace>()
     val importedPlugins = mutableSetOf<String>()
     val pluginDirs = mutableMapOf<String, String?>()
     val pluginBytes = mutableMapOf<String, Long>()
     val existingSessionIds = chatSessionDao.getAllIdsOnce().toSet()
     val skippedSessionIds = hashSetOf<String>()
-    var metadata: BackupMetadata? = null
+    val workspaceEntryCounts = mutableMapOf<String, Int>()
+    var metadata: BackupMetadata? = preValidatedMetadata?.also {
+        SelfDevBackupPreflight.validateWorkspaceMetas(it.workspaces)
+    }
     var stats = RestoreStats()
     try {
         var entry = tar.nextEntry
         while (entry != null) {
             when (entry.name) {
                 FILE_LEGACY_SNAPSHOT -> {
-                    val plain = tar.readBytes()
-                    val snapshot = json.decodeFromString(BackupSnapshot.serializer(), String(plain, Charsets.UTF_8))
-                    checkVersion(snapshot.schemaVersion)
+                    val snapshot = SelfDevBackupArchiveValidator.readLegacySnapshot(tar, json, ::checkVersion)
                     return restoreLegacy(snapshot)
                 }
                 FILE_METADATA -> {
-                    val plain = tar.readBytes()
-                    metadata = json.decodeFromString(BackupMetadata.serializer(), String(plain, Charsets.UTF_8))
-                    checkVersion(metadata.schemaVersion)
+                    metadata = SelfDevBackupArchiveValidator.readMetadata(tar, json, ::checkVersion)
                 }
                 FILE_SESSIONS -> {
                     var skipped = 0
-                    val total = restoreJsonl(tar, ChatSessionDto.serializer()) { dtos ->
+                    val total = restoreJsonl(tar, ChatSessionDto.serializer(), FILE_SESSIONS) { dtos ->
                         val (keep, skip) = dtos.partition { it.id !in existingSessionIds }
                         if (skip.isNotEmpty()) {
                             skipped += skip.size
@@ -140,7 +180,7 @@ internal suspend fun BackupManagerImpl.restoreFromTar(tar: TarArchiveInputStream
                 }
                 FILE_MESSAGES -> {
                     var kept = 0
-                    restoreJsonl(tar, AgentMessageDto.serializer()) { dtos ->
+                    restoreJsonl(tar, AgentMessageDto.serializer(), FILE_MESSAGES) { dtos ->
                         val keep = dtos.filterNot { it.sessionId in skippedSessionIds }
                         if (keep.isNotEmpty()) {
                             kept += keep.size
@@ -152,7 +192,7 @@ internal suspend fun BackupManagerImpl.restoreFromTar(tar: TarArchiveInputStream
                 }
                 FILE_TODOS -> {
                     var kept = 0
-                    restoreJsonl(tar, TodoItemDto.serializer()) { dtos ->
+                    restoreJsonl(tar, TodoItemDto.serializer(), FILE_TODOS) { dtos ->
                         val keep = dtos.filterNot { it.sessionId in skippedSessionIds }
                         if (keep.isNotEmpty()) {
                             kept += keep.size
@@ -164,8 +204,17 @@ internal suspend fun BackupManagerImpl.restoreFromTar(tar: TarArchiveInputStream
                 }
                 else -> {
                     when {
-                        entry.name.startsWith(WORKSPACE_PREFIX) ->
-                            stats += restoreWorkspaceEntry(tar, entry.name, selectedWorkspaces, restoreMapping)
+                        entry.name.startsWith(WORKSPACE_PREFIX) -> {
+                            val meta = metadata ?: error("不是有效的 AiGo 备份文件：缺少 metadata.json")
+                            stats += restoreWorkspaceEntry(
+                                tar,
+                                entry.name,
+                                selectedWorkspaces,
+                                restoreMapping,
+                                meta.workspaces,
+                                workspaceEntryCounts
+                            )
+                        }
                         entry.name.startsWith(PLUGIN_PREFIX) ->
                             restorePluginEntry(tar, entry, importedPlugins, pluginDirs, pluginBytes)
                         else -> userDirectoryBackupArchive.restoreEntry(tar, entry.name)?.let { stats += it }
@@ -178,6 +227,7 @@ internal suspend fun BackupManagerImpl.restoreFromTar(tar: TarArchiveInputStream
             FileLogger.e(TAG, "导入失败：tar 中缺少 metadata.json")
             error("不是有效的 AiGo 备份文件：缺少 metadata.json")
         }
+        SelfDevBackupPreflight.validateWorkspaceFileCounts(meta.workspaces, workspaceEntryCounts)
         FileLogger.i(TAG, "tar 解析完成，开始还原元数据段")
         val finalStats = stats + restoreMeta(meta)
         pluginArchive.finishImport(importedPlugins, finalStats.toJson())
@@ -188,38 +238,21 @@ internal suspend fun BackupManagerImpl.restoreFromTar(tar: TarArchiveInputStream
 }
 
 /** 逐行解析 jsonl 条目，每 [PAGE_SIZE] 条回调一次批量插入；返回该文件的总条数。 */
-internal suspend fun <T> BackupManagerImpl.restoreJsonl(tar: TarArchiveInputStream, serializer: KSerializer<T>, insert: suspend (List<T>) -> Unit): Int {
-    val buffer = ByteArray(64 * 1024)
-    val line = ByteArrayOutputStream(16 * 1024)
+internal suspend fun <T> BackupManagerImpl.restoreJsonl(
+    tar: TarArchiveInputStream,
+    serializer: KSerializer<T>,
+    entryName: String = "JSONL",
+    insert: suspend (List<T>) -> Unit
+): Int {
     val batch = ArrayList<T>(PAGE_SIZE)
     var count = 0
-    while (true) {
-        val n = tar.read(buffer)
-        if (n < 0) break
-        var start = 0
-        for (i in 0 until n) {
-            if (buffer[i] == '\n'.code.toByte()) {
-                line.write(buffer, start, i - start)
-                start = i + 1
-                if (line.size() > 0) {
-                    // 注意：ByteArrayOutputStream.toString(Charset) 是 API 33 才有的方法，
-                    // 在 Android 13 以下会抛 NoSuchMethodError，必须用 String(byte[], Charset) 构造器。
-                    batch.add(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
-                    line.reset()
-                    if (batch.size >= PAGE_SIZE) {
-                        count += batch.size
-                        insert(batch.toList())
-                        batch.clear()
-                    }
-                } else {
-                    line.reset()
-                }
-            }
+    for (line in SelfDevBackupLimits.jsonlLines(tar, SelfDevBackupLimits.MAX_JSONL_LINE_BYTES, entryName)) {
+        batch.add(json.decodeFromString(serializer, line))
+        if (batch.size >= PAGE_SIZE) {
+            count += batch.size
+            insert(batch.toList())
+            batch.clear()
         }
-        line.write(buffer, start, n - start)
-    }
-    if (line.size() > 0) {
-        batch.add(json.decodeFromString(serializer, String(line.toByteArray(), Charsets.UTF_8)))
     }
     if (batch.isNotEmpty()) {
         count += batch.size
@@ -336,21 +369,32 @@ internal suspend fun BackupManagerImpl.restoreWorkspaceEntry(
     tar: TarArchiveInputStream,
     entryName: String,
     selectedWorkspaces: Set<String>?,
-    restoreMapping: MutableMap<String, Workspace>
+    restoreMapping: MutableMap<String, Workspace>,
+    workspaceMetas: List<WorkspaceBackupMeta>,
+    workspaceEntryCounts: MutableMap<String, Int>
 ): RestoreStats {
     val segments = entryName.split("/", limit = 3)
-    if (segments.size != 3) return RestoreStats()
+    if (segments.size != 3) error("备份中的工作区条目路径无效：$entryName")
     val wsName = segments[1]
+    val relPath = segments[2]
+    if (entryName.endsWith("/") || relPath.isBlank() || relPath.startsWith("/") || relPath.contains('\u0000')) {
+        error("备份中的工作区条目路径无效：$entryName")
+    }
+    if (!SelfDevBackupPreflight.isValidWorkspaceName(wsName)) error("备份工作区名称无效：$wsName")
+    if (workspaceMetas.none { it.name == wsName }) {
+        error("备份中的工作区条目未在 metadata.workspaces 声明：$wsName")
+    }
+    workspaceEntryCounts[wsName] = (workspaceEntryCounts[wsName] ?: 0) + 1
     if (selectedWorkspaces != null && wsName !in selectedWorkspaces) return RestoreStats()
 
     val ws = resolveWorkspaceForRestore(wsName, restoreMapping) ?: return RestoreStats()
 
     val wsDir = File(ws.path)
-    if (!isPathInsideWorkspace(wsDir, segments[2])) return RestoreStats()
-    val target = File(wsDir, segments[2])
+    if (!isPathInsideWorkspace(wsDir, relPath)) error("备份中的工作区条目路径越界：$entryName")
+    val target = File(wsDir, relPath)
     target.parentFile?.mkdirs()
     FileOutputStream(target).use { out -> tar.copyTo(out) }
-    FileLogger.i(TAG, "恢复工作区文件：${ws.name}/${segments[2]}")
+    FileLogger.i(TAG, "恢复工作区文件：${ws.name}/$relPath")
     return RestoreStats(workspaceFiles = 1)
 }
 

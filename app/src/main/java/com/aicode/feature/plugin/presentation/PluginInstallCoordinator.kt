@@ -28,6 +28,7 @@ import com.aicode.feature.plugin.runtime.PluginProviderRegistrar
 import com.aicode.feature.plugin.runtime.PluginRuntimeManager
 import com.aicode.feature.plugin.runtime.PluginTerminalRunner
 import com.aicode.feature.plugin.runtime.PluginTipManager
+import com.aicode.feature.plugin.selfdev.SelfDevPluginConfirmTracker
 import com.aicode.feature.plugin.selfdev.SelfDevPluginProviderSync
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -197,7 +198,15 @@ class PluginInstallCoordinator @Inject constructor(
                                 batchPluginNames[index] = preview.manifest.name
                                 pendingPreview = preview
                                 val source = resolveLocalPluginSource(preview.manifest.repository)
-                                if (source.requiresManualConfirmation) {
+                                val requiresManualConfirmation = source.requiresManualConfirmation &&
+                                    !SelfDevPluginConfirmTracker.shared.shouldSkipConfirmation(
+                                        SelfDevPluginConfirmTracker.key(
+                                            preview.manifest.id,
+                                            preview.manifest.version.toString(),
+                                            preview.manifest.repository
+                                        )
+                                    )
+                                if (requiresManualConfirmation) {
                                     queue.previewSucceeded(true)
                                     batchDecision = CompletableDeferred()
                                     _importState.value = PluginImportState.Preview(
@@ -422,6 +431,7 @@ class PluginInstallCoordinator @Inject constructor(
         val state = _importState.value as? PluginImportState.Preview ?: return
         if (state.batchPosition == null || state.installing) return
         if (batchDecision?.complete(PluginBatchDecision.CONFIRM) == true) {
+            recordUnofficialConfirmation(state)
             _importState.value = state.copy(installing = true, error = null)
         }
     }
@@ -472,6 +482,7 @@ class PluginInstallCoordinator @Inject constructor(
             return
         }
         if (state.installing) return
+        if (!state.installImmediately) recordUnofficialConfirmation(state)
         _importState.value = state.copy(installing = true, error = null)
         scope.launch(Dispatchers.IO) {
             when (val result = manager.install(state.preview.token, state.origin)) {
@@ -775,6 +786,17 @@ class PluginInstallCoordinator @Inject constructor(
             pluginTerminalRunner.closePlugin(id)
             tipManager.dismissPlugin(id)
         }
+    }
+
+    private fun recordUnofficialConfirmation(state: PluginImportState.Preview) {
+        if (state.officialSource || state.expectedRepository == null) return
+        SelfDevPluginConfirmTracker.shared.recordConfirmed(
+            SelfDevPluginConfirmTracker.key(
+                state.preview.manifest.id,
+                state.preview.manifest.version.toString(),
+                state.preview.manifest.repository
+            )
+        )
     }
 
     /** 静态兼容 Provider 同步失败不能阻断插件安装或启停。 */

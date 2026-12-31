@@ -1,6 +1,8 @@
 package com.aicode.feature.agent.domain.tool.browser
 
 import android.webkit.JavascriptInterface
+import com.aicode.feature.agent.domain.tool.browser.selfdev.BrowserRealtimeEntry
+import com.aicode.feature.agent.domain.tool.browser.selfdev.SelfDevBrowserRealtimeTrace
 import kotlinx.coroutines.CompletableDeferred
 import java.util.concurrent.ConcurrentHashMap
 
@@ -132,7 +134,10 @@ internal fun nightModeOffScript(): String = """
     })()
 """.trimIndent()
 
-internal class BrowserJsBridge(private val pendingJsCalls: ConcurrentHashMap<String, CompletableDeferred<String>>) {
+internal class BrowserJsBridge(
+    private val pendingJsCalls: ConcurrentHashMap<String, CompletableDeferred<String>>,
+    private val realtimeLogs: ArrayDeque<BrowserRealtimeEntry>
+) {
     @JavascriptInterface
     fun resolve(callId: String, result: String) {
         pendingJsCalls.remove(callId)?.complete(result)
@@ -141,6 +146,11 @@ internal class BrowserJsBridge(private val pendingJsCalls: ConcurrentHashMap<Str
     @JavascriptInterface
     fun reject(callId: String, error: String) {
         pendingJsCalls.remove(callId)?.completeExceptionally(RuntimeException(error))
+    }
+
+    @JavascriptInterface
+    fun traceRealtime(kind: String, url: String, event: String, status: Int, eventName: String, error: String) {
+        SelfDevBrowserRealtimeTrace.appendFromBridge(realtimeLogs, kind, url, event, status, eventName, error)
     }
 }
 

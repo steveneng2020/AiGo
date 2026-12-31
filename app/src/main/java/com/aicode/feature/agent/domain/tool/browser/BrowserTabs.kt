@@ -19,10 +19,15 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.aicode.R
 import com.aicode.core.util.FileLogger
 import com.aicode.core.workspace.model.BrowserWorkspaceToken
+import com.aicode.feature.agent.domain.tool.browser.selfdev.BrowserRealtimeEntry
+import com.aicode.feature.agent.domain.tool.browser.selfdev.SelfDevBrowserHookScripts
 import com.aicode.feature.agent.domain.tool.browser.selfdev.SelfDevBrowserNetworkTrace
+import com.aicode.feature.agent.domain.tool.browser.selfdev.SelfDevBrowserRealtimeTrace
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,6 +61,7 @@ internal class TabHolder(
     var devToolsOpen: Boolean = false,
     val consoleLogs: ArrayDeque<BrowserConsoleEntry> = ArrayDeque(),
     val networkLogs: ArrayDeque<BrowserNetworkEntry> = ArrayDeque(),
+    val realtimeLogs: ArrayDeque<BrowserRealtimeEntry> = ArrayDeque(),
     var pendingDialog: BrowserDialog? = null,
     var pendingDialogResult: JsResult? = null,
     var dialogTimeout: Runnable? = null,
@@ -193,6 +199,9 @@ private fun BrowserManager.configureWebView(tab: TabHolder) {
             tab.errorIsSsl = false
             view?.setBackgroundColor(if (nightMode) NIGHT_BG_COLOR else Color.WHITE)
             if (view != null && nightMode) applyNightModeTo(view)
+            if (view != null) {
+                view.evaluateJavascript(SelfDevBrowserHookScripts.realtimeHookScript(), null)
+            }
             publishState()
         }
 
@@ -214,6 +223,7 @@ private fun BrowserManager.configureWebView(tab: TabHolder) {
                     if (tabHolderRef() == null) return@evaluateJavascript
                     val title = result?.trim()?.trim('"') ?: ""
                     tab.title = title
+                    injectUserScripts(url?.takeIf { it.isNotBlank() } ?: tab.url, view)
                     finish()
                 }
             }
@@ -388,7 +398,8 @@ private fun BrowserManager.configureWebView(tab: TabHolder) {
     wv.setLayerType(View.LAYER_TYPE_HARDWARE, null)
     wv.setBackgroundColor(if (nightMode) NIGHT_BG_COLOR else Color.WHITE)
     applyDarkThemeToSettings(wv)
-    wv.addJavascriptInterface(BrowserJsBridge(tab.pendingJsCalls), "__browserBridge__")
+    wv.addJavascriptInterface(BrowserJsBridge(tab.pendingJsCalls, tab.realtimeLogs), "__browserBridge__")
+    installRealtimeHook(tab)
 
     // 设置 Headless 默认尺寸，保证后台与离屏测试可用
     val density = appContext.resources.displayMetrics.density
@@ -399,6 +410,38 @@ private fun BrowserManager.configureWebView(tab: TabHolder) {
         View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
     )
     wv.layout(0, 0, width, height)
+}
+
+private fun BrowserManager.installRealtimeHook(tab: TabHolder) {
+    try {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            WebViewCompat.addDocumentStartJavaScript(
+                tab.webView,
+                SelfDevBrowserHookScripts.realtimeHookScript(),
+                setOf("*")
+            )
+        }
+    } catch (e: Throwable) {
+        FileLogger.w(TAG, "实时连接 hook 注册失败: ${e.message}")
+    }
+}
+
+private fun BrowserManager.injectUserScripts(url: String, view: WebView) {
+    if (url.isBlank() || url == "about:blank") return
+    val scripts = try {
+        userScriptStore.enabledScriptsForUrl(url)
+    } catch (e: Exception) {
+        FileLogger.w(TAG, "读取用户脚本失败: ${e.message}")
+        return
+    }
+    for (script in scripts) {
+        if (script.js.isBlank()) continue
+        try {
+            view.evaluateJavascript(SelfDevBrowserHookScripts.userScriptInjectionScript(script.js), null)
+        } catch (e: Exception) {
+            FileLogger.w(TAG, "用户脚本注入失败: id=${script.id}")
+        }
+    }
 }
 
 /**
@@ -721,6 +764,7 @@ private fun BrowserManager.destroyTab(tab: TabHolder) {
     runCatching { tab.pendingDialogResult?.cancel() }
     tab.consoleLogs.clear()
     tab.networkLogs.clear()
+    SelfDevBrowserRealtimeTrace.clear(tab.realtimeLogs)
     destroyWebView(tab.webView)
 }
 

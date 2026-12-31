@@ -355,9 +355,14 @@ class BackupViewModel @Inject constructor(
         try {
             FileLogger.i(TAG, "开始还原：${describeSource(source)}${if (selected != null) "，勾选工作区=${selected.size}个" else "，全量"}")
             val result = withContext(Dispatchers.IO) {
-                val input = preparedImport?.inputStream() ?: openStream(source)
-                    ?: throw IllegalArgumentException(context.getString(R.string.backup_read_failed))
-                input.use { backupManager.import(it, null, selected) }
+                val prepared = preparedImport
+                if (prepared != null) {
+                    backupManager.importPrepared(prepared, selected)
+                } else {
+                    val input = openStream(source)
+                        ?: throw IllegalArgumentException(context.getString(R.string.backup_read_failed))
+                    input.use { backupManager.import(it, null, selected) }
+                }
             }
             result.onSuccess {
                     FileLogger.i(TAG, "还原成功：$it")

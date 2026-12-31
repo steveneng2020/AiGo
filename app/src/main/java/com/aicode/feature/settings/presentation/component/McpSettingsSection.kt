@@ -84,19 +84,8 @@ internal fun McpSection(
 ) {
     var showBatchDeleteConfirm by remember { mutableStateOf(false) }
 
-    if (entries.isEmpty()) {
-        LaunchedEffect(selection.isActive) {
-            if (selection.isActive) selection.exit()
-        }
-        SettingsEmptyState(
-            icon = FeatherIcons.Terminal,
-            title = stringResource(R.string.mcp_empty),
-            hint = stringResource(R.string.mcp_empty_hint),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 48.dp)
-        )
-        return
+    LaunchedEffect(entries.isEmpty(), selection.isActive) {
+        if (entries.isEmpty() && selection.isActive) selection.exit()
     }
 
     var searchQuery by remember { mutableStateOf("") }
@@ -138,60 +127,73 @@ internal fun McpSection(
             item(key = "selfdev-local-mcp", contentType = "local-mcp") {
                 SelfDevLocalMcpServerSection()
             }
-            if (entries.size >= 3) {
-                item(key = "search", contentType = "search") {
-                    ModelSearchField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        placeholder = stringResource(R.string.mcp_search_placeholder),
-                        modifier = Modifier.padding(bottom = Spacing.xs)
-                    )
-                }
-            }
-
-            if (filteredEntries.isEmpty()) {
-                item(key = "search-empty", contentType = "empty") {
-                    Box(
+            if (entries.isEmpty()) {
+                item(key = "empty", contentType = "empty") {
+                    SettingsEmptyState(
+                        icon = FeatherIcons.Terminal,
+                        title = stringResource(R.string.mcp_empty),
+                        hint = stringResource(R.string.mcp_empty_hint),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-                        ) {
-                            AppIcon(
-                                FeatherIcons.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(28.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            )
-                            Text(
-                                text = stringResource(R.string.mcp_search_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                            .padding(vertical = 48.dp)
+                    )
                 }
             } else {
-                itemsIndexed(
-                    items = filteredEntries,
-                    key = { _, entry -> "${entry.scope}:${entry.server.name}" },
-                    contentType = { _, _ -> "mcp-row" }
-                ) { _, entry ->
-                    LazyGroupItem {
-                        McpServerRow(
-                            server = entry.server,
-                            scope = entry.scope,
-                            status = statusByName[entry.server.name],
-                            onClick = { onEdit(entry) },
-                            onDelete = { onDelete(entry.server.name, entry.scope) },
-                            selectionMode = selection.isActive,
-                            selected = selection.isSelected(mcpSelectionKey(entry.server.name, entry.scope)),
-                            onToggleSelect = { selection.toggle(mcpSelectionKey(entry.server.name, entry.scope)) }
+                if (entries.size >= 3) {
+                    item(key = "search", contentType = "search") {
+                        ModelSearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = stringResource(R.string.mcp_search_placeholder),
+                            modifier = Modifier.padding(bottom = Spacing.xs)
                         )
+                    }
+                }
+
+                if (filteredEntries.isEmpty()) {
+                    item(key = "search-empty", contentType = "empty") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                            ) {
+                                AppIcon(
+                                    FeatherIcons.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                )
+                                Text(
+                                    text = stringResource(R.string.mcp_search_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = filteredEntries,
+                        key = { _, entry -> "${entry.scope}:${entry.server.name}" },
+                        contentType = { _, _ -> "mcp-row" }
+                    ) { _, entry ->
+                        LazyGroupItem {
+                            McpServerRow(
+                                server = entry.server,
+                                scope = entry.scope,
+                                status = statusByName[entry.server.name],
+                                onClick = { onEdit(entry) },
+                                onDelete = { onDelete(entry.server.name, entry.scope) },
+                                selectionMode = selection.isActive,
+                                selected = selection.isSelected(mcpSelectionKey(entry.server.name, entry.scope)),
+                                onToggleSelect = { selection.toggle(mcpSelectionKey(entry.server.name, entry.scope)) }
+                            )
+                        }
                     }
                 }
             }

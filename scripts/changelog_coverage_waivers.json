@@ -44,6 +44,51 @@
       "version": "v1.0.2-rc5",
       "path": "app/src/main/java/com/aicode/feature/schedule/selfdev/SelfDevScheduledTaskClaimPolicy.kt",
       "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/mcp/selfdev/SelfDevLocalMcpDeviceContext.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/tool/browser/selfdev/SelfDevBrowserHookScripts.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/tool/browser/selfdev/SelfDevBrowserRealtimeTrace.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/tool/browser/selfdev/SelfDevBrowserUserScriptStore.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevWelcomePrompts.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/backup/selfdev/SelfDevBackupArchiveValidator.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/backup/selfdev/SelfDevBackupLimits.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/plugin/selfdev/SelfDevPluginConfirmTracker.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2-rc5",
+      "path": "app/src/main/java/com/aicode/feature/plugin/selfdev/SelfDevPluginImportRequest.kt",
+      "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
     }
   ]
 }

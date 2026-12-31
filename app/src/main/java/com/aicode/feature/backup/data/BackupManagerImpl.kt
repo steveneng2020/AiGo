@@ -103,6 +103,11 @@ class BackupManagerImpl @Inject constructor(
         selectedWorkspaces: Set<String>?
     ): Result<RestoreStats> = importFromStream(input, password, selectedWorkspaces)
 
+    override suspend fun importPrepared(
+        file: File,
+        selectedWorkspaces: Set<String>?
+    ): Result<RestoreStats> = importFromPrepared(file, selectedWorkspaces)
+
     override suspend fun previewImport(input: InputStream, password: CharArray?): Result<ImportPreview> =
         previewImportFromStream(input, password)
 
@@ -113,7 +118,14 @@ class BackupManagerImpl @Inject constructor(
         writePluginArchiveSections(tar, sections)
     }
 
-    internal fun createTempFile(): File = File.createTempFile("backup", ".tmp", context.cacheDir)
+    internal fun createTempFile(): File = File.createTempFile("backup", ".tmp", backupTempDir())
+
+    /** 真机使用 cacheDir；单元测试的 mock Context 取不到 cacheDir 时回退系统临时目录。 */
+    internal fun backupTempDir(): File {
+        val dir = runCatching { context.cacheDir }.getOrNull()
+        if (dir != null && (dir.isDirectory || dir.mkdirs())) return dir
+        return File(System.getProperty("java.io.tmpdir") ?: ".").also { it.mkdirs() }
+    }
 
     internal companion object {
         const val TAG = "BackupManager"

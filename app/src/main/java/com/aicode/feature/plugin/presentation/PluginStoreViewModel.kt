@@ -27,6 +27,7 @@ import com.aicode.feature.plugin.domain.PluginManager
 import com.aicode.feature.plugin.domain.PluginPreview
 import com.aicode.feature.plugin.domain.PluginPreviewResult
 import com.aicode.feature.plugin.domain.SemVer
+import com.aicode.feature.plugin.selfdev.SelfDevPluginConfirmTracker
 import com.aicode.feature.plugin.selfdev.SelfDevPluginStoreDedupe
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -581,6 +582,13 @@ class PluginStoreViewModel @Inject constructor(
                         return@withLock
                     }
                     val official = item.official
+                    val confirmedByTracker = !official && SelfDevPluginConfirmTracker.shared.shouldSkipConfirmation(
+                        SelfDevPluginConfirmTracker.key(
+                            preview.manifest.id,
+                            preview.manifest.version.toString(),
+                            preview.manifest.repository
+                        )
+                    )
                     val published = completeInstall(identity) {
                         it.copy(
                             installingItemKey = null,
@@ -598,7 +606,7 @@ class PluginStoreViewModel @Inject constructor(
                                 expectedRepository = if (official) null else item.plugin.repository,
                                 sourceLabel = item.source.name,
                                 officialSource = official,
-                                installImmediately = official || confirmedUnofficial
+                                installImmediately = official || confirmedUnofficial || confirmedByTracker
                             )
                         )
                     }

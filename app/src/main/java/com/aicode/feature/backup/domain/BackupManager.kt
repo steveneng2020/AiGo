@@ -54,6 +54,10 @@ interface BackupManager {
 
     /** 准备经过完整解密校验的压缩包，调用方负责在预览和恢复结束后删除临时文件。 */
     suspend fun prepareImport(input: InputStream, password: CharArray?): File
+
+    /** 导入已由 [prepareImport] 解密校验的备份文件（不复制、不删除调用方文件）。 */
+    suspend fun importPrepared(file: File, selectedWorkspaces: Set<String>? = null): Result<RestoreStats> =
+        file.inputStream().use { import(it, null, selectedWorkspaces) }
 }
 
 /** 导入预览结果：备份中的工作区列表（供勾选）与将新增的数据摘要。 */

@@ -78,6 +78,7 @@ import com.aicode.feature.plugin.presentation.PluginsViewModel
 import com.aicode.feature.plugin.presentation.currentLanguageTag
 import com.aicode.feature.plugin.presentation.displayName
 import com.aicode.feature.plugin.presentation.drawer.ProjectToolsViewModel
+import com.aicode.feature.plugin.selfdev.SelfDevPluginImportRequests
 import com.aicode.feature.settings.presentation.SettingsViewModel
 import com.aicode.feature.settings.presentation.UpdateCheckUiState
 import com.aicode.core.ui.settingsPageBackground
@@ -148,6 +149,14 @@ fun AppNavigation(
     // 记录当前路由到全局，崩溃报告用它定位崩溃页面。
     LaunchedEffect(currentRoute) {
         AIEditorApp.currentRoute = currentRoute
+    }
+
+    val pendingPluginImport by SelfDevPluginImportRequests.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingPluginImport?.id, currentRoute) {
+        if (pendingPluginImport != null && currentRoute != null && currentRoute != "settings") {
+            settingsInitialSection = "Plugins"
+            navController.navigate("settings") { launchSingleTop = true }
+        }
     }
 
     // Activity 级别的 ViewModel——Drawer 和 AIChatPanel 共享同一个实例。

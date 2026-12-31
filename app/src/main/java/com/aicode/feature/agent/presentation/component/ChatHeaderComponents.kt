@@ -366,7 +366,8 @@ internal fun WelcomeState(
     pluginEntries: List<PluginUiEntry> = emptyList(),
     languageTag: String = "zh-CN",
     onPluginEntry: (PluginUiEntry) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onQuickPrompt: (String) -> Unit = {}
 ) {
     BoxWithConstraints(
         modifier = modifier.padding(Spacing.xl),
@@ -394,6 +395,8 @@ internal fun WelcomeState(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(Spacing.lg))
+            SelfDevWelcomePrompts(onPromptSelected = onQuickPrompt)
             if (pluginEntries.isNotEmpty()) {
                 Spacer(Modifier.height(Spacing.lg))
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

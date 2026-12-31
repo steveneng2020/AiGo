@@ -20,6 +20,8 @@ import com.aicode.core.workspace.FileAccessProvider
 import com.aicode.core.workspace.model.BrowserWorkspaceState
 import com.aicode.core.workspace.model.BrowserWorkspaceToken
 import com.aicode.core.workspace.model.StaleBrowserWorkspaceException
+import com.aicode.feature.agent.domain.tool.browser.selfdev.SelfDevBrowserRealtimeTrace
+import com.aicode.feature.agent.domain.tool.browser.selfdev.SelfDevBrowserUserScriptStore
 import com.aicode.feature.execution.domain.PathHomeResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -170,6 +172,10 @@ class BrowserManager @Inject constructor(
     internal var defaultSystemUserAgent: String = ""
 
     internal var erudaScriptCache: String? = null
+
+    internal val userScriptStore: SelfDevBrowserUserScriptStore by lazy {
+        SelfDevBrowserUserScriptStore.create(appContext)
+    }
 
     private val _state = MutableStateFlow(BrowserState(workspaceToken = renderedToken))
     val state: StateFlow<BrowserState> = _state.asStateFlow()
@@ -550,7 +556,11 @@ class BrowserManager @Inject constructor(
     suspend fun getNetworkLogs(clear: Boolean, tabId: String? = null): String = withContext(Dispatchers.Main) {
         val tab = resolveTab(tabId)
         val logs = tab.networkLogs.toList()
-        if (clear) tab.networkLogs.clear()
+        val realtime = SelfDevBrowserRealtimeTrace.snapshot(tab.realtimeLogs)
+        if (clear) {
+            tab.networkLogs.clear()
+            SelfDevBrowserRealtimeTrace.clear(tab.realtimeLogs)
+        }
         val items = logs.joinToString(",") { e ->
             JsonObject(mapOf(
                 "method" to JsonPrimitive(e.method),
@@ -560,7 +570,17 @@ class BrowserManager @Inject constructor(
                 "error" to (e.error?.let { JsonPrimitive(it) } ?: JsonNull)
             )).toString()
         }
-        """{"count":${logs.size},"requests":[$items]}"""
+        val realtimeItems = realtime.joinToString(",") { e ->
+            JsonObject(mapOf(
+                "kind" to JsonPrimitive(e.kind),
+                "url" to JsonPrimitive(e.url),
+                "event" to JsonPrimitive(e.event),
+                "status" to JsonPrimitive(e.status),
+                "eventName" to (e.eventName?.let { JsonPrimitive(it) } ?: JsonNull),
+                "error" to (e.error?.let { JsonPrimitive(it) } ?: JsonNull)
+            )).toString()
+        }
+        """{"count":${logs.size},"requests":[$items],"realtimeCount":${realtime.size},"realtime":[$realtimeItems]}"""
     }
 
     suspend fun getConsoleLogs(level: String?, clear: Boolean, tabId: String? = null): String = withContext(Dispatchers.Main) {

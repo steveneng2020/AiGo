@@ -51,4 +51,25 @@ class BackupMetadataTest {
         assertFalse(BackupSnapshot(schemaVersion = 55, createdAt = 0).toMetadata().includesAppSettings)
         assertTrue(BackupSnapshot(schemaVersion = 55, createdAt = 0, themeMode = "AUTO").toMetadata().includesAppSettings)
     }
+
+    @Test
+    fun legacyMetadataWithoutFormatVersionDefaultsToOne() {
+        val metadata = json.decodeFromString<BackupMetadata>(
+            """{"schemaVersion":55,"createdAt":0}"""
+        )
+        assertEquals(1, metadata.formatVersion)
+        assertTrue(
+            json.encodeToString(BackupMetadata.serializer(), metadata).contains("\"formatVersion\":1")
+        )
+    }
+
+    @Test
+    fun formatVersionRoundTrips() {
+        val metadata = BackupMetadata(schemaVersion = 55, formatVersion = 1, createdAt = 0)
+        val restored = json.decodeFromString<BackupMetadata>(
+            json.encodeToString(BackupMetadata.serializer(), metadata)
+        )
+        assertEquals(1, restored.formatVersion)
+        assertEquals(1, BackupSnapshot(schemaVersion = 55, createdAt = 0).toMetadata().formatVersion)
+    }
 }

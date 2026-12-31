@@ -17,7 +17,7 @@ import java.io.InputStream
 import com.aicode.feature.backup.data.BackupManagerImpl.Companion.TAG
 
 internal suspend fun BackupManagerImpl.prepareImportFile(input: InputStream, password: CharArray?): File = withContext(Dispatchers.IO) {
-    SelfDevBackupPreflight.requireUsableSpace(context.cacheDir)
+    SelfDevBackupPreflight.requireUsableSpace(backupTempDir())
     val temp = createTempFile()
     try {
         FileOutputStream(temp).buffered().use { output ->

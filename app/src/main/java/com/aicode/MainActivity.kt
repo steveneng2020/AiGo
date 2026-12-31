@@ -1,5 +1,6 @@
 package com.aicode
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -56,6 +57,7 @@ import com.aicode.feature.agreement.presentation.AgreementGate
 import com.aicode.feature.editor.presentation.EditorEditSessionRegistry
 import com.aicode.feature.plugin.presentation.PluginWebViewCache
 import com.aicode.feature.plugin.presentation.PluginOverlayController
+import com.aicode.feature.plugin.selfdev.SelfDevPluginImportRequests
 import com.aicode.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aicode.feature.settings.data.repository.AppearanceConfiguration
 import com.aicode.feature.settings.data.repository.ScreenOnSettingsRepository
@@ -170,6 +172,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState?.containsKey(KEY_SAVED_BRIGHTNESS) == true) {
             savedScreenBrightness = savedInstanceState.getFloat(KEY_SAVED_BRIGHTNESS)
         }
+        val sameProcessRestore = savedInstanceState?.getLong(KEY_PROCESS_INSTANCE_ID) == AIEditorApp.processInstanceId
+        if (!sameProcessRestore) handlePluginImportIntent(intent)
 
         // 挂载离屏 WebView 隐藏宿主，确保后台/离屏状态下 WebView 也能触发 onAttachedToWindow 完成首帧真实光栅化渲染
         val hiddenHost = android.widget.FrameLayout(this).apply {
@@ -359,6 +363,18 @@ class MainActivity : ComponentActivity() {
                 TerminalKeepaliveService.enablePersistent(this@MainActivity)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePluginImportIntent(intent)
+    }
+
+    private fun handlePluginImportIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        SelfDevPluginImportRequests.submit(uri)
     }
 
     override fun onStart() {

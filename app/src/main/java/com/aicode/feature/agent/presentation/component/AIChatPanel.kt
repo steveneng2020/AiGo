@@ -336,7 +336,8 @@ fun AIChatPanel(
                                     pluginEntries = welcomePluginEntries,
                                     languageTag = pluginLanguageTag,
                                     onPluginEntry = dispatchPluginEntry,
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier.fillMaxSize(),
+                                    onQuickPrompt = viewModel::updateInputDraft
                                 )
                             } else {
                                 LazyColumn(

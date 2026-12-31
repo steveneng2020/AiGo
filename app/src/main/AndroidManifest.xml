@@ -34,8 +34,9 @@
              不重建 Activity 才能保住终端 TerminalView、编辑器未保存内容与聊天列表位置。
              故意不含 locale —— 语言切换仍走 MainActivity 里的 recreate 路径。
 
-             LAUNCHER 入口全部挂在下面的 activity-alias 上，这里不声明 intent-filter：
-             否则桌面会出现两个入口（MainActivity 一个 + 当前启用 alias 一个）。
+             LAUNCHER 入口全部挂在下面的 activity-alias 上，MainActivity 本身不声明
+             MAIN/LAUNCHER intent-filter：否则桌面会出现两个入口（MainActivity 一个 + 当前启用 alias 一个）。
+             这里仅声明 ACTION_VIEW 插件包直链导入，不会产生桌面入口。
              通知、快捷方式等都用显式 Intent 启动 MainActivity，不受影响。 -->
         <activity
             android:name=".MainActivity"
@@ -43,7 +44,18 @@
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:theme="@style/Theme.AICode.Splash"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
 
         <!-- 启动图标切换：七个 activity-alias 共用 MainActivity，同一时刻只启用一个。
              切换由 AppIconManager 用 setComponentEnabledSetting 完成，启用目标、禁用其余。
