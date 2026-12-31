@@ -15,6 +15,7 @@ import com.aicode.feature.agent.domain.diagnostics.SelfDevRequestDiagnostics
 import com.aicode.feature.agent.domain.session.MessagePersistenceUseCase
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.subagent.SubAgentEventBus
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetMonitor
 import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevAutoDispatchQueueTracker
 import com.aicode.feature.agent.presentation.selfdev.SelfDevAgentPresentation
 import com.aicode.feature.handoff.domain.HandoffDocumentGenerator
@@ -136,6 +137,7 @@ class AIAgentViewModel @Inject constructor(
     private val handoffDocumentGenerator: HandoffDocumentGenerator,
     requestDiagnostics: SelfDevRequestDiagnostics,
     private val subAgentEventBus: SubAgentEventBus,
+    private val subAgentBudgetMonitor: SelfDevSubAgentBudgetMonitor,
     private val selfDevAutoDispatchQueueTracker: SelfDevAutoDispatchQueueTracker,
     private val sessionUseCase: SessionUseCase,
     private val messagePersistenceUseCase: MessagePersistenceUseCase,
@@ -212,6 +214,9 @@ class AIAgentViewModel @Inject constructor(
     val completedSessions: StateFlow<Set<String>> = agentRunManager.completedSessions
 
     val subAgentCards: StateFlow<Map<String, SubAgentCardState>> = agentRunManager.subAgentCards
+
+    val subAgentBudgets: StateFlow<Map<String, com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetSnapshot>> =
+        subAgentBudgetMonitor.snapshots
 
     val currentSessionActiveSubAgentCount: StateFlow<Int> = combine(
         currentSessionId,

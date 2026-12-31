@@ -244,6 +244,7 @@ fun AIChatPanel(
         LocalChatBubbleStyle provides state.bubbleStyle,
         LocalSubAgentCardHost provides SubAgentCardHost(
             states = state.run.subAgentCards,
+            budgets = state.run.subAgentBudgets,
             onOpen = { id -> viewModel.selectSession(id) },
             onStop = { id -> viewModel.stopAgentSession(id) }
         )

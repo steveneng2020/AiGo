@@ -33,6 +33,7 @@ import com.aicode.R
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetSnapshot
 import com.aicode.feature.agent.presentation.SubAgentCardState
 import com.aicode.feature.agent.presentation.SubAgentCardStatus
 import compose.icons.FeatherIcons
@@ -53,6 +54,7 @@ import com.aicode.core.ui.AppIcon
  */
 data class SubAgentCardHost(
     val states: Map<String, SubAgentCardState> = emptyMap(),
+    val budgets: Map<String, SelfDevSubAgentBudgetSnapshot> = emptyMap(),
     val onOpen: (String) -> Unit = {},
     val onStop: (String) -> Unit = {}
 )
@@ -211,6 +213,7 @@ internal fun SubAgentDispatchCard(dispatch: ParsedSubAgentDispatch) {
                 index = index + 1,
                 item = item,
                 liveState = item.subSessionId?.let { host?.states?.get(it) },
+                budget = item.subSessionId?.let { host?.budgets?.get(it) },
                 onOpen = { sessionId -> host?.onOpen?.invoke(sessionId) }
             )
         }
@@ -268,6 +271,7 @@ private fun SubAgentDispatchItemCard(
     index: Int,
     item: ParsedSubAgentDispatchItem,
     liveState: SubAgentCardState?,
+    budget: SelfDevSubAgentBudgetSnapshot?,
     onOpen: (String) -> Unit
 ) {
     val hasSession = item.subSessionId != null
@@ -349,6 +353,11 @@ private fun SubAgentDispatchItemCard(
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+
+                    budget?.takeIf { it.hasBudget }?.let { snapshot ->
+                        Spacer(Modifier.height(2.dp))
+                        SelfDevSubAgentBudgetRow(snapshot, modifier = Modifier)
                     }
 
                     // 完成后的结果摘要（与完成通知同一份）：多数场景无需再进子会话即可看到结论

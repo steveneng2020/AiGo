@@ -50,6 +50,7 @@ import com.aicode.feature.agent.presentation.RetryState
 import com.aicode.feature.agent.presentation.RunningToolOutput
 import com.aicode.feature.agent.presentation.SessionGoalUi
 import com.aicode.feature.agent.presentation.StreamingAssistantMessage
+import com.aicode.feature.agent.domain.subagent.selfdev.SelfDevSubAgentBudgetSnapshot
 import com.aicode.feature.agent.presentation.SubAgentCardState
 import com.aicode.feature.agent.presentation.dashboard.ChatPluginDashboardEffects
 import com.aicode.feature.agent.presentation.dashboard.ChatPluginDashboardsViewModel
@@ -136,7 +137,8 @@ internal data class ChatPanelRunState(
     val targetRewindMessageId: String?,
     val rewindConflicts: List<String>,
     val pendingScroll: Pair<String, String>?,
-    val subAgentCards: Map<String, SubAgentCardState>
+    val subAgentCards: Map<String, SubAgentCardState>,
+    val subAgentBudgets: Map<String, SelfDevSubAgentBudgetSnapshot>
 )
 
 /** 输入框相关的只读快照。 */
@@ -272,6 +274,7 @@ internal fun rememberChatPanelState(
     val messagesState by viewModel.messagesState.collectAsStateWithLifecycle()
     val pendingScroll by viewModel.pendingScrollMessage.collectAsStateWithLifecycle()
     val subAgentCards by viewModel.subAgentCards.collectAsStateWithLifecycle()
+    val subAgentBudgets by viewModel.subAgentBudgets.collectAsStateWithLifecycle()
     val currentSessionId by viewModel.currentSessionId.collectAsStateWithLifecycle()
     val currentSession by viewModel.currentSessionState.collectAsStateWithLifecycle()
     val currentSessionMode by viewModel.currentSessionMode.collectAsStateWithLifecycle()
@@ -463,7 +466,8 @@ internal fun rememberChatPanelState(
             targetRewindMessageId = targetRewindMessageId,
             rewindConflicts = rewindConflicts,
             pendingScroll = pendingScroll,
-            subAgentCards = subAgentCards
+            subAgentCards = subAgentCards,
+            subAgentBudgets = subAgentBudgets
         ),
         input = ChatPanelInputState(
             text = inputText,
