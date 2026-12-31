@@ -8,6 +8,7 @@ one version updates only that version's date.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -118,6 +119,13 @@ def validate_archive(items, archive_dir: Path, require: bool = False) -> tuple[l
     return errors, True
 
 
+def china_tz():
+    try:
+        return ZoneInfo("Asia/Shanghai")
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=8))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("archive_dir", nargs="?", default=None)
@@ -137,14 +145,28 @@ def main() -> int:
         return 1
 
     errors = validate_changelog_bundle_filter(args.tree)
-    try:
-        today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
-    except ZoneInfoNotFoundError:
-        # Minimal containers may omit tzdata. China has been fixed at UTC+8 since 1991.
-        today = (datetime.now(timezone.utc) + timedelta(hours=8)).date()
-    for tag, day in items:
+    tz = china_tz()
+    today = datetime.now(tz).date()
+    scheduled = None
+    raw_scheduled = os.environ.get("AIGO_SCHEDULED_PUBLISH_AT", "").strip()
+    if raw_scheduled:
+        try:
+            parsed = datetime.fromisoformat(raw_scheduled.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise ValueError("必须带时区")
+            scheduled = parsed.astimezone(tz)
+        except ValueError as exc:
+            errors.append(f"AIGO_SCHEDULED_PUBLISH_AT 无效（需带时区的 ISO-8601）：{exc}")
+    for index, (tag, day) in enumerate(items):
         if day > today:
-            errors.append(f"{tag} 发布日 {day} 晚于今天 {today}")
+            if index == 0 and scheduled is not None:
+                now_cn = datetime.now(tz)
+                delta = (scheduled - now_cn).total_seconds()
+                if day == scheduled.date() and 0 < delta <= 24 * 3600:
+                    continue
+                errors.append(f"{tag} 计划发布日期与 AIGO_SCHEDULED_PUBLISH_AT 不匹配或不在 24 小时窗口内")
+            else:
+                errors.append(f"{tag} 发布日 {day} 晚于今天 {today}")
 
     if args.archive_dir is None:
         # 未传目录：不开启归档校验，只查发布日期。

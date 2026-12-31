@@ -89,6 +89,101 @@
       "version": "v1.0.2-rc5",
       "path": "app/src/main/java/com/aicode/feature/plugin/selfdev/SelfDevPluginImportRequest.kt",
       "reason": "未发布后续自研功能，不改写已发布 rc5 更新日记；待下一版本发布前补入 CHANGELOG"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/core/ui/AppIcon.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/data/local/entity/SessionFolderEntity.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/di/AgentChatQueuePortModule.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/model/SessionFolder.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/session/ChatQueuePort.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/tool/browser/selfdev/SelfDevBrowserNetworkTrace.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/ContainerFolderPickerDialog.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/component/SelfDevInterjectionBubble.kt",
+      "reason": "插话气泡拆分为复用组件，属组件整理而非新增用户能力，正式版归入「优化」章节合理"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/run/AgentChatQueuePortImpl.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/selfdev/SelfDevAgentPresentation.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevDrawerOrganizeMenu.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevFolderActionSheet.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevSessionOrganizeRows.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/browser/presentation/BrowserErrorPage.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/plugin/PluginJavaScriptBridge.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginExecutionChannelResolver.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/settings/data/repository/ProviderSecretFields.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/workspace/domain/SafFileAccess.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/workspace/domain/SafMounts.kt",
+      "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
     }
   ]
 }

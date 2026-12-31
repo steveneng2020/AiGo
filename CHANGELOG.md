@@ -53,6 +53,85 @@
 
 ---
 
+## v1.0.2 — 2027-01-01
+<!-- aigo-release-vc:2199 -->
+本版本整合 v1.0.2-rc1 至 v1.0.2-rc5 的全部改动，并补充设置搜索、本地 MCP 服务、备份完整性、插件体验、浏览器抓包与欢迎页快捷提示等。备份默认文件名统一为 `aigo-backup-` 前缀。
+
+### 新增
+
+- **受保护文件删除与恢复冲突保护**：新增 `deleteFile` 工具，删除受保护目录中的文件前自动留档到废纸篓，无法留档时取消删除；恢复时若原路径已有文件不再静默覆盖，提供“覆盖恢复”二次确认。 <!-- SelfDevDeleteFileTool,SelfDevTrashRestoreResult -->
+- **子代理预算可视化**：配置了 token 或时间预算的子代理卡片显示预算摘要，临近耗尽时警示、耗尽后显示错误色，便于及时调整或续跑。 <!-- SelfDevSubAgentBudgetUiModel,buildSelfDevSubAgentBudgetUi,SelfDevSubAgentBudgetRow -->
+- **定时任务失败自动重试**：新建/编辑定时任务和 `schedule` 工具支持失败重试次数与间隔；失败后按间隔重试，详情显示本次重试进度，成功后清零，次数耗尽后恢复原计划或关闭一次性任务。 <!-- SelfDevScheduledTaskRetryPolicy -->
+- **MCP 工具图片卡片**：MCP 工具返回的图片会按真实格式校验并限制数量与大小，保存到应用私有目录后以图片卡片展示在工具消息中，可预览、保存和分享。 <!-- SelfDevMcpImageCodec,SelfDevMcpImageStore -->
+- **多 Key 逐把测试**：多 Key 管理页的每个 Key 都可独立发起流式测试，使用该 Key 的自定义地址与当前模型，并在行内显示成功、限流或错误结果。 <!-- SelfDevProviderKeyTestIdentity,SelfDevProviderKeyTestRow -->
+- **存储空间清理增强**：存储页识别未被引用的容器镜像和无对应记录的检查点，展示可清理大小与明细并支持勾选清理。 <!-- SelfDevStorageCleanup -->
+- **凭据解密失败恢复与重置入口**：设备密钥变化导致供应商密钥或 Git 凭据文件无法解密时，界面显示明确失败字段/文件状态，空值保存不会误清空旧密文，凭据页提供备份原文件后的显式重置入口。 <!-- SelfDevProviderDecryptBanner,SelfDevCredentialStoreErrorCard,CredentialStoreState -->
+- **手机控制自身停止按钮保护**：PhoneControl 命中 AiGo 当前会话的停止按钮时返回 `SELF_STOP_BLOCKED`，避免自动化验收误中断正在运行的会话。 <!-- SelfDevGuiSelfProtection -->
+- **会话目录组织**：工作区「…」菜单新增目录组织（新建文件夹/已归档/批量选择/排序）；会话长按菜单可直接移到文件夹、归档、分享，文件夹长按可重命名/删除；会话可移入文件夹、归档（活跃轮先停再归档）、恢复；已归档页支持新建/重命名/删除归档文件夹、筛选、单条/批量移动，多选时新建会直接收纳所选会话；多选批量归档/移文件夹/分享，已归档页多选可批量恢复或彻底删除；分享经 FileProvider 走系统面板；删文件夹只退回未分组不删会话。 <!-- SelfDevSessionOrganizer,SelfDevSessionFolderSheet,SelfDevArchivedSessionsScreen,SelfDevBatchOrganizeBar,shareSessions -->
+- **已归档页排序与手动排序**：已归档页顶栏新增排序菜单，可切换 手动排序 / 按名称 / 按归档时间，并选择正序或倒序；置顶的会话恒在最前；每条会话菜单新增 上移 / 下移 / 置顶（取消置顶），手动调整后按调整后的顺序保存，重启仍生效。 <!-- applyArchivedSort,ArchivedSortMode -->
+- **设置页顶部搜索**：设置页顶部可搜索并跳转设置项、插件页与常用面板，支持中英文、多词与模糊匹配。 <!-- SelfDevSettingsSearchTarget -->
+- **本地 HTTP MCP 服务**：可开启仅监听 127.0.0.1 的本地 MCP 服务，使用 Bearer Token 鉴权并只开放只读文件/搜索、设备上下文等工具。 <!-- SelfDevLocalMcpServer,LocalMcpRuntime -->
+- **备份归档格式版本与完整性校验**：备份写入 formatVersion，导入前校验格式/schema/工作区声明与文件数，限制 metadata 与 JSONL 大小。 <!-- SelfDevBackupArchiveValidator,SelfDevBackupLimits -->
+- **浏览器 WebSocket/SSE 元数据抓包**：浏览器网络日志新增实时事件轨道，记录类型、URL、事件与错误，不保存消息正文。 <!-- SelfDevBrowserRealtimeTrace,SelfDevBrowserHookScripts -->
+- **浏览器用户脚本管理能力**：支持用户脚本存储、URL 匹配与页面自动注入。 <!-- SelfDevBrowserUserScriptStore -->
+- **插件直链导入**：通过系统 ACTION_VIEW 打开插件 zip 后可跳转插件页并进入安装预览。 <!-- SelfDevPluginImportRequest -->
+- **非官方插件 30 秒确认记忆**：同一插件确认后 30 秒内重试可跳过重复的非官方确认步骤。 <!-- SelfDevPluginConfirmTracker -->
+- **空会话快捷提示**：新建会话欢迎页提供 4 个快捷提示，点击可填入输入框。 <!-- SelfDevWelcomePrompts -->
+
+### 改进
+
+- **取消安全收尾**：请求取消时仍需落盘的统计与收尾逻辑改为安全执行，避免取消路径恢复点异常。 <!-- runSelfDevCancellationSafeTail -->
+- **定时任务启动认领排期**：任务开始执行时先推进下一次运行时间，避免启动窗口重复触发。 <!-- SelfDevScheduledTaskClaimPolicy -->
+- **插件商店多索引去重**：多索引重复插件按 ID 去重并优先保留较高版本。 <!-- SelfDevPluginStoreDedupe -->
+- **本地 MCP 会话生命周期**：initialize 返回会话 ID，校验会话头，支持 DELETE 结束会话并补充设备上下文工具。 <!-- SelfDevLocalMcpServer,SelfDevLocalMcpDeviceContext -->
+
+### 优化
+
+- **自研插话气泡独立成块**：MessageBubbles 里的自研插话/轮次气泡迁到独立自研组件，上游文件仅留一行调用，降低后续上游同步冲突面。 <!-- SelfDevInterjectionHeader,SelfDevInterjectionAck -->
+- **剪贴板提示诊断 release 可见**：提示条未显示原因的诊断日志从 debug 级提升为 info 级，正式包也能落盘定位「提示条为何不出现」。 <!-- logNoHintReason -->
+- **自动续跑续到当前开发会话**：覆盖安装后自动续跑不再依赖检查点里写死的旧会话，而是以启动瞬间选中的活跃开发会话（工作区为 AiGo 开发目录或标题以 AiGo 开头，排除已归档会话）为首选目标，检查点会话只作后备，避免切到新会话后仍续到旧会话。 <!-- isDevRelatedSession -->
+
+### 修复
+
+- **MCP 服务器连接失败诊断**：连接失败时列表显示安全诊断摘要，区分命令或依赖包不存在、需要登录/认证、无法连接服务器、服务进程已退出等情况，不回显异常原文或凭据。 <!-- SelfDevMcpFailureDiagnostic -->
+- **定时任务编辑对话框无法滚动**：任务内容较长时编辑对话框可滚动到底部，失败重试等下方字段可正常触达。 <!-- verticalScroll -->
+- **插件宿主被杀后本地网关连接被拒**：清理插件进程组，避免孤儿进程继续占用本地端口导致重启后的首个请求连接被拒绝。 <!-- killProcessGroup -->
+- **新手引导跨步与点击穿透**：引导卡片按自身步骤推进并加入防抖与覆层触摸拦截，修复 4/12 跳到 6/12 与跳过点击穿透。 <!-- shouldAcceptOnboardingAdvance -->
+- **MCP 配置与 OAuth 写盘状态一致性**：MCP 配置改为原子写盘并上报失败；OAuth 令牌写盘失败不再同步内存缓存，刷新/登出失败会向界面反馈。 <!-- toastWriteFailure -->
+- **返回聊天时状态 key 重复崩溃**：设置页「重新运行新手引导」与试用技能回到聊天页时不再重复压入 chat 返回栈，状态 key 绑定返回栈条目，修复 `Key home-chat was used multiple times` 崩溃。 <!-- navigateToChatRoot,selfDevHomeStateKey -->
+- **旧 Git 凭据迁移写盘失败时保留旧表**：迁移先确认文件写入成功，失败时保留旧凭据表等待重试，避免丢失旧凭据。 <!-- mergeLegacy -->
+- **插件仓库安装错误提示细分**：区分 GitHub 限流（403 且额度耗尽）、404 未找到或无权访问、401/403/5xx 请求失败与普通网络异常，给出对应提示。 <!-- PluginRepositoryApiException -->
+- **Git 工作树删除后清理残留登记**：删除工作树目录后自动执行 worktree prune，清理 `.git/worktrees` 失效登记，并保留分支。 <!-- runCommand -->
+- **关于页更新日记行内代码显示**：更新日记中的单反引号内容按等宽字体渲染，不再露出反引号。 <!-- markdownInline -->
+- **新手引导过期步骤事件校验**：引导推进携带来源步骤，过期步骤事件不会重复推进或改变当前步骤。 <!-- expectedStep -->
+- **76→77 迁移启动崩溃**：旧 SQL 迁移建的 session_folders 与实体 schema 不一致（sortOrder 多 DEFAULT、缺索引）且失败后已提交留半迁移态；改守卫式 Kotlin 迁移（按 pragma 加列+重建正确形状+补索引），半迁移设备与全新安装均可重放。 <!-- MIGRATION_76_77 -->
+- **本地 MCP 监听端口释放**：统一进程级共享监听并等待 accept 线程退出，修复停止后端口残留与状态漂移。 <!-- LocalMcpRuntime -->
+- **MCP 服务器列表空态**：没有外部 MCP 服务器时仍显示本机 MCP 服务卡片。 <!-- SelfDevLocalMcpServerSection -->
+- **备份空间预检与格式拒绝**：拒绝不可用空间及未来归档格式，预览缺少 metadata 时直接失败。 <!-- SelfDevBackupPreflight -->
+
+### 上游同步
+
+- **新增 · 主题图标支持图形级覆盖与供应商/文件树图标（fef9645c、28836b2f）**：主题包可覆盖更多图标并支持按供应商与文件类型匹配图标，同时补齐本地自研组件适配。
+- **改进 · 精简内置提示词并移除 Hook 提示词对账（10913ef7）**：精简内置提示词文本，移除不再需要的 Hook 提示词对账。
+- **修复 · 消息导航条排除系统通知消息并修正当前轮次匹配（2460edd1）**：消息导航条不再把系统通知计入，并修正当前轮次的定位。
+- **修复 · 删除已导入的下载镜像后进终端崩溃（51f0b5b3）**：删除已导入镜像后终端不再崩溃，后台初始化失败显示可读提示。
+- **修复 · 未完成新手引导时终端 aicode 命令不可用（0ffd3de3）**：补写 PATH 配置，未完成引导时终端也能直接使用 aicode 命令。
+- **新增 · 从 GitHub 仓库地址安装插件（840b54b5）**：设置→插件右上角「＋」新增「从仓库安装」，支持 `owner/repository` 简写；读取仓库 Release 的 `{插件 ID}_{版本}.zip` 最新包，多插件时先选择；下载后校验来源与清单身份再进入安装预览，确认流程与暂存清理一并补齐（9ac7b0b5、58d83266、04ee9624）。
+- **新增 · 文件树挂载设备/容器/SAF 目录（bc8b6f3c、70b98bbd、cb41b914）**：文件树支持挂载本机/容器/SAF 目录并支持拖拽排序。
+- **新增 · Git 工作树作为独立工作区（81e1e7e4）**：工作区「⋯」→「创建工作树」，输入名称与分支，在原工作区 `.worktrees/` 建独立检出并以新工作区形式显示在侧栏。
+- **新增 · 插件跨会话消息队列、文件发送与用户插话（4b031974）**：插件可列出/取消/编辑跨会话排队消息、向目标会话发送文件，目标会话忙碌时以用户插话注入当前轮次。
+- **新增 · 插件单次请求指定本地/远程执行通道（dadce088）**：可按请求选择本地 PRoot 或远程通道；远程模式下本地执行默认走本地容器（cf6d498a）、local 通道不再绑定本地工作区（ad533bd8、ae245472）。
+- **新增 · 插件创建会话支持指定 AUTO 模式（9825a160）**：插件通过宿主接口创建会话时可指定 AUTO 模式。
+- **新增 · 新手引导终端初始化与 AUTO 模式步骤（2172fb2b）**：修复引导步骤联动在导航图中被冻结（4132ca51）。
+- **新增 · SSH 示例插件支持本地环境与自定义 SSH（1bcfb4bb）**：示例插件新增本地执行环境与自定义 SSH 连接配置。
+- **改进 · 文件同步修复遗漏并加强远程路径处理（334e0347）**：修复远程文件同步遗漏并加强对远程路径的处理。
+- **修复 · 浏览器证书错误弹窗并支持单次放行（6c1fb134）**：证书错误时显示警告弹窗，并允许本次放行继续访问。
+- **修复 · PLAN 模式下限制子代理操作（b5d872c2）**：PLAN 模式下禁止会修改状态的子代理操作。
+- **改进 · 简化启动外观缓存判定（af4bf56e）**：启动时外观缓存判定逻辑简化，减少多余读取。
+- **修复 · 修正计数文案的整数占位符（6e6785ed）**：计数文案改用整数占位符，避免格式异常。
+- **修复 · 后台 profile 收集异常不向外抛出（07334658）**：后台 profile 收集异常改为内部记录，不中断执行流程。
+- **修复 · 对齐插件构建大小上限与接口默认值说明（fd59e044）**：统一插件构建大小上限与接口默认值说明。
+
 ## v1.0.2-rc5 — 2026-12-31
 <!-- aigo-release-vc:2184 -->
 

@@ -52,7 +52,9 @@ GENERIC_SYMBOLS = frozenset({
     "result", "state", "step", "event", "now", "parent", "temp", "tmp", "cfg", "pid", "proc",
     "remaining", "summary", "description", "exhausted",
     "text", "name", "context", "id", "index",
-    "bytes", "kind", "capabilities", "entry", "snapshot", "target", "total"
+    "bytes", "kind", "capabilities", "entry", "snapshot", "target", "total",
+    "self", "entries", "tokens", "stat", "path", "input", "reason", "keywords",
+    "key", "names", "ok", "model", "body", "dir", "obj", "parsed", "payload", "stored"
 })
 
 
