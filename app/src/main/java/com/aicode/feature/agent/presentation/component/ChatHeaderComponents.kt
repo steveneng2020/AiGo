@@ -396,7 +396,7 @@ internal fun WelcomeState(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(Spacing.lg))
-            SelfDevWelcomePrompts(onPromptSelected = onQuickPrompt)
+            SelfDevWelcomePrompts(onPromptSelected = onQuickPrompt, modifier = Modifier)
             if (pluginEntries.isNotEmpty()) {
                 Spacer(Modifier.height(Spacing.lg))
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

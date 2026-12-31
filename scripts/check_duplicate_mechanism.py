@@ -36,6 +36,8 @@ REVIEWED = {
         "containerPathIsFile 的路径段解析栈，非任务队列；与 deleteTree 的 pendingEntries 不重复（reviewed 2026-12-28）.",
     ("app/src/main/java/com/aicode/feature/agent/domain/tool/browser/BrowserTabs.kt", "networkLogs"):
         "浏览器网络请求轨迹缓冲，与 consoleLogs 控制台日志职责不同，独立保留；仅记录 method/url/主框架/状态（reviewed 2026-12-31）.",
+    ("app/src/main/java/com/aicode/feature/agent/domain/tool/browser/BrowserTabs.kt", "realtimeLogs"):
+        "浏览器 WebSocket/SSE 元数据轨迹缓冲，只记录事件类型与 URL，不含消息正文；与 consoleLogs 控制台日志职责不同（reviewed 2026-12-31）.",
 }
 
 
