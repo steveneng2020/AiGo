@@ -62,10 +62,12 @@ internal fun isNewerRelease(
     currentVersion: String,
     currentVersionCode: Long?
 ): Boolean {
-    val compare = compareVersions(releaseVersion, currentVersion)
-    if (compare != 0) return compare > 0
-    return releaseVersionCode != null && currentVersionCode != null &&
-        releaseVersionCode > currentVersionCode
+    // 发布版本的 versionCode 随提交数单调递增；本机开发包可能带 -dev.N 后缀但 versionCode 更高，
+    // 不能仅凭 versionName 稳定版大于 dev 版就提示安装旧包。
+    if (releaseVersionCode != null && currentVersionCode != null) {
+        return releaseVersionCode > currentVersionCode
+    }
+    return compareVersions(releaseVersion, currentVersion) > 0
 }
 
 /**

@@ -72,5 +72,7 @@ class UpdateCheckFallbackTest {
         assertFalse(isNewerRelease("1.0.1-rc1", 1765L, "1.0.1-rc1", 1771L))
         assertTrue(isNewerRelease("1.0.2", null, "1.0.1-rc1", 1771L))
         assertFalse(isNewerRelease("1.0.0", null, "1.0.1-rc1", 1771L))
+        assertFalse(isNewerRelease("1.0.2", 2202L, "1.0.2-dev.1+ae848725", 2203L))
+        assertTrue(isNewerRelease("1.0.2", 2204L, "1.0.2-dev.1+ae848725", 2203L))
     }
 }
