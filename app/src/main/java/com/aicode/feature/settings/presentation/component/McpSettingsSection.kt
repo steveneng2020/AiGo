@@ -377,6 +377,16 @@ internal fun McpServerRow(
                         )
                     }
                 }
+                if (server.enabled && status?.state == McpServerStatus.State.FAILED && !status.error.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = status.error.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(Spacing.sm))

@@ -6,6 +6,7 @@ import com.aicode.feature.execution.domain.ExecutionBackendRegistry
 import com.aicode.feature.execution.domain.LinuxContainerEngine
 import com.aicode.feature.agent.domain.mcp.auth.McpOAuthException
 import com.aicode.feature.agent.domain.mcp.auth.McpOAuthManager
+import com.aicode.feature.agent.domain.mcp.selfdev.SelfDevMcpFailureDiagnostic
 import com.aicode.feature.agent.domain.mcp.selfdev.SelfDevMcpImageStore
 import com.aicode.feature.agent.domain.tool.ToolRegistry
 import com.aicode.feature.execution.domain.ContainerSettings
@@ -246,8 +247,9 @@ class McpManager @Inject constructor(
             // reload 被新的配置/工作区变更取消是正常流程，不当连接失败上报。
             throw e
         } catch (e: Exception) {
-            FileLogger.e(TAG, "[${cfg.name}] 连接失败（${System.currentTimeMillis() - t0}ms）", e)
-            McpServerStatus(cfg.name, McpServerStatus.State.FAILED, error = e.message)
+            val diagnostic = SelfDevMcpFailureDiagnostic.diagnose(e.message)
+            FileLogger.e(TAG, "[${cfg.name}] 连接失败（${System.currentTimeMillis() - t0}ms）[${diagnostic.kind}] ${diagnostic.summary}（${e.javaClass.simpleName}）")
+            McpServerStatus(cfg.name, McpServerStatus.State.FAILED, error = diagnostic.summary)
         }
     }
 
