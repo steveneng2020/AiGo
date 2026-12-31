@@ -51,7 +51,8 @@ SLUG_RE = re.compile(r"[^a-z0-9]+")
 GENERIC_SYMBOLS = frozenset({
     "result", "state", "step", "event", "now", "parent", "temp", "tmp", "cfg", "pid", "proc",
     "remaining", "summary", "description", "exhausted",
-    "text", "name", "context", "id", "index"
+    "text", "name", "context", "id", "index",
+    "bytes", "kind", "capabilities", "entry", "snapshot", "target", "total"
 })
 
 
