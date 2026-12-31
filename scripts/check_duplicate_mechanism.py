@@ -34,6 +34,8 @@ REVIEWED = {
         "deleteTree 的目录删除遍历栈，与同文件 containerPathIsFile 的 pendingSegments 用途不同；上游同步重命名后复核通过（reviewed 2026-12-28）.",
     ("app/src/main/java/com/aicode/feature/execution/domain/ContainerInstaller.kt", "pendingSegments"):
         "containerPathIsFile 的路径段解析栈，非任务队列；与 deleteTree 的 pendingEntries 不重复（reviewed 2026-12-28）.",
+    ("app/src/main/java/com/aicode/feature/agent/domain/tool/browser/BrowserTabs.kt", "networkLogs"):
+        "浏览器网络请求轨迹缓冲，与 consoleLogs 控制台日志职责不同，独立保留；仅记录 method/url/主框架/状态（reviewed 2026-12-31）.",
 }
 
 

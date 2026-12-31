@@ -45,6 +45,8 @@ internal fun SelfDevLocalMcpServerSection(
     SettingsGroupHeader(text = stringResource(R.string.settings_local_mcp_title))
     SettingsGroup {
         SettingsRow(
+            icon = null,
+            iconKey = null,
             title = stringResource(R.string.settings_local_mcp_toggle),
             subtitle = if (state.running) {
                 stringResource(R.string.settings_local_mcp_running, state.endpoint)
@@ -52,8 +54,11 @@ internal fun SelfDevLocalMcpServerSection(
                 state.error ?: stringResource(R.string.settings_local_mcp_stopped)
             },
             trailing = {
-                AppSwitch(checked = state.running, onCheckedChange = viewModel::setEnabled)
-            }
+                AppSwitch(checked = state.running, onCheckedChange = viewModel::setEnabled, modifier = Modifier, enabled = true)
+            },
+            onClick = null,
+            enabled = true,
+            modifier = Modifier
         )
         if (state.running) {
             SettingsDivider()
