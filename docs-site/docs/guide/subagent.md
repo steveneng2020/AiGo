@@ -187,5 +187,6 @@ inject: [base, projectRules]
 | `resume` | 继续已结束 / 超时的子代理并续时间预算，沿用同一上下文 |
 
 - **运行中子代理胶囊**：聊天顶部显示运行中的子代理胶囊（名称与已运行时间），点击直接跳到对应子会话。
+- **预算可视化**：配置了 `maxTokens` 或 `maxMinutes` 的子代理卡片会显示 token/时间预算摘要，临近耗尽使用警告色，耗尽使用错误色，便于及时用 `resume` 续期。
 - **写路径租约**：多个子代理并行改同一文件时，先写入的子代理持有该文件的写租约（TTL 10 分钟、活跃期间自动续租），后写者收到 `WRITE_LEASE_CONFLICT` 被拒绝，由 Lead 调整分工；主会话不受此限。
 - **专家协作（EXPERT）**：专家之间可用 `messagePeer(peerId, message)` 按 id 直接讨论，`messagePeer(action="list")` 发现同组专家，`messageParent` 向 Lead 汇报。详见[四种模式](/guide/modes)与[自研功能一览](/guide/selfdev-features)。

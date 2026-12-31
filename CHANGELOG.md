@@ -53,6 +53,22 @@
 
 ---
 
+## v1.0.2-rc5 — 2026-12-31
+<!-- aigo-release-vc:2183 -->
+
+本轮新增受保护文件删除入废纸篓与恢复冲突确认、子代理预算可视化、定时任务失败自动重试，并补齐 MCP 连接失败诊断与定时任务编辑对话框滚动修复。
+
+### 新增
+
+- **受保护文件删除与恢复冲突保护**：新增 `deleteFile` 工具，删除受保护目录中的文件前自动留档到废纸篓，无法留档时取消删除；恢复时若原路径已有文件不再静默覆盖，提供“覆盖恢复”二次确认。 <!-- SelfDevDeleteFileTool,SelfDevTrashRestoreResult -->
+- **子代理预算可视化**：配置了 token 或时间预算的子代理卡片显示预算摘要，临近耗尽时警示、耗尽后显示错误色，便于及时调整或续跑。 <!-- SelfDevSubAgentBudgetUiModel,buildSelfDevSubAgentBudgetUi,SelfDevSubAgentBudgetRow -->
+- **定时任务失败自动重试**：新建/编辑定时任务和 `schedule` 工具支持失败重试次数与间隔；失败后按间隔重试，详情显示本次重试进度，成功后清零，次数耗尽后恢复原计划或关闭一次性任务。 <!-- SelfDevScheduledTaskRetryPolicy -->
+
+### 修复
+
+- **MCP 服务器连接失败诊断**：连接失败时列表显示安全诊断摘要，区分命令或依赖包不存在、需要登录/认证、无法连接服务器、服务进程已退出等情况，不回显异常原文或凭据。 <!-- SelfDevMcpFailureDiagnostic -->
+- **定时任务编辑对话框无法滚动**：任务内容较长时编辑对话框可滚动到底部，失败重试等下方字段可正常触达。 <!-- verticalScroll -->
+
 ## v1.0.2-rc4 — 2026-12-30
 <!-- aigo-release-vc:2171 -->
 

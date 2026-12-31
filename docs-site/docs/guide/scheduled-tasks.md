@@ -15,12 +15,13 @@
 | 触发方式 | 按计划 / 任务完成后（选「任务完成后」填源任务 ID，指令里的 `{{result}}` 会替换为源任务结果） |
 | 保持会话活跃等待 | 触发时把绑定会话拉起来等待结果 |
 | 预填工具名 / 参数 JSON | 触发前先执行一次该工具并把结果拼在指令前（如 `readFile`）；建议只填只读工具 |
+| 失败重试次数 / 间隔 | 失败后自动重试的最大次数（0=不重试，最多 5）与间隔秒数（默认 60） |
 
 保存后任务落盘并交给系统调度：同时交给 WorkManager 与 AlarmManager（API 31+ 已授予精确闹钟权限时用 `setExactAndAllowWhileIdle` 到点唤醒，否则回退 `setAndAllowWhileIdle`；WorkManager 保留作兜底，到点由同一 Worker 执行并替换原延迟任务）。开机或应用更新后会自动重排已启用的任务。列表显示计划描述、下次触发时间、通知策略与失败计数，顶部还有健康检查摘要；每条可展开查看执行历史（时间、状态、结果摘要）与运行报告（成功 / 失败次数与成功率）。
 
 ## 工具操作
 
-AI 也可用 `schedule` 工具管理任务：`action=create / update / list / toggle / delete / run_now`；其它参数与对话框字段对应（`prompt`、`schedule`、`title`、`notifyMode`、`triggerKind`、`completionSourceTaskId`、`keepSessionActive`、`prefillToolName`、`prefillToolArgs`）。`schedule` 工具是 ASK 授权。
+AI 也可用 `schedule` 工具管理任务：`action=create / update / list / toggle / delete / run_now`；其它参数与对话框字段对应（`prompt`、`schedule`、`title`、`notifyMode`、`triggerKind`、`completionSourceTaskId`、`keepSessionActive`、`prefillToolName`、`prefillToolArgs`、`retryLimit`、`retryDelaySeconds`）。`schedule` 工具是 ASK 授权。
 
 ## 运行与通知
 
@@ -28,5 +29,6 @@ AI 也可用 `schedule` 工具管理任务：`action=create / update / list / to
 - 已声明 `SCHEDULE_EXACT_ALARM` 权限；获得精确闹钟授权时按精确时间唤醒，未授权时退回非精确唤醒，系统省电策略下触发时间可能略有延迟。
 - 健康检查会标记两类异常：已错过触发时间（启用中的任务超过约 15 分钟仍未触发）与连续失败达到 3 次；卡片副标题和顶部摘要会给出提示。
 - 同一任务的并发触发（Alarm 到点与立即执行同时到达）在进程内只允许一个执行，另一个返回 skipped。
-- 一次性计划（如 `in 30m`、`at ...` 或「任务完成后」）执行后自动停用；重复计划继续按 next 时间排下一次。
+- 失败自动重试：开启后失败会按间隔安排下一次执行，详情显示本次第 X/Y 次重试；成功清零，次数耗尽后周期任务恢复原计划、一次性/任务完成后任务停用。
+- 一次性计划（如 `in 30m`、`at ...` 或「任务完成后」）成功执行后自动停用；重复计划继续按 next 时间排下一次。
 - 连续失败会累计失败计数并在列表里标出，便于排查。

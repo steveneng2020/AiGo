@@ -111,6 +111,7 @@
     "sendFile": "core-tools",
     "viewImage": "core-tools",
     "writeFile": "core-tools",
+    "deleteFile": "data-protection",
     "editFile": "core-tools",
     "generateImage": "core-tools",
     "Bash": "core-tools",
