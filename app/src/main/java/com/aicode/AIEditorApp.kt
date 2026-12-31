@@ -227,6 +227,9 @@ class AIEditorApp : Application(), Configuration.Provider {
     lateinit var selfDevScheduledTaskRepository: com.aicode.feature.schedule.selfdev.SelfDevScheduledTaskRepository
 
     @Inject
+    lateinit var selfDevScheduledTaskScheduler: com.aicode.feature.schedule.selfdev.SelfDevScheduledTaskScheduler
+
+    @Inject
     lateinit var selfDevLocalProviderGuard: com.aicode.feature.selfdev.provider.SelfDevLocalProviderGuard
 
     @Inject
@@ -396,7 +399,10 @@ class AIEditorApp : Application(), Configuration.Provider {
             CrashStateResetStep(appScope),
         ).forEach { it.execute(this) }
         selfDevAutoResume.start()
-        appScope.launch { selfDevScheduledTaskRepository.load() }
+        appScope.launch {
+            selfDevScheduledTaskRepository.load()
+            selfDevScheduledTaskScheduler.rescheduleAll()
+        }
         selfDevLocalProviderGuard.start()
         // 语言切换由 MainActivity 的 attachBaseContext + recreate() 统一管理。
         // MainActivity 继承 ComponentActivity（非 AppCompatActivity），
