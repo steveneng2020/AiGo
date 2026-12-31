@@ -3418,4 +3418,12 @@
     <string name="selfdev_welcome_prompt_fix">Help me find and fix this error</string>
     <string name="selfdev_welcome_prompt_review">Review current changes for potential issues</string>
     <string name="selfdev_welcome_prompt_test">Add unit tests for this feature</string>
+    <string name="about_internal_changelog_prompt_title">Show internal changelog?</string>
+    <string name="about_internal_changelog_prompt_off_title">Hide internal changelog?</string>
+    <string name="about_internal_changelog_prompt_body">Show changelog entries marked internal on this device only.</string>
+    <string name="about_internal_changelog_prompt_body_off">Hide internal changelog entries on this device and show public entries only.</string>
+    <string name="about_internal_changelog_open">Show</string>
+    <string name="about_internal_changelog_close">Hide</string>
+    <string name="about_internal_changelog_cancel">Cancel</string>
+    <string name="about_internal_changelog_badge">Only me</string>
 </resources>

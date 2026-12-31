@@ -262,12 +262,19 @@ private fun ChangelogReleaseBlock(release: ChangelogRelease) {
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (entry.title.isNotBlank()) {
-                                Text(
-                                    text = markdownInline(entry.title),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                                ) {
+                                    Text(
+                                        text = markdownInline(entry.title),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    if (entry.internal) SelfDevInternalBadge(modifier = Modifier)
+                                }
                             }
                             if (entry.detail.isNotBlank()) {
                                 Text(

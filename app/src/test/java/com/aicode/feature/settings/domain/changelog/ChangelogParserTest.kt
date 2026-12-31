@@ -188,6 +188,30 @@ class ChangelogParserTest {
     }
 
     @Test
+    fun `internal entries are hidden by default and visible with includeInternal`() {
+        val markdown = """
+            ## v1.0.2 — 2027-01-01
+            <!-- aigo-release-vc:2201 -->
+
+            ### 优化
+
+            - **公开条目**：普通用户可见。 <!-- PublicEntry -->
+            - **内部条目**：仅开发者可见。 <!-- InternalEntry --> <!-- aigo-internal -->
+        """.trimIndent()
+
+        val public = ChangelogParser.parse(markdown)
+        val internal = ChangelogParser.parse(markdown, includeInternal = true)
+        val publicTitles = public.single().sections.flatMap { it.entries }.map { it.title }
+        val internalEntries = internal.single().sections.flatMap { it.entries }
+
+        assertEquals(listOf("公开条目"), publicTitles)
+        assertEquals(listOf("公开条目", "内部条目"), internalEntries.map { it.title })
+        assertFalse(internalEntries.any { it.detail.contains("aigo-internal") })
+        assertFalse(internalEntries.first { it.title == "公开条目" }.internal)
+        assertTrue(internalEntries.first { it.title == "内部条目" }.internal)
+    }
+
+    @Test
     fun `matchesInstalledVersion strips dev suffix and build metadata`() {
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5"))
         assertTrue(ChangelogParser.matchesInstalledVersion("v1.0.0-rc5", "1.0.0-rc5-dev.3+g1234"))

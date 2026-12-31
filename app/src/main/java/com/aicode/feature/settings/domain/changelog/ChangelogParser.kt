@@ -14,7 +14,8 @@ data class ChangelogSection(
  */
 data class ChangelogEntry(
     val title: String,
-    val detail: String
+    val detail: String,
+    val internal: Boolean
 )
 
 /** 一个版本的更新日记。 */
@@ -68,12 +69,15 @@ object ChangelogParser {
     // 更新日记是给用户看的，实现标识符写在标题里会把每条都变成半句技术参数；
     // 改成 HTML 注释后渲染时不显示，而门禁仍能拿到「这条声明对应哪段源码」的证据。
     private val HIDDEN_EVIDENCE = Regex("\\s*<!--.*?-->\\s*")
+    private val INTERNAL_MARKER = Regex("<!--\\s*aigo-internal\\s*-->")
     // 版本之间的 Markdown 分隔线（`---`）：不参与内容，不能拼到上一条正文后面。
     private val HORIZONTAL_RULE = Regex("^(?:-{3,}|\\*{3,}|_{3,})$")
     // 版本发布锚点：只有已发布版本才写，草稿（尚未发版）不写，用于按 versionCode 定位更新日记。
     private val RELEASE_VC_LINE = Regex("^<!--\\s*aigo-release-vc:(\\d+)\\s*-->$")
 
-    fun parse(markdown: String): List<ChangelogRelease> {
+    fun parse(markdown: String): List<ChangelogRelease> = parse(markdown, includeInternal = false)
+
+    fun parse(markdown: String, includeInternal: Boolean): List<ChangelogRelease> {
         val releases = mutableListOf<ChangelogRelease>()
         var version: String? = null
         var date: String = ""
@@ -82,6 +86,7 @@ object ChangelogParser {
         val sections = mutableListOf<MutableSection>()
         // 代码块里的示例不能被当成真实内容（文档顶部就有格式样例）
         var inFence = false
+        var skipInternalContinuation = false
 
         fun flush() {
             val v = version ?: return
@@ -89,7 +94,9 @@ object ChangelogParser {
                 version = v,
                 date = date,
                 summary = summary.toList(),
-                sections = sections.map { ChangelogSection(it.title, it.entries.toList()) },
+                sections = sections
+                    .map { ChangelogSection(it.title, it.entries.toList()) }
+                    .filter { it.entries.isNotEmpty() },
                 publishedVersionCode = publishedVersionCode
             )
             summary.clear()
@@ -98,7 +105,8 @@ object ChangelogParser {
         }
 
         markdown.lineSequence().forEach { rawLine ->
-            val line = rawLine.trimEnd()
+            val isInternal = INTERNAL_MARKER.containsMatchIn(rawLine)
+            val line = INTERNAL_MARKER.replace(rawLine, "").trimEnd()
             if (line.trimStart().startsWith("```")) {
                 inFence = !inFence
                 return@forEach
@@ -110,6 +118,7 @@ object ChangelogParser {
                 flush()
                 version = versionMatch.groupValues[1]
                 date = versionMatch.groupValues[2]
+                skipInternalContinuation = false
                 return@forEach
             }
 
@@ -126,6 +135,7 @@ object ChangelogParser {
             val sectionMatch = SECTION_HEADING.matchEntire(line)
             if (sectionMatch != null) {
                 sections += MutableSection(sectionMatch.groupValues[1])
+                skipInternalContinuation = false
                 return@forEach
             }
 
@@ -134,16 +144,23 @@ object ChangelogParser {
 
             val bullet = BULLET.matchEntire(trimmed)
             if (bullet != null) {
+                if (isInternal && !includeInternal) {
+                    skipInternalContinuation = true
+                    return@forEach
+                }
+                skipInternalContinuation = false
                 val body = bullet.groupValues[1].trim()
                 if (sections.isNotEmpty()) {
-                    sections.last().entries += toEntry(body)
+                    sections.last().entries += toEntry(body, isInternal)
                 } else {
                     // 版本标题后、首个小节前的列表，归入无标题小节
                     sections += MutableSection("")
-                    sections.last().entries += toEntry(body)
+                    sections.last().entries += toEntry(body, isInternal)
                 }
                 return@forEach
             }
+
+            if (skipInternalContinuation) return@forEach
 
             if (sections.isNotEmpty()) {
                 // 小节的续行（长条目折行）
@@ -153,7 +170,7 @@ object ChangelogParser {
                     last.entries += prev.copy(detail = (prev.detail + " " + trimmed).trim())
                     return@forEach
                 }
-                last.entries += toEntry(trimmed)
+                last.entries += toEntry(trimmed, isInternal)
                 return@forEach
             }
 
@@ -306,16 +323,16 @@ object ChangelogParser {
         }
     }
 
-    private fun toEntry(body: String): ChangelogEntry {
+    private fun toEntry(body: String, internal: Boolean): ChangelogEntry {
         // 先把隐藏证据注释去掉，否则它会跟着正文一起显示出来。
-        val cleaned = body.replace(HIDDEN_EVIDENCE, "").trim()
+        val cleaned = body.replace(HIDDEN_EVIDENCE, "").replace(INTERNAL_MARKER, "").trim()
         BOLD_LEAD.matchEntire(cleaned)?.let {
-            return ChangelogEntry(it.groupValues[1].trim(), it.groupValues[2].trim())
+            return ChangelogEntry(it.groupValues[1].trim(), it.groupValues[2].trim(), internal)
         }
         BOLD_ONLY.matchEntire(cleaned)?.let {
-            return ChangelogEntry(it.groupValues[1].trim(), "")
+            return ChangelogEntry(it.groupValues[1].trim(), "", internal)
         }
-        return ChangelogEntry("", cleaned)
+        return ChangelogEntry("", cleaned, internal)
     }
 
     private class MutableSection(val title: String) {

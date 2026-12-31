@@ -50,6 +50,7 @@ ITEM = re.compile(r"^-\s+\*\*(.+?)\*\*(?:[（(][A-Za-z_][A-Za-z0-9_.]*[）)])?\s
 # 行尾的隐藏源码证据：`<!-- Sym1,Sym2 -->`。门禁读它作为自研声明的依据，
 # 报表里必须剔掉，否则 Release 页会原样显示成一段尖括号。
 HIDDEN_EVIDENCE = re.compile(r"\s*<!--.*?-->\s*")
+INTERNAL_MARKER = re.compile(r"\s*<!--\s*aigo-internal\s*-->\s*")
 # 子条目：缩进的「  - 说明」，是上一条 item 的补充段落。
 # 典型用法是把判据、实现要点这类细节挂在主条目下面，避免主条目过长。
 SUBITEM = re.compile(r"^\s{2,}-\s+(.+)$")
@@ -90,7 +91,7 @@ SECTION_KINDS = {
 }
 
 
-def parse(md: str):
+def parse(md: str, include_internal: bool = False):
     """解析 CHANGELOG.md。
 
     结构（本项目自 v1.0.0-rc1 起启用分类小标题，每条带实质说明）：
@@ -103,9 +104,11 @@ def parse(md: str):
     kind = ""  # 当前分类；### 小标题切换，未分类时为空串
     in_comment = False
     in_fence = False
+    skip_internal = False
 
     for raw in md.splitlines():
-        line = raw.rstrip()
+        is_internal = bool(INTERNAL_MARKER.search(raw))
+        line = INTERNAL_MARKER.sub("", raw).rstrip()
         # 行尾隐藏证据注释（`<!-- Sym1,Sym2 -->`）是给门禁看的内联元数据，
         # 必须先整段剔掉再处理行——否则带注释的条目会被下面那段块注释逻辑
         # 当成「注释开始」而整行连同后续内容一起丢掉。
@@ -132,6 +135,7 @@ def parse(md: str):
             cur = {"tag": m.group(1), "date": m.group(2), "summary": "", "items": []}
             entries.append(cur)
             kind = ""
+            skip_internal = False
             continue
 
         if cur is None:
@@ -141,6 +145,7 @@ def parse(md: str):
         # 旧版本（v1.0.5 及更早）没有分类小标题，kind 保持空串。
         msec = SECTION_HEADING.match(line)
         if msec:
+            skip_internal = False
             label = msec.group(1).strip()
             mapped = SECTION_KINDS.get(label) or SECTION_KINDS.get(label.lower(), "")
             if mapped:
@@ -149,6 +154,10 @@ def parse(md: str):
 
         mi = ITEM.match(line)
         if mi:
+            if is_internal and not include_internal:
+                skip_internal = True
+                continue
+            skip_internal = False
             # 去掉行尾的隐藏源码证据注释（`<!-- Sym -->`），
             # 它只给门禁看，不该出现在 Release 页与 App 的更新日记里。
             detail = HIDDEN_EVIDENCE.sub("", mi.group(2)).strip()
@@ -160,7 +169,7 @@ def parse(md: str):
         # 结果是「一句话概括」里混进了实现细节，而 App 内只显示 summary
         # 与各条 title，用户看到的概述是一段读不通的长文本。
         ms = SUBITEM.match(line)
-        if ms and cur["items"]:
+        if ms and cur["items"] and not skip_internal:
             cur["items"][-1]["detail"] += "\n" + ms.group(1).strip()
             continue
 
@@ -216,6 +225,9 @@ def to_markdown(entry) -> str:
 
 def main() -> int:
     args = sys.argv[1:]
+    include_internal = "--include-internal" in args
+    if include_internal:
+        args = [a for a in args if a != "--include-internal"]
     tree = None
     if "--tree" in args:
         index = args.index("--tree")
@@ -233,7 +245,7 @@ def main() -> int:
         sys.stderr.write("CHANGELOG.md 不存在\n")
         return 1
 
-    data = parse(md)
+    data = parse(md, include_internal=include_internal)
     if not data["entries"]:
         sys.stderr.write("CHANGELOG.md 里没有解析到任何版本（检查标题格式 ## vX.Y.Z — YYYY-MM-DD）\n")
         return 1

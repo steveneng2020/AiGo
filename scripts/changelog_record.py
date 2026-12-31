@@ -54,7 +54,7 @@ GENERIC_SYMBOLS = frozenset({
     "text", "name", "context", "id", "index",
     "bytes", "kind", "capabilities", "entry", "snapshot", "target", "total",
     "self", "entries", "tokens", "stat", "path", "input", "reason", "keywords",
-    "key", "names", "ok", "model", "body", "dir", "obj", "parsed", "payload", "stored"
+    "key", "names", "ok", "model", "body", "dir", "obj", "parsed", "parse", "payload", "stored"
 })
 
 

@@ -136,7 +136,7 @@ val syncChangelog = tasks.register<Sync>("syncChangelog") {
     inputs.file(source)
     from(source) {
         filter { line: String ->
-            line.replace(Regex("\\s*<!--(?!\\s*aigo-release-vc:).*?-->\\s*"), "").trimEnd()
+            line.replace(Regex("\\s*<!--(?!\\s*(?:aigo-release-vc:|aigo-internal\\b)).*?-->\\s*"), "").trimEnd()
         }
     }
     into(layout.buildDirectory.dir("generated/changelog"))

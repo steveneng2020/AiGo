@@ -184,6 +184,21 @@
       "version": "v1.0.2",
       "path": "app/src/main/java/com/aicode/feature/workspace/domain/SafMounts.kt",
       "reason": "功能已在 v1.0.2-rc1..rc5 更新日记中记录，正式版汇总按主题归并，不逐文件重复证据符号"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/settings/domain/changelog/SelfDevChangelogInternal.kt",
+      "reason": "内部更新日记本地显示开关，仅开发者手动开启，不面向普通用户"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SelfDevAppTitle.kt",
+      "reason": "关于页标题连续点击 6 次的隐藏入口组件，不面向普通用户"
+    },
+    {
+      "version": "v1.0.2",
+      "path": "app/src/main/java/com/aicode/feature/settings/presentation/component/SelfDevInternalBadge.kt",
+      "reason": "内部更新日记条目的「仅自己可见」徽标，仅开发者手动开启后出现"
     }
   ]
 }

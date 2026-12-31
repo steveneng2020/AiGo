@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.aicode.core.ui.AdaptiveModalBottomSheet
 import androidx.compose.material3.Surface
 import com.aicode.core.ui.AppSwitch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,6 +50,7 @@ import com.aicode.feature.settings.data.repository.AppIconManager
 import com.aicode.feature.settings.data.repository.UpdateChannel
 import com.aicode.feature.settings.domain.changelog.ChangelogRelease
 import com.aicode.feature.settings.domain.changelog.ChangelogRepository
+import com.aicode.feature.settings.domain.changelog.SelfDevChangelogInternal
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.AlertCircle
 import compose.icons.feathericons.Book
@@ -108,8 +111,13 @@ internal fun AboutSection(
 
     // 更新日记：数据来自 APK 内置的 CHANGELOG.md（构建期从仓库根复制）。
     // 异步读，避免在首选帧里做磁盘 IO + 文本解析；没有数据时整块不渲染。
-    val changelog by produceState<List<ChangelogRelease>>(initialValue = emptyList()) {
-        value = ChangelogRepository.load(context)
+    var showInternalChangelog by remember { mutableStateOf(SelfDevChangelogInternal.isEnabled(context)) }
+    var showInternalChangelogDialog by remember { mutableStateOf(false) }
+    val changelog by produceState<List<ChangelogRelease>>(
+        initialValue = emptyList(),
+        showInternalChangelog
+    ) {
+        value = ChangelogRepository.load(context, includeInternal = showInternalChangelog)
     }
 
     Column(
@@ -123,7 +131,8 @@ internal fun AboutSection(
         AboutHeaderCard(
             appName = stringResource(R.string.app_name),
             appIcon = appIcon,
-            onIconClick = { showIconSheet = true }
+            onIconClick = { showIconSheet = true },
+            onSecretTap = { showInternalChangelogDialog = true }
         )
 
         // 更新内容排在应用信息卡下面：用户来关于页，除了看版本号就是想看这版改了什么。
@@ -238,6 +247,48 @@ internal fun AboutSection(
             }
         )
     }
+
+    if (showInternalChangelogDialog) {
+        val willEnable = !showInternalChangelog
+        AlertDialog(
+            onDismissRequest = { showInternalChangelogDialog = false },
+            title = {
+                Text(
+                    stringResource(
+                        if (willEnable) R.string.about_internal_changelog_prompt_title
+                        else R.string.about_internal_changelog_prompt_off_title
+                    )
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (willEnable) R.string.about_internal_changelog_prompt_body
+                        else R.string.about_internal_changelog_prompt_body_off
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    SelfDevChangelogInternal.setEnabled(context, willEnable)
+                    showInternalChangelog = willEnable
+                    showInternalChangelogDialog = false
+                }) {
+                    Text(
+                        stringResource(
+                            if (willEnable) R.string.about_internal_changelog_open
+                            else R.string.about_internal_changelog_close
+                        )
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInternalChangelogDialog = false }) {
+                    Text(stringResource(R.string.about_internal_changelog_cancel))
+                }
+            }
+        )
+    }
 }
 
 /** 顶部信息卡：左 app 图标（可点击换图标），右上 app 名，右下一句简介。 */
@@ -245,7 +296,8 @@ internal fun AboutSection(
 private fun AboutHeaderCard(
     appName: String,
     appIcon: androidx.compose.ui.graphics.ImageBitmap?,
-    onIconClick: (() -> Unit)? = null
+    onIconClick: (() -> Unit)? = null,
+    onSecretTap: () -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -284,12 +336,7 @@ private fun AboutHeaderCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = appName,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                SelfDevAppTitle(text = appName, onSecretTap = onSecretTap)
                 Text(
                     text = stringResource(R.string.about_description),
                     style = MaterialTheme.typography.bodySmall,

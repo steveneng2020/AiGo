@@ -18,10 +18,13 @@ object ChangelogRepository {
     private const val ASSET_NAME = "CHANGELOG.md"
 
     @Volatile
-    private var cached: List<ChangelogRelease>? = null
+    private var cachedPublic: List<ChangelogRelease>? = null
 
-    suspend fun load(context: Context): List<ChangelogRelease> = withContext(Dispatchers.IO) {
-        cached?.let { return@withContext it }
+    @Volatile
+    private var cachedInternal: List<ChangelogRelease>? = null
+
+    suspend fun load(context: Context, includeInternal: Boolean): List<ChangelogRelease> = withContext(Dispatchers.IO) {
+        (if (includeInternal) cachedInternal else cachedPublic)?.let { return@withContext it }
         val text = runCatching {
             context.applicationContext.assets.open(ASSET_NAME)
                 .bufferedReader()
@@ -30,7 +33,7 @@ object ChangelogRepository {
             FileLogger.w(TAG, "读取 $ASSET_NAME 失败：${it.message}")
         }.getOrNull() ?: return@withContext emptyList()
 
-        val releases = runCatching { ChangelogParser.parse(text) }
+        val releases = runCatching { ChangelogParser.parse(text, includeInternal) }
             .onFailure { FileLogger.w(TAG, "解析更新日记失败：${it.message}") }
             .getOrDefault(emptyList())
         val appInfo = runCatching {
@@ -56,7 +59,7 @@ object ChangelogRepository {
             versionName.orEmpty(),
             versionCode
         )
-        cached = withCode
+        if (includeInternal) cachedInternal = withCode else cachedPublic = withCode
         withCode
     }
 }
