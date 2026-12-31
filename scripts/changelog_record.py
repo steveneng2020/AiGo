@@ -49,7 +49,8 @@ STRING_RE = re.compile(r'<string\b[^>]*\bname="([A-Za-z_][A-Za-z0-9_]*)"')
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 # 局部变量/通用中间名不是稳定证据，跨功能共享会造成误归并或冲突误报。
 GENERIC_SYMBOLS = frozenset({
-    "result", "state", "step", "event", "now", "parent", "temp", "tmp", "cfg", "pid", "proc"
+    "result", "state", "step", "event", "now", "parent", "temp", "tmp", "cfg", "pid", "proc",
+    "remaining", "summary", "description", "exhausted"
 })
 
 
