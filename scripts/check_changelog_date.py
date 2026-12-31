@@ -32,6 +32,13 @@ def parse_headers(text: str):
     return result
 
 
+def china_tz():
+    try:
+        return ZoneInfo("Asia/Shanghai")
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=8))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--quiet", action="store_true")
@@ -51,11 +58,8 @@ def main() -> int:
         return 1
 
     problems = []
-    try:
-        today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
-    except ZoneInfoNotFoundError:
-        # Minimal containers may omit tzdata. China has been fixed at UTC+8 since 1991.
-        today = (datetime.now(timezone.utc) + timedelta(hours=8)).date()
+    tz = china_tz()
+    today = datetime.now(tz).date()
     for (tag, release_day), (older_tag, older_day) in zip(versions, versions[1:]):
         if release_day < older_day:
             problems.append(f"版本顺序错误：{tag} 日期 {release_day} 早于旧版本 {older_tag} 日期 {older_day}")
@@ -66,14 +70,14 @@ def main() -> int:
             parsed = datetime.fromisoformat(raw_scheduled.replace("Z", "+00:00"))
             if parsed.tzinfo is None:
                 raise ValueError("必须带时区")
-            scheduled = parsed.astimezone(ZoneInfo("Asia/Shanghai"))
+            scheduled = parsed.astimezone(tz)
         except ValueError as exc:
             problems.append(f"AIGO_SCHEDULED_PUBLISH_AT 无效（需带时区的 ISO-8601）：{exc}")
 
     for index, (tag, release_day) in enumerate(versions):
         if release_day > today:
             if index == 0 and scheduled is not None:
-                now_cn = datetime.now(ZoneInfo("Asia/Shanghai"))
+                now_cn = datetime.now(tz)
                 delta = (scheduled - now_cn).total_seconds()
                 if release_day == scheduled.date() and 0 < delta <= 24 * 3600:
                     continue
