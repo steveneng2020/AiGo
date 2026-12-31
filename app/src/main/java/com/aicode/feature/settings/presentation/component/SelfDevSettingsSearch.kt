@@ -406,6 +406,8 @@ internal fun SelfDevSettingsSearchHost(
                 query = query,
                 onQueryChange = { query = it },
                 placeholder = stringResource(R.string.settings_search_placeholder),
+                modifier = Modifier,
+                iconKey = null,
                 trailing = if (query.isNotEmpty()) {
                     {
                         IconButton(
@@ -469,6 +471,10 @@ internal fun SelfDevSettingsSearchHost(
                             icon = entry.icon,
                             title = entry.title,
                             subtitle = entry.keywords.take(4).joinToString(" · "),
+                            enabled = true,
+                            modifier = Modifier,
+                            iconKey = null,
+                            trailing = null,
                             onClick = {
                                 query = ""
                                 focusManager.clearFocus()
