@@ -770,6 +770,11 @@ class SelfDevelopedWiringTest {
     fun `安装后自动续跑接线必须保留`() {
         assertContains(
             "com/aicode/AIEditorApp.kt",
+            "selfDevAppStartup.startBackgroundServices(appScope)",
+            "应用启动必须拉起自研后台服务"
+        )
+        assertContains(
+            "com/aicode/feature/selfdev/SelfDevAppStartup.kt",
             "selfDevAutoResume.start()",
             "应用启动时必须启动续跑检查点消费钩子"
         )
@@ -895,7 +900,7 @@ class SelfDevelopedWiringTest {
     @Test
     fun `插件型本地供应商端点守护接线必须保留`() {
         assertContains(
-            "com/aicode/AIEditorApp.kt",
+            "com/aicode/feature/selfdev/SelfDevAppStartup.kt",
             "selfDevLocalProviderGuard.start()",
             "应用启动时必须启动插件型本地供应商端点守护"
         )
@@ -1129,6 +1134,11 @@ class SelfDevelopedWiringTest {
         )
         assertContains(
             "com/aicode/AIEditorApp.kt",
+            "selfDevAppStartup.prepareProcess(applicationInfo.sourceDir, cacheDir.absolutePath)",
+            "启动前必须装配虚拟屏与无障碍运行时"
+        )
+        assertContains(
+            "com/aicode/feature/selfdev/SelfDevAppStartup.kt",
             "accessibilityGuard.start()",
             "无障碍守护必须在应用启动时启动"
         )
