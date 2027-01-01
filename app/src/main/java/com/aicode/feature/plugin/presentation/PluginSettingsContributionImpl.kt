@@ -164,7 +164,7 @@ private class PluginSettingsControllerImpl(
                 onOpenDevDetail(project.toRef())
             },
             onSetDevEnabled = { project, enabled ->
-                val installed = plugins.firstOrNull { it.id == project.pluginId }
+                val installed = plugins.firstOrNull { it.id == devPluginIdFor(project, plugins) }
                 when {
                     installed != null -> if (installed.status == PluginStatus.OK) {
                         viewModel.setEnabled(installed.id, enabled)

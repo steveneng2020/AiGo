@@ -58,6 +58,12 @@ private enum class ReloadDecision {
     RELOAD
 }
 
+/** 开发项目的实际插件 ID：优先已登记记录，否则回退上游 dev- 前缀。 */
+internal fun devPluginIdFor(project: PluginDevProject, plugins: List<InstalledPlugin>): String =
+    plugins.firstOrNull { plugin ->
+        plugin.record.sourceKind == "development" && plugin.record.devDirName == project.dirName
+    }?.id ?: PluginManifestParser.developmentPluginId(project.pluginId)
+
 /**
  * 开发项目协调器：开发模式开关、开发目录（`~/.aicode/plugin-dev`）的项目扫描与文件监听，
  * 以及已登记开发项目在内容或版本变化后的自动重载。
@@ -170,8 +176,8 @@ class PluginDevProjectsCoordinator @Inject constructor(
                 val lastModified = if (isTheme) manifestFile.lastModified() else PluginDevSourceFiles.lastModified(dir)
                 val development = (parsed as? ManifestParseResult.Success)?.manifest?.let { manifest ->
                     manager.plugins.value.firstOrNull { plugin ->
-                        plugin.id == PluginManifestParser.developmentPluginId(manifest.id) &&
-                            plugin.record.sourceKind == "development" && plugin.record.devDirName == dir.name
+                        plugin.record.sourceKind == "development" && plugin.record.devDirName == dir.name &&
+                            (plugin.id == PluginManifestParser.developmentPluginId(manifest.id) || plugin.id == manifest.id)
                     }
                 }
                 when (parsed) {
@@ -308,7 +314,7 @@ class PluginDevProjectsCoordinator @Inject constructor(
 
     /** 已登记的开发插件当前是否未能正常加载（如构建产物被删）。 */
     private fun devPluginBroken(project: PluginDevProject): Boolean {
-        val id = PluginManifestParser.developmentPluginId(project.pluginId)
+        val id = devPluginIdFor(project, manager.plugins.value)
         val installed = manager.plugins.value.firstOrNull { it.id == id } ?: return false
         return installed.status != PluginStatus.OK
     }
@@ -326,7 +332,7 @@ class PluginDevProjectsCoordinator @Inject constructor(
      * 没有构建脚本的项目不做页面分流，任何源码变化都重载运行时。
      */
     private fun decideReload(project: PluginDevProject): ReloadDecision {
-        val id = PluginManifestParser.developmentPluginId(project.pluginId)
+        val id = devPluginIdFor(project, manager.plugins.value)
         val dir = File(manager.devDir, project.dirName)
         val pageServerRunning = pageServer.isReady(id)
         val hasBuild = commandRunner.needsBuild(dir)
@@ -347,9 +353,9 @@ class PluginDevProjectsCoordinator @Inject constructor(
         val wanted = projects.filter { project ->
             project.installedDevelopment && project.error == null &&
                 manager.plugins.value.any {
-                    it.id == PluginManifestParser.developmentPluginId(project.pluginId) && it.isActive
+                    it.id == devPluginIdFor(project, manager.plugins.value) && it.isActive
                 }
-        }.map { PluginManifestParser.developmentPluginId(it.pluginId) to it }.toMap()
+        }.associateBy { devPluginIdFor(it, manager.plugins.value) }
         wanted.forEach { (id, project) ->
             val dir = File(manager.devDir, project.dirName)
             if (pageServer.supports(dir) && !pageServer.isRunning(id)) pageServer.start(id, dir)
@@ -371,7 +377,7 @@ class PluginDevProjectsCoordinator @Inject constructor(
             FileLogger.w(TAG, "开发插件依赖未安装: ${project.dirName}，建议执行: $missing")
             return PluginError(PluginErrorCode.DEV_DEPENDENCIES_MISSING, missing)
         }
-        val error = buildIfNeeded(project, PluginManifestParser.developmentPluginId(project.pluginId))
+        val error = buildIfNeeded(project, devPluginIdFor(project, manager.plugins.value))
         if (error != null) return error
         markLoaded(project.dirName)
         return null
@@ -407,7 +413,7 @@ class PluginDevProjectsCoordinator @Inject constructor(
         .maxOfOrNull { it.lastModified() } ?: 0L
 
     private suspend fun reloadDevProject(project: PluginDevProject): PluginError? {
-        val id = PluginManifestParser.developmentPluginId(project.pluginId)
+        val id = devPluginIdFor(project, manager.plugins.value)
         return try {
             buildIfNeeded(project, id)?.let { return it }
             if (!manager.reloadDevelopment(project.dirName)) {

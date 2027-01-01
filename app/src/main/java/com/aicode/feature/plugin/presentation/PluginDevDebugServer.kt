@@ -254,7 +254,7 @@ class PluginDevDebugServer @Inject constructor(
         if (coordinator.devProjects.value.isEmpty()) coordinator.refreshNow()
         val installations = pluginManager.plugins.value
         val projects = coordinator.devProjects.value.map { project ->
-            val id = PluginManifestParser.developmentPluginId(project.pluginId)
+            val id = devPluginIdFor(project, installations)
             val installed = installations.firstOrNull { it.id == id }
             val plugin = installed ?: project.preview
             val content = plugin?.content
@@ -442,7 +442,7 @@ class PluginDevDebugServer @Inject constructor(
 
     private fun resolvePluginId(ref: String): String? =
         findDevPlugin(ref)?.id
-            ?: findDevProject(ref)?.let { PluginManifestParser.developmentPluginId(it.pluginId) }
+            ?: findDevProject(ref)?.let { devPluginIdFor(it, pluginManager.plugins.value) }
 
     private fun pagesOf(content: PluginContent?): List<PluginPage> {
         if (content == null) return emptyList()
