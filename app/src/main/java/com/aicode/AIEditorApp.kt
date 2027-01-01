@@ -27,6 +27,7 @@ import com.aicode.feature.plugin.runtime.PluginHookDispatcher
 import com.aicode.feature.plugin.runtime.PluginObservationEvents
 import com.aicode.feature.plugin.runtime.PluginToolManager
 import com.aicode.feature.plugin.runtime.PluginWorkflowRegistrar
+import com.aicode.feature.selfdev.SelfDevAppStartup
 import com.aicode.feature.settings.data.repository.KeepaliveSettingsRepository
 import com.aicode.feature.settings.data.repository.LanguageSettingsRepository
 import com.aicode.feature.settings.data.repository.LogSettingsRepository
@@ -54,7 +55,6 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
@@ -216,25 +216,7 @@ class AIEditorApp : Application(), Configuration.Provider {
     lateinit var pluginHookDispatcher: PluginHookDispatcher
 
     @Inject
-    lateinit var virtualDisplayController: com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayController
-
-    @Inject
-    lateinit var virtualDisplayScreenshot: com.aicode.feature.agent.domain.virtualdisplay.VirtualDisplayScreenshot
-
-    @Inject
-    lateinit var accessibilityGuard: com.aicode.feature.device.a11y.AccessibilityGuard
-
-    @Inject
-    lateinit var selfDevAutoResume: com.aicode.feature.selfdev.resume.SelfDevAutoResume
-
-    @Inject
-    lateinit var selfDevScheduledTaskRepository: com.aicode.feature.schedule.selfdev.SelfDevScheduledTaskRepository
-
-    @Inject
-    lateinit var selfDevScheduledTaskScheduler: com.aicode.feature.schedule.selfdev.SelfDevScheduledTaskScheduler
-
-    @Inject
-    lateinit var selfDevLocalProviderGuard: com.aicode.feature.selfdev.provider.SelfDevLocalProviderGuard
+    lateinit var selfDevAppStartup: SelfDevAppStartup
 
     @Inject
     lateinit var pluginObservations: PluginObservationEvents
@@ -376,13 +358,7 @@ class AIEditorApp : Application(), Configuration.Provider {
             return
         }
         super.onCreate()
-        // 虚拟屏桥接进程要拿主进程的 APK 当 CLASSPATH 启动 app_process，
-        // 这里注入一次即可（sourceDir 在进程生命周期内不变）。
-        virtualDisplayController.appApkPath = applicationInfo.sourceDir
-        virtualDisplayScreenshot.appCacheDir = cacheDir.absolutePath
-        // 幂等，重复调用安全。放启动而非页面：掉线可能发生在任何时刻，
-        // 只在打开设置页时监听等于多数时候漏掉。
-        accessibilityGuard.start()
+        selfDevAppStartup.prepareProcess(applicationInfo.sourceDir, cacheDir.absolutePath)
         listOf(
             AgentRuntimeInitStep(),
             CrashReportInitStep(appScope, CRASH_PREFS, KEY_LAST_CRASH_TIME, CRASH_RESET_WINDOW_MS),
@@ -402,12 +378,7 @@ class AIEditorApp : Application(), Configuration.Provider {
             WorkspaceModeInitStep(appScope),
             CrashStateResetStep(appScope),
         ).forEach { it.execute(this) }
-        selfDevAutoResume.start()
-        appScope.launch {
-            selfDevScheduledTaskRepository.load()
-            selfDevScheduledTaskScheduler.rescheduleAll()
-        }
-        selfDevLocalProviderGuard.start()
+        selfDevAppStartup.startBackgroundServices(appScope)
         // 语言切换由 MainActivity 的 attachBaseContext + recreate() 统一管理。
         // MainActivity 继承 ComponentActivity（非 AppCompatActivity），
         // AppCompatDelegate.setApplicationLocales 的自动 recreate 不生效，

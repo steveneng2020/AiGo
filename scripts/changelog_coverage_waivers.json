@@ -264,6 +264,11 @@
       "version": "v1.0.3-rc1",
       "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginDevPageServer.kt",
       "reason": "上游插件开发能力依赖文件（cf551840 批次补齐），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/selfdev/SelfDevAppStartup.kt",
+      "reason": "自研成块清理：应用启动时自研运行时组件装配从 AIEditorApp 迁出，纯内部重构，无用户行为变化"
     }
   ]
 }
