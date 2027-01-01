@@ -322,7 +322,15 @@ AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>-<主要更新>.apk
 
 主要更新取 `CHANGELOG.md` 该版本首条要点的短标题，去掉空格以便文件名可读；`<abi>` 用 `arm64` / `x86_64` / `universal`。
 
-`<YYYYMMDD>`：官方 CI 产物取 `CHANGELOG.md` 对应版本的发布日期；本地测试归档取实际构建日期（Asia/Shanghai）。`check_release_metadata.py` 接受两者之一，避免跨零点构建的测试包被误判日期不一致。
+`<YYYYMMDD>`：根目录正式/RC 归档取 `CHANGELOG.md` 对应版本的发布日期并必须带主要更新摘要；dev 测试包放 `开发测试/`，日期取实际构建/归档当天（Asia/Shanghai）。
+
+**开发测试包**统一放在 `安装包/开发测试/`，文件名使用 `dev-` 前缀区分，例如：
+
+```
+dev-AiGo-arm64-1.0.3-rc1-vc2207-20270101-定时任务启动恢复与更新检查.apk
+```
+
+dev 测试包必须内置当前最新 `CHANGELOG.md`（关于页可核对本次更新内容与缺口）：先提交 `CHANGELOG.md` 对应版本条目，再构建并按 `dev-` 前缀归档。门禁 `dev apk changelog` 会校验：只保留 1 个最新 dev 包、`dev-` 前缀、文件名版本/versionCode/日期与 APK 一致、不复用已发布 tag、内置 `assets/CHANGELOG.md` 与当前一致且含对应版本标题、versionCode 对应当前 HEAD 且工作树干净。根目录归档完整性由 `archive inventory` 门禁检查（每个发布 tag 一份，豁免写在 `scripts/archive_inventory_exemptions.json` 并写原因）。
 
 **命名约定的唯一真源是 `/storage/emulated/0/Download/AiGo/AiGo开发/安装包` 的实际文件名**（容器内为 `~/workspace/安装包/`）——`check_pushed_apk.py` 与 CI 的
 APK 身份核对都读 APK 内建字段（`aapt2 dump badging`），不依赖文件名。

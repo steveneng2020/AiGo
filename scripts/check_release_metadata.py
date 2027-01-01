@@ -37,9 +37,10 @@ HEADER = re.compile(r"^## (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) — (\d{4}-\d{2}-
 #   3. `AiGo-<abi>-<version>-vc<n>-<date>-<主要更新>.apk`（本地归档，用户 2026-12-11 要求带主要更新与日期）
 #
 # 日期段与尾部摘要段均可选：版本号已唯一时只靠 version+vc 也能识别。
+# 根归档只放正式/RC 发布包：必须有日期段与主要更新摘要段；dev 测试包在 开发测试/。
 ARCHIVE = re.compile(
     r"^AiGo-(?:(?:arm64-v8a|arm64|universal|x86_64)(?:\+[a-z0-9_-]+)*\-)?"
-    r"v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-vc\d+(?:-(\d{8}))?(?:-[^/]+)?\.apk$"
+    r"v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)-vc(\d+)(?:-(\d{8}))?(?:-([^/]+))?\.apk$"
 )
 
 
@@ -101,18 +102,19 @@ def validate_archive(items, archive_dir: Path, require: bool = False) -> tuple[l
         if not match:
             continue
         matched += 1
-        version, asset_date = match.groups()
+        version, _vc, asset_date, summary = match.groups()
         expected = dates.get(version)
         if expected is None:
             errors.append(f"归档包 {apk.name} 的版本不在 CHANGELOG 中")
-        elif asset_date is not None:
-            # 官方 CI 产物用 CHANGELOG 的版本发布日期；本地测试归档用构建/归档当天的日期。
-            built_date = datetime.fromtimestamp(apk.stat().st_mtime, china_tz()).strftime("%Y%m%d")
-            if asset_date not in (expected, built_date):
+        else:
+            if asset_date is None:
+                errors.append(f"{apk.name} 缺少发布日期段（YYYYMMDD）")
+            elif asset_date != expected:
                 errors.append(
-                    f"{apk.name} 日期为 {asset_date}，CHANGELOG 对应 {version} 发布日为 {expected}，"
-                    f"APK 构建日期为 {built_date}"
+                    f"{apk.name} 日期为 {asset_date}，CHANGELOG 对应 {version} 发布日为 {expected}"
                 )
+            if not summary or not summary.strip():
+                errors.append(f"{apk.name} 缺少主要更新摘要段（-<YYYYMMDD>-<主要更新>.apk）")
     if require and matched == 0:
         # 目录在、但没有一个文件名能被 ARCHIVE 识别，说明正则与实际产物名已背离。
         errors.append(
@@ -190,7 +192,7 @@ def main() -> int:
         print("[FAIL] 发布日期/归档名不一致：")
         for error in errors:
             print(f"  - {error}")
-        print("官方产物日期取 CHANGELOG 对应版本发布日期；本地测试归档日期取构建当天日期；不一致时修正文件名或 CHANGELOG。")
+        print("根目录只归档正式/RC 发布包：日期取 CHANGELOG 对应版本发布日期并带主要更新摘要；dev 测试包放 开发测试/ 由 dev 门禁校验。")
         return 1
 
     print(f"[PASS] {len(items)} 个版本发布日期有效" + ("；归档 APK 日期与 CHANGELOG 一致" if args.archive_dir else "；未校验归档目录（未传参）"))

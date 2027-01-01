@@ -9,7 +9,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-AAPT2 = Path("/opt/android-sdk/build-tools/35.0.0/aapt2")
+sys.path.insert(0, str(ROOT / "scripts"))
+from check_apk_changelog import _aapt2
 
 
 def run(*args: str):
@@ -22,8 +23,9 @@ def main() -> int:
     parser.add_argument("--archive", required=True)
     args = parser.parse_args()
 
-    if not AAPT2.is_file():
-        print(f"[FAIL] aapt2 missing: {AAPT2}")
+    aapt2 = _aapt2()
+    if aapt2 is None:
+        print("[FAIL] 找不到可用的 aapt2")
         return 1
     object_type = run("cat-file", "-t", args.tree)
     if object_type.returncode:
@@ -51,7 +53,7 @@ def main() -> int:
 
     candidates = []
     for apk in archive.glob("*.apk"):
-        result = subprocess.run([str(AAPT2), "dump", "badging", str(apk)], text=True, capture_output=True)
+        result = subprocess.run([str(aapt2), "dump", "badging", str(apk)], text=True, capture_output=True)
         first = result.stdout.splitlines()[0] if result.stdout else ""
         code = re.search(r"versionCode='(\d+)'", first)
         package = re.search(r"package: name='([^']+)'", first)

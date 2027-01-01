@@ -133,6 +133,8 @@ def do_begin(kind: str, label: str, sup: str, note: str) -> int:
         "begin_at": now,
         "begin_human": datetime.fromtimestamp(now, CN).strftime("%Y-%m-%d %H:%M:%S"),
         "note": note,
+        "heartbeat_version": 2,
+        "heartbeats": [],
     }
     path.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[已登记] {rec_id}")

@@ -19,9 +19,9 @@
   2. 改写历史后提交数碰巧相同（rebase 后补等量提交）——需要人工核对，脚本无能为力。
 如需更强保证，应在 CI 里从 tag 全新 checkout 构建，并把产物与 tag 绑定存档。
 
-注意：CHANGELOG 目前**不打包进 APK**（更新说明是联网从 GitHub Release 读的），
-因此本脚本不比对 changelog。历史上 `check_changelog_ready.py` 文件头曾声称
-「构建时打进 APK」，与实现不符，已一并更正。
+APK 内置 `assets/CHANGELOG.md`（构建期 syncChangelog 从仓库根复制，关于页直接读取），
+本脚本校验该文件与候选树 CHANGELOG 经同款注释清理后逐行一致，并确认包含
+与 APK versionName 对应的版本标题。
 
 用法：
     python3 scripts/check_apk_changelog.py <apk> --tree <tree-ish>
@@ -34,8 +34,10 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,16 +65,19 @@ def _aapt2() -> Path | None:
             for path in sorted(build_tools.glob("*/aapt2"), reverse=True):
                 if path.is_file():
                     return path
-    # 2. 容器包装脚本
+    # 2. 容器包装脚本与历史路径
     direct = Path("/opt/aapt2wrap/aapt2")
     if direct.is_file():
         return direct
-    # 3. 历史路径
-    build_tools = Path("/opt/android-sdk/build-tools")
-    if build_tools.is_dir():
-        for path in sorted(build_tools.glob("*/aapt2"), reverse=True):
-            if path.is_file():
-                return path
+    for root in (Path("/root/android/sdk/build-tools"), Path("/opt/android-sdk/build-tools")):
+        if root.is_dir():
+            for path in sorted(root.glob("*/aapt2"), reverse=True):
+                if path.is_file():
+                    return path
+    # 3. PATH 中的 aapt2
+    found = shutil.which("aapt2")
+    if found:
+        return Path(found)
     return None
 
 
@@ -95,6 +100,55 @@ def apk_badging(apk: Path) -> tuple[str | None, str | None, str | None]:
         code.group(1) if code else None,
         name.group(1) if name else None,
     )
+
+
+CHANGELOG_COMMENT_RE = re.compile(r"\s*<!--(?!\s*(?:aigo-release-vc:|aigo-internal\b)).*?-->\s*")
+CHANGELOG_HEADER_RE = re.compile(r"^## (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) — (\d{4}-\d{2}-\d{2})\s*$", re.M)
+
+
+def normalize_changelog(text: str) -> str:
+    lines = [CHANGELOG_COMMENT_RE.sub("", line).rstrip() for line in text.splitlines()]
+    return "\n".join(lines).strip() + "\n"
+
+
+def version_candidates(version_name: str) -> list[str]:
+    value = version_name.split("+", 1)[0]
+    candidates = [value]
+    base = re.sub(r"-dev(?:\.\d+)?$", "", value)
+    if base not in candidates:
+        candidates.append(base)
+    return candidates
+
+
+def validate_embedded_changelog(apk: Path, expected_raw: str, version_name: str) -> list[str]:
+    try:
+        with zipfile.ZipFile(apk) as archive:
+            embedded = archive.read("assets/CHANGELOG.md").decode("utf-8")
+    except KeyError:
+        return [f"{apk.name} 缺少内置 assets/CHANGELOG.md"]
+    except (OSError, zipfile.BadZipFile, UnicodeDecodeError) as exc:
+        return [f"{apk.name} 读取内置 CHANGELOG 失败：{exc}"]
+    errors = []
+    actual = normalize_changelog(embedded)
+    expected = normalize_changelog(expected_raw)
+    if actual != expected:
+        left, right = actual.splitlines(), expected.splitlines()
+        detail = ""
+        for index, (a, b) in enumerate(zip(left, right), 1):
+            if a != b:
+                detail = f"第 {index} 行不同：APK={a[:60]!r}，当前={b[:60]!r}"
+                break
+        if not detail:
+            detail = f"行数不同：APK={len(left)}，当前={len(right)}"
+        errors.append(f"{apk.name} 内置 CHANGELOG 与候选树不一致（{detail}）")
+    headers = {m.group(1).removeprefix("v") for m in CHANGELOG_HEADER_RE.finditer(embedded)}
+    candidates = version_candidates(version_name)
+    if not any(candidate in headers for candidate in candidates):
+        errors.append(
+            f"{apk.name} 内置 CHANGELOG 缺少 versionName {version_name} 对应版本标题"
+            f"（候选：{candidates}）"
+        )
+    return errors
 
 
 def entries(apk: Path) -> dict[str, int]:
@@ -169,28 +223,28 @@ def main() -> int:
             print("       提交后再出包；确需带改动出包时加 --allow-dirty")
             return 1
 
-    if args.no_build:
-        print(f"[PASS] {apk.name}: com.aigo / versionCode={code} / {name}（未比对内容）")
-        return 0
+    changelog_proc = subprocess.run(
+        ["git", "show", f"{args.tree}:CHANGELOG.md"], cwd=ROOT, text=True, capture_output=True
+    )
+    if changelog_proc.returncode != 0:
+        print(f"[FAIL] 候选树 {args.tree} 里找不到 CHANGELOG.md")
+        return 1
+    errors = validate_embedded_changelog(apk, changelog_proc.stdout, name)
+    if errors:
+        for error in errors:
+            print(f"[FAIL] {error}")
+        return 1
 
-    # 全量内容比对需要一次同源构建，成本高；这里只做能确定判断的部分：
-    # 确认 APK 里没有 changelog 资源（防止有人误以为日记是离线打包的）。
-    try:
-        apk_entries = entries(apk)
-    except RuntimeError as exc:
-        print(f"[FAIL] 无法列出 APK 条目：{exc}")
-        return 1
-    stale = [e for e in apk_entries if "changelog" in e.lower()]
-    if stale:
+    if args.no_build:
         print(
-            "[FAIL] APK 内含 changelog 资源，与当前构建流程不符（更新说明应来自 GitHub Release）："
-            + ", ".join(stale[:3])
+            f"[PASS] {apk.name}: com.aigo / versionCode={code} / {name}；"
+            "提交数一致，内置 CHANGELOG 与候选树一致"
         )
-        return 1
+        return 0
 
     print(
         f"[PASS] {apk.name}: com.aigo / versionCode={code} / {name}；"
-        f"提交数一致，且未内嵌 changelog（符合预期）"
+        "提交数一致，内置 CHANGELOG 与候选树一致"
     )
     return 0
 

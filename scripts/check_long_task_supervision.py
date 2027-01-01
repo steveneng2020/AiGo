@@ -195,6 +195,21 @@ def main() -> int:
             )
             continue
 
+        if rec.get("heartbeat_version", 0) >= 2:
+            end_at = rec.get("end_at") or now
+            duration = (end_at - begin) if begin else 0
+            beats = sorted(float(b.get("at", 0)) for b in (rec.get("heartbeats") or []))
+            if duration >= 180 and not beats:
+                problems.append(
+                    f"{name}（{label}）: 运行 {duration:.0f}s 但没有任何监督心跳；"
+                    "请用 long_task_heartbeat.py 记录检查。"
+                )
+            points = ([begin] if begin else []) + beats + [end_at]
+            if any(b - a > 300 for a, b in zip(points, points[1:])):
+                problems.append(
+                    f"{name}（{label}）: 监督心跳间隔超过 5 分钟，存在监督空窗。"
+                )
+
         if status == "running":
             age = (now - begin) / 60 if begin else 0
             if age > STALE_MINUTES:
