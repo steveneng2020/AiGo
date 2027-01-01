@@ -56,7 +56,7 @@ internal fun SelfDevScheduledTasksScreen(
 ) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
-    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val runningIds by viewModel.runningTaskIds.collectAsStateWithLifecycle()
     val healthReport by viewModel.healthReport.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var boundSessionId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -114,8 +114,7 @@ internal fun SelfDevScheduledTasksScreen(
                 onClick = {
                     boundSessionId = null
                     showAdd = true
-                },
-                enabled = !busy
+                }
             ) { Text("新建") }
         }
         message?.let { text ->
@@ -139,7 +138,7 @@ internal fun SelfDevScheduledTasksScreen(
                     ScheduledTaskCard(
                         task = task,
                         healthLevel = healthReport.levels[task.id],
-                        busy = busy,
+                        running = task.id in runningIds,
                         expanded = expandedId == task.id,
                         onToggleExpand = { expandedId = if (expandedId == task.id) null else task.id },
                         onToggle = { viewModel.toggle(task.id, it) },
@@ -204,7 +203,7 @@ internal fun SelfDevScheduledTasksScreen(
 private fun ScheduledTaskCard(
     task: SelfDevScheduledTask,
     healthLevel: SelfDevTaskHealthLevel?,
-    busy: Boolean,
+    running: Boolean,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
     onToggle: (Boolean) -> Unit,
@@ -263,8 +262,10 @@ private fun ScheduledTaskCard(
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onRunNow, enabled = !busy) { Text("立即执行") }
-                TextButton(onClick = onEdit, enabled = !busy) { Text("编辑") }
+                TextButton(onClick = onRunNow, enabled = !running) {
+                    Text(if (running) "执行中…" else "立即执行")
+                }
+                TextButton(onClick = onEdit, enabled = !running) { Text("编辑") }
                 TextButton(onClick = onDelete) { Text("删除") }
             }
             Text(

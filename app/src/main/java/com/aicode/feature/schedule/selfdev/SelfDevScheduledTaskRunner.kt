@@ -9,7 +9,14 @@ import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.agent.domain.session.ScheduledTaskAgentPort
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.tool.ToolRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -32,16 +39,47 @@ class SelfDevScheduledTaskRunner @Inject constructor(
     private val todoRepository: TodoRepository
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val runningTaskIds = ConcurrentHashMap.newKeySet<String>()
+    private val runningSet = ConcurrentHashMap.newKeySet<String>()
+    private val runScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _runningTaskIds = MutableStateFlow<Set<String>>(emptySet())
+    val runningTaskIds: StateFlow<Set<String>> = _runningTaskIds.asStateFlow()
+
+    private fun publishRunning() {
+        _runningTaskIds.value = runningSet.toSet()
+    }
 
     suspend fun runTask(task: SelfDevScheduledTask, depth: Int = 0, promptOverride: String? = null): String {
         // 同一任务可能同时被 Alarm、WorkManager 与立即执行触发；进程内只允许一个在跑。
-        if (!runningTaskIds.add(task.id)) return "skipped"
+        if (!runningSet.add(task.id)) return "skipped"
+        publishRunning()
         try {
             return executeTask(task, depth, promptOverride)
         } finally {
-            runningTaskIds.remove(task.id)
+            runningSet.remove(task.id)
+            publishRunning()
         }
+    }
+
+    /**
+     * 立即执行：由应用级作用域持有，不随任务列表页面销毁而取消；
+     * 执行状态通过 [runningTaskIds] 暴露给界面。
+     */
+    fun launchNow(task: SelfDevScheduledTask): Boolean {
+        if (!runningSet.add(task.id)) return false
+        publishRunning()
+        FileLogger.i(TAG, "立即执行开始: ${task.id} ${task.title}")
+        runScope.launch {
+            try {
+                val status = executeTask(task, 0, null)
+                FileLogger.i(TAG, "立即执行结束: ${task.id} status=$status")
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "立即执行异常: ${task.id} ${e.message}", e)
+            } finally {
+                runningSet.remove(task.id)
+                publishRunning()
+            }
+        }
+        return true
     }
 
     private suspend fun executeTask(task: SelfDevScheduledTask, depth: Int, promptOverride: String?): String {

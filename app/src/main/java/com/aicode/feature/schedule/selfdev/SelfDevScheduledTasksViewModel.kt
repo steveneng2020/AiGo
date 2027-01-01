@@ -26,6 +26,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
 ) : ViewModel() {
 
     val tasks: StateFlow<List<SelfDevScheduledTask>> = repository.tasks
+    val runningTaskIds: StateFlow<Set<String>> = runner.runningTaskIds
 
     val healthReport: StateFlow<SelfDevScheduledTaskHealthReport> = repository.tasks
         .map { tasks -> SelfDevScheduledTaskHealthChecker.check(tasks, System.currentTimeMillis()) }
@@ -37,9 +38,6 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
-
-    private val _busy = MutableStateFlow(false)
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
     init {
         viewModelScope.launch { repository.load() }
@@ -204,14 +202,18 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
     }
 
     fun runNow(id: String) {
-        if (_busy.value) return
         viewModelScope.launch {
-            val task = repository.get(id) ?: return@launch
-            _busy.value = true
-            _message.value = "正在执行：${task.title}"
-            val status = runCatching { runner.runTask(task) }.getOrDefault("failed")
-            _busy.value = false
-            _message.value = "执行结束：$status"
+            val task = repository.get(id)
+            if (task == null) {
+                _message.value = "任务不存在，可能已被删除"
+                return@launch
+            }
+            val started = runner.launchNow(task)
+            _message.value = if (started) {
+                "已开始执行：${task.title}（在绑定会话中运行）"
+            } else {
+                "任务正在执行中：${task.title}"
+            }
         }
     }
 

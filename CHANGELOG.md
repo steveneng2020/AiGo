@@ -61,6 +61,7 @@
 - **应用启动时恢复定时任务调度**：应用进程重启后重新注册已启用定时任务的 Alarm/Work 调度，并补跑已过期任务，避免定时任务因进程重启漏触发。 <!-- selfDevScheduledTaskScheduler,rescheduleAll -->
 - **更新检查避免开发包误报新版**：发布版本与本机版本都带 versionCode 时优先按 versionCode 判断新旧，避免本地开发包被误判为低于线上版本而提示安装旧包。 <!-- releaseVersionCode,currentVersionCode -->
 - **更新检查提示领先于最新 Release**：本机版本高于当前通道最新 Release（例如本地 dev 包高于线上正式版）时提示“领先于最新 Release”，不再误报“已经是最新版本”。 <!-- isAheadOfRelease,AheadOfRelease -->
+- **定时任务立即执行改为后台持久运行并显示执行中**：立即执行不再随任务列表页面销毁被取消，改为应用级作用域运行；按钮显示“执行中…”，并提示任务在绑定会话中运行。 <!-- launchNow,runningTaskIds -->
 
 ---
 
