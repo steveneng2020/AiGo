@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.aicode.R
 import com.aicode.core.theme.Radius
 import com.aicode.core.theme.Spacing
+import com.aicode.core.ui.rememberNavigationBarBottomInset
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AppSwitch
 import com.aicode.core.ui.BatchDeleteConfirmDialog
@@ -196,6 +197,7 @@ internal fun SkillsSection(
                 )
             }
 
+            val navBottom = rememberNavigationBarBottomInset()
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -203,7 +205,7 @@ internal fun SkillsSection(
                 contentPadding = PaddingValues(
                     start = Spacing.lg,
                     end = Spacing.lg,
-                    bottom = if (selection.isActive) 88.dp else contentBottomPadding
+                    bottom = (if (selection.isActive) 88.dp else contentBottomPadding) + navBottom
                 ),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {

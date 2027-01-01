@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.AnimatedVisibility
@@ -23,6 +24,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,6 +77,7 @@ import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.FloatingSelectionBar
 import com.aicode.core.ui.FloatingTabBar
+import com.aicode.core.ui.rememberNavigationBarBottomInset
 import com.aicode.core.ui.FloatingTabItem
 import com.aicode.core.ui.SelectionActionButton
 import com.aicode.core.ui.SelectionActionDangerButton
@@ -144,6 +147,7 @@ fun ProviderEditorScreen(
     var customMetadata by remember { mutableStateOf<Map<String, ModelMetadata>>(emptyMap()) }
     var editingModel by remember { mutableStateOf<String?>(null) }
     val pagerState = rememberPagerState(initialPage = initialTab) { 2 }
+    val navBottom = rememberNavigationBarBottomInset()
     LaunchedEffect(initialTab) {
         if (pagerState.currentPage != initialTab) {
             pagerState.animateScrollToPage(initialTab)
@@ -272,6 +276,7 @@ fun ProviderEditorScreen(
 
     Scaffold(
         containerColor = settingsPageBackground(),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text(if (initialProvider == null) stringResource(R.string.provider_add) else stringResource(R.string.provider_edit)) },
@@ -327,6 +332,7 @@ fun ProviderEditorScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(configScrollState)
+                            .navigationBarsPadding()
                             .padding(horizontal = Spacing.lg)
                             .padding(bottom = 70.dp),
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
@@ -746,7 +752,7 @@ fun ProviderEditorScreen(
                         LazyColumn(
                             state = modelsListState,
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(bottom = if (isSelectionMode) 88.dp else 70.dp)
+                            contentPadding = PaddingValues(bottom = (if (isSelectionMode) 88.dp else 70.dp) + navBottom)
                         ) {
                             itemsIndexed(
                                 items = editorState.models,

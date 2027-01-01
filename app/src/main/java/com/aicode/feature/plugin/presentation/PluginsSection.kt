@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aicode.R
 import com.aicode.core.theme.Spacing
+import com.aicode.core.ui.rememberNavigationBarBottomInset
 import com.aicode.core.ui.FloatingTabBar
 import com.aicode.core.ui.FloatingTabItem
 import com.aicode.feature.plugin.domain.InstalledPlugin
@@ -248,6 +249,7 @@ private fun InstalledPluginsPage(
         }
     }
 
+    val navBottom = rememberNavigationBarBottomInset()
     PullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = onRefresh,
@@ -256,7 +258,7 @@ private fun InstalledPluginsPage(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = PLUGIN_LIST_BOTTOM_RESERVE),
+            contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, bottom = PLUGIN_LIST_BOTTOM_RESERVE + navBottom),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             if (plugins.isNotEmpty()) {
@@ -331,10 +333,11 @@ internal fun PluginListStateContainer(
     top: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val navBottom = rememberNavigationBarBottomInset()
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = top, bottom = PLUGIN_LIST_BOTTOM_RESERVE),
+            .padding(top = top, bottom = PLUGIN_LIST_BOTTOM_RESERVE + navBottom),
         contentAlignment = Alignment.Center,
         content = content
     )
