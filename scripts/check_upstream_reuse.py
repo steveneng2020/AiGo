@@ -125,11 +125,16 @@ def _migrated_upstreams() -> set[str]:
         return set()
     try:
         data = json.loads(PLAN_FILE.read_text(encoding="utf-8"))
-        return {
+        migrated = {
             str(item.get("sha", ""))
             for item in data.get("previous_batch", {}).get("commits", [])
             if item.get("decision") == "migrated" and item.get("sha")
         }
+        for item in data.get("historical_migrated", []):
+            sha = item.get("sha") if isinstance(item, dict) else item
+            if sha:
+                migrated.add(str(sha))
+        return migrated
     except Exception:
         return set()
 

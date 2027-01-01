@@ -79,5 +79,15 @@
       }
     ]
   },
-  "pending_batch": []
+  "pending_batch": [],
+  "historical_migrated": [
+    {
+      "sha": "5789a6dbd85352c3c119487688d062284b9e976c",
+      "reason": "合入上游 docs/agent/* 与 scripts/check_all.py；本地 CLAUDE.md 含 AiGo 同步/门禁规范故保留"
+    },
+    {
+      "sha": "10913ef730048b95211990efa3b858d1e4fb0871",
+      "reason": "上游精简内置提示词与模式提醒，本地保留 AiGo 品牌头与自有提示词约束"
+    }
+  ]
 }
