@@ -289,15 +289,6 @@
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|ModelLogoIcon": [
   "modifier"
  ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:0|ThemeIcon": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:1|ThemeIcon": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatHeaderComponents.kt:2|ThemeIcon": [
-  "modifier"
- ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputAttachments.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
   "modifier",
@@ -310,9 +301,6 @@
   "modifier"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputStatusSection.kt:0|TodoDashboardBar": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatInputTextField.kt:1|ThemeIcon": [
   "modifier"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/component/ChatMessageStyle.kt:0|ChatCopyAction": [
@@ -687,7 +675,8 @@
   "trailingIcon"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/component/SessionManagementList.kt:0|FloatingSelectionBar": [
-  "actions"
+  "actions",
+  "applyNavigationBarPadding"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/component/SessionManagementList.kt:0|ModelSearchField": [
   "iconKey",
@@ -723,7 +712,8 @@
   "progressText"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevArchivedSessionsScreen.kt:0|FloatingSelectionBar": [
-  "actions"
+  "actions",
+  "applyNavigationBarPadding"
  ],
  "app/src/main/java/com/aicode/feature/agent/presentation/sessionmgmt/selfdev/SelfDevArchivedSessionsScreen.kt:0|ModelSearchField": [
   "iconKey",
@@ -1799,23 +1789,31 @@
   "iconKey",
   "trailing"
  ],
- "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|AppTextField": [
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|AllToolRowContent": [
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|AppSwitch": [
   "enabled",
-  "isError",
-  "label",
-  "labelComposable",
-  "placeholderComposable",
-  "readOnly",
-  "singleLine",
-  "supportingText",
-  "trailingIcon"
+  "modifier"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|ModelSearchField": [
+  "iconKey",
+  "trailing"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|SettingsEmptyState": [
+  "actions",
+  "hint"
  ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/AllToolsScreen.kt:0|SwipeToDeleteRow": [
   "deleteEnabled",
+  "modifier",
   "onToggleSelect",
   "selectable",
   "selected",
   "selectionMode"
+ ],
+ "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/ToolDetailScreen.kt:0|PluginWebPanelScreen": [
+  "applySystemBarInsets"
  ],
  "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/WorkbenchQuickActions.kt:0|SettingsRow": [
   "enabled",
@@ -2107,6 +2105,7 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerImageDownloadSection.kt:0|FloatingSelectionBar": [
   "actions",
+  "applyNavigationBarPadding",
   "showCloseButton"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ContainerImageDownloadSection.kt:0|SelectionActionDangerButton": [
@@ -2652,6 +2651,7 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|FloatingSelectionBar": [
   "actions",
+  "applyNavigationBarPadding",
   "showCloseButton"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/McpSettingsSection.kt:0|McpPill": [
@@ -2857,6 +2857,7 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|FloatingSelectionBar": [
   "actions",
+  "applyNavigationBarPadding",
   "showCloseButton"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/PromptsSection.kt:0|SelectionActionDangerButton": [
@@ -2873,6 +2874,7 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|FloatingSelectionBar": [
   "actions",
+  "applyNavigationBarPadding",
   "showCloseButton"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderEditorScreen.kt:0|ProviderSwitchRow": [
@@ -2938,12 +2940,10 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderFormRows.kt:0|AppTextField": [
   "enabled",
-  "isError",
   "labelComposable",
   "leadingIcon",
   "placeholderComposable",
-  "readOnly",
-  "supportingText"
+  "readOnly"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ProviderHeadersSheet.kt:0|AdaptiveModalBottomSheet": [
   "alwaysBottom",
@@ -3084,6 +3084,7 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:0|FloatingSelectionBar": [
   "actions",
+  "applyNavigationBarPadding",
   "showCloseButton"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/ProvidersAndLogSection.kt:0|McpPill": [
@@ -3277,6 +3278,9 @@
   "alwaysBottom",
   "modifier",
   "sheetGesturesEnabled"
+ ],
+ "app/src/main/java/com/aicode/feature/settings/presentation/component/SelfDevSkillPackageComponents.kt:0|FloatingSelectionBar": [
+  "applyNavigationBarPadding"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SettingsContainerGroup.kt:0|ProxySection": [
   "modifier",
@@ -3584,6 +3588,7 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:0|FloatingSelectionBar": [
   "actions",
+  "applyNavigationBarPadding",
   "showCloseButton"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SkillsSection.kt:0|SelectionActionButton": [
@@ -3726,6 +3731,7 @@
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:0|FloatingSelectionBar": [
   "actions",
+  "applyNavigationBarPadding",
   "showCloseButton"
  ],
  "app/src/main/java/com/aicode/feature/settings/presentation/component/SubAgentsSection.kt:0|McpPill": [
@@ -3771,18 +3777,6 @@
   "icon",
   "iconKey",
   "onClick"
- ],
- "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:0|ThemeIcon": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:1|ThemeIcon": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:2|ThemeIcon": [
-  "modifier"
- ],
- "app/src/main/java/com/aicode/feature/settings/presentation/component/ThemePackSettingsSection.kt:3|ThemeIcon": [
-  "modifier"
  ],
  "app/src/main/java/com/aicode/feature/standards/presentation/component/StandardsSection.kt:0|AppTextField": [
   "isError",

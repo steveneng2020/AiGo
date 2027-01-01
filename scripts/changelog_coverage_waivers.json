@@ -189,6 +189,66 @@
       "version": "v1.0.2",
       "path": "app/src/main/java/com/aicode/feature/settings/selfdev/SelfDevInternalChangelog.kt",
       "reason": "内部更新日记本地开关/六击手势/仅自己可见徽标集中于单个自研文件，不面向普通用户"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/core/util/CancellationSafeTail.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/core/util/SentFileOpener.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/agent/di/AgentChatDraftModule.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/session/ChatDraftPort.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/agent/domain/shizuku/ShizukuFileTransfer.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevDebugServer.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevUiHarness.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginFilePickerHost.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginFilePickerViewModel.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginDevHostMocks.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginFilePickerCoordinator.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginFilePickerService.kt",
+      "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
     }
   ]
 }
