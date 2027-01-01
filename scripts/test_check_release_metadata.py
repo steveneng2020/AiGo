@@ -53,7 +53,7 @@ if __name__ == "__main__":
     import sys
     result = unittest.main(exit=False)
     if result.result.wasSuccessful():
-        print("[PASS] release metadata archive tests passed")
+        print("[PASS] release metadata archive tests passed", file=sys.stderr)
         sys.exit(0)
-    print("[FAIL] release metadata archive tests failed")
+    print("[FAIL] release metadata archive tests failed", file=sys.stderr)
     sys.exit(1)

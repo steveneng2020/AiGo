@@ -25,6 +25,7 @@ def main() -> int:
     ap.add_argument("--vc", help="产物的 versionCode（可选，便于日后追溯）")
     ap.add_argument("--sha256", help="产物 SHA-256（可选）")
     ap.add_argument("--note", default="")
+    ap.add_argument("--at", type=float, default=None, help="补登记实际结束的 Unix 时间戳（可选）")
     args = ap.parse_args()
 
     path = STATE_DIR / f"{args.id}.json"
@@ -36,8 +37,9 @@ def main() -> int:
         return 1
 
     rec = json.loads(path.read_text(encoding="utf-8"))
-    now = time.time()
-    duration = round(now - rec.get("begin_at", now), 1)
+    now = args.at if args.at is not None else time.time()
+    end_at = now
+    duration = round(end_at - rec.get("begin_at", end_at), 1)
     if rec.get("heartbeat_version", 0) >= 2 and duration >= 180 and not rec.get("heartbeats"):
         print(
             "[失败] 长任务运行超过 3 分钟但没有监督心跳；请先跑 long_task_heartbeat.py --id ...",
@@ -46,9 +48,9 @@ def main() -> int:
         return 1
     rec.update({
         "status": args.status,
-        "end_at": now,
-        "end_human": datetime.fromtimestamp(now, CN).strftime("%Y-%m-%d %H:%M:%S"),
-        "duration_seconds": round(now - rec.get("begin_at", now), 1),
+        "end_at": end_at,
+        "end_human": datetime.fromtimestamp(end_at, CN).strftime("%Y-%m-%d %H:%M:%S"),
+        "duration_seconds": duration,
     })
     if args.vc:
         rec["versionCode"] = args.vc
