@@ -386,14 +386,22 @@ fun AIChatPanel(
 
                     // 交接完成横幅：标出这个会话是刚从哪个会话接过来的。
                     // 放在内容层之后、滚动区之外，滚消息时不会被带走。
-                    HandoffNoticeBannerSlot(
-                        viewModel = viewModel,
-                        currentSessionId = state.session.sessionId,
-                        onOpenFile = onOpenFile,
+                    Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                    )
+                    ) {
+                        HandoffNoticeBannerSlot(
+                            viewModel = viewModel,
+                            currentSessionId = state.session.sessionId,
+                            onOpenFile = onOpenFile,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        // 自研：定时任务执行过程与结果同步到主会话界面顶部。
+                        com.aicode.feature.schedule.selfdev.SelfDevScheduledTaskStatusBanner(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     // 两个交接 Dialog（立即交接二次确认 + 阈值触发提示）。
                     HandoffDialogs(

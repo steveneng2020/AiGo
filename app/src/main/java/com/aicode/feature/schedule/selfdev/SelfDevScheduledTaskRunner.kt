@@ -40,23 +40,39 @@ class SelfDevScheduledTaskRunner @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val runningTaskIds = ConcurrentHashMap.newKeySet<String>()
+    private val runningTasks = ConcurrentHashMap<String, SelfDevActiveTask>()
     private val runScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _runningTaskIdsFlow = MutableStateFlow<Set<String>>(emptySet())
     val runningTaskIdsFlow: StateFlow<Set<String>> = _runningTaskIdsFlow.asStateFlow()
+    private val _runningTasksFlow = MutableStateFlow<List<SelfDevActiveTask>>(emptyList())
+    val runningTasksFlow: StateFlow<List<SelfDevActiveTask>> = _runningTasksFlow.asStateFlow()
+    private val _lastFinishedTask = MutableStateFlow<SelfDevFinishedTask?>(null)
+    val lastFinishedTask: StateFlow<SelfDevFinishedTask?> = _lastFinishedTask.asStateFlow()
 
     private fun publishRunning() {
         _runningTaskIdsFlow.value = runningTaskIds.toSet()
+        _runningTasksFlow.value = runningTasks.values.sortedBy { it.startedAt }
+    }
+
+    private fun markRunning(task: SelfDevScheduledTask) {
+        runningTasks[task.id] = SelfDevActiveTask(task.id, task.title, System.currentTimeMillis())
+        publishRunning()
+    }
+
+    private fun clearRunning(taskId: String) {
+        runningTasks.remove(taskId)
+        runningTaskIds.remove(taskId)
+        publishRunning()
     }
 
     suspend fun runTask(task: SelfDevScheduledTask, depth: Int = 0, promptOverride: String? = null): String {
         // 同一任务可能同时被 Alarm、WorkManager 与立即执行触发；进程内只允许一个在跑。
         if (!runningTaskIds.add(task.id)) return "skipped"
-        publishRunning()
+        markRunning(task)
         try {
             return executeTask(task, depth, promptOverride)
         } finally {
-            runningTaskIds.remove(task.id)
-            publishRunning()
+            clearRunning(task.id)
         }
     }
 
@@ -66,7 +82,7 @@ class SelfDevScheduledTaskRunner @Inject constructor(
      */
     fun launchNow(task: SelfDevScheduledTask): Boolean {
         if (!runningTaskIds.add(task.id)) return false
-        publishRunning()
+        markRunning(task)
         FileLogger.i(TAG, "立即执行开始: ${task.id} ${task.title}")
         runScope.launch {
             try {
@@ -75,8 +91,7 @@ class SelfDevScheduledTaskRunner @Inject constructor(
             } catch (e: Exception) {
                 FileLogger.w(TAG, "立即执行异常: ${task.id} ${e.message}", e)
             } finally {
-                runningTaskIds.remove(task.id)
-                publishRunning()
+                clearRunning(task.id)
             }
         }
         return true
@@ -202,6 +217,13 @@ class SelfDevScheduledTaskRunner @Inject constructor(
             return "failed"
         }
         scheduler.reconcile(updated.id)
+        _lastFinishedTask.value = SelfDevFinishedTask(
+            id = updated.id,
+            title = updated.title,
+            status = status,
+            result = result,
+            finishedAt = now
+        )
         if (shouldNotify) notifier.notifyResult(updated, status, result)
         if (status == "success") triggerCompletionDependents(updated, result, depth)
         return status
