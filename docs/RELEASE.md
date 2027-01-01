@@ -322,6 +322,8 @@ AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>-<主要更新>.apk
 
 主要更新取 `CHANGELOG.md` 该版本首条要点的短标题，去掉空格以便文件名可读；`<abi>` 用 `arm64` / `x86_64` / `universal`。
 
+`<YYYYMMDD>`：官方 CI 产物取 `CHANGELOG.md` 对应版本的发布日期；本地测试归档取实际构建日期（Asia/Shanghai）。`check_release_metadata.py` 接受两者之一，避免跨零点构建的测试包被误判日期不一致。
+
 **命名约定的唯一真源是 `/storage/emulated/0/Download/AiGo/AiGo开发/安装包` 的实际文件名**（容器内为 `~/workspace/安装包/`）——`check_pushed_apk.py` 与 CI 的
 APK 身份核对都读 APK 内建字段（`aapt2 dump badging`），不依赖文件名。
 文件名只为人读方便，不参与校验。

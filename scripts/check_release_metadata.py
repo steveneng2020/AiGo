@@ -105,10 +105,14 @@ def validate_archive(items, archive_dir: Path, require: bool = False) -> tuple[l
         expected = dates.get(version)
         if expected is None:
             errors.append(f"归档包 {apk.name} 的版本不在 CHANGELOG 中")
-        elif asset_date is not None and asset_date != expected:
-            errors.append(
-                f"{apk.name} 日期为 {asset_date}，CHANGELOG 对应 {version} 发布日为 {expected}"
-            )
+        elif asset_date is not None:
+            # 官方 CI 产物用 CHANGELOG 的版本发布日期；本地测试归档用构建/归档当天的日期。
+            built_date = datetime.fromtimestamp(apk.stat().st_mtime, china_tz()).strftime("%Y%m%d")
+            if asset_date not in (expected, built_date):
+                errors.append(
+                    f"{apk.name} 日期为 {asset_date}，CHANGELOG 对应 {version} 发布日为 {expected}，"
+                    f"APK 构建日期为 {built_date}"
+                )
     if require and matched == 0:
         # 目录在、但没有一个文件名能被 ARCHIVE 识别，说明正则与实际产物名已背离。
         errors.append(
@@ -186,7 +190,7 @@ def main() -> int:
         print("[FAIL] 发布日期/归档名不一致：")
         for error in errors:
             print(f"  - {error}")
-        print("发布日期以 CHANGELOG 对应版本标题为唯一事实源；修正源后重建并重新归档 APK。")
+        print("官方产物日期取 CHANGELOG 对应版本发布日期；本地测试归档日期取构建当天日期；不一致时修正文件名或 CHANGELOG。")
         return 1
 
     print(f"[PASS] {len(items)} 个版本发布日期有效" + ("；归档 APK 日期与 CHANGELOG 一致" if args.archive_dir else "；未校验归档目录（未传参）"))
