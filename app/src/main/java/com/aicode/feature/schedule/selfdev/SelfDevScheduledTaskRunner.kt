@@ -2,11 +2,13 @@ package com.aicode.feature.schedule.selfdev
 
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.model.AgentContext
+import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.domain.model.MessageRole
 import com.aicode.feature.agent.domain.repository.MessageRepository
 import com.aicode.feature.agent.domain.repository.TodoRepository
 import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.agent.domain.session.ScheduledTaskAgentPort
+import com.aicode.feature.agent.domain.session.SessionSelectionStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.tool.ToolRegistry
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +33,8 @@ class SelfDevScheduledTaskRunner @Inject constructor(
     private val repository: SelfDevScheduledTaskRepository,
     val scheduler: SelfDevScheduledTaskScheduler,
     private val sessionUseCase: SessionUseCase,
+    private val sessionSelectionStore: SessionSelectionStore,
+    private val sessionNavigation: SelfDevScheduledTaskNavigation,
     private val agentRunPort: ScheduledTaskAgentPort,
     private val runStateStore: AgentRunStateStore,
     private val messageRepository: MessageRepository,
@@ -40,78 +44,103 @@ class SelfDevScheduledTaskRunner @Inject constructor(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val runningTaskIds = ConcurrentHashMap.newKeySet<String>()
-    private val runningTasks = ConcurrentHashMap<String, SelfDevActiveTask>()
     private val runScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _runningTaskIdsFlow = MutableStateFlow<Set<String>>(emptySet())
     val runningTaskIdsFlow: StateFlow<Set<String>> = _runningTaskIdsFlow.asStateFlow()
-    private val _runningTasksFlow = MutableStateFlow<List<SelfDevActiveTask>>(emptyList())
-    val runningTasksFlow: StateFlow<List<SelfDevActiveTask>> = _runningTasksFlow.asStateFlow()
-    private val _lastFinishedTask = MutableStateFlow<SelfDevFinishedTask?>(null)
-    val lastFinishedTask: StateFlow<SelfDevFinishedTask?> = _lastFinishedTask.asStateFlow()
 
     private fun publishRunning() {
         _runningTaskIdsFlow.value = runningTaskIds.toSet()
-        _runningTasksFlow.value = runningTasks.values.sortedBy { it.startedAt }
-    }
-
-    private fun markRunning(task: SelfDevScheduledTask) {
-        runningTasks[task.id] = SelfDevActiveTask(task.id, task.title, System.currentTimeMillis())
-        publishRunning()
-    }
-
-    private fun clearRunning(taskId: String) {
-        runningTasks.remove(taskId)
-        runningTaskIds.remove(taskId)
-        publishRunning()
     }
 
     suspend fun runTask(task: SelfDevScheduledTask, depth: Int = 0, promptOverride: String? = null): String {
         // 同一任务可能同时被 Alarm、WorkManager 与立即执行触发；进程内只允许一个在跑。
         if (!runningTaskIds.add(task.id)) return "skipped"
-        markRunning(task)
+        publishRunning()
         try {
-            return executeTask(task, depth, promptOverride)
+            val targetSessionId = resolveTargetSessionId(task)
+            if (targetSessionId != null) {
+                while (agentRunPort.isSessionRunning(targetSessionId)) delay(500)
+                sessionNavigation.requestOpen(targetSessionId)
+            }
+            return executeTask(task, depth, promptOverride, targetSessionId)
         } finally {
-            clearRunning(task.id)
+            runningTaskIds.remove(task.id)
+            publishRunning()
         }
     }
 
-    /**
-     * 立即执行：由应用级作用域持有，不随任务列表页面销毁而取消；
-     * 执行状态通过 [runningTaskIdsFlow] 暴露给界面。
-     */
-    fun launchNow(task: SelfDevScheduledTask): Boolean {
+    /** 立即执行：由应用级作用域持有；支持目标会话忙时中断当前任务或等待完成。 */
+    fun launchNow(
+        task: SelfDevScheduledTask,
+        targetSessionId: String? = null,
+        interruptCurrent: Boolean = false,
+        waitIfBusy: Boolean = false
+    ): Boolean {
         if (!runningTaskIds.add(task.id)) return false
-        markRunning(task)
-        FileLogger.i(TAG, "立即执行开始: ${task.id} ${task.title}")
+        publishRunning()
+        FileLogger.i(TAG, "立即执行开始: ${task.id} ${task.title} session=$targetSessionId interrupt=$interruptCurrent wait=$waitIfBusy")
         runScope.launch {
             try {
-                val status = executeTask(task, 0, null)
-                FileLogger.i(TAG, "立即执行结束: ${task.id} status=$status")
+                val targetId = targetSessionId ?: resolveTargetSessionId(task)
+                if (targetId == null) {
+                    FileLogger.w(TAG, "立即执行失败：找不到可用会话 ${task.id}")
+                    return@launch
+                }
+                if (interruptCurrent) {
+                    agentRunPort.stopSession(targetId)
+                    val deadline = System.currentTimeMillis() + 15_000L
+                    while (agentRunPort.isSessionRunning(targetId) && System.currentTimeMillis() < deadline) {
+                        delay(300)
+                    }
+                }
+                if (waitIfBusy) {
+                    while (agentRunPort.isSessionRunning(targetId)) delay(500)
+                }
+                sessionNavigation.requestOpen(targetId)
+                val status = executeTask(task, 0, null, targetId)
+                FileLogger.i(TAG, "立即执行结束: ${task.id} status=$status session=$targetId")
             } catch (e: Exception) {
                 FileLogger.w(TAG, "立即执行异常: ${task.id} ${e.message}", e)
             } finally {
-                clearRunning(task.id)
+                runningTaskIds.remove(task.id)
+                publishRunning()
             }
         }
         return true
     }
 
-    private suspend fun executeTask(task: SelfDevScheduledTask, depth: Int, promptOverride: String?): String {
+    suspend fun resolveTargetSessionId(task: SelfDevScheduledTask): String? = resolveTargetSession(task)?.id
+
+    fun isSessionBusy(sessionId: String): Boolean = agentRunPort.isSessionRunning(sessionId)
+
+    /** 最适配会话：优先任务创建时绑定的会话；绑定会话不存在时回退上次选中的主会话。 */
+    private suspend fun resolveTargetSession(task: SelfDevScheduledTask): ChatSession? {
+        sessionUseCase.getSessionById(task.sessionId)?.let { return it }
+        val selection = runCatching { sessionSelectionStore.load() }.getOrNull()
+        val selectedId: String? = selection?.component1()
+        return selectedId?.let { sessionUseCase.getSessionById(it) }
+    }
+
+    private suspend fun executeTask(
+        task: SelfDevScheduledTask,
+        depth: Int,
+        promptOverride: String?,
+        targetSessionId: String? = null
+    ): String {
         val startedAt = System.currentTimeMillis()
         val claimedNext = SelfDevScheduledTaskClaimPolicy.claimedNextRunAt(task, startedAt)
         if (task.triggerKind == SelfDevScheduledTask.TRIGGER_SCHEDULE && claimedNext != task.nextRunAt) {
             repository.updateExisting(task.id) { it.copy(nextRunAt = claimedNext) }
         }
-        val session = sessionUseCase.getSessionById(task.sessionId)
+        val session = targetSessionId?.let { sessionUseCase.getSessionById(it) } ?: resolveTargetSession(task)
         if (session == null) {
-            return finish(task, "failed", "绑定的会话不存在，任务已停止", depth)
+            return finish(task, "failed", "绑定会话与主会话都不存在，任务已停止", depth)
         }
         val runtimePrompt = promptOverride ?: task.prompt
         val basePrompt = applyPrefillTool(task, runtimePrompt, session.workspacePath, session.id)
             ?: return finish(task, "failed", "预填工具不可用或不是只读工具", depth)
         val prompt = if (task.useTodoContext) {
-            val todos = runCatching { todoRepository.getBySessionOnce(task.sessionId) }
+            val todos = runCatching { todoRepository.getBySessionOnce(session.id) }
                 .getOrDefault(emptyList())
             SelfDevScheduledTaskLinkage.appendTodoContext(basePrompt, todos)
         } else basePrompt
@@ -217,13 +246,6 @@ class SelfDevScheduledTaskRunner @Inject constructor(
             return "failed"
         }
         scheduler.reconcile(updated.id)
-        _lastFinishedTask.value = SelfDevFinishedTask(
-            id = updated.id,
-            title = updated.title,
-            status = status,
-            result = result,
-            finishedAt = now
-        )
         if (shouldNotify) notifier.notifyResult(updated, status, result)
         if (status == "success") triggerCompletionDependents(updated, result, depth)
         return status

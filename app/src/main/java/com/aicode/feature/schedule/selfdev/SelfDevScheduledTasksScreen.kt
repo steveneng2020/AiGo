@@ -28,9 +28,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aicode.R
 import com.aicode.core.theme.Spacing
 import com.aicode.core.theme.semanticColors
 import com.aicode.core.ui.AppSwitch
@@ -57,6 +59,7 @@ internal fun SelfDevScheduledTasksScreen(
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val runningIds by viewModel.runningTaskIds.collectAsStateWithLifecycle()
+    val runConflict by viewModel.runConflict.collectAsStateWithLifecycle()
     val healthReport by viewModel.healthReport.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var boundSessionId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -149,6 +152,29 @@ internal fun SelfDevScheduledTasksScreen(
                 }
             }
         }
+    }
+
+    runConflict?.let { conflict ->
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelRunConflict() },
+            title = { Text(stringResource(R.string.scheduled_task_conflict_title)) },
+            text = { Text(stringResource(R.string.scheduled_task_conflict_message, conflict.title)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.resolveRunConflict(interrupt = true) }) {
+                    Text(stringResource(R.string.scheduled_task_conflict_interrupt))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { viewModel.resolveRunConflict(interrupt = false) }) {
+                        Text(stringResource(R.string.scheduled_task_conflict_wait))
+                    }
+                    TextButton(onClick = { viewModel.cancelRunConflict() }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            }
+        )
     }
 
     if (showAdd) {

@@ -15,6 +15,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class SelfDevRunConflict(
+    val taskId: String,
+    val title: String,
+    val targetSessionId: String
+)
+
 @HiltViewModel
 class SelfDevScheduledTasksViewModel @Inject constructor(
     private val repository: SelfDevScheduledTaskRepository,
@@ -38,6 +44,9 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _runConflict = MutableStateFlow<SelfDevRunConflict?>(null)
+    val runConflict: StateFlow<SelfDevRunConflict?> = _runConflict.asStateFlow()
 
     init {
         viewModelScope.launch { repository.load() }
@@ -208,12 +217,53 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
                 _message.value = "任务不存在，可能已被删除"
                 return@launch
             }
-            val started = runner.launchNow(task)
-            _message.value = if (started) {
-                "已开始执行：${task.title}（在绑定会话中运行）"
-            } else {
-                "任务正在执行中：${task.title}"
+            val targetId = runner.resolveTargetSessionId(task)
+            if (targetId == null) {
+                _message.value = "未找到该任务可用的绑定会话"
+                return@launch
             }
+            if (runner.isSessionBusy(targetId)) {
+                _runConflict.value = SelfDevRunConflict(task.id, task.title, targetId)
+                return@launch
+            }
+            launchRun(task, targetId, interrupt = false, wait = false)
+        }
+    }
+
+    fun resolveRunConflict(interrupt: Boolean) {
+        val conflict = _runConflict.value ?: return
+        _runConflict.value = null
+        viewModelScope.launch {
+            val task = repository.get(conflict.taskId)
+            if (task == null) {
+                _message.value = "任务不存在，可能已被删除"
+                return@launch
+            }
+            launchRun(task, conflict.targetSessionId, interrupt = interrupt, wait = !interrupt)
+        }
+    }
+
+    fun cancelRunConflict() {
+        _runConflict.value = null
+    }
+
+    private fun launchRun(
+        task: SelfDevScheduledTask,
+        targetSessionId: String,
+        interrupt: Boolean,
+        wait: Boolean
+    ) {
+        val started = runner.launchNow(
+            task = task,
+            targetSessionId = targetSessionId,
+            interruptCurrent = interrupt,
+            waitIfBusy = wait
+        )
+        _message.value = when {
+            !started -> "任务正在执行中：${task.title}"
+            interrupt -> "已中断当前任务并开始执行：${task.title}"
+            wait -> "已排队：等待当前任务完成后执行「${task.title}」"
+            else -> "已开始执行：${task.title}（正在打开目标会话）"
         }
     }
 

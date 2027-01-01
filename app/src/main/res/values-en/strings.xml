@@ -753,10 +753,10 @@
     <string name="about_star_prompt_desc">Star the project on GitHub</string>
     <string name="about_license">Open Source License</string>
     <string name="about_description">Universal AI Coding Agent for Android · Linux dev environment · Local &amp; remote SSH</string>
-    <string name="scheduled_task_banner_running">Scheduled task running: %1$s · elapsed %2$s</string>
-    <string name="scheduled_task_banner_done">Scheduled task finished: %1$s</string>
-    <string name="scheduled_task_banner_failed">Scheduled task failed: %1$s (%2$s)</string>
-    <string name="scheduled_task_banner_no_result">Completed</string>
+    <string name="scheduled_task_conflict_title">Target session is running a task</string>
+    <string name="scheduled_task_conflict_message">The target session for scheduled task "%1$s" is busy. Interrupt the current task and run it now, or wait until the current task finishes?</string>
+    <string name="scheduled_task_conflict_interrupt">Interrupt and run</string>
+    <string name="scheduled_task_conflict_wait">Wait until finished</string>
     <string name="about_check_update">Check for updates</string>
     <string name="about_checking_update">Querying GitHub for the latest version…</string>
     <string name="about_up_to_date">Already up to date</string>
