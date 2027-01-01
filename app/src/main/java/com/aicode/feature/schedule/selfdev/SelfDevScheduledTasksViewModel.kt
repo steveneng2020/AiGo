@@ -26,7 +26,7 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
 ) : ViewModel() {
 
     val tasks: StateFlow<List<SelfDevScheduledTask>> = repository.tasks
-    val runningTaskIds: StateFlow<Set<String>> = runner.runningTaskIds
+    val runningTaskIds: StateFlow<Set<String>> = runner.runningTaskIdsFlow
 
     val healthReport: StateFlow<SelfDevScheduledTaskHealthReport> = repository.tasks
         .map { tasks -> SelfDevScheduledTaskHealthChecker.check(tasks, System.currentTimeMillis()) }
