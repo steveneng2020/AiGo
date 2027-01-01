@@ -1,63 +1,81 @@
 {
   "schema_version": 1,
-  "reviewed_upstream": "0ffd3de3cec231838749f626b7dfcd801668647c",
+  "reviewed_upstream": "cf551840f3e0b560cc5560107834dab7cec160fd",
   "previous_batch": {
-    "base": "f843c0a519efd791a6979afc80f28eb7f1fb7d45",
-    "target": "0ffd3de3cec231838749f626b7dfcd801668647c",
+    "base": "22a4b2dc910fa2bfd49d549e56b3d158a08f2a10",
+    "target": "cf551840f3e0b560cc5560107834dab7cec160fd",
     "commits": [
       {
-        "sha": "51f0b5b3c59c16b9cfc252fd701d6eefb5a6e0fb",
+        "sha": "2b6f535de21e19e079dd755d3be9b1542cde4d7e",
         "decision": "merged",
-        "reason": "按上游原样 cherry-pick 并经复用门禁校验；本地提交 c818f4ba",
-        "evidence": "git 51f0b5b3"
+        "reason": "仅正式版默认开启自动检查更新；侧载/开发环境默认关闭，文档同步说明",
+        "evidence": "scripts/check_update_check_regression.py"
       },
       {
-        "sha": "2460edd18dc0b7eb7b07d3b1432f9fb11c7ee9aa",
+        "sha": "11704016b2cda4317d06347f0d928f52711291d9",
         "decision": "merged",
-        "reason": "按上游合入消息导航与测试，测试文件保留本地 RobolectricEnvGuard 跳过逻辑；本地提交 e547e385",
-        "evidence": "git 2460edd1"
+        "reason": "支持读取会话输入框草稿，补齐宿主接口、SDK 与测试；测试保留本地可注入参数",
+        "evidence": "plugins/sdk/types/host.d.ts"
       },
       {
-        "sha": "d0e2a1b9e8d46a05c6fa64fda824533cc524da7c",
-        "decision": "excluded",
-        "reason": "与本地 AIChatPanel/ChatOverlays/ChatHistoryCoordinator 自研改动重叠，本轮暂缓；重新评估触发：启动检查点回退 UI 专轮或需改动 ChatHistoryCoordinator 时",
-        "evidence": "app/src/main/java/com/aicode/feature/agent/presentation/history/ChatHistoryCoordinator.kt"
-      },
-      {
-        "sha": "fef9645c9226d86531a66043a0defacd7dc6d284",
+        "sha": "3e3a8be8a0543588b82eddadc9c9ea142b81ef29",
         "decision": "merged",
-        "reason": "按上游同步 glyphs/AppIcon 与主题图标守卫；保留本地自研组件并同步改用 AppIcon，本地提交 57c3ce35",
-        "evidence": "git fef9645c"
+        "reason": "移除插件工具页宿主标题栏并同步页面文档，减少工具详情页重复标题占用",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/drawer/ToolDetailScreen.kt"
       },
       {
-        "sha": "28836b2f0674291146e45383d879e13152e30a63",
-        "decision": "merged",
-        "reason": "按上游原样合入 providerIcons/fileIcons 主题图标注册、校验与测试；本地提交 25e72121",
-        "evidence": "git 28836b2f"
-      },
-      {
-        "sha": "5789a6dbd85352c3c119487688d062284b9e976c",
+        "sha": "094e4b0870dc22ed61a8517e70b20225826002b0",
         "decision": "migrated",
-        "reason": "合入上游 docs/agent/* 与 scripts/check_all.py；本地 CLAUDE.md 含 AiGo 同步/门禁规范故保留，本地提交 70081b75",
-        "evidence": "docs/agent/architecture.md"
+        "reason": "上游拆分 LlmRequestPipeline 协程状态机，本地按新结构迁移历史图片剥离、强制压缩、413 识别、本地插件网关恢复与请求诊断，并统一改用上游 runCancellationSafeTail",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/workflow/LlmRequestPipeline.kt"
       },
       {
-        "sha": "370e74273a8b79ac4858b78acaa95070a9f1de22",
+        "sha": "0896a8f568670b3244a392756e8207fe102bd3e3",
         "decision": "merged",
-        "reason": "按上游原样删除插件三轴解耦架构文档；本地提交 6f526f59",
-        "evidence": "git 370e7427"
+        "reason": "Markdown 链接中图片与 APK 改走专用打开/安装逻辑，AppNavigation 与侧栏同步调整",
+        "evidence": "app/src/main/java/com/aicode/AppNavigation.kt"
       },
       {
-        "sha": "10913ef730048b95211990efa3b858d1e4fb0871",
-        "decision": "migrated",
-        "reason": "上游精简内置提示词与模式提醒，本地保留 AiGo 品牌头、EXPERT 模式语义与本地 CLAUDE/custom-prompts 结构，按迁移适配合入；本地提交 af45280e",
-        "evidence": "app/src/main/assets/prompts/agent/plan-mode.md"
-      },
-      {
-        "sha": "0ffd3de3cec231838749f626b7dfcd801668647c",
+        "sha": "755200fa1deb6df6c3e349c7af252b5b260e2887",
         "decision": "merged",
-        "reason": "按上游原样 cherry-pick provision.sh PATH 修复并经复用门禁校验；本地提交 f843c0a5",
-        "evidence": "git 0ffd3de3"
+        "reason": "新增宿主打开文件与文件选择器接口，保留本地防误触时长对话框接线",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginFilePickerService.kt"
+      },
+      {
+        "sha": "7296d1b2e1f8df2188cc026e2b4677b1e18ac65e",
+        "decision": "merged",
+        "reason": "项目工具对账不再写回暂时不可用的插件工具，并补回归测试",
+        "evidence": "app/src/main/java/com/aicode/feature/workspace/domain/ProjectToolsRepository.kt"
+      },
+      {
+        "sha": "b188ec59a17ca77690bf725cb117d4cf65a4f2f2",
+        "decision": "merged",
+        "reason": "持久化 Shizuku UserService 不可用状态，避免重复拉起失败",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/shizuku/ShizukuManager.kt"
+      },
+      {
+        "sha": "a1aae0e01de94a4ee47740030721c351f8142bbb",
+        "decision": "merged",
+        "reason": "新增开发者侧载本地调试桥、无头页面调试与 CLI 自测；协调器采用上游完整版本并保留本地提供商同步",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/presentation/PluginDevDebugServer.kt"
+      },
+      {
+        "sha": "61dc02c0937f7c0b46f43e06c28d9da239587320",
+        "decision": "merged",
+        "reason": "支持 Shizuku 与工作区互传文件，补齐 AIDL、工具与 SDK 文档",
+        "evidence": "app/src/main/java/com/aicode/feature/agent/domain/shizuku/ShizukuFileTransfer.kt"
+      },
+      {
+        "sha": "f0faeb7d5bc2ec49104a3d072c0ab7a80e104976",
+        "decision": "merged",
+        "reason": "暴露宿主 pluginApi 版本并同步页面/浮层上下文与 SDK 类型",
+        "evidence": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginSystemService.kt"
+      },
+      {
+        "sha": "cf551840f3e0b560cc5560107834dab7cec160fd",
+        "decision": "merged",
+        "reason": "适配系统导航栏与插件页底部安全区，保留本地列表版式与技能页 contentBottomPadding",
+        "evidence": "app/src/main/java/com/aicode/core/ui/Insets.kt"
       }
     ]
   },
