@@ -375,6 +375,8 @@ internal fun pluginErrorMessage(error: PluginError): String {
         PluginErrorCode.FILE_MISSING -> stringResource(R.string.plugins_error_file_missing, detail)
         PluginErrorCode.CONTENT_INVALID -> stringResource(R.string.plugins_error_content_invalid, detail)
         PluginErrorCode.THEME_DEV_UNSUPPORTED -> stringResource(R.string.plugin_theme_dev_unsupported)
+        PluginErrorCode.DEV_DEPENDENCIES_MISSING -> stringResource(R.string.plugins_error_dev_dependencies_missing, detail)
+        PluginErrorCode.DEV_BUILD_FAILED -> stringResource(R.string.plugins_error_dev_build_failed, detail)
         PluginErrorCode.STORAGE_FAILED -> stringResource(R.string.plugins_error_storage_failed)
         PluginErrorCode.PREVIEW_EXPIRED -> stringResource(R.string.plugins_error_preview_expired)
         PluginErrorCode.REPOSITORY_INVALID -> stringResource(R.string.plugins_error_repository_invalid)

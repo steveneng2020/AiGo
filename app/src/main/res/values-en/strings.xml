@@ -3369,6 +3369,10 @@
     <string name="update_error_size_mismatch">Downloaded size does not match the expected size (%1$d/%2$d)</string>
     <string name="update_error_digest_mismatch">Checksum verification of the package failed</string>
     <string name="plugin_deps_missing_tools">The container is missing %1$s. Run environment setup in the terminal and try again.</string>
+    <string name="plugin_dev_build_tab_title">Building dev plugin %1$s</string>
+    <string name="plugin_dev_page_server_tab_title">Dev page server %1$s</string>
+    <string name="plugins_error_dev_dependencies_missing">Project dependencies are not installed. Open the project directory in the terminal and run: %1$s</string>
+    <string name="plugins_error_dev_build_failed">Automatic build failed. See the full output in the \'Building dev plugin\' terminal tab: %1$s</string>
     <string name="plugin_deps_unsupported_tool">Unsupported dependency tool: %1$s</string>
     <string name="plugin_deps_missing_manifest">Missing npm dependency manifest</string>
     <string name="plugin_deps_create_dir_failed">Failed to create the npm dependency staging directory</string>

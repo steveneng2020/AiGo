@@ -9,7 +9,7 @@ import com.aicode.feature.execution.domain.PathHomeResolver
 import com.aicode.feature.plugin.domain.PluginHostException
 import com.aicode.feature.plugin.domain.PluginHostPaths
 import com.aicode.feature.plugin.domain.PluginManager
-import com.aicode.feature.plugin.overlay.AppForegroundMonitor
+import com.aicode.core.lifecycle.AppForegroundMonitor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton

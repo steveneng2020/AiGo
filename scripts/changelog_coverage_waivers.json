@@ -249,6 +249,21 @@
       "version": "v1.0.3-rc1",
       "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginFilePickerService.kt",
       "reason": "上游同步插件/Shizuku 相关能力（cf551840 批次），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/domain/PluginDevSourceFiles.kt",
+      "reason": "上游插件开发能力依赖文件（cf551840 批次补齐），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginDevCommandRunner.kt",
+      "reason": "上游插件开发能力依赖文件（cf551840 批次补齐），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
+    },
+    {
+      "version": "v1.0.3-rc1",
+      "path": "app/src/main/java/com/aicode/feature/plugin/runtime/PluginDevPageServer.kt",
+      "reason": "上游插件开发能力依赖文件（cf551840 批次补齐），用户可见说明已写入「上游同步」条目，不重复计入自研新增证据"
     }
   ]
 }
