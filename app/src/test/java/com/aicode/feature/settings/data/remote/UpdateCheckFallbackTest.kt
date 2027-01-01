@@ -75,4 +75,12 @@ class UpdateCheckFallbackTest {
         assertFalse(isNewerRelease("1.0.2", 2202L, "1.0.2-dev.1+ae848725", 2203L))
         assertTrue(isNewerRelease("1.0.2", 2204L, "1.0.2-dev.1+ae848725", 2203L))
     }
+
+    @Test
+    fun `dev build ahead of latest release is recognized`() {
+        assertTrue(isAheadOfRelease("1.0.2", 2202L, "1.0.3-rc1", 2209L))
+        assertTrue(isAheadOfRelease("1.0.2", null, "1.0.3-rc1", 2209L))
+        assertFalse(isAheadOfRelease("1.0.2", 2202L, "1.0.2", 2202L))
+        assertFalse(isAheadOfRelease("1.0.2", 2202L, "1.0.1", 2014L))
+    }
 }

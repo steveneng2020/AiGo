@@ -54,6 +54,20 @@ internal fun UpdateCheckDialog(
             text = { Text(stringResource(R.string.about_up_to_date_detail, currentVersion)) },
             confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_got_it)) } }
         )
+        is UpdateCheckUiState.AheadOfRelease -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.about_ahead_of_release)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.about_ahead_of_release_detail,
+                        currentVersion,
+                        state.latestTag
+                    )
+                )
+            },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_got_it)) } }
+        )
         is UpdateCheckUiState.NewVersion -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.about_new_version_found)) },

@@ -67,6 +67,11 @@ class UpdateCheckSettingsRepository @Inject constructor(
             obj.put("lastCheckedAt", java.time.LocalDateTime.now().toString())
             when (result) {
                 is UpdateCheckResult.UpToDate -> obj.put("hasUpdate", false)
+                is UpdateCheckResult.AheadOfRelease -> {
+                    obj.put("hasUpdate", false)
+                    obj.put("aheadOfRelease", true)
+                    obj.put("latestVersion", result.latestTag)
+                }
                 is UpdateCheckResult.NewVersion -> {
                     obj.put("hasUpdate", true)
                     obj.put("latestVersion", result.info.latestTag)

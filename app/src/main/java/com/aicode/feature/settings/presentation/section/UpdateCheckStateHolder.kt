@@ -92,6 +92,9 @@ class UpdateCheckStateHolder @Inject constructor(
                 is UpdateCheckResult.UpToDate -> {
                     if (manual) UpdateCheckUiState.UpToDate else UpdateCheckUiState.Idle
                 }
+                is UpdateCheckResult.AheadOfRelease -> {
+                    if (manual) UpdateCheckUiState.AheadOfRelease(result.latestTag) else UpdateCheckUiState.Idle
+                }
                 is UpdateCheckResult.NewVersion -> {
                     _updateCheckVisible.value = true
                     UpdateCheckUiState.NewVersion(

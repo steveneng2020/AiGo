@@ -66,6 +66,9 @@ sealed interface UpdateCheckUiState {
     data object Checking : UpdateCheckUiState
     data object UpToDate : UpdateCheckUiState
 
+    /** 本机版本领先于当前通道最新 Release（如本地 dev 包高于线上正式版）。 */
+    data class AheadOfRelease(val latestTag: String) : UpdateCheckUiState
+
     /** 检测到新版本。[asset] 为该版本可下载的更新包；Release 没挂 APK 时为 null（只能去浏览器下载）。 */
     data class NewVersion(
         val latestTag: String,

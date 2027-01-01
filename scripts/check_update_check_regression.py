@@ -30,6 +30,11 @@ def main() -> int:
         or 'assertFalse(isNewerRelease("1.0.2", 2202L, "1.0.2-dev.1+ae848725", 2203L))' not in test
     ):
         errors.append("UpdateCheckFallbackTest 缺少 dev 包 versionCode 更高时不提示更新的回归用例")
+    if (
+        "isAheadOfRelease" not in prod
+        or 'assertTrue(isAheadOfRelease("1.0.2", 2202L, "1.0.3-rc1", 2209L))' not in test
+    ):
+        errors.append("缺少领先于最新 Release 的判定或回归用例")
     if errors:
         print("[FAIL] 更新检查版本比较回归契约失效：")
         for error in errors:

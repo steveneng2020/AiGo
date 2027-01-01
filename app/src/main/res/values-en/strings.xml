@@ -757,6 +757,8 @@
     <string name="about_checking_update">Querying GitHub for the latest version…</string>
     <string name="about_up_to_date">Already up to date</string>
     <string name="about_up_to_date_detail">Current version v%1$s, already the latest Release on GitHub.</string>
+    <string name="about_ahead_of_release">Ahead of latest Release</string>
+    <string name="about_ahead_of_release_detail">Current version v%1$s is ahead of the latest Release on GitHub (%2$s).</string>
     <string name="about_new_version_found">New version available</string>
     <string name="about_download">Download</string>
     <string name="about_later">Later</string>

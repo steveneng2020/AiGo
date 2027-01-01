@@ -51,6 +51,8 @@ data class UpdateInfo(
 /** 检查更新结果。 */
 sealed interface UpdateCheckResult {
     data object UpToDate : UpdateCheckResult
+    /** 本机版本高于当前通道最新 Release（本地 dev/预览包领先线上）。 */
+    data class AheadOfRelease(val latestTag: String) : UpdateCheckResult
     data class NewVersion(val info: UpdateInfo) : UpdateCheckResult
     data class Error(val message: String) : UpdateCheckResult
 }
@@ -68,6 +70,19 @@ internal fun isNewerRelease(
         return releaseVersionCode > currentVersionCode
     }
     return compareVersions(releaseVersion, currentVersion) > 0
+}
+
+/** 本机版本是否领先于某个 Release（两边都有 versionCode 时按 versionCode 判断）。 */
+internal fun isAheadOfRelease(
+    releaseVersion: String,
+    releaseVersionCode: Long?,
+    currentVersion: String,
+    currentVersionCode: Long?
+): Boolean {
+    if (releaseVersionCode != null && currentVersionCode != null) {
+        return currentVersionCode > releaseVersionCode
+    }
+    return compareVersions(currentVersion, releaseVersion) > 0
 }
 
 /**
@@ -133,11 +148,10 @@ class UpdateCheckService @Inject constructor(
         if (entries.isEmpty()) {
             return UpdateCheckResult.Error(context.getString(R.string.about_parse_version_failed))
         }
-        val candidates = entries.mapNotNull { entry ->
+        val eligible = entries.mapNotNull { entry ->
             val version = parseVersionTag(entry.tag) ?: return@mapNotNull null
             val prerelease = version.substringAfter('-', "").isNotEmpty()
             if (channel == UpdateChannel.STABLE && prerelease) return@mapNotNull null
-            if (compareVersions(version, currentVersion) < 0) return@mapNotNull null
             ReleaseInfo(
                 version = version,
                 rawTag = entry.tag,
@@ -146,8 +160,12 @@ class UpdateCheckService @Inject constructor(
                 assets = emptyList(),
                 versionCode = null
             )
-        }.sortedWith { a, b -> compareVersions(b.version, a.version) }
-        if (candidates.isEmpty()) return UpdateCheckResult.UpToDate
+        }
+        val latest = eligible.maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+        val candidates = eligible
+            .filter { compareVersions(it.version, currentVersion) >= 0 }
+            .sortedWith { a, b -> compareVersions(b.version, a.version) }
+        if (candidates.isEmpty()) return noUpdateResult(latest, currentVersion, currentVersionCode)
 
         val abiToken = preferredAbiToken(Build.SUPPORTED_ABIS.toList())
         val updates = mutableListOf<VersionUpdate>()
@@ -167,7 +185,7 @@ class UpdateCheckService @Inject constructor(
                 versionCode = versionCode
             )
         }
-        if (updates.isEmpty()) return UpdateCheckResult.UpToDate
+        if (updates.isEmpty()) return noUpdateResult(latest, currentVersion, currentVersionCode)
         return UpdateCheckResult.NewVersion(
             UpdateInfo(
                 latestTag = updates.first().tag,
@@ -183,15 +201,19 @@ class UpdateCheckService @Inject constructor(
         channel: UpdateChannel,
         currentVersionCode: Long?
     ): UpdateCheckResult {
-        val updates = releases
-            .filter { if (channel == UpdateChannel.STABLE) !it.prerelease else true }
+        val eligible = releases.filter { if (channel == UpdateChannel.STABLE) !it.prerelease else true }
+        val latest = eligible.maxWithOrNull { a, b ->
+            val byVersion = compareVersions(a.version, b.version)
+            if (byVersion != 0) byVersion else compareValues(a.versionCode ?: 0L, b.versionCode ?: 0L)
+        }
+        val updates = eligible
             .filter { isNewerRelease(it.version, it.versionCode, currentVersion, currentVersionCode) }
             .sortedWith { a, b ->
                 val byVersion = compareVersions(b.version, a.version)
                 if (byVersion != 0) byVersion
                 else compareValues(b.versionCode ?: 0L, a.versionCode ?: 0L)
             }
-        if (updates.isEmpty()) return UpdateCheckResult.UpToDate
+        if (updates.isEmpty()) return noUpdateResult(latest, currentVersion, currentVersionCode)
         val versionUpdates = updates.map { toVersionUpdate(it) }
         return UpdateCheckResult.NewVersion(
             UpdateInfo(
@@ -201,6 +223,17 @@ class UpdateCheckService @Inject constructor(
             )
         )
     }
+
+    private fun noUpdateResult(
+        latest: ReleaseInfo?,
+        currentVersion: String,
+        currentVersionCode: Long?
+    ): UpdateCheckResult =
+        if (latest != null && isAheadOfRelease(latest.version, latest.versionCode, currentVersion, currentVersionCode)) {
+            UpdateCheckResult.AheadOfRelease(latest.rawTag)
+        } else {
+            UpdateCheckResult.UpToDate
+        }
 
     private fun fetchExpandedAssets(tag: String): List<UpdateAsset> {
         val encoded = URLEncoder.encode(tag, "UTF-8")
