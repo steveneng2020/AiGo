@@ -80,7 +80,7 @@ npm run watch
 
 保持「开发者侧载」开启，构建产物保存后会自动重载；也可在项目详情手动点击「重载」。宿主读取构建产物，请编辑 `src/`，不要直接修改生成的 `dist/`。
 
-页面与桥接口需要在 AiGo 中验证。运行失败时，按[日志与调试](/advanced/plugin/packaging#日志与调试)排查。
+页面与桥接口需要在 AiGo 中验证。运行失败时，按[日志与调试](/advanced/plugin/packaging#日志与调试)排查。开发模式下还可使用[本地调试桥](/advanced/plugin/dev-debug)，在容器终端直接调用 handler / Hook、读取插件日志并测试页面。
 
 ## 5. 打包交付
 

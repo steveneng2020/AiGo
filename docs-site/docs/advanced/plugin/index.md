@@ -18,11 +18,12 @@
 
 ## 开发流程
 
-| 阶段 | 阅读内容 |
-| --- | --- |
-| 跑通项目 | [快速开始](/advanced/plugin/quick-start)：创建模板项目、构建并侧载验证 |
-| 编写功能 | [TypeScript + Vue 开发与构建](/advanced/plugin/source-build)：源码结构、SDK、页面构建与类型提示 |
-| 交付插件 | [打包、导入与排错](/advanced/plugin/packaging)：发布文件、安装限制、日志与检查清单 |
+| 阶段 | 说明 | 文档 |
+| --- | --- | --- |
+| 1. 跑通项目 | 创建模板项目、构建并侧载验证 | [快速开始](/advanced/plugin/quick-start) |
+| 2. 编写功能 | 了解源码结构、SDK、页面构建与类型提示 | [TypeScript + Vue 开发与构建](/advanced/plugin/source-build) |
+| 3. 调试验证 | 用本地调试桥调用 handler / Hook、查看日志与测试页面 | [本地调试桥](/advanced/plugin/dev-debug) |
+| 4. 交付发布 | 查看发布文件、安装限制、日志与检查清单 | [打包、导入与排错](/advanced/plugin/packaging) |
 
 清单字段按需查阅 [plugin.json 清单参考](/advanced/plugin/manifest)，具体能力按下表选择。
 
