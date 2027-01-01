@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aicode.feature.agent.presentation.AIAgentViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,14 +40,14 @@ class SelfDevScheduledTaskNavigationViewModel @Inject constructor(
 /** 全局宿主：收到定时任务打开会话请求后切到聊天页并选中目标会话。 */
 @Composable
 fun SelfDevScheduledTaskNavigationHost(
-    agentViewModel: AIAgentViewModel,
+    onSelectSession: (String) -> Unit,
     onOpenChat: () -> Unit,
     viewModel: SelfDevScheduledTaskNavigationViewModel = hiltViewModel()
 ) {
     val pending by viewModel.pendingSessionId.collectAsStateWithLifecycle()
     LaunchedEffect(pending) {
         val sessionId = pending ?: return@LaunchedEffect
-        agentViewModel.selectSession(sessionId)
+        onSelectSession(sessionId)
         viewModel.consumeOpen(sessionId)
         onOpenChat()
     }

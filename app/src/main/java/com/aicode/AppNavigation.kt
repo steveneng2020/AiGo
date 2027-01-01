@@ -958,7 +958,7 @@ fun AppNavigation(
 
     // 自研：定时任务启动时自动打开目标会话并切换主聊天界面。
     com.aicode.feature.schedule.selfdev.SelfDevScheduledTaskNavigationHost(
-        agentViewModel = agentViewModel,
+        onSelectSession = { sessionId -> agentViewModel.selectSession(sessionId) },
         onOpenChat = {
             scope.launch { editorSurface.revealChatOnPhone() }
             navController.navigateToChatRoot()

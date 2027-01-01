@@ -5,6 +5,7 @@ import com.aicode.feature.agent.domain.repository.MessageRepository
 import com.aicode.feature.agent.domain.repository.TodoRepository
 import com.aicode.feature.agent.domain.session.AgentRunStateStore
 import com.aicode.feature.agent.domain.session.ScheduledTaskAgentPort
+import com.aicode.feature.agent.domain.session.SessionSelectionStore
 import com.aicode.feature.agent.domain.session.SessionUseCase
 import com.aicode.feature.agent.domain.tool.ToolRegistry
 import io.mockk.coEvery
@@ -87,11 +88,13 @@ class SelfDevScheduledTaskRetryPolicyTest {
 
         val sessionUseCase = mockk<SessionUseCase>()
         coEvery { sessionUseCase.getSessionById("missing-session") } returns null
+        val selectionStore = mockk<SessionSelectionStore>(relaxed = true)
+        coEvery { selectionStore.load() } returns (null to null)
         val runner = SelfDevScheduledTaskRunner(
             repository = repository,
             scheduler = mockk(relaxed = true),
             sessionUseCase = sessionUseCase,
-            sessionSelectionStore = mockk(relaxed = true),
+            sessionSelectionStore = selectionStore,
             sessionNavigation = mockk(relaxed = true),
             agentRunPort = mockk<ScheduledTaskAgentPort>(relaxed = true),
             runStateStore = AgentRunStateStore(),
