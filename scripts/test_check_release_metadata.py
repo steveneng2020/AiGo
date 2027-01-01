@@ -50,4 +50,10 @@ class ReleaseMetadataArchiveTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    import sys
+    result = unittest.main(exit=False)
+    if result.result.wasSuccessful():
+        print("[PASS] release metadata archive tests passed")
+        sys.exit(0)
+    print("[FAIL] release metadata archive tests failed")
+    sys.exit(1)
