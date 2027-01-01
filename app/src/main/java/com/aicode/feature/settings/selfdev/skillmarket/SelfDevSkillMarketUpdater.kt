@@ -17,6 +17,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** 技能市场后台刷新的可展示状态（来自本地持久化，不触发网络请求）。 */
+data class SelfDevSkillMarketRefreshStatus(
+    val lastAttemptAt: Long = 0L,
+    val lastAttemptDate: String = "",
+    val attemptsToday: Int = 0,
+    val lastSuccessDate: String = "",
+    val lastManualAt: Long = 0L
+)
+
 /**
  * 技能目录每日刷新调度：每天首次打开 App 后最多自动尝试两次（失败间隔约 6 小时），
  * 成功后当天不再请求；手动刷新有 30 秒冷却。
@@ -72,6 +81,17 @@ class SelfDevSkillMarketUpdater @Inject constructor(
                 result
             }
         }
+
+    suspend fun readRefreshStatus(): SelfDevSkillMarketRefreshStatus = withContext(Dispatchers.IO) {
+        val state = readState()
+        SelfDevSkillMarketRefreshStatus(
+            lastAttemptAt = state.lastAttemptAt,
+            lastAttemptDate = state.lastAttemptDate,
+            attemptsToday = state.attemptsToday,
+            lastSuccessDate = state.lastSuccessDate,
+            lastManualAt = state.lastManualAt
+        )
+    }
 
     private data class RefreshState(
         val lastAttemptDate: String = "",

@@ -60,6 +60,7 @@ internal fun SelfDevScheduledTasksScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     val runningIds by viewModel.runningTaskIds.collectAsStateWithLifecycle()
     val runConflict by viewModel.runConflict.collectAsStateWithLifecycle()
+    val skillMarketStatus by viewModel.skillMarketStatus.collectAsStateWithLifecycle()
     val healthReport by viewModel.healthReport.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     var boundSessionId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -127,6 +128,63 @@ internal fun SelfDevScheduledTasksScreen(
                 color = MaterialTheme.semanticColors.subtleText,
                 modifier = Modifier.padding(bottom = Spacing.xs)
             )
+        }
+        SettingsGroup {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "技能市场自动更新",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { viewModel.refreshSkillMarketStatus() }) {
+                        Text("刷新状态")
+                    }
+                }
+                Text(
+                    text = "每 12 小时后台检查；每天成功后不再重复拉取",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.semanticColors.subtleText
+                )
+                val status = skillMarketStatus
+                val today = remember {
+                    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                }
+                val successToday = status != null && status.lastSuccessDate == today
+                val attemptsToday = if (status != null && status.lastAttemptDate == today) status.attemptsToday else 0
+                val summary = when {
+                    status == null -> "读取中…"
+                    successToday -> "今日已成功更新"
+                    attemptsToday > 0 -> "今日已尝试 $attemptsToday 次，尚未成功"
+                    else -> "暂无今日自动刷新记录"
+                }
+                Text(
+                    text = "状态：$summary",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.xs)
+                )
+                if (status != null) {
+                    Text(
+                        text = "今日尝试 $attemptsToday 次 · 最近尝试 ${formatStatusTime(status.lastAttemptAt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                    Text(
+                        text = "最近成功 ${status.lastSuccessDate.ifBlank { "无记录" }} · 最近手动 ${formatStatusTime(status.lastManualAt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.semanticColors.subtleText
+                    )
+                }
+            }
         }
         if (tasks.isEmpty()) {
             Text(
@@ -533,3 +591,6 @@ private fun DetailLine(label: String, value: String) {
 
 private fun formatTime(millis: Long): String =
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+
+private fun formatStatusTime(millis: Long): String =
+    if (millis > 0L) SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis)) else "暂无"

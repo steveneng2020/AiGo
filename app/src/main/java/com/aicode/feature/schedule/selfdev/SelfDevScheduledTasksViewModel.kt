@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aicode.feature.agent.domain.repository.ChatSessionRepository
 import com.aicode.feature.agent.domain.session.SessionUseCase
+import com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketRefreshStatus
+import com.aicode.feature.settings.selfdev.skillmarket.SelfDevSkillMarketUpdater
 import com.aicode.feature.workspace.domain.repository.WorkspaceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +30,8 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
     private val runner: SelfDevScheduledTaskRunner,
     private val workspaceRepository: WorkspaceRepository,
     private val sessionUseCase: SessionUseCase,
-    private val chatSessionRepository: ChatSessionRepository
+    private val chatSessionRepository: ChatSessionRepository,
+    private val skillMarketUpdater: SelfDevSkillMarketUpdater
 ) : ViewModel() {
 
     val tasks: StateFlow<List<SelfDevScheduledTask>> = repository.tasks
@@ -45,11 +48,21 @@ class SelfDevScheduledTasksViewModel @Inject constructor(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _skillMarketStatus = MutableStateFlow<SelfDevSkillMarketRefreshStatus?>(null)
+    val skillMarketStatus: StateFlow<SelfDevSkillMarketRefreshStatus?> = _skillMarketStatus.asStateFlow()
+
     private val _runConflict = MutableStateFlow<SelfDevRunConflict?>(null)
     val runConflict: StateFlow<SelfDevRunConflict?> = _runConflict.asStateFlow()
 
     init {
         viewModelScope.launch { repository.load() }
+        refreshSkillMarketStatus()
+    }
+
+    fun refreshSkillMarketStatus() {
+        viewModelScope.launch {
+            _skillMarketStatus.value = runCatching { skillMarketUpdater.readRefreshStatus() }.getOrNull()
+        }
     }
 
     fun create(

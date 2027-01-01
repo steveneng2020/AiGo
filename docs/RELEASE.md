@@ -327,7 +327,7 @@ AiGo-<abi>-<versionName>-vc<versionCode>-<YYYYMMDD>-<主要更新>.apk
 **开发测试包**统一放在 `安装包/开发测试/`，文件名使用 `dev-` 前缀区分，例如：
 
 ```
-dev-AiGo-arm64-1.0.3-rc1-vc2219-20270101-定时任务启动恢复与更新检查.apk
+dev-AiGo-arm64-1.0.3-rc1-vc2220-20270101-定时任务启动恢复与更新检查.apk
 ```
 
 dev 测试包必须内置当前最新 `CHANGELOG.md`（关于页可核对本次更新内容与缺口）：先提交 `CHANGELOG.md` 对应版本条目，再构建并按 `dev-` 前缀归档。门禁 `dev apk changelog` 会校验：只保留 1 个最新 dev 包、`dev-` 前缀、文件名版本/versionCode/日期与 APK 一致、不复用已发布 tag、内置 `assets/CHANGELOG.md` 与当前一致且含对应版本标题、versionCode 对应当前 HEAD 且工作树干净。根目录归档完整性由 `archive inventory` 门禁检查（每个发布 tag 一份，豁免写在 `scripts/archive_inventory_exemptions.json` 并写原因）。
