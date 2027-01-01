@@ -1,4 +1,4 @@
-package com.aicode.core.util.selfdev
+package com.aicode.core.util
 
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -8,22 +8,23 @@ import kotlinx.coroutines.yield
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class SelfDevCancellationSafeTailTest {
+class CancellationSafeTailTest {
+
     @Test
-    fun runsWhenCoroutineIsActive() = runBlocking {
+    fun runsBlockWhenCoroutineActive() = runBlocking {
         var ran = false
-        runSelfDevCancellationSafeTail { ran = true }
+        runCancellationSafeTail { ran = true }
         assertTrue(ran)
     }
 
     @Test
-    fun runsWhenCoroutineAlreadyCancelled() = runBlocking {
+    fun runsBlockWhenCoroutineAlreadyCancelled() = runBlocking {
         var ran = false
         val job = launch {
             try {
                 awaitCancellation()
             } finally {
-                runSelfDevCancellationSafeTail { ran = true }
+                runCancellationSafeTail { ran = true }
             }
         }
         yield()
