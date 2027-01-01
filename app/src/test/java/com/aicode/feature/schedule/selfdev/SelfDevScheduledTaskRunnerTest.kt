@@ -63,6 +63,8 @@ class SelfDevScheduledTaskRunnerTest {
             repository = repository,
             scheduler = scheduler,
             sessionUseCase = sessionUseCase,
+            sessionSelectionStore = mockk(relaxed = true),
+            sessionNavigation = mockk(relaxed = true),
             agentRunPort = agentRunPort,
             runStateStore = agentRunStateStore,
             messageRepository = mockk<MessageRepository> {

@@ -91,6 +91,8 @@ class SelfDevScheduledTaskRetryPolicyTest {
             repository = repository,
             scheduler = mockk(relaxed = true),
             sessionUseCase = sessionUseCase,
+            sessionSelectionStore = mockk(relaxed = true),
+            sessionNavigation = mockk(relaxed = true),
             agentRunPort = mockk<ScheduledTaskAgentPort>(relaxed = true),
             runStateStore = AgentRunStateStore(),
             messageRepository = mockk<MessageRepository>(relaxed = true),
