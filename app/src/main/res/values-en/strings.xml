@@ -3004,8 +3004,6 @@
     <string name="plugins_all_tools">All Tools</string>
     <string name="plugins_search_tools">Search tools...</string>
     <string name="plugins_no_available_tools">No available tools found</string>
-    <string name="plugins_tool_add">Add</string>
-    <string name="plugins_tool_added">Added</string>
 
     <string name="card_form_param_placeholder">Parameter</string>
     <string name="card_form_add_param">Add Parameter</string>

@@ -3026,8 +3026,6 @@
     <string name="plugins_all_tools">全部工具</string>
     <string name="plugins_search_tools">搜索工具...</string>
     <string name="plugins_no_available_tools">没有找到匹配的可用工具</string>
-    <string name="plugins_tool_add">添加</string>
-    <string name="plugins_tool_added">已添加</string>
 
     <string name="card_form_param_placeholder">参数</string>
     <string name="card_form_add_param">添加参数</string>
