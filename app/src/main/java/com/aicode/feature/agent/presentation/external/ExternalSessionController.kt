@@ -945,6 +945,7 @@ class ExternalSessionController(
                     return@launchExternalTurn
                 }
                 val appended = when (event) {
+                    is AgentEvent.InitialResponsePersisted -> null
                     is AgentEvent.AssistantText -> AgentUIMessage(
                         id = event.messageId,
                         role = MessageRole.ASSISTANT,

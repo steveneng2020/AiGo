@@ -539,6 +539,7 @@
     <string name="common_delete">Delete</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_retry">Retry</string>
+    <string name="chat_pending_retry_title">Response not confirmed</string>
     <string name="common_confirm">Confirm</string>
     <string name="common_go_to_settings">Go to Settings</string>
     <string name="common_name">Name</string>

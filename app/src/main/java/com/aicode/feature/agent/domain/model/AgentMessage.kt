@@ -53,6 +53,8 @@ data class AgentImage(
     val path: String = ""
 )
 
+fun initialResponseMessageId(requestId: String): String = "retry-response-$requestId"
+
 const val CONTEXT_COMPACTION_MARKER = "What did we do so far?"
 const val CONTEXT_SUMMARY_LEGACY_PREFIX = "【系统提示：早期的对话已被压缩，以下是之前的核心状态摘要】"
 
@@ -93,7 +95,8 @@ data class AgentContext(
     /** 本会话是否为子代理会话（用于区分主会话的模式提醒与写路径租约）。 */
     val isSubSession: Boolean = false,
     val turn: WorkflowTurnContext? = null,
-    val browserWorkspaceToken: BrowserWorkspaceToken? = null
+    val browserWorkspaceToken: BrowserWorkspaceToken? = null,
+    val initialRequestId: String? = null
 ) {
     /**
      * 工具授权判定用的有效模式：goal 自主循环激活期间按 AUTO 放行（保留灾难性安全防护），

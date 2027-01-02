@@ -1,6 +1,7 @@
 package com.aicode.feature.agent.presentation.run
 
 import com.aicode.core.util.FileLogger
+import com.aicode.feature.agent.domain.model.initialResponseMessageId
 import com.aicode.feature.agent.presentation.QueuedRequest
 import com.aicode.feature.selfdev.resume.SelfDevProviderReadiness
 import kotlinx.coroutines.CancellationException
@@ -27,7 +28,8 @@ internal class SelfDevInterjectionCoordinator(
     private val isSessionActive: (String) -> Boolean,
     private val sessionExists: suspend (String) -> Boolean,
     private val sessionProviderId: suspend (String) -> String?,
-    private val startRequest: (String, QueuedRequest, Boolean) -> Job?,
+    private val startRequest: suspend (String, QueuedRequest, Boolean) -> Job?,
+    private val responseConfirmed: suspend (String, String) -> Boolean = { _, _ -> false },
     private val stopActiveSession: (String) -> Unit,
     private val onInterjectBusy: (String) -> Unit = {}
 ) {
@@ -37,6 +39,7 @@ internal class SelfDevInterjectionCoordinator(
     private val interjectionTurnPolicy = InterjectionTurnPolicy()
     private val interjectionSettlingSessions = mutableSetOf<String>()
     private val restoreRetryJobs = mutableMapOf<String, Job>()
+    private val dispatchingSessions = mutableSetOf<String>()
 
     private fun savePendingRequests() {
         selfDevQueuedRequestStore.save(
@@ -49,10 +52,23 @@ internal class SelfDevInterjectionCoordinator(
 
     /** 入队、落盘并立即尝试消费；会话忙时请求留在队列由宿主结束回调继续消费。 */
     fun enqueueRequest(sessionId: String, request: QueuedRequest) {
-        _queuedRequests.update { all ->
-            all + (sessionId to ((all[sessionId] ?: emptyList()) + request))
+        synchronized(lock) {
+            _queuedRequests.update { all ->
+                all + (sessionId to ((all[sessionId] ?: emptyList()) + request))
+            }
+            savePendingRequests()
         }
-        savePendingRequests()
+        processNextInQueue(sessionId)
+    }
+
+    suspend fun enqueueRequestDurably(sessionId: String, request: QueuedRequest) {
+        synchronized(lock) {
+            _queuedRequests.update { all ->
+                all + (sessionId to ((all[sessionId] ?: emptyList()) + request))
+            }
+            savePendingRequests()
+        }
+        selfDevQueuedRequestStore.awaitLatest()
         processNextInQueue(sessionId)
     }
 
@@ -108,6 +124,18 @@ internal class SelfDevInterjectionCoordinator(
             _queuedRequests.update { it - sessionId }
             savePendingRequests()
         }
+    }
+
+    fun setInitialRequestId(sessionId: String, id: String, initialRequestId: String): QueuedRequest? = synchronized(lock) {
+        var updated: QueuedRequest? = null
+        _queuedRequests.update { all ->
+            val queue = all[sessionId] ?: return@update all
+            all + (sessionId to queue.map { request ->
+                if (request.id != id) request else request.copy(initialRequestId = initialRequestId).also { updated = it }
+            })
+        }
+        if (updated != null) savePendingRequests()
+        updated
     }
 
     fun updateRequestText(sessionId: String, id: String, newText: String) {
@@ -168,19 +196,58 @@ internal class SelfDevInterjectionCoordinator(
         }
     }
 
-    fun processNextInQueue(sessionId: String) = synchronized(lock) {
-        if (sessionId in interjectionSettlingSessions) return@synchronized
-        val queue = _queuedRequests.value[sessionId] ?: return@synchronized
-        val prioritized = interjectionTurnPolicy.next(sessionId, queue)
-        val next = prioritized ?: queue.firstOrNull() ?: return@synchronized
-        startRequest(sessionId, next, prioritized != null) ?: return@synchronized
-        restoreRetryJobs.remove(sessionId)?.cancel()
-        interjectionTurnPolicy.remove(sessionId, next.id)
-        _queuedRequests.update { all ->
-            val queue = all[sessionId] ?: return@update all
-            all + (sessionId to queue.filterNot { it.id == next.id })
+    fun processNextInQueue(sessionId: String) {
+        val next = synchronized(lock) {
+            if (sessionId in interjectionSettlingSessions || !dispatchingSessions.add(sessionId)) return
+            val queue = _queuedRequests.value[sessionId]
+            val prioritized = queue?.let { interjectionTurnPolicy.next(sessionId, it) }
+            val request = prioritized ?: queue?.firstOrNull()
+            if (request == null) {
+                dispatchingSessions.remove(sessionId)
+                return
+            }
+            request to (prioritized != null)
         }
-        savePendingRequests()
+        scope.launch {
+            var started: Job? = null
+            try {
+                val (request, prioritized) = next
+                val stillQueued = synchronized(lock) {
+                    _queuedRequests.value[sessionId].orEmpty().any { it.id == request.id }
+                }
+                if (!stillQueued) return@launch
+                started = startRequest(sessionId, request, prioritized)
+                if (started == null && request.initialRequestId == null) {
+                    synchronized(lock) {
+                        if (_queuedRequests.value[sessionId].orEmpty().none { it.id == request.id }) {
+                            _queuedRequests.update { all ->
+                                all + (sessionId to (all[sessionId].orEmpty() + request))
+                            }
+                            savePendingRequests()
+                        }
+                    }
+                }
+                if (started != null) {
+                    synchronized(lock) {
+                        restoreRetryJobs.remove(sessionId)?.cancel()
+                        interjectionTurnPolicy.remove(sessionId, request.id)
+                        _queuedRequests.update { all ->
+                            val queue = all[sessionId] ?: return@update all
+                            all + (sessionId to queue.filterNot { it.id == request.id })
+                        }
+                        savePendingRequests()
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                FileLogger.w(TAG, "启动排队请求失败，保留队列: session=$sessionId ${error.message}")
+                scheduleRestoreRetry(sessionId)
+            } finally {
+                synchronized(lock) { dispatchingSessions.remove(sessionId) }
+                if (started?.isCompleted == true) processNextInQueue(sessionId)
+            }
+        }
     }
 
     fun isSettling(sessionId: String): Boolean = synchronized(lock) {
@@ -219,7 +286,7 @@ internal class SelfDevInterjectionCoordinator(
     }
 
     /** 进程重启后恢复排队消息：过滤已删除会话、去重、等供应商就绪后再接续。 */
-    suspend fun restorePendingRequests() {
+    suspend fun restorePendingRequests(excludedRequestIds: Map<String, Set<String>> = emptyMap()) {
         val stored = runCatching { selfDevQueuedRequestStore.load() }.getOrDefault(SelfDevQueuedSnapshot())
         if (stored.isEmpty()) return
         val valid = LinkedHashMap<String, List<QueuedRequest>>()
@@ -227,35 +294,38 @@ internal class SelfDevInterjectionCoordinator(
             if (requests.isEmpty()) return@forEach
             val exists = runCatching { sessionExists(sessionId) }.getOrNull() ?: false
             if (!exists) return@forEach
-            valid[sessionId] = requests
+            val excluded = excludedRequestIds[sessionId].orEmpty()
+            valid[sessionId] = requests.filterNot { request ->
+                request.id in excluded || request.initialRequestId?.let { initialId ->
+                    responseConfirmed(sessionId, initialResponseMessageId(initialId))
+                } == true
+            }
         }
-        if (valid.isEmpty()) {
-            savePendingRequests()
-            return
-        }
-        val currentBefore = _queuedRequests.value
-        val restoredOnly = valid.mapValues { (sessionId, requests) ->
-            val existingIds = currentBefore[sessionId].orEmpty().mapTo(HashSet()) { it.id }
-            requests.filter { it.id !in existingIds }
-        }.filterValues { it.isNotEmpty() }
-        if (restoredOnly.isNotEmpty()) {
-            synchronized(lock) {
+        val restoredOnly = synchronized(lock) {
+            val restored = valid.mapValues { (sessionId, requests) ->
+                val existingIds = _queuedRequests.value[sessionId].orEmpty().mapTo(HashSet()) { it.id }
+                requests.filter { it.id !in existingIds }
+            }.filterValues { it.isNotEmpty() }
+            if (restored.isNotEmpty()) {
                 _queuedRequests.update { current ->
                     val merged = LinkedHashMap<String, List<QueuedRequest>>(current)
-                    restoredOnly.forEach { (sessionId, requests) ->
+                    restored.forEach { (sessionId, requests) ->
                         merged[sessionId] = requests + merged[sessionId].orEmpty()
                     }
                     merged
                 }
-                stored.interjections.forEach { (sessionId, ids) ->
-                    interjectionTurnPolicy.restore(
-                        sessionId = sessionId,
-                        ids = ids,
-                        queue = _queuedRequests.value[sessionId].orEmpty()
-                    )
-                }
-                savePendingRequests()
             }
+            stored.interjections.forEach { (sessionId, ids) ->
+                interjectionTurnPolicy.restore(
+                    sessionId = sessionId,
+                    ids = ids,
+                    queue = _queuedRequests.value[sessionId].orEmpty()
+                )
+            }
+            savePendingRequests()
+            restored
+        }
+        if (restoredOnly.isNotEmpty()) {
             FileLogger.i(
                 TAG,
                 "恢复排队请求 ${restoredOnly.values.sumOf { it.size }} 条（${restoredOnly.keys.size} 个会话）"

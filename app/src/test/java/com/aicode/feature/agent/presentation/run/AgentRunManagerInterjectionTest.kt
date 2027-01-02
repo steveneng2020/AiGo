@@ -62,7 +62,9 @@ class AgentRunManagerInterjectionTest {
         val allowPersist = CompletableDeferred<Unit>()
         val turns = Channel<Pair<String, AgentContext>>(Channel.UNLIMITED)
         coEvery { persistence.buildHistory(sid, any()) } coAnswers { history.toList() }
-        coEvery { persistence.persist(sid, MessageRole.ASSISTANT, partial, id = "reply") } coAnswers {
+        coEvery {
+            persistence.persist(sid, MessageRole.ASSISTANT, partial, id = "reply", isError = true)
+        } coAnswers {
             allowPersist.await()
             history.add(AgentMessage.AssistantMessage(content = partial))
             Unit
@@ -198,18 +200,19 @@ class AgentRunManagerInterjectionTest {
                 language = null
             )
             coEvery {
-                forRoomTurn(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+                forRoomTurn(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
             } coAnswers {
                 val sessionId = arg<String>(0)
                 val runId = arg<String>(1)
                 val history = arg<List<AgentMessage>>(4)
                 val request = arg<String>(5)
-                val currentFile = arg<String?>(7)
-                val selectedCode = arg<String?>(8)
-                val workspacePath = arg<String>(9)
-                val inputImages = arg<List<AgentImage>>(11)
-                val inputAttachments = arg<List<AgentAttachment>>(12)
-                val persistencePort = arg<TurnPersistence>(13)
+                val initialRequestId = arg<String?>(7)
+                val currentFile = arg<String?>(8)
+                val selectedCode = arg<String?>(9)
+                val workspacePath = arg<String>(10)
+                val inputImages = arg<List<AgentImage>>(12)
+                val inputAttachments = arg<List<AgentAttachment>>(13)
+                val persistencePort = arg<TurnPersistence>(14)
                 PreparedTurnContext(
                     context = AgentContext(
                         currentFile = currentFile,
@@ -219,6 +222,7 @@ class AgentRunManagerInterjectionTest {
                         history = history,
                         inputImages = inputImages,
                         sessionId = sessionId,
+                        initialRequestId = initialRequestId,
                         turn = WorkflowTurnContext(
                             runId = runId,
                             sessionRef = SessionRef.Room(sessionId),

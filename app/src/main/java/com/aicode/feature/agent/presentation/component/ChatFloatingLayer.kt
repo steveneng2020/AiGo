@@ -13,6 +13,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,6 +69,7 @@ internal fun ChatFloatingLayer(
         animationSpec = tween(Motion.DURATION_MEDIUM_MS),
         label = "floating-panel-alpha"
     )
+    val actionScope = rememberCoroutineScope()
     val clipboardImageHint = rememberClipboardImageHintState()
     // 经 + /拍照/文件等路径插入图片附件后，剪贴板/截图提示应随之收起；
     // 提示条自身的插入路径已先 dismiss，这里覆盖其余附件入口，避免提示与❌残留。
@@ -137,6 +139,7 @@ internal fun ChatFloatingLayer(
         }
         val context = LocalContext.current
         val sendMessage: () -> Unit = {
+            actionScope.launch {
             val text = state.input.text.trim()
             if (text.isNotEmpty() || state.input.attachments.isNotEmpty()) {
                 // 诊断：确认这次发送是谁触发的（发送按钮 / 回车 / 其它路径）。
@@ -160,14 +163,15 @@ internal fun ChatFloatingLayer(
                 }
                 // 统一走队列：AI 忙时入队（等本轮结束后自动发送下一条），空闲时直接发送。
                 // 斜杠命令在 ViewModel 内（agent workflow 之前）分流执行，无需在此区分。
-                val result = viewModel.enqueueAgentRequest(
+                val result = viewModel.enqueueUserAgentRequest(
                     request = text,
                     modelRequest = modelRequest,
                     currentFile = currentFile,
                     selectedCode = selectedCode,
                     projectRoot = state.connection.projectRoot,
                     inputImages = images,
-                    inputAttachments = pendingAttachments.toAgentAttachments()
+                    inputAttachments = pendingAttachments.toAgentAttachments(),
+                    targetSessionId = state.session.sessionId.orEmpty()
                 )
                 when (result) {
                     EnqueueAgentRequestResult.Accepted -> {
@@ -186,6 +190,7 @@ internal fun ChatFloatingLayer(
                         Toast.LENGTH_LONG
                     ).show()
                 }
+            }
             }
         }
 
@@ -241,6 +246,9 @@ internal fun ChatFloatingLayer(
                 onFileMentionDismiss = viewModel.fileMention::dismiss,
                 matchFileMentions = viewModel.fileMention::match,
                 queuedRequests = state.run.queuedRequests,
+                pendingRetries = state.run.pendingRetries,
+                onRetryPending = { viewModel.retryPendingRequest(it) },
+                onCancelPendingRetry = { viewModel.cancelPendingRetry(it) },
                 isStoppingPreviousRun = state.run.isCancelling,
                 onRemoveQueued = { viewModel.removeQueuedRequest(it) },
                 onMoveQueued = { from, to -> viewModel.moveQueuedRequest(from, to) },

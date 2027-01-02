@@ -278,7 +278,9 @@ data class QueuedRequest(
     val inputAttachments: List<AgentAttachment> = emptyList(),
     val isAutoTrigger: Boolean = false,
     /** 是否把本轮用户消息落库；goal 续跑等内部轮次置 false，避免污染会话历史。 */
-    val persistUserMessage: Boolean = true
+    val persistUserMessage: Boolean = true,
+    val initialRequestId: String? = null,
+    val userMessageExists: Boolean = false
 )
 
 /** 会话级持续目标（goal）的 UI 快照：文本、状态与已续跑轮数。 */

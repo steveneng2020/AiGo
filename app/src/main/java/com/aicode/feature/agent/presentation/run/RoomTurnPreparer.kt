@@ -3,6 +3,8 @@ package com.aicode.feature.agent.presentation.run
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.checkpoint.CheckpointManager
 import com.aicode.feature.agent.domain.model.AgentImage
+import com.aicode.feature.agent.domain.model.id
+import com.aicode.feature.agent.domain.model.initialResponseMessageId
 import com.aicode.feature.agent.domain.model.ChatSession
 import com.aicode.feature.agent.domain.notification.AgentNotificationCenter
 import com.aicode.feature.agent.domain.session.MessagePersistenceUseCase
@@ -67,6 +69,8 @@ class RoomTurnPreparer @Inject constructor(
         isAutoTrigger: Boolean,
         persistUserMessage: Boolean,
         userMessageId: String? = null,
+        userMessageExists: Boolean = false,
+        initialRequestId: String? = null,
         skipTitleUpdate: Boolean,
         userMessageIsInterjection: Boolean = false,
         notificationSeqs: List<Long>
@@ -77,7 +81,13 @@ class RoomTurnPreparer @Inject constructor(
             "history.start",
             details = "operation=$historyStartedNs requestChars=${request.length} attachments=${inputAttachments.size}"
         )
-        val history = messagePersistenceUseCase.buildHistory(sessionId, SessionUseCase.PENDING_TOOL_MARKER)
+        val fullHistory = messagePersistenceUseCase.buildHistory(sessionId, SessionUseCase.PENDING_TOOL_MARKER)
+        val retryResponseId = initialRequestId?.takeIf { userMessageExists }?.let(::initialResponseMessageId)
+        val history = if (userMessageExists) {
+            fullHistory.filterNot { it.id == userMessageId || it.id == retryResponseId }
+        } else {
+            fullHistory
+        }
         FileLogger.memoryCheckpoint(
             TAG,
             "history.ready",
@@ -91,21 +101,23 @@ class RoomTurnPreparer @Inject constructor(
         if (!persistUserMessage) {
             // 目标续跑等内部轮次：不落库、不建检查点。
         } else if (!isAutoTrigger) {
-            if (notificationSeqs.isEmpty()) {
+            if (!userMessageExists && notificationSeqs.isEmpty()) {
                 messagePersistenceUseCase.persist(
                     sessionId, MessageRole.USER, request, id = userMsgId, attachments = inputAttachments,
                     isUserInterjection = userMessageIsInterjection
                 )
             } else {
                 withContext(NonCancellable) {
-                    messagePersistenceUseCase.persist(
-                        sessionId, MessageRole.USER, request, id = userMsgId, attachments = inputAttachments,
-                        isUserInterjection = userMessageIsInterjection
-                    )
+                    if (!userMessageExists) {
+                        messagePersistenceUseCase.persist(
+                            sessionId, MessageRole.USER, request, id = userMsgId, attachments = inputAttachments,
+                            isUserInterjection = userMessageIsInterjection
+                        )
+                    }
                     agentNotificationCenter.ack(sessionId, notificationSeqs)
                 }
             }
-            checkpointManager.createCheckpoint(sessionId, userMsgId, request)
+            checkpointManager.createCheckpointIfAbsent(sessionId, userMsgId, request)
             if (isFirst && !skipTitleUpdate) {
                 sessionUseCase.updateTitle(sessionId, sessionUseCase.deriveTitle(request))
                 pendingTitleRequest = {
@@ -146,6 +158,7 @@ class RoomTurnPreparer @Inject constructor(
             selectedCode = selectedCode,
             workspacePath = runContext.workspacePath,
             browserToken = runContext.browserToken,
+            initialRequestId = initialRequestId,
             inputImages = inputImages,
             inputAttachments = inputAttachments,
             persistence = turnContextFactory.roomPersistence(sessionId)

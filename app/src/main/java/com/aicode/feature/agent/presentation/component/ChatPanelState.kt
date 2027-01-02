@@ -124,6 +124,7 @@ internal data class ChatPanelRunState(
     val pluginThinkingLabel: String?,
     val isCancelling: Boolean,
     val queuedRequests: List<QueuedRequest>,
+    val pendingRetries: List<QueuedRequest>,
     val contextUsages: Map<String, AgentEvent.ContextUsage>,
     val rewindContextUsages: Map<String, RewindContextUsage>,
     val pendingPermission: PendingToolPermission?,
@@ -299,6 +300,7 @@ internal fun rememberChatPanelState(
     val externalPendingQuestions by viewModel.externalPendingQuestions.collectAsStateWithLifecycle()
     val currentTodoItems by viewModel.currentSessionTodoItems.collectAsStateWithLifecycle()
     val queuedRequests by viewModel.queuedRequests.collectAsStateWithLifecycle()
+    val pendingRetries by viewModel.pendingRetries.collectAsStateWithLifecycle()
     val activeSubAgents by viewModel.currentSessionActiveSubAgentCount.collectAsStateWithLifecycle()
     val queuedSubAgents by viewModel.currentSessionAutoDispatchQueuedCount.collectAsStateWithLifecycle()
     val isCancelling by viewModel.isCancelling.collectAsStateWithLifecycle()
@@ -453,6 +455,7 @@ internal fun rememberChatPanelState(
             pluginThinkingLabel = pluginThinkingLabel,
             isCancelling = isCancelling,
             queuedRequests = queuedRequests,
+            pendingRetries = pendingRetries,
             contextUsages = contextUsages,
             rewindContextUsages = rewindContextUsages,
             pendingPermission = pendingPermission,

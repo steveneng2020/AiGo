@@ -31,6 +31,7 @@ internal data class ChatInputState(
     val slashCommands: List<SlashCommand>,
     val fileMentionState: FileMentionState,
     val queuedRequests: List<QueuedRequest>,
+    val pendingRetries: List<QueuedRequest>,
     val isStoppingPreviousRun: Boolean,
     val tokenProgress: Float,
     val tokenEstimated: Boolean,
@@ -66,6 +67,8 @@ internal interface ChatInputActions {
     val onMoveQueued: (Int, Int) -> Unit
     val onEditQueued: (QueuedRequest) -> Unit
     val onInterjectQueued: (String) -> Unit
+    val onRetryPending: (String) -> Unit
+    val onCancelPendingRetry: (String) -> Unit
     val onAddQueuedAttachment: (QueuedRequest, Boolean) -> Unit
     val onRefreshDashboard: () -> Unit
     val onRefreshDashboardByButton: () -> Unit

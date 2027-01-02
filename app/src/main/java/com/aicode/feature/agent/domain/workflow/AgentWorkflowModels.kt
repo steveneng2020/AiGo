@@ -21,7 +21,8 @@ data class AgentSessionState(
     /** 已批准、待并行执行的 toolCall */
     val approvedToolCalls: List<ToolCall> = emptyList(),
     /** 被策略/系统拒绝（非用户拒绝）的 tool 结果，key = toolCall.id */
-    val rejectedToolResults: Map<String, ToolBatchResult> = emptyMap()
+    val rejectedToolResults: Map<String, ToolBatchResult> = emptyMap(),
+    val initialRequestConsumed: Boolean = false
 )
 
 /** 改变状态的动作 (Action) */

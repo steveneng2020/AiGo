@@ -1,14 +1,12 @@
 package com.aicode.feature.agent.presentation.run
 
-import com.aicode.feature.agent.domain.model.AgentImage
 import com.aicode.feature.agent.domain.model.AgentAttachment
+import com.aicode.feature.agent.domain.model.AgentImage
 import com.aicode.feature.agent.presentation.QueuedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-
 class SelfDevQueuedRequestStoreTest {
-
     @Test
     fun `codec round trips queue order images attachments and flags`() {
         val queued = QueuedRequest(
@@ -72,6 +70,30 @@ class SelfDevQueuedRequestStoreTest {
 
         assertEquals(listOf("q-1", "q-2"), decoded.queues.getValue("session-a").map { it.id })
         assertEquals(listOf("q-2", "q-1"), decoded.interjections.getValue("session-a"))
+    }
+
+    @Test
+    fun `unconfirmed journal codec preserves request identity attachments and updates`() {
+        val request = QueuedRequest(
+            id = "user-message-1",
+            request = "先解释再修改",
+            modelRequest = "先解释再修改\n附件：a.txt",
+            currentFile = "main.kt",
+            selectedCode = "fun main() {}",
+            projectRoot = "/workspace",
+            inputAttachments = listOf(
+                AgentAttachment("a.txt", "/tmp/a.txt", "/data/a.txt", "text/plain", 4, false)
+            ),
+            initialRequestId = "request-1"
+        )
+        val updated = request.copy(request = "先解释、再修改")
+        val decoded = SelfDevQueuedRequestCodec.decode(
+            SelfDevQueuedRequestCodec.encode(mapOf("session-a" to listOf(request, updated)))
+        )
+
+        assertEquals(listOf(request, updated), decoded.getValue("session-a"))
+        assertEquals(request.id, decoded.getValue("session-a").last().id)
+        assertEquals(request.initialRequestId, decoded.getValue("session-a").last().initialRequestId)
     }
 
     @Test

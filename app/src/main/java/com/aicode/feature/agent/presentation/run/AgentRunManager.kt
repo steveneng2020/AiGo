@@ -71,6 +71,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -136,6 +138,21 @@ class AgentRunManager @Inject constructor(
     private val externalSessionIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val commandJobs = ConcurrentHashMap<String, Job>()
     private val localJobs = mutableMapOf<String, MutableSet<Job>>()
+    private val activeInitialRequests = ConcurrentHashMap<String, QueuedRequest>()
+    private val pendingRetryActions = Mutex()
+
+    private val pendingRetryCoordinator by lazy {
+        SelfDevPendingRetryCoordinator(
+            store = selfDevQueuedRequestStore,
+            sessionExists = { sessionUseCase.getSessionById(it) != null },
+            messageExists = { sessionId, messageId ->
+                messagePersistenceUseCase.getMessageById(messageId)?.sessionId == sessionId
+            },
+            responseConfirmed = { sessionId, responseId ->
+                messagePersistenceUseCase.getMessageById(responseId)?.let { it.sessionId == sessionId && !it.isError } == true
+            }
+        )
+    }
     private val rewindingSessions = MutableStateFlow<Set<String>>(emptySet())
 
     /**
@@ -162,7 +179,11 @@ class AgentRunManager @Inject constructor(
             },
             sessionProviderId = { id -> sessionUseCase.getSessionById(id)?.providerId },
             startRequest = { sessionId, next, prioritized ->
-                executeAgentRequestStream(
+                if (next.initialRequestId != null) {
+                    selfDevQueuedRequestStore.recordUnconfirmed(sessionId, next)
+                    activeInitialRequests["$sessionId/${next.id}"] = next
+                }
+                val started = executeAgentRequestStream(
                     request = next.request,
                     modelRequest = next.modelRequest,
                     currentFile = next.currentFile,
@@ -173,11 +194,32 @@ class AgentRunManager @Inject constructor(
                     targetSessionId = sessionId,
                     isAutoTrigger = next.isAutoTrigger,
                     persistUserMessage = next.persistUserMessage,
-                    userMessageIsInterjection = prioritized,
-                    messageId = next.id
+                        userMessageIsInterjection = prioritized,
+                    messageId = next.id,
+                    userMessageExists = next.userMessageExists,
+                    initialRequestId = next.initialRequestId
                 )
+                if (started != null && next.initialRequestId != null) {
+                    started.invokeOnCompletion {
+                        scope.launch {
+                            if (activeInitialRequests.remove("$sessionId/${next.id}", next)) {
+                                pendingRetryCoordinator.offer(
+                                    sessionId,
+                                    next.copy(userMessageExists = messagePersistenceUseCase.getMessageById(next.id)?.sessionId == sessionId)
+                                )
+                            }
+                        }
+                    }
+                } else if (next.initialRequestId != null) {
+                    activeInitialRequests.remove("$sessionId/${next.id}", next)
+                    selfDevQueuedRequestStore.removeUnconfirmed(sessionId, next.id)
+                }
+                started
             },
             stopActiveSession = { id -> stopAgentSession(id) },
+            responseConfirmed = { sessionId, responseId ->
+                messagePersistenceUseCase.getMessageById(responseId)?.let { it.sessionId == sessionId && !it.isError } == true
+            },
             onInterjectBusy = {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     android.widget.Toast.makeText(
@@ -193,6 +235,17 @@ class AgentRunManager @Inject constructor(
     /** 各会话的待执行请求；准入与消费时机见 [processNextInQueue]。 */
     val queuedRequests: StateFlow<Map<String, List<QueuedRequest>>>
         get() = interjectionCoordinator.queuedRequests
+
+    val pendingRetries: StateFlow<Map<String, List<QueuedRequest>>>
+        get() = pendingRetryCoordinator.requests
+
+    private suspend fun confirmInitialRequest(sessionId: String, initialRequestId: String) {
+        val request = activeInitialRequests.values.firstOrNull {
+            it.initialRequestId == initialRequestId && activeInitialRequests["$sessionId/${it.id}"] === it
+        } ?: pendingRetryCoordinator.findByInitialRequestId(sessionId, initialRequestId) ?: return
+        activeInitialRequests.remove("$sessionId/${request.id}", request)
+        pendingRetryCoordinator.confirm(sessionId, request.id)
+    }
 
     private val handoffCoordinator = HandoffCandidateCoordinator(scope, chatSessionDao, handoffSettings, handoffTrigger) { id ->
         sessionUseCase.markHandedOff(id, System.currentTimeMillis())
@@ -331,7 +384,10 @@ class AgentRunManager @Inject constructor(
     fun start() {
         if (started) return
         started = true
-        scope.launch { interjectionCoordinator.restorePendingRequests() }
+        scope.launch {
+            val restoredRetryIds = pendingRetryCoordinator.restore()
+            interjectionCoordinator.restorePendingRequests(restoredRetryIds)
+        }
         agentChatRequestBus.attach(chatRequestConsumerId)
         scope.launch {
             try {
@@ -401,10 +457,12 @@ class AgentRunManager @Inject constructor(
         isAutoTrigger: Boolean = false,
         persistUserMessage: Boolean = true,
         targetSessionId: String? = null,
-        messageId: String? = null
+        messageId: String? = null,
+        userMessageExists: Boolean = false,
+        initialRequestId: String? = null
     ) {
         val sid = targetSessionId ?: return
-        val started = executeAgentRequestStream(
+        val requestRecord = queuedRequest(
             request = request,
             modelRequest = modelRequest,
             currentFile = currentFile,
@@ -412,14 +470,30 @@ class AgentRunManager @Inject constructor(
             projectRoot = projectRoot,
             inputImages = inputImages,
             inputAttachments = inputAttachments,
-            targetSessionId = sid,
             isAutoTrigger = isAutoTrigger,
             persistUserMessage = persistUserMessage,
-            messageId = messageId
+            targetSessionId = sid,
+            messageId = messageId,
+            userMessageExists = userMessageExists,
+            initialRequestId = initialRequestId
         )
-        if (started != null) return
-        val req = QueuedRequest(
-            id = messageId ?: UUID.randomUUID().toString(),
+        interjectionCoordinator.enqueueRequest(sid, requestRecord)
+        publishQueueChanged(sid)
+    }
+
+    suspend fun enqueueUserAgentRequest(
+        request: String,
+        modelRequest: String = request,
+        currentFile: String? = null,
+        selectedCode: String? = null,
+        projectRoot: String = "",
+        inputImages: List<AgentImage> = emptyList(),
+        inputAttachments: List<AgentAttachment> = emptyList(),
+        targetSessionId: String,
+        messageId: String? = null
+    ) {
+        val initialId = UUID.randomUUID().toString().takeUnless { request.trimStart().startsWith("/") }
+        val record = queuedRequest(
             request = request,
             modelRequest = modelRequest,
             currentFile = currentFile,
@@ -427,11 +501,75 @@ class AgentRunManager @Inject constructor(
             projectRoot = projectRoot,
             inputImages = inputImages,
             inputAttachments = inputAttachments,
-            isAutoTrigger = isAutoTrigger,
-            persistUserMessage = persistUserMessage
+            isAutoTrigger = false,
+            persistUserMessage = true,
+            targetSessionId = targetSessionId,
+            messageId = messageId,
+            userMessageExists = false,
+            initialRequestId = initialId
         )
-        interjectionCoordinator.enqueueRequest(sid, req)
-        publishQueueChanged(sid)
+        interjectionCoordinator.enqueueRequestDurably(targetSessionId, record)
+        publishQueueChanged(targetSessionId)
+    }
+
+    private fun queuedRequest(
+        request: String,
+        modelRequest: String,
+        currentFile: String?,
+        selectedCode: String?,
+        projectRoot: String,
+        inputImages: List<AgentImage>,
+        inputAttachments: List<AgentAttachment>,
+        isAutoTrigger: Boolean,
+        persistUserMessage: Boolean,
+        targetSessionId: String,
+        messageId: String?,
+        userMessageExists: Boolean,
+        initialRequestId: String?
+    ) = QueuedRequest(
+        id = messageId ?: UUID.randomUUID().toString(),
+        request = request,
+        modelRequest = modelRequest,
+        currentFile = currentFile,
+        selectedCode = selectedCode,
+        projectRoot = projectRoot,
+        inputImages = inputImages,
+        inputAttachments = inputAttachments,
+        isAutoTrigger = isAutoTrigger,
+        persistUserMessage = persistUserMessage,
+        initialRequestId = initialRequestId,
+        userMessageExists = userMessageExists
+    )
+
+    suspend fun retryPendingRequest(sessionId: String, requestId: String) = pendingRetryActions.withLock {
+        if (isSessionBusy(sessionId)) return@withLock
+        val request = pendingRetryCoordinator.take(sessionId, requestId) ?: return@withLock
+        val retry = request.copy(initialRequestId = request.initialRequestId ?: UUID.randomUUID().toString())
+        try {
+            selfDevQueuedRequestStore.recordUnconfirmed(sessionId, retry)
+        } catch (error: Exception) {
+            pendingRetryCoordinator.offer(sessionId, request)
+            throw error
+        }
+        enqueueAgentRequest(
+            request = retry.request,
+            modelRequest = retry.modelRequest,
+            currentFile = retry.currentFile,
+            selectedCode = retry.selectedCode,
+            projectRoot = retry.projectRoot,
+            inputImages = retry.inputImages,
+            inputAttachments = retry.inputAttachments,
+            isAutoTrigger = retry.isAutoTrigger,
+            persistUserMessage = retry.persistUserMessage,
+            targetSessionId = sessionId,
+            messageId = retry.id,
+            userMessageExists = retry.userMessageExists,
+            initialRequestId = retry.initialRequestId
+        )
+    }
+
+    suspend fun cancelPendingRetry(sessionId: String, requestId: String) = pendingRetryActions.withLock {
+        pendingRetryCoordinator.cancel(sessionId, requestId)
     }
 
     fun removeQueuedRequest(sessionId: String, id: String) {
@@ -477,7 +615,7 @@ class AgentRunManager @Inject constructor(
      * 插件跨会话插话：目标会话空闲时按普通发送直接开一轮（保留排队语义）；
      * 忙碌时不进请求队列，改走用户插话通知——下一批工具结果搭车送达，本轮无工具调用则结束后开新一轮。
      */
-    private fun interjectMessage(request: AgentChatRequest.Send) {
+    private suspend fun interjectMessage(request: AgentChatRequest.Send) {
         if (!isSessionBusy(request.sessionId)) {
             enqueueAgentRequest(
                 request = request.text,
@@ -838,6 +976,9 @@ class AgentRunManager @Inject constructor(
                 }
             } else if (stoppedAssistant != null) {
                 stoppedRunPersistence.persistStoppedAssistant(sessionId, stoppedAssistant)
+                activeInitialRequests.values.firstOrNull { activeInitialRequests["$sessionId/${it.id}"] === it }?.let {
+                    pendingRetryCoordinator.offer(sessionId, it)
+                }
                 stream.markAssistantPersisted(
                     sessionId, stoppedAssistant.messageId, stoppedAssistant.content, stoppedAssistant.reasoning
                 )
@@ -916,6 +1057,10 @@ class AgentRunManager @Inject constructor(
     }
 
     fun clearSessionRuntimeState(sessionId: String) {
+        scope.launch {
+            pendingRetryCoordinator.clearSession(sessionId)
+            selfDevQueuedRequestStore.removeUnconfirmedSession(sessionId)
+        }
         clearContextUsage(sessionId)
         stream.clearSession(sessionId)
         subAgentEventBus.release(sessionId)
@@ -1042,7 +1187,9 @@ class AgentRunManager @Inject constructor(
          */
         userMessageIsInterjection: Boolean = false,
         notificationSeqs: List<Long> = emptyList(),
-        messageId: String? = null
+        messageId: String? = null,
+        userMessageExists: Boolean = false,
+        initialRequestId: String? = null
     ): Job? {
         val sessionId = targetSessionId ?: return null
         // 会话忙时保持原有「入队」语义，等占用方结束后再解析固定的工作区上下文。
@@ -1108,7 +1255,8 @@ class AgentRunManager @Inject constructor(
                     notifyParentSubAgent(sessionId, type, detail, errorCode)
                 }
             },
-            onCompleted = { runNotifier.notifyCompletedInBackground(modelRequest) }
+            onCompleted = { runNotifier.notifyCompletedInBackground(modelRequest) },
+            onInitialResponsePersisted = { initialId -> confirmInitialRequest(sessionId, initialId) }
         )
         var runStatus = "success"
         var runError: String? = null
@@ -1133,6 +1281,8 @@ class AgentRunManager @Inject constructor(
                 skipTitleUpdate = skipTitleUpdate,
                 userMessageIsInterjection = userMessageIsInterjection,
                 userMessageId = messageId,
+                userMessageExists = userMessageExists,
+                initialRequestId = initialRequestId,
                 notificationSeqs = notificationSeqs
             )
             pendingTitleRequest = setup.pendingTitleRequest

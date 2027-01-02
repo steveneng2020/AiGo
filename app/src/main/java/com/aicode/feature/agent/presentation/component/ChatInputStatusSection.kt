@@ -42,6 +42,16 @@ internal fun ChatInputStatusSection(
     actions: ChatInputActions,
     dashboardBodyMaxHeight: Dp
 ) {
+    state.pendingRetries.forEach { request ->
+        SelfDevPendingRetryCard(
+            requestText = request.request,
+            attachmentCount = request.inputAttachments.size,
+            onRetry = { actions.onRetryPending(request.id) },
+            onCancel = { actions.onCancelPendingRetry(request.id) },
+            modifier = Modifier.padding(bottom = Spacing.sm)
+        )
+    }
+
     if (state.queuedRequests.isNotEmpty()) {
         QueuedRequestPanel(
             queuedRequests = state.queuedRequests,

@@ -99,12 +99,15 @@ sealed class AgentEvent {
         val attachments: List<com.aicode.feature.agent.domain.model.AgentAttachment> = emptyList(),
         val messageId: String = java.util.UUID.randomUUID().toString(),
         val persisted: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
+        val isError: Boolean = false,
         /** 首个内容事件的延迟和首字节后可用于估算生成速率的窗口，仅成功流式调用有值。 */
         val ttfbMillis: Int? = null,
         val generationWindowMillis: Int? = null
     ) : AgentEvent()
 
     /** 流式过程中模型逐字吐出的文字（[accumulated] 为本轮已累积的完整文本，用于 UI 实时渲染，不落库）。 */
+    data class InitialResponsePersisted(val requestId: String) : AgentEvent()
+
     data class AssistantDelta(val accumulated: String, val messageId: String) : AgentEvent()
 
     /** 流式过程中模型逐字吐出的思考过程（[accumulated] 为本轮已累积的完整思考，用于 UI 实时渲染，不落库）。 */

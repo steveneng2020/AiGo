@@ -90,6 +90,19 @@ class SelfDevInterjectionCoordinatorTest {
     }
 
     @Test
+    fun `enqueueRequestDurably 返回前将最新请求快照落盘`() = runTest {
+        val store = store()
+        val coordinator = coordinator(store, backgroundScope)
+        val first = request("q-1", "第一条").copy(initialRequestId = "initial-1")
+        val second = request("q-2", "第二条").copy(initialRequestId = "initial-2")
+
+        coordinator.enqueueRequestDurably("s", first)
+        coordinator.enqueueRequestDurably("s", second)
+
+        assertEquals(listOf("q-1", "q-2"), persisted(store, "s").map { it.id })
+    }
+
+    @Test
     fun `appendAttachments 追加图片与附件到目标排队项并落盘`() = runTest {
         val store = store()
         val coordinator = coordinator(store, backgroundScope)

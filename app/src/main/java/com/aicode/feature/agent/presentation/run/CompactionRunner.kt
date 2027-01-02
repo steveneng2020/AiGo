@@ -39,6 +39,7 @@ internal class CompactionRunner(
             )
             val changed = workflowRegistry.resolve(session?.workflowId).compactSession(compactionContext) { event ->
                 when (event) {
+                    is AgentEvent.InitialResponsePersisted -> Unit
                     is AgentEvent.CompactionStarted -> stream.setCompacting(sessionId, true)
                     AgentEvent.CompactionFinished -> {
                         stream.setCompacting(sessionId, false)

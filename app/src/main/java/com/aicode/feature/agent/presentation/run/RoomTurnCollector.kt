@@ -28,7 +28,8 @@ internal class RoomTurnCollector(
     private val chatSessionRepository: ChatSessionRepository,
     private val startPendingTitle: () -> Unit,
     private val onSubAgentEvent: suspend (SubAgentEventType, String?, String?) -> Unit,
-    private val onCompleted: suspend () -> Unit
+    private val onCompleted: suspend () -> Unit,
+    private val onInitialResponsePersisted: suspend (String) -> Unit
 ) {
     /** 本轮是否收到 Failed 事件；收尾时据此决定不切到成功态。 */
     var failed = false
@@ -63,6 +64,7 @@ internal class RoomTurnCollector(
                     isError = true
                 )
             }
+            is AgentEvent.InitialResponsePersisted -> onInitialResponsePersisted(event.requestId)
             is AgentEvent.AssistantText -> onAssistantText(event)
             is AgentEvent.ToolCallStarted -> onToolCallStarted(event)
             is AgentEvent.ToolCallProgress -> {
@@ -112,11 +114,13 @@ internal class RoomTurnCollector(
             MessageRole.ASSISTANT,
             settled.content,
             id = settled.messageId,
+            isContextExcluded = event.content.isBlank() && event.toolCalls.isEmpty() && event.attachments.isEmpty(),
             toolCalls = event.toolCalls,
             reasoning = settled.reasoning,
             signature = event.signature.ifEmpty { null },
             thinkingBlocksJson = event.thinkingBlocksJson.ifEmpty { null },
             attachments = event.attachments,
+            isError = event.isError,
             inputTokens = event.inputTokens,
             outputTokens = event.outputTokens,
             cachedInputTokens = event.cachedInputTokens,

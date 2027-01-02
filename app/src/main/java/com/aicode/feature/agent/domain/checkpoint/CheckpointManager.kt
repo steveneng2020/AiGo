@@ -53,6 +53,18 @@ class CheckpointManager @Inject constructor(
     /**
      * 在用户发送新消息时调用，创建一个新的 Checkpoint 节点
      */
+    suspend fun createCheckpointIfAbsent(
+        sessionId: String,
+        userMessageId: String,
+        prompt: String
+    ): Checkpoint = withContext(Dispatchers.IO) {
+        checkpointRepository.getCheckpointBySessionAndMessage(sessionId, userMessageId)?.let { existing ->
+            activeCheckpointIds[sessionId] = existing.id
+            return@withContext existing
+        }
+        createCheckpoint(sessionId, userMessageId, prompt)
+    }
+
     suspend fun createCheckpoint(
         sessionId: String,
         userMessageId: String,

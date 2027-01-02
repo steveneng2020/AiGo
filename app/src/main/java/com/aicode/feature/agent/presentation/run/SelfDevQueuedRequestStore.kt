@@ -1,12 +1,14 @@
 package com.aicode.feature.agent.presentation.run
 
 import android.content.Context
+import android.util.AtomicFile
 import com.aicode.core.util.FileLogger
 import com.aicode.feature.agent.domain.model.AgentImage
 import com.aicode.feature.agent.domain.model.AgentAttachment
 import com.aicode.feature.agent.presentation.QueuedRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.FileNotFoundException
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -33,8 +36,10 @@ class SelfDevQueuedRequestStore @Inject constructor(
 ) {
     private val file: File get() = File(context.filesDir, FILE_NAME)
     private val tempFile: File get() = File(context.filesDir, "$FILE_NAME.tmp")
+    private val unconfirmedFile = AtomicFile(File(context.filesDir, UNCONFIRMED_FILE_NAME))
     private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeMutex = Mutex()
+    private val unconfirmedMutex = Mutex()
     private val generation = AtomicLong(0)
     @Volatile
     private var latest: SelfDevQueuedSnapshot = SelfDevQueuedSnapshot()
@@ -53,23 +58,91 @@ class SelfDevQueuedRequestStore @Inject constructor(
         writeScope.launch {
             writeMutex.withLock {
                 if (version != generation.get()) return@withLock
-                val current = latest
-                val text = runCatching { SelfDevQueuedRequestCodec.encodeSnapshot(current) }
-                    .getOrNull() ?: return@withLock
-                runCatching {
-                    tempFile.writeText(text)
-                    if (!tempFile.renameTo(file)) {
-                        file.writeText(text)
-                        tempFile.delete()
-                    }
-                }.onFailure { FileLogger.w(TAG, "保存排队请求失败: ${it.message}") }
+                runCatching { writeQueueSnapshot(latest) }
+                    .onFailure { FileLogger.w(TAG, "保存排队请求失败: ${it.message}") }
             }
+        }
+    }
+
+    suspend fun awaitLatest() = withContext(Dispatchers.IO) {
+        writeMutex.withLock {
+            writeQueueSnapshot(latest)
+        }
+    }
+
+    private fun writeQueueSnapshot(snapshot: SelfDevQueuedSnapshot) {
+        val text = SelfDevQueuedRequestCodec.encodeSnapshot(snapshot)
+        tempFile.writeText(text)
+        if (!tempFile.renameTo(file)) {
+            file.writeText(text)
+            tempFile.delete()
+        }
+    }
+
+    suspend fun loadUnconfirmed(): Map<String, List<QueuedRequest>> = withContext(Dispatchers.IO) {
+        unconfirmedMutex.withLock { readUnconfirmed() }
+    }
+
+    suspend fun recordUnconfirmed(sessionId: String, request: QueuedRequest) = withContext(Dispatchers.IO) {
+        unconfirmedMutex.withLock {
+            val requests = readUnconfirmed()
+            val sessionRequests = requests[sessionId].orEmpty()
+            val requestIndex = sessionRequests.indexOfFirst { it.id == request.id }
+            val updatedRequests = if (requestIndex < 0) {
+                sessionRequests + request
+            } else {
+                sessionRequests.toMutableList().apply { set(requestIndex, request) }
+            }
+            writeUnconfirmed(requests + (sessionId to updatedRequests))
+        }
+    }
+
+    suspend fun removeUnconfirmed(sessionId: String, requestId: String) = withContext(Dispatchers.IO) {
+        unconfirmedMutex.withLock {
+            val requests = readUnconfirmed()
+            val sessionRequests = requests[sessionId] ?: return@withLock
+            val remaining = sessionRequests.filterNot { it.id == requestId }
+            if (remaining.size == sessionRequests.size) return@withLock
+            val updated = if (remaining.isEmpty()) requests - sessionId else requests + (sessionId to remaining)
+            writeUnconfirmed(updated)
+        }
+    }
+
+    suspend fun removeUnconfirmedSession(sessionId: String) = withContext(Dispatchers.IO) {
+        unconfirmedMutex.withLock {
+            val requests = readUnconfirmed()
+            if (sessionId in requests) writeUnconfirmed(requests - sessionId)
+        }
+    }
+
+    suspend fun removeUnconfirmedAll() = withContext(Dispatchers.IO) {
+        unconfirmedMutex.withLock { writeUnconfirmed(emptyMap()) }
+    }
+
+    private fun readUnconfirmed(): Map<String, List<QueuedRequest>> = try {
+        unconfirmedFile.openRead().bufferedReader().use { reader ->
+            SelfDevQueuedRequestCodec.decode(reader.readText())
+        }
+    } catch (_: FileNotFoundException) {
+        emptyMap()
+    }
+
+    private fun writeUnconfirmed(requests: Map<String, List<QueuedRequest>>) {
+        val bytes = SelfDevQueuedRequestCodec.encode(requests).toByteArray(Charsets.UTF_8)
+        val output = unconfirmedFile.startWrite()
+        try {
+            output.write(bytes)
+            unconfirmedFile.finishWrite(output)
+        } catch (error: Throwable) {
+            unconfirmedFile.failWrite(output)
+            throw error
         }
     }
 
     private companion object {
         const val TAG = "SelfDevQueuedRequestStore"
         const val FILE_NAME = "selfdev_queued_requests.json"
+        const val UNCONFIRMED_FILE_NAME = "selfdev_unconfirmed_requests.json"
     }
 }
 
@@ -112,7 +185,9 @@ internal data class SelfDevStoredRequest(
     val inputImages: List<SelfDevStoredImage> = emptyList(),
     val inputAttachments: List<AgentAttachment> = emptyList(),
     val isAutoTrigger: Boolean = false,
-    val persistUserMessage: Boolean = true
+    val persistUserMessage: Boolean = true,
+    val initialRequestId: String? = null,
+    val userMessageExists: Boolean = false
 )
 
 @Serializable
@@ -179,7 +254,9 @@ internal object SelfDevQueuedRequestCodec {
         },
         inputAttachments = request.inputAttachments,
         isAutoTrigger = request.isAutoTrigger,
-        persistUserMessage = request.persistUserMessage
+        persistUserMessage = request.persistUserMessage,
+        initialRequestId = request.initialRequestId,
+        userMessageExists = request.userMessageExists
     )
 
     private fun fromStored(stored: SelfDevStoredRequest) = QueuedRequest(
@@ -193,6 +270,8 @@ internal object SelfDevQueuedRequestCodec {
         inputImages = stored.inputImages.map { AgentImage(it.mimeType, it.base64Data, it.path) },
         inputAttachments = stored.inputAttachments,
         isAutoTrigger = stored.isAutoTrigger,
-        persistUserMessage = stored.persistUserMessage
+        persistUserMessage = stored.persistUserMessage,
+        initialRequestId = stored.initialRequestId,
+        userMessageExists = stored.userMessageExists
     )
 }

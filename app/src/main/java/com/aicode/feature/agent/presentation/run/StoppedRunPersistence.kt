@@ -43,7 +43,8 @@ class StoppedRunPersistence @Inject constructor(
             role = MessageRole.ASSISTANT,
             content = stopped.content,
             id = stopped.messageId,
-            reasoning = stopped.reasoning.ifEmpty { null }
+            reasoning = stopped.reasoning.ifEmpty { null },
+            isError = true
         )
     }
 

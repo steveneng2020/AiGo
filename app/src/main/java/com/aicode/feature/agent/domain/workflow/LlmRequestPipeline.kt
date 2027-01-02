@@ -11,6 +11,7 @@ import com.aicode.feature.agent.domain.model.AgentContext
 import com.aicode.feature.agent.domain.model.AgentImage
 import com.aicode.feature.agent.domain.model.AgentMessage
 import com.aicode.feature.agent.domain.model.id
+import com.aicode.feature.agent.domain.model.initialResponseMessageId
 import com.aicode.feature.agent.domain.provider.AIProvider
 import com.aicode.feature.agent.domain.provider.AIResponse
 import com.aicode.feature.agent.domain.provider.EnrichedHttpException
@@ -151,7 +152,8 @@ class LlmRequestPipeline @Inject constructor(
             }
         }
 
-        val requestId = UUID.randomUUID().toString()
+        val initialRequestId = context.initialRequestId.takeUnless { state.initialRequestConsumed }
+        val requestId = initialRequestId ?: UUID.randomUUID().toString()
         hook.sessionId?.let { sessionId ->
             pluginHookDispatcher.dispatch(
                 AgentObserveEvent.RequestStarted(
@@ -181,7 +183,7 @@ class LlmRequestPipeline @Inject constructor(
 
         val callStartElapsed = SystemClock.elapsedRealtime()
         val callStartWall = System.currentTimeMillis()
-        val responseMessageId = UUID.randomUUID().toString()
+        val responseMessageId = initialRequestId?.let(::initialResponseMessageId) ?: UUID.randomUUID().toString()
         val stream = StreamAccumulator(callStartElapsed, responseMessageId, emit = sendEvent)
         return CallExecution(
             preparation = preparation,
@@ -492,11 +494,16 @@ class LlmRequestPipeline @Inject constructor(
                         attachments = attempt.attachments,
                         messageId = responseMessageId,
                         persisted = persisted,
+                        isError = false,
                         ttfbMillis = stream.ttfbElapsed?.toInt(),
                         generationWindowMillis = stream.generationWindowMillis(callDurationMillis)
                     )
                 )
                 persisted.await()
+                if (!currentState.initialRequestConsumed && context.initialRequestId != null) {
+                    currentState = currentState.copy(initialRequestConsumed = true)
+                    sendEvent(AgentEvent.InitialResponsePersisted(context.initialRequestId))
+                }
             }
             nextAction = AgentAction.LlmResponse(
                 if (attempt.persistedImages.isNotEmpty()) responseWithReasoning.copy(images = attempt.persistedImages)
@@ -572,14 +579,21 @@ class LlmRequestPipeline @Inject constructor(
                     )
                     messageUsageForEvent = messageUsage
                     messageUsageStatus = "error"
+                    val persisted = CompletableDeferred<Unit>()
                     sendEvent(AgentEvent.AssistantText(
                         partial,
                         emptyList(),
                         reasoning,
                         inputTokens = messageUsage.inputTokens,
                         outputTokens = messageUsage.outputTokens,
-                        messageId = responseMessageId
+                        messageId = responseMessageId,
+                        isError = true,
+                        persisted = persisted
                     ))
+                    persisted.await()
+                    if (!currentState.initialRequestConsumed) {
+                        currentState = currentState.copy(initialRequestConsumed = true)
+                    }
                 }
                 nextAction = AgentAction.LlmError("LLM 调用失败: ${error.message}")
                 callError = error.message ?: error.javaClass.simpleName

@@ -1,19 +1,23 @@
 package com.aicode.feature.agent.presentation.run
 
 import android.content.Context
+import com.aicode.feature.agent.domain.model.initialResponseMessageId
 import com.aicode.feature.agent.presentation.QueuedRequest
 import com.aicode.feature.selfdev.resume.SelfDevProviderReadiness
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -49,18 +53,6 @@ class SelfDevInterjectionRestoreTest {
         runCurrent()
 
         assertEquals(
-            listOf(StartedRequest(sessionId, "interjection", "强制插话", true)),
-            started
-        )
-        assertEquals(
-            listOf("normal-1", "normal-2"),
-            coordinator.queuedRequests.value.getValue(sessionId).map { it.id }
-        )
-
-        coordinator.processNextInQueue(sessionId)
-        coordinator.processNextInQueue(sessionId)
-
-        assertEquals(
             listOf(
                 StartedRequest(sessionId, "interjection", "强制插话", true),
                 StartedRequest(sessionId, "normal-1", "普通第一条", false),
@@ -70,6 +62,67 @@ class SelfDevInterjectionRestoreTest {
         )
         assertFalse("deleted-session" in coordinator.queuedRequests.value)
         assertEquals(emptyList<QueuedRequest>(), coordinator.queuedRequests.value[sessionId])
+    }
+
+    @Test
+    fun `启动恢复期间新入队请求保留并与磁盘队列合并`() = runTest {
+        val sessionId = "session-a"
+        val restored = request("restored", "恢复中的请求")
+        val incoming = request("incoming", "启动期间新请求")
+        val store = storeAfterRestart(SelfDevQueuedSnapshot(queues = mapOf(sessionId to listOf(restored))))
+        val sessionCheckStarted = CompletableDeferred<Unit>()
+        val continueSessionCheck = CompletableDeferred<Unit>()
+        val coordinator = SelfDevInterjectionCoordinator(
+            lock = Any(),
+            selfDevQueuedRequestStore = store,
+            selfDevProviderReadiness = mockk(relaxed = true),
+            scope = backgroundScope,
+            isSessionBusy = { true },
+            isSessionActive = { false },
+            sessionExists = {
+                sessionCheckStarted.complete(Unit)
+                continueSessionCheck.await()
+                true
+            },
+            sessionProviderId = { "provider-a" },
+            startRequest = { _, _, _ -> null },
+            stopActiveSession = {}
+        )
+
+        val restoreJob = async { coordinator.restorePendingRequests() }
+        sessionCheckStarted.await()
+        coordinator.enqueueRequest(sessionId, incoming)
+        continueSessionCheck.complete(Unit)
+        restoreJob.await()
+
+        assertEquals(
+            listOf("restored", "incoming"),
+            coordinator.queuedRequests.value.getValue(sessionId).map { it.id }
+        )
+    }
+
+    @Test
+    fun `已确认回复存在时过滤旧队列快照避免重启重放`() = runTest {
+        val sessionId = "session-a"
+        val completed = request("user-completed", "已完成请求").copy(initialRequestId = "initial-completed")
+        val restartedStore = storeAfterRestart(SelfDevQueuedSnapshot(queues = mapOf(sessionId to listOf(completed))))
+        val readiness = mockk<SelfDevProviderReadiness>(relaxed = true)
+        val started = mutableListOf<StartedRequest>()
+        val responseId = initialResponseMessageId(completed.initialRequestId!!)
+        val coordinator = coordinator(
+            store = restartedStore,
+            readiness = readiness,
+            started = started,
+            validSessionId = sessionId,
+            scope = backgroundScope,
+            responseConfirmed = { id, candidate -> id == sessionId && candidate == responseId }
+        )
+
+        coordinator.restorePendingRequests()
+        runCurrent()
+
+        assertTrue(started.isEmpty())
+        assertTrue(coordinator.queuedRequests.value.isEmpty())
     }
 
     @Test
@@ -141,8 +194,8 @@ class SelfDevInterjectionRestoreTest {
         advanceTimeBy(15_000L)
         runCurrent()
 
-        assertEquals("interjection", started.single().requestId)
-        assertEquals(true, started.single().isInterjection)
+        assertEquals("interjection", started.first().requestId)
+        assertEquals(true, started.first().isInterjection)
     }
 
     private fun coordinator(
@@ -151,7 +204,8 @@ class SelfDevInterjectionRestoreTest {
         started: MutableList<StartedRequest>,
         validSessionId: String,
         scope: CoroutineScope,
-        providerId: String? = "provider-a"
+        providerId: String? = "provider-a",
+        responseConfirmed: suspend (String, String) -> Boolean = { _, _ -> false }
     ) = SelfDevInterjectionCoordinator(
         lock = Any(),
         selfDevQueuedRequestStore = store,
@@ -163,8 +217,9 @@ class SelfDevInterjectionRestoreTest {
         sessionProviderId = { providerId },
         startRequest = { sessionId, request, isInterjection ->
             started += StartedRequest(sessionId, request.id, request.request, isInterjection)
-            Job()
+            Job().apply { complete() }
         },
+        responseConfirmed = responseConfirmed,
         stopActiveSession = {}
     )
 

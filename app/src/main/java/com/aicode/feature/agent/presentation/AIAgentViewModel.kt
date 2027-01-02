@@ -567,6 +567,10 @@ class AIAgentViewModel @Inject constructor(
         if (id == null) emptyList() else queues[id] ?: emptyList()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val pendingRetries: StateFlow<List<QueuedRequest>> = combine(currentSessionId, agentRunManager.pendingRetries) { id, retries ->
+        if (id == null) emptyList() else retries[id] ?: emptyList()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val pendingPlanApproval = approvals.pendingPlanApproval
 
     /** 当前正阻塞等待用户审批的会话 id 集合（工具授权 / 提问 / 退出计划审批）。 */
@@ -700,7 +704,46 @@ class AIAgentViewModel @Inject constructor(
         if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) && currentSessionRejectsAttachments()) {
             return EnqueueAgentRequestResult.AttachmentsUnsupported
         }
+        val target = targetSessionId ?: currentSessionId.value
+        if (target == null) return EnqueueAgentRequestResult.Accepted
         agentRunManager.enqueueAgentRequest(
+                request = request,
+                modelRequest = modelRequest,
+                currentFile = currentFile,
+                selectedCode = selectedCode,
+                projectRoot = projectRoot,
+                inputImages = inputImages,
+                inputAttachments = inputAttachments,
+                isAutoTrigger = isAutoTrigger,
+                persistUserMessage = persistUserMessage,
+                targetSessionId = target
+        )
+        return EnqueueAgentRequestResult.Accepted
+    }
+
+    suspend fun enqueueUserAgentRequest(
+        request: String,
+        modelRequest: String,
+        currentFile: String?,
+        selectedCode: String?,
+        projectRoot: String,
+        inputImages: List<AgentImage>,
+        inputAttachments: List<AgentAttachment>,
+        targetSessionId: String
+    ): EnqueueAgentRequestResult {
+        val ext = externalSessions.activeSession.value
+        if (ext != null && ext.id == targetSessionId) {
+            if (agentRunManager.isSessionRunning(ext.id)) return EnqueueAgentRequestResult.ExternalSessionBusy
+            if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) && !externalSessions.supportsAttachments(ext)) {
+                return EnqueueAgentRequestResult.AttachmentsUnsupported
+            }
+            externalSessions.sendTurn(ext, request, modelRequest, projectRoot, inputImages, inputAttachments)
+            return EnqueueAgentRequestResult.Accepted
+        }
+        if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) && currentSessionRejectsAttachments()) {
+            return EnqueueAgentRequestResult.AttachmentsUnsupported
+        }
+        agentRunManager.enqueueUserAgentRequest(
             request = request,
             modelRequest = modelRequest,
             currentFile = currentFile,
@@ -708,9 +751,7 @@ class AIAgentViewModel @Inject constructor(
             projectRoot = projectRoot,
             inputImages = inputImages,
             inputAttachments = inputAttachments,
-            isAutoTrigger = isAutoTrigger,
-            persistUserMessage = persistUserMessage,
-            targetSessionId = targetSessionId ?: currentSessionId.value
+            targetSessionId = targetSessionId
         )
         return EnqueueAgentRequestResult.Accepted
     }
@@ -754,6 +795,16 @@ class AIAgentViewModel @Inject constructor(
      */
     fun interjectQueuedRequest(id: String) {
         currentSessionId.value?.let { agentRunManager.interjectQueuedRequest(it, id) }
+    }
+
+    fun retryPendingRequest(id: String) {
+        val sessionId = currentSessionId.value ?: return
+        viewModelScope.launch { agentRunManager.retryPendingRequest(sessionId, id) }
+    }
+
+    fun cancelPendingRetry(id: String) {
+        val sessionId = currentSessionId.value ?: return
+        viewModelScope.launch { agentRunManager.cancelPendingRetry(sessionId, id) }
     }
 
     fun resolveToolPermission(id: String, choice: PermissionChoice) {

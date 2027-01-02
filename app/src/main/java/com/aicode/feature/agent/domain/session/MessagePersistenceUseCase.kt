@@ -126,6 +126,8 @@ class MessagePersistenceUseCase @Inject constructor(
         invalidateHistory(sessionId)
     }
 
+    suspend fun getMessageById(messageId: String): AgentMessageRecord? = messageRepository.getMessageById(messageId)
+
     suspend fun updateContent(messageId: String, newContent: String) {
         messageRepository.updateMessageContent(messageId, sanitizeContent(newContent))
     }

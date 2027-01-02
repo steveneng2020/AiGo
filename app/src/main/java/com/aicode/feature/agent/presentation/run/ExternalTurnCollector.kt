@@ -23,6 +23,7 @@ internal class ExternalTurnCollector(
 
     suspend fun onEvent(event: AgentEvent) {
         when (event) {
+            is AgentEvent.InitialResponsePersisted -> Unit
             is AgentEvent.RequestQueued -> stream.setRequestQueueState(sessionId, RequestQueueState(event.requestsAhead))
             AgentEvent.RequestStarted -> stream.setRequestQueueState(sessionId, null)
             is AgentEvent.AssistantDelta -> tracker.onAssistantDelta(event)
