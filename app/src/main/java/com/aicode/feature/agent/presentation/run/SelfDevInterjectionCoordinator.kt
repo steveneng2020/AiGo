@@ -50,24 +50,21 @@ internal class SelfDevInterjectionCoordinator(
         )
     }
 
+    private fun appendRequestAndSave(sessionId: String, request: QueuedRequest) {
+        _queuedRequests.update { all ->
+            all + (sessionId to ((all[sessionId] ?: emptyList()) + request))
+        }
+        savePendingRequests()
+    }
+
     /** 入队、落盘并立即尝试消费；会话忙时请求留在队列由宿主结束回调继续消费。 */
     fun enqueueRequest(sessionId: String, request: QueuedRequest) {
-        synchronized(lock) {
-            _queuedRequests.update { all ->
-                all + (sessionId to ((all[sessionId] ?: emptyList()) + request))
-            }
-            savePendingRequests()
-        }
+        synchronized(lock) { appendRequestAndSave(sessionId, request) }
         processNextInQueue(sessionId)
     }
 
     suspend fun enqueueRequestDurably(sessionId: String, request: QueuedRequest) {
-        synchronized(lock) {
-            _queuedRequests.update { all ->
-                all + (sessionId to ((all[sessionId] ?: emptyList()) + request))
-            }
-            savePendingRequests()
-        }
+        synchronized(lock) { appendRequestAndSave(sessionId, request) }
         selfDevQueuedRequestStore.awaitLatest()
         processNextInQueue(sessionId)
     }

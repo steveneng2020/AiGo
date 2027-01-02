@@ -688,19 +688,15 @@ class AIAgentViewModel @Inject constructor(
         persistUserMessage: Boolean = true,
         targetSessionId: String? = null
     ): EnqueueAgentRequestResult {
-        val ext = externalSessions.activeSession.value
-        if (ext != null && (targetSessionId == null || targetSessionId == ext.id)) {
-            if (agentRunManager.isSessionRunning(ext.id)) {
-                return EnqueueAgentRequestResult.ExternalSessionBusy
-            }
-            if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) &&
-                !externalSessions.supportsAttachments(ext)
-            ) {
-                return EnqueueAgentRequestResult.AttachmentsUnsupported
-            }
-            externalSessions.sendTurn(ext, request, modelRequest, projectRoot, inputImages, inputAttachments)
-            return EnqueueAgentRequestResult.Accepted
-        }
+        dispatchExternalSessionTurn(
+            targetSessionId = targetSessionId,
+            matchWhenTargetMissing = true,
+            request = request,
+            modelRequest = modelRequest,
+            projectRoot = projectRoot,
+            inputImages = inputImages,
+            inputAttachments = inputAttachments
+        )?.let { return it }
         if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) && currentSessionRejectsAttachments()) {
             return EnqueueAgentRequestResult.AttachmentsUnsupported
         }
@@ -731,15 +727,15 @@ class AIAgentViewModel @Inject constructor(
         inputAttachments: List<AgentAttachment>,
         targetSessionId: String
     ): EnqueueAgentRequestResult {
-        val ext = externalSessions.activeSession.value
-        if (ext != null && ext.id == targetSessionId) {
-            if (agentRunManager.isSessionRunning(ext.id)) return EnqueueAgentRequestResult.ExternalSessionBusy
-            if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) && !externalSessions.supportsAttachments(ext)) {
-                return EnqueueAgentRequestResult.AttachmentsUnsupported
-            }
-            externalSessions.sendTurn(ext, request, modelRequest, projectRoot, inputImages, inputAttachments)
-            return EnqueueAgentRequestResult.Accepted
-        }
+        dispatchExternalSessionTurn(
+            targetSessionId = targetSessionId,
+            matchWhenTargetMissing = false,
+            request = request,
+            modelRequest = modelRequest,
+            projectRoot = projectRoot,
+            inputImages = inputImages,
+            inputAttachments = inputAttachments
+        )?.let { return it }
         if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) && currentSessionRejectsAttachments()) {
             return EnqueueAgentRequestResult.AttachmentsUnsupported
         }
@@ -753,6 +749,29 @@ class AIAgentViewModel @Inject constructor(
             inputAttachments = inputAttachments,
             targetSessionId = targetSessionId
         )
+        return EnqueueAgentRequestResult.Accepted
+    }
+
+    private fun dispatchExternalSessionTurn(
+        targetSessionId: String?,
+        matchWhenTargetMissing: Boolean,
+        request: String,
+        modelRequest: String,
+        projectRoot: String,
+        inputImages: List<AgentImage>,
+        inputAttachments: List<AgentAttachment>
+    ): EnqueueAgentRequestResult? {
+        val externalSession = externalSessions.activeSession.value ?: return null
+        if (externalSession.id != targetSessionId && !(matchWhenTargetMissing && targetSessionId == null)) return null
+        if (agentRunManager.isSessionRunning(externalSession.id)) {
+            return EnqueueAgentRequestResult.ExternalSessionBusy
+        }
+        if ((inputImages.isNotEmpty() || inputAttachments.isNotEmpty()) &&
+            !externalSessions.supportsAttachments(externalSession)
+        ) {
+            return EnqueueAgentRequestResult.AttachmentsUnsupported
+        }
+        externalSessions.sendTurn(externalSession, request, modelRequest, projectRoot, inputImages, inputAttachments)
         return EnqueueAgentRequestResult.Accepted
     }
 

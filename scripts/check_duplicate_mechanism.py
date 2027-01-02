@@ -20,6 +20,8 @@ SEMANTIC_WORDS = ("steer", "interject", "inject", "enqueue", "queue", "interrupt
 REVIEWED = {
     ("app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt", "appendQueuedAttachment"):
         "Only appends a file attachment to an existing queued item and delegates to AgentRunManager; separate from enqueue/move/update/interject (reviewed 2026-12-22).",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/AIAgentViewModel.kt", "enqueueUserAgentRequest"):
+        "Routes plugin-backed external sessions through the shared dispatcher, but local user sends enter AgentRunManager.enqueueUserAgentRequest for durable pending-retry persistence; different request semantics, not a second queue (reviewed 2027-01-02, Reviewer 0561ec82).",
     ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "processNextInQueue"):
         "Thin delegation to InterjectionCoordinator.processNextInQueue; upstream refactor moved queue consumption into the coordinator, not a second queue mechanism (reviewed 2026-12-22).",
     ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "clearQueuedRequests"):
@@ -28,6 +30,10 @@ REVIEWED = {
         "仅向 observationEvents 广播队列变更事件，无队列存储状态（reviewed 2026-12-28）.",
     ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "interjectMessage"):
         "插件跨会话插话分发：空闲委托 enqueueAgentRequest，忙碌改走 USER_MESSAGE 通知；不是第二套队列机制（reviewed 2026-12-28，上游 4b031974 迁移）.",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "enqueueUserAgentRequest"):
+        "Creates a user request with an initial request ID and delegates to the same SelfDevInterjectionCoordinator as enqueueAgentRequest; durable persistence distinguishes manual retry recovery, not a second queue (reviewed 2027-01-02, Reviewer 0561ec82).",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/AgentRunManager.kt", "queuedRequest"):
+        "Shared QueuedRequest value construction used by ordinary and durable enqueue entry points; it stores no queue state or separate mechanism (reviewed 2027-01-02, Reviewer 0561ec82).",
     ("app/src/main/java/com/aicode/feature/workspace/domain/remote/SyncEngine.kt", "enqueueLocalChanges"):
         "批量包装：截断标记 + 逐个调用既有 enqueueLocalChange，无独立队列（reviewed 2026-12-28，上游 334e0347 同步）.",
     ("app/src/main/java/com/aicode/feature/execution/domain/ContainerInstaller.kt", "pendingEntries"):
@@ -38,6 +44,12 @@ REVIEWED = {
         "浏览器网络请求轨迹缓冲，与 consoleLogs 控制台日志职责不同，独立保留；仅记录 method/url/主框架/状态（reviewed 2026-12-31）.",
     ("app/src/main/java/com/aicode/feature/agent/domain/tool/browser/BrowserTabs.kt", "realtimeLogs"):
         "浏览器 WebSocket/SSE 元数据轨迹缓冲，只记录事件类型与 URL，不含消息正文；与 consoleLogs 控制台日志职责不同（reviewed 2026-12-31）.",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt", "enqueueRequest"):
+        "Ordinary enqueue appends to the shared session queue and dispatches without a durability barrier; it remains distinct from enqueueRequestDurably, which waits for the latest persisted snapshot for retry recovery (reviewed 2027-01-02, Reviewer 0561ec82).",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt", "enqueueRequestDurably"):
+        "Uses the same session queue as enqueueRequest, then awaits the latest persisted snapshot before dispatch; the persistence barrier is required for user-request retry recovery and is not a second queue (reviewed 2027-01-02, Reviewer 0561ec82).",
+    ("app/src/main/java/com/aicode/feature/agent/presentation/run/SelfDevInterjectionCoordinator.kt", "processNextInQueue"):
+        "Consumes the coordinator's existing shared queue under the dispatch guard; the rewritten coroutine lifecycle is not a second queue consumer or state source (reviewed 2027-01-02, Reviewer 0561ec82).",
 }
 
 
