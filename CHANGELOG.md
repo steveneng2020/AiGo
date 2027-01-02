@@ -60,6 +60,7 @@
 ### 新增
 
 - **定时任务执行过程与结果同步到主会话**：立即执行/到点触发时优先定位任务绑定会话并自动拉起切换到主聊天界面；若目标会话正在执行任务，先提示选择中断当前任务立即执行或等待完成后执行；执行过程与结果直接显示在主会聊天界面。 <!-- SelfDevScheduledTaskNavigation,resolveTargetSession -->
+- **发送结果未确认时可手动重试**：进程重建后保留原请求与附件供用户确认重试或取消；已落库回复会识别并去重，避免重复写入聊天历史。 <!-- SelfDevPendingRetryCard,SelfDevPendingRetryCoordinator -->
 ### 修复
 
 - **应用启动时恢复定时任务调度**：应用进程重启后重新注册已启用定时任务的 Alarm/Work 调度，并补跑已过期任务，避免定时任务因进程重启漏触发。 <!-- selfDevScheduledTaskScheduler,rescheduleAll -->
